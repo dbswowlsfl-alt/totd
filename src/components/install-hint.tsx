@@ -13,6 +13,9 @@ function isStandaloneDisplay(): boolean {
   if (typeof window === "undefined") return false;
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: borderless)").matches ||
+    window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
     // iOS Safari
     ("standalone" in navigator &&
       Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
@@ -69,12 +72,12 @@ export function InstallHint() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-[#191F28]">
-            크롬 탭 말고 앱 창으로 띄우기
+            팝업처럼 띠롱 띄우기
           </p>
           <p className="mt-1 text-[12px] leading-5 text-[#8B95A1]">
             {deferred
-              ? "설치하면 주소창 없는 작은 창으로 열려요."
-              : "Chrome 주소창 오른쪽 설치 아이콘, 또는 메뉴 → 앱 설치 / 바로가기 만들기 → ‘창으로 열기’를 선택하세요."}
+              ? "설치하면 주소창·타이틀바 없이 팝업처럼 열려요. 예전에 설치했다면 지우고 다시 설치해 주세요."
+              : "Chrome → 설치(또는 앱 설치). 이미 설치돼 있으면 앱을 삭제한 뒤 다시 설치해야 테두리 없는 팝업으로 바뀌어요."}
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             {deferred ? (

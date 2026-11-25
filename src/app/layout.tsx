@@ -9,7 +9,7 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "totd — Task of the Day",
+  title: "totd",
   description: "오늘 할 일을 적고, 진행을 체크하는 데스크 팝업",
   applicationName: "totd",
   appleWebApp: {
