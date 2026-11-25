@@ -11,7 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { CopyFormButton } from "@/components/copy-form-button";
-import { ScheduleImport } from "@/components/schedule-import";
+import {
+  ScheduleImportCamButton,
+  ScheduleImportDraft,
+  useScheduleImport,
+} from "@/components/schedule-import";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -77,6 +81,7 @@ type ViewMode = "month" | "week";
 type LayoutMode = "calendar" | "schedule";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
+type ComposeChip = "work" | "leave" | "personal";
 
 const FILTERS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "전체" },
@@ -161,6 +166,13 @@ export function CalendarPanel({ setError }: Props) {
         ? "work"
         : compose;
 
+  const composeChip: ComposeChip =
+    activeCompose === "personal"
+      ? "personal"
+      : workMode === "leave"
+        ? "leave"
+        : "work";
+
   const prevForm = useMemo(
     () =>
       selected ? previousWorkFormFromEvents(events, selected) : null,
@@ -201,6 +213,25 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveStep("root");
     setLeaveSlot(null);
     setSourceDay("");
+  }
+
+  function setComposeChip(chip: ComposeChip) {
+    setFormOpen(false);
+    if (chip === "personal") {
+      setCompose("personal");
+      return;
+    }
+    setCompose("work");
+    if (chip === "work") {
+      setWorkMode("work");
+      setWorkForm(workPlan.defaultForm);
+      setLeaveStep("root");
+      setLeaveSlot(null);
+      setSourceDay("");
+      return;
+    }
+    setWorkMode("leave");
+    resetLeavePicker();
   }
 
   useEffect(() => {
@@ -265,6 +296,16 @@ export function CalendarPanel({ setError }: Props) {
   const to = cursor
     ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
     : null;
+
+  const scheduleImport = useScheduleImport({
+    year: cursor?.year ?? 2025,
+    monthIndex: cursor?.month ?? 0,
+    setError,
+    onImported: (created) => {
+      setEvents((prev) => [...prev, ...created]);
+      if (from && to) void reloadBalance(from, to);
+    },
+  });
 
   async function reloadBalance(rangeFrom: string, rangeTo: string) {
     const data = await fetchLeaveBalance(rangeFrom, rangeTo);
@@ -550,7 +591,8 @@ export function CalendarPanel({ setError }: Props) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex items-center justify-between px-5 pt-4 pb-2">
+      {scheduleImport.fileInput}
+      <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
         {view === "week" ? (
           <Button
             type="button"
@@ -574,35 +616,52 @@ export function CalendarPanel({ setError }: Props) {
             <ChevronLeft />
           </Button>
         )}
-        <p className="text-[15px] font-bold text-[#191F28]">
+        <p className="min-w-0 flex-1 truncate text-center text-[15px] font-bold text-[#191F28]">
           {view === "week"
             ? formatKoreanDate(selected)
             : `${cursor.year}년 ${cursor.month + 1}월`}
         </p>
-        {view === "week" ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-            onClick={zoomOut}
-            aria-label="목록으로"
-          >
-            <X />
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-            onClick={() => shiftMonth(1)}
-            aria-label="다음 달"
-          >
-            <ChevronRight />
-          </Button>
-        )}
+        <div className="flex shrink-0 items-center gap-1">
+          <ScheduleImportCamButton
+            busy={scheduleImport.busy}
+            onClick={scheduleImport.openPicker}
+          />
+          {view === "week" ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+              onClick={zoomOut}
+              aria-label="목록으로"
+            >
+              <X />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+              onClick={() => shiftMonth(1)}
+              aria-label="다음 달"
+            >
+              <ChevronRight />
+            </Button>
+          )}
+        </div>
       </div>
+
+      {scheduleImport.draft ? (
+        <ScheduleImportDraft
+          draft={scheduleImport.draft}
+          selected={scheduleImport.selected}
+          setSelected={scheduleImport.setSelected}
+          busy={scheduleImport.busy}
+          onCancel={scheduleImport.clearDraft}
+          onApply={() => void scheduleImport.applySelected()}
+        />
+      ) : null}
 
       {view === "month" ? (
         <div className="px-5 pb-2">
@@ -680,15 +739,6 @@ export function CalendarPanel({ setError }: Props) {
           key={`month-${layout}`}
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <ScheduleImport
-            year={cursor.year}
-            monthIndex={cursor.month}
-            setError={setError}
-            onImported={(created) => {
-              setEvents((prev) => [...prev, ...created]);
-              if (from && to) void reloadBalance(from, to);
-            }}
-          />
           {layout === "calendar" ? (
             <div className="shrink-0 px-4 pb-2">
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
@@ -1033,97 +1083,149 @@ export function CalendarPanel({ setError }: Props) {
                     : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
                 </p>
 
-                {filter === "all" ? (
-                  <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
+                {filter !== "personal" ? (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {(
-                      [
-                        { id: "work", label: "근무" },
-                        { id: "personal", label: "개인" },
-                      ] as const
+                      (filter === "all"
+                        ? [
+                            { id: "work" as const, label: "근무" },
+                            { id: "leave" as const, label: "휴무" },
+                            { id: "personal" as const, label: "개인" },
+                          ]
+                        : [
+                            { id: "work" as const, label: "근무" },
+                            { id: "leave" as const, label: "휴무" },
+                          ]) as { id: ComposeChip; label: string }[]
                     ).map((tab) => (
                       <button
                         key={tab.id}
                         type="button"
-                        onClick={() => {
-                          setCompose(tab.id);
-                          if (tab.id === "work") resetWorkPicker();
-                        }}
+                        onClick={() => setComposeChip(tab.id)}
                         className={cn(
-                          "rounded-lg py-1.5 text-[11px] font-bold",
-                          compose === tab.id
-                            ? "bg-[#191F28] text-white"
-                            : "text-[#8B95A1]",
+                          "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                          composeChip === tab.id
+                            ? "bg-[#3182F6] text-white"
+                            : "bg-white text-[#4E5968]",
                         )}
                       >
                         {tab.label}
                       </button>
                     ))}
                   </div>
-                ) : (
-                  <p
-                    className={cn(
-                      "mt-2 text-[12px] font-semibold",
-                      activeCompose === "personal"
-                        ? "text-[#4E5968]"
-                        : "text-[#3182F6]",
-                    )}
-                  >
-                    {activeCompose === "personal"
-                      ? "개인 일정 추가"
-                      : "근무 · 휴무 추가"}
-                  </p>
-                )}
+                ) : null}
 
-                {activeCompose === "work" ? (
+                {composeChip === "work" ? (
                   <>
-                    <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
-                      {(
-                        [
-                          { id: "work", label: "근무" },
-                          { id: "leave", label: "휴무" },
-                        ] as const
-                      ).map((tab) => (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {workPlan.choices.map((opt) => (
                         <button
-                          key={tab.id}
+                          key={opt.id}
                           type="button"
-                          onClick={() => {
-                            setWorkMode(tab.id);
-                            if (tab.id === "work") {
-                              setWorkForm(workPlan.defaultForm);
-                              setLeaveStep("root");
-                              setLeaveSlot(null);
-                            } else {
-                              resetLeavePicker();
-                            }
-                          }}
+                          disabled={workPlan.locked}
+                          onClick={() => setWorkForm(opt.id)}
                           className={cn(
-                            "rounded-lg py-1.5 text-[11px] font-bold",
-                            workMode === tab.id
-                              ? "bg-[#3182F6] text-white"
-                              : "text-[#8B95A1]",
+                            "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40",
+                            workForm === opt.id
+                              ? "bg-[#191F28] text-white"
+                              : "bg-white text-[#4E5968]",
                           )}
                         >
-                          {tab.label}
+                          {opt.label}
                         </button>
                       ))}
                     </div>
+                    <p className="mt-1.5 text-[11px] text-[#8B95A1]">
+                      {formatScheduleHint(
+                        workPlan.locked ? "night_out" : workForm,
+                        selected,
+                      )}
+                    </p>
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setFormOpen((v) => !v)}
+                        className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
+                      >
+                        <span className="text-[11px] font-semibold text-[#4E5968]">
+                          변경신청
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 text-[#8B95A1] transition-transform",
+                            formOpen && "rotate-180",
+                          )}
+                        />
+                      </button>
+                      {formOpen ? (
+                        <div className="mt-2">
+                          <CopyFormButton
+                            kind="work_swap"
+                            applyDate={selected}
+                            swapWith={swapWith}
+                            onSwapWithChange={setSwapWith}
+                            swapDate={swapDate}
+                            onSwapDateChange={setSwapDate}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <Input
+                        value={title}
+                        onChange={(event) => setTitle(event.target.value)}
+                        placeholder="메모 (선택)"
+                        className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      />
+                      <Button
+                        type="button"
+                        disabled={busy}
+                        className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                        onClick={() => void onAddEvent()}
+                      >
+                        추가
+                      </Button>
+                    </div>
+                  </>
+                ) : null}
 
-                    {workMode === "work" ? (
-                      <div className="mt-3">
-                        <p className="text-[12px] leading-5 text-[#8B95A1]">
-                          {workPlan.note}
-                        </p>
-                        <div className="mt-2 grid grid-cols-2 gap-2">
-                          {workPlan.choices.map((opt) => (
+                {composeChip === "leave" ? (
+                  <>
+                    <div className="mt-2 overflow-hidden">
+                      <div
+                        className={cn(
+                          "transition-all duration-300 ease-out",
+                          leaveStep === "root"
+                            ? "max-h-48 translate-y-0 opacity-100"
+                            : "max-h-0 -translate-y-2 opacity-0",
+                        )}
+                      >
+                        <div className="flex flex-wrap gap-1.5">
+                          {LEAVE_ROOT_OPTIONS.map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
-                              disabled={workPlan.locked}
-                              onClick={() => setWorkForm(opt.id)}
+                              onClick={() => {
+                                setLeaveSlot(null);
+                                setSourceDay("");
+                                if (opt.id === "sub") {
+                                  setLeaveStep("sub");
+                                  setWorkForm("sub_full");
+                                  return;
+                                }
+                                setWorkForm(opt.id);
+                                if (opt.id === "half" || opt.id === "quarter") {
+                                  setLeaveStep("slot");
+                                } else {
+                                  setLeaveStep("root");
+                                }
+                              }}
                               className={cn(
-                                "h-11 rounded-2xl text-[14px] font-bold transition-colors",
-                                workForm === opt.id
-                                  ? "bg-[#3182F6] text-white"
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all",
+                                (opt.id === "annual" && workForm === "annual") ||
+                                  (opt.id === "half" && workForm === "half") ||
+                                  (opt.id === "quarter" &&
+                                    workForm === "quarter")
+                                  ? "bg-[#191F28] text-white"
                                   : "bg-white text-[#4E5968]",
                               )}
                             >
@@ -1131,20 +1233,126 @@ export function CalendarPanel({ setError }: Props) {
                             </button>
                           ))}
                         </div>
-                        <p className="mt-2 text-[11px] text-[#8B95A1]">
-                          {formatScheduleHint(
-                            workPlan.locked ? "night_out" : workForm,
-                            selected,
-                          )}
+                      </div>
+
+                      <div
+                        className={cn(
+                          "transition-all duration-300 ease-out",
+                          leaveStep === "sub"
+                            ? "max-h-56 translate-y-0 opacity-100"
+                            : "pointer-events-none max-h-0 translate-y-3 opacity-0",
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={resetLeavePicker}
+                          className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                        >
+                          ← 다른 휴무
+                        </button>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {SUB_LEAVE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setWorkForm(opt.id);
+                                setLeaveSlot(null);
+                                setSourceDay("");
+                                if (needsLeaveSlot(opt.id)) {
+                                  setLeaveStep("slot");
+                                }
+                              }}
+                              className={cn(
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                                workForm === opt.id
+                                  ? "bg-[#191F28] text-white"
+                                  : "bg-white text-[#4E5968]",
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div
+                        className={cn(
+                          "transition-all duration-300 ease-out",
+                          leaveStep === "slot"
+                            ? "max-h-56 translate-y-0 opacity-100"
+                            : "pointer-events-none max-h-0 translate-y-3 opacity-0",
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLeaveSlot(null);
+                            if (
+                              workForm === "sub_half" ||
+                              workForm === "sub_quarter" ||
+                              workForm === "sub_full"
+                            ) {
+                              setLeaveStep("sub");
+                            } else {
+                              resetLeavePicker();
+                            }
+                          }}
+                          className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                        >
+                          ← 뒤로
+                        </button>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {(["am", "pm"] as const).map((slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => setLeaveSlot(slot)}
+                              className={cn(
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                                leaveSlot === slot
+                                  ? "bg-[#3182F6] text-white"
+                                  : "bg-white text-[#4E5968]",
+                              )}
+                            >
+                              {SLOT_LABEL[slot]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {needsSource ? (
+                        <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                          <Input
+                            type="date"
+                            value={sourceDay}
+                            onChange={(event) =>
+                              setSourceDay(event.target.value)
+                            }
+                            aria-label="대체 원근무일"
+                            className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                          />
+                        </div>
+                      ) : null}
+                      {canAddLeave ||
+                      (workForm === "annual" && leaveStep === "root") ? (
+                        <p className="mt-1.5 text-[11px] text-[#8B95A1]">
+                          {formatScheduleHint(workForm, selected)}
+                          {isFullDayLeave(workForm) ? " · 하루" : ""}
                         </p>
-                        <div className="mt-3">
+                      ) : null}
+                      {leaveFormKindFromWorkForm(workForm) &&
+                      (canAddLeave ||
+                        (workForm === "annual" && leaveStep === "root") ||
+                        (workForm === "sub_full" && leaveStep === "sub")) ? (
+                        <div className="mt-2">
                           <button
                             type="button"
                             onClick={() => setFormOpen((v) => !v)}
                             className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
                           >
                             <span className="text-[11px] font-semibold text-[#4E5968]">
-                              변경신청 · 댓글 복붙
+                              휴무신청
                             </span>
                             <ChevronDown
                               className={cn(
@@ -1156,215 +1364,16 @@ export function CalendarPanel({ setError }: Props) {
                           {formOpen ? (
                             <div className="mt-2">
                               <CopyFormButton
-                                kind="work_swap"
+                                kind={leaveFormKindFromWorkForm(workForm)!}
                                 applyDate={selected}
-                                swapWith={swapWith}
-                                onSwapWithChange={setSwapWith}
-                                swapDate={swapDate}
-                                onSwapDateChange={setSwapDate}
+                                sourceDate={sourceDay || null}
+                                leaveSlot={leaveSlot}
                               />
                             </div>
                           ) : null}
                         </div>
-                      </div>
-                    ) : (
-                      <div className="mt-3 overflow-hidden">
-                        <div
-                          className={cn(
-                            "transition-all duration-300 ease-out",
-                            leaveStep === "root"
-                              ? "max-h-48 translate-y-0 opacity-100"
-                              : "max-h-0 -translate-y-2 opacity-0",
-                          )}
-                        >
-                          <p className="text-[12px] text-[#8B95A1]">
-                            연차·반차는 바로, 대체는 한 번 더 고를게요
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {LEAVE_ROOT_OPTIONS.map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                  setLeaveSlot(null);
-                                  setSourceDay("");
-                                  if (opt.id === "sub") {
-                                    setLeaveStep("sub");
-                                    setWorkForm("sub_full");
-                                    return;
-                                  }
-                                  setWorkForm(opt.id);
-                                  if (opt.id === "half" || opt.id === "quarter") {
-                                    setLeaveStep("slot");
-                                  } else {
-                                    setLeaveStep("root");
-                                  }
-                                }}
-                                className={cn(
-                                  "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all",
-                                  (opt.id === "annual" &&
-                                    workForm === "annual") ||
-                                    (opt.id === "half" && workForm === "half") ||
-                                    (opt.id === "quarter" &&
-                                      workForm === "quarter")
-                                    ? "bg-[#191F28] text-white"
-                                    : "bg-white text-[#4E5968]",
-                                )}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div
-                          className={cn(
-                            "transition-all duration-300 ease-out",
-                            leaveStep === "sub"
-                              ? "max-h-56 translate-y-0 opacity-100"
-                              : "pointer-events-none max-h-0 translate-y-3 opacity-0",
-                          )}
-                        >
-                          <button
-                            type="button"
-                            onClick={resetLeavePicker}
-                            className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
-                          >
-                            ← 다른 휴무
-                          </button>
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {SUB_LEAVE_OPTIONS.map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() => {
-                                  setWorkForm(opt.id);
-                                  setLeaveSlot(null);
-                                  setSourceDay("");
-                                  if (needsLeaveSlot(opt.id)) {
-                                    setLeaveStep("slot");
-                                  }
-                                }}
-                                className={cn(
-                                  "rounded-full px-3 py-1.5 text-[12px] font-semibold",
-                                  workForm === opt.id
-                                    ? "bg-[#191F28] text-white"
-                                    : "bg-white text-[#4E5968]",
-                                )}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div
-                          className={cn(
-                            "transition-all duration-300 ease-out",
-                            leaveStep === "slot"
-                              ? "max-h-56 translate-y-0 opacity-100"
-                              : "pointer-events-none max-h-0 translate-y-3 opacity-0",
-                          )}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLeaveSlot(null);
-                              if (
-                                workForm === "sub_half" ||
-                                workForm === "sub_quarter" ||
-                                workForm === "sub_full"
-                              ) {
-                                setLeaveStep("sub");
-                              } else {
-                                resetLeavePicker();
-                              }
-                            }}
-                            className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
-                          >
-                            ← 뒤로
-                          </button>
-                          <p className="mt-2 text-[12px] font-semibold text-[#191F28]">
-                            {WORK_FORM_LABEL[workForm]} · 오전 / 오후
-                          </p>
-                          <div className="mt-2 grid grid-cols-2 gap-2">
-                            {(["am", "pm"] as const).map((slot) => (
-                              <button
-                                key={slot}
-                                type="button"
-                                onClick={() => setLeaveSlot(slot)}
-                                className={cn(
-                                  "h-12 rounded-2xl text-[14px] font-bold",
-                                  leaveSlot === slot
-                                    ? "bg-[#3182F6] text-white"
-                                    : "bg-white text-[#4E5968]",
-                                )}
-                              >
-                                {SLOT_LABEL[slot]}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        {needsSource ? (
-                          <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
-                            <p className="text-[11px] font-semibold text-[#4E5968]">
-                              어느 날 근무의 대체인가요?
-                            </p>
-                            <Input
-                              type="date"
-                              value={sourceDay}
-                              onChange={(event) =>
-                                setSourceDay(event.target.value)
-                              }
-                              className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
-                            />
-                          </div>
-                        ) : null}
-                        {canAddLeave ||
-                        (workForm === "annual" && leaveStep === "root") ? (
-                          <p className="mt-2 text-[11px] text-[#8B95A1]">
-                            {formatScheduleHint(workForm, selected)}
-                            {isFullDayLeave(workForm)
-                              ? " · 하루 통으로 쉼"
-                              : ""}
-                          </p>
-                        ) : null}
-                        {leaveFormKindFromWorkForm(workForm) &&
-                        (canAddLeave ||
-                          (workForm === "annual" && leaveStep === "root") ||
-                          (workForm === "sub_full" && leaveStep === "sub")) ? (
-                          <div className="mt-3">
-                            <button
-                              type="button"
-                              onClick={() => setFormOpen((v) => !v)}
-                              className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
-                            >
-                              <span className="text-[11px] font-semibold text-[#4E5968]">
-                                휴무신청 · 댓글 복붙
-                              </span>
-                              <ChevronDown
-                                className={cn(
-                                  "size-3.5 text-[#8B95A1] transition-transform",
-                                  formOpen && "rotate-180",
-                                )}
-                              />
-                            </button>
-                            {formOpen ? (
-                              <div className="mt-2">
-                                <CopyFormButton
-                                  kind={leaveFormKindFromWorkForm(workForm)!}
-                                  applyDate={selected}
-                                  sourceDate={sourceDay || null}
-                                  leaveSlot={leaveSlot}
-                                />
-                              </div>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    )}
-
+                      ) : null}
+                    </div>
                     <div className="mt-2 flex gap-2">
                       <Input
                         value={title}
@@ -1376,48 +1385,43 @@ export function CalendarPanel({ setError }: Props) {
                         type="button"
                         disabled={
                           busy ||
-                          (workMode === "leave" && !canAddLeave) ||
+                          !canAddLeave ||
                           (needsSource && !sourceDay)
                         }
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
-                        {workMode === "leave" && !canAddLeave
-                          ? "선택 중"
-                          : "추가"}
+                        {!canAddLeave ? "선택 중" : "추가"}
                       </Button>
                     </div>
                   </>
-                ) : (
-                  <>
-                    <p className="mt-1 text-[11px] text-[#8B95A1]">
-                      미리 넣은 근무·휴무와 겹치면 등록이 막혀요
-                    </p>
-                    <div className="mt-2 flex gap-2">
-                      <Input
-                        type="time"
-                        value={startTime}
-                        onChange={(event) => setStartTime(event.target.value)}
-                        className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                        aria-label="시작 시간"
-                      />
-                      <Input
-                        value={title}
-                        onChange={(event) => setTitle(event.target.value)}
-                        placeholder="일정 제목"
-                        className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                      />
-                      <Button
-                        type="button"
-                        disabled={busy || !title.trim()}
-                        className="h-9 rounded-xl bg-[#4E5968] px-3 text-[12px] text-white hover:bg-[#333D4B] disabled:opacity-40"
-                        onClick={() => void onAddEvent()}
-                      >
-                        추가
-                      </Button>
-                    </div>
-                  </>
-                )}
+                ) : null}
+
+                {composeChip === "personal" ? (
+                  <div className="mt-2 flex gap-2">
+                    <Input
+                      type="time"
+                      value={startTime}
+                      onChange={(event) => setStartTime(event.target.value)}
+                      className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      aria-label="시작 시간"
+                    />
+                    <Input
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="일정 제목"
+                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                    <Button
+                      type="button"
+                      disabled={busy || !title.trim()}
+                      className="h-9 rounded-xl bg-[#4E5968] px-3 text-[12px] text-white hover:bg-[#333D4B] disabled:opacity-40"
+                      onClick={() => void onAddEvent()}
+                    >
+                      추가
+                    </Button>
+                  </div>
+                ) : null}
 
                 {selectedEvents.length > 0 ? (
                   <ul className="mt-3 space-y-1.5">
