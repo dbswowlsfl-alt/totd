@@ -249,12 +249,10 @@ export function TodayPanel({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="border-b border-[#F2F4F6] px-5 py-4">
-        <div className="rounded-2xl bg-[#F2F8FF] px-4 py-3">
+      <div className="px-5 pt-1 pb-3">
+        <div className="rounded-[20px] bg-[#F2F8FF] px-4 py-3.5">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[11px] font-semibold tracking-wide text-[#3182F6]">
-              오늘의 응원
-            </p>
+            <p className="text-[12px] font-semibold text-[#3182F6]">오늘의 응원</p>
             <button
               type="button"
               disabled={busy}
@@ -263,31 +261,31 @@ export function TodayPanel({
                   postDay({ action: "reset_clock", date: day.date }),
                 )
               }
-              className="shrink-0 text-[11px] font-medium text-[#8B95A1] underline-offset-2 hover:text-[#3182F6] hover:underline disabled:opacity-50"
+              className="shrink-0 text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6] disabled:opacity-50"
             >
               다시 입력하기
             </button>
           </div>
-          <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
+          <p className="mt-2 text-[16px] leading-6 font-bold tracking-tight text-[#191F28]">
             {day.clockInMessage}
           </p>
-          <p className="mt-1 text-[12px] text-[#8B95A1]">
-            {WORK_FORM_LABEL[day.workForm] ?? "일근"} · 출근{" "}
+          <p className="mt-1.5 text-[12px] text-[#8B95A1]">
+            {WORK_FORM_LABEL[day.workForm] ?? "일근"} ·{" "}
             {formatKstDateTime(day.clockInAt)}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 px-5 py-4">
+      <div className="flex items-center gap-3.5 px-5 py-3">
         <ProgressRing value={progress} />
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-[#191F28]">
+          <p className="text-[16px] font-bold tracking-tight text-[#191F28]">
             오늘 {doneCount}개 끝냈어요
           </p>
-          <p className="mt-1 text-[13px] text-[#8B95A1]">
-            전체 {day.tasks.length}개 · 진행 중 {doingCount}개
+          <p className="mt-0.5 text-[13px] text-[#8B95A1]">
+            전체 {day.tasks.length} · 진행 {doingCount}
           </p>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E5E8EB]">
+          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#E5E8EB]">
             <div
               className="h-full rounded-full bg-[#3182F6] transition-all duration-500 ease-out"
               style={{ width: `${progress}%` }}

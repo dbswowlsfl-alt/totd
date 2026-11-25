@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Lightbulb } from "lucide-react";
 import { fetchTips } from "@/lib/client-api";
 import { formatKoreanDate } from "@/lib/time";
 import type { Tip } from "@/lib/types";
@@ -39,18 +38,13 @@ export function TipsPanel({ refreshKey, setError }: Props) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="px-5 pt-5 pb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-xl bg-[#FFF6E5] text-[#F59E0B]">
-            <Lightbulb className="size-4" />
-          </div>
-          <div>
-            <p className="text-[16px] font-bold text-[#191F28]">Tips!</p>
-            <p className="text-[12px] text-[#8B95A1]">
-              날짜마다 적은 “오늘 배운 것”을 모아봐요
-            </p>
-          </div>
-        </div>
+      <div className="px-5 pt-2 pb-3">
+        <p className="text-[20px] font-extrabold tracking-tight text-[#191F28]">
+          Tips
+        </p>
+        <p className="mt-1 text-[13px] text-[#8B95A1]">
+          날짜마다 적은 “오늘 배운 것”을 모아봐요
+        </p>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5">
