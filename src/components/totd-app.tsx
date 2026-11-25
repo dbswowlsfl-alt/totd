@@ -1,0 +1,224 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CalendarDays, Lightbulb, Minus, SunMedium, X } from "lucide-react";
+import { CalendarPanel } from "@/components/calendar-panel";
+import { InstallHint } from "@/components/install-hint";
+import { TipsPanel } from "@/components/tips-panel";
+import { TodayPanel } from "@/components/today-panel";
+import { Button } from "@/components/ui/button";
+import { fetchDay } from "@/lib/client-api";
+import { formatKoreanDate, todayKeyKst } from "@/lib/time";
+import type { DayLog } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type Tab = "today" | "calendar" | "tips";
+
+export function TotdApp() {
+  const [mounted, setMounted] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [entered, setEntered] = useState(false);
+  const [tab, setTab] = useState<Tab>("today");
+  const [day, setDay] = useState<DayLog | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tipsKey, setTipsKey] = useState(0);
+  const [today, setToday] = useState<string | null>(null);
+
+  const reloadToday = useCallback(async () => {
+    if (!today) return;
+    const log = await fetchDay(today);
+    setDay(log);
+  }, [today]);
+
+  useEffect(() => {
+    setToday(todayKeyKst());
+  }, []);
+
+  useEffect(() => {
+    if (!today) return;
+    let cancelled = false;
+    fetchDay(today)
+      .then((log) => {
+        if (!cancelled) {
+          setDay(log);
+          setMounted(true);
+          requestAnimationFrame(() => setEntered(true));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "불러오지 못했어요.");
+          setMounted(true);
+          requestAnimationFrame(() => setEntered(true));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [today]);
+
+  function handleDayChange(next: DayLog) {
+    setDay(next);
+    if (next.learned.trim()) setTipsKey((value) => value + 1);
+  }
+
+  if (!mounted) {
+    return (
+      <div className="flex min-h-full flex-1 items-center justify-center bg-[#F2F4F6]">
+        <div className="h-10 w-10 animate-pulse rounded-full bg-[#E5E8EB]" />
+      </div>
+    );
+  }
+
+  const doneCount = day?.tasks.filter((task) => task.status === "done").length ?? 0;
+  const total = day?.tasks.length ?? 0;
+  const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+
+  return (
+    <div className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden bg-[#F2F4F6] px-4 py-8">
+      <div
+        className="pointer-events-none absolute inset-0 opacity-70"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 18% 20%, rgba(49,130,246,0.10), transparent 36%), radial-gradient(circle at 82% 78%, rgba(49,130,246,0.08), transparent 32%)",
+        }}
+      />
+
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={cn(
+            "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_10px_40px_rgba(25,31,40,0.16)] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]",
+            entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
+          )}
+          aria-label="totd 열기"
+        >
+          <div className="grid size-10 place-items-center rounded-full bg-[#E8F3FF] text-[12px] font-bold text-[#3182F6]">
+            {progress}%
+          </div>
+          <div className="pr-1 text-left">
+            <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
+              totd
+            </p>
+            <p className="text-[12px] text-[#8B95A1]">
+              {doneCount}/{total} 완료
+            </p>
+          </div>
+        </button>
+      )}
+
+      {open && (
+        <section
+          className={cn(
+            "relative z-10 flex h-[min(720px,92vh)] w-full max-w-[420px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.12)] transition-all duration-400 ease-out",
+            entered
+              ? "translate-y-0 scale-100 opacity-100"
+              : "translate-y-6 scale-[0.98] opacity-0",
+          )}
+          aria-label="totd — Task of the Day"
+        >
+          <header className="flex items-start justify-between gap-3 border-b border-[#F2F4F6] px-5 pt-5 pb-3">
+            <div className="min-w-0">
+              <p className="text-[28px] leading-none font-extrabold tracking-tight text-[#191F28]">
+                totd
+              </p>
+              <p className="mt-1.5 text-[12px] font-medium tracking-wide text-[#3182F6]">
+                Task of the Day
+              </p>
+              <p className="mt-1.5 text-[13px] text-[#8B95A1]">
+                {today ? formatKoreanDate(today) : "…"}
+              </p>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                onClick={() => setOpen(false)}
+                aria-label="최소화"
+              >
+                <Minus />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                onClick={() => setOpen(false)}
+                aria-label="닫기"
+              >
+                <X />
+              </Button>
+            </div>
+          </header>
+
+          {error ? (
+            <div className="mx-4 mt-3 rounded-xl bg-[#FFF1F1] px-3 py-2 text-[12px] text-[#F04452]">
+              {error}
+              <button
+                type="button"
+                className="ml-2 underline"
+                onClick={() => {
+                  setError(null);
+                  void reloadToday().catch(() => undefined);
+                }}
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : null}
+
+          {tab === "today" ? <InstallHint /> : null}
+
+          <div className="flex min-h-0 flex-1 flex-col">
+            {tab === "today" && day ? (
+              <TodayPanel
+                day={day}
+                onChange={handleDayChange}
+                busy={busy}
+                setBusy={setBusy}
+                setError={setError}
+              />
+            ) : null}
+            {tab === "calendar" ? <CalendarPanel setError={setError} /> : null}
+            {tab === "tips" ? (
+              <TipsPanel refreshKey={tipsKey} setError={setError} />
+            ) : null}
+          </div>
+
+          <nav className="grid grid-cols-3 border-t border-[#F2F4F6] bg-white px-2 py-2">
+            {(
+              [
+                { id: "today", label: "오늘", icon: SunMedium },
+                { id: "calendar", label: "캘린더", icon: CalendarDays },
+                { id: "tips", label: "Tips!", icon: Lightbulb },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={cn(
+                    "flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors",
+                    active
+                      ? "bg-[#F2F8FF] text-[#3182F6]"
+                      : "text-[#8B95A1] hover:bg-[#F9FAFB]",
+                  )}
+                >
+                  <Icon className="size-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+        </section>
+      )}
+    </div>
+  );
+}

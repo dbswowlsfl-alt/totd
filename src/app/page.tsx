@@ -1,5 +1,5 @@
-import { DailyPopup } from "@/components/daily-popup";
+import { TotdApp } from "@/components/totd-app";
 
 export default function Home() {
-  return <DailyPopup />;
+  return <TotdApp />;
 }
