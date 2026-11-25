@@ -236,6 +236,7 @@ export function CalendarPanel({ setError }: Props) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
+  const [showLeaveBalance, setShowLeaveBalance] = useState(false);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
   const [bulkKind, setBulkKind] = useState<BulkWorkKind>("day");
@@ -922,56 +923,74 @@ export function CalendarPanel({ setError }: Props) {
         </div>
       </div>
 
-      {filter !== "personal" && balance && view === "month" ? (
-        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
-          <div className="min-w-0">
-            <p className="truncate text-[12px] font-bold text-[#191F28]">
-              연차 {balance.remaining.annual} · 대체{" "}
-              {formatSubBuckets(balance.remaining.sub)}
-            </p>
-            {balance.warnings[0] ? (
-              <p className="truncate text-[10px] text-[#F04452]">
-                {balance.warnings[0]}
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCarry((v) => !v)}
-            className="shrink-0 text-[11px] font-semibold text-[#3182F6]"
-          >
-            {showCarry ? "닫기" : "기초"}
-          </button>
-        </div>
-      ) : null}
-
       {view === "month" ? (
         <div
           key={`month-${layout}`}
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          {layout === "calendar" ? (
+          {filter !== "personal" ? (
             <div className="shrink-0 px-4 pb-2">
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={toggleBulkMode}
+                  onClick={() => setShowLeaveBalance((v) => !v)}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
-                    bulkMode
+                    showLeaveBalance
                       ? "bg-[#3182F6] text-white"
                       : "bg-[#F2F4F6] text-[#4E5968]",
                   )}
                 >
-                  <CheckSquare className="size-3.5" />
-                  일괄등록
+                  연차보기
                 </button>
+                {layout === "calendar" ? (
+                  <button
+                    type="button"
+                    onClick={toggleBulkMode}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
+                      bulkMode
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    <CheckSquare className="size-3.5" />
+                    일괄등록
+                  </button>
+                ) : null}
                 {bulkMode ? (
-                  <p className="text-[11px] font-medium text-[#8B95A1]">
+                  <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#8B95A1]">
                     날짜를 눌러 선택하세요
                   </p>
                 ) : null}
               </div>
+              {showLeaveBalance && balance ? (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-bold text-[#191F28]">
+                      연차 {balance.remaining.annual} · 대체{" "}
+                      {formatSubBuckets(balance.remaining.sub)}
+                    </p>
+                    {balance.warnings[0] ? (
+                      <p className="truncate text-[10px] text-[#F04452]">
+                        {balance.warnings[0]}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCarry((v) => !v)}
+                    className="shrink-0 text-[11px] font-semibold text-[#3182F6]"
+                  >
+                    {showCarry ? "닫기" : "기초"}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {layout === "calendar" ? (
+            <div className="shrink-0 px-4 pb-2">
               {bulkMode ? (
                 <div className="mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2.5">
                   <p className="text-[12px] font-bold text-[#191F28]">
