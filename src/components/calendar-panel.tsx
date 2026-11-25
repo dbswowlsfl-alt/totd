@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  Trash2,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -46,12 +53,19 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
 
 type FilterTab = "all" | "work" | "personal";
 type ViewMode = "month" | "week";
+type LayoutMode = "calendar" | "schedule";
 
 const FILTERS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "work", label: "근무" },
   { id: "personal", label: "개인" },
 ];
+
+const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
+  [
+    { id: "calendar", label: "달력", icon: CalendarDays },
+    { id: "schedule", label: "일정", icon: List },
+  ];
 
 const WORK_KINDS_SCHEDULE: CalendarEventKind[] = [
   "work_day",
@@ -95,6 +109,7 @@ export function CalendarPanel({ setError }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>("month");
+  const [layout, setLayout] = useState<LayoutMode>("calendar");
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
@@ -309,6 +324,16 @@ export function CalendarPanel({ setError }: Props) {
       });
   }, [visibleEvents, cursor]);
 
+  const agendaByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const event of monthAgenda) {
+      const list = map.get(event.date) ?? [];
+      list.push(event);
+      map.set(event.date, list);
+    }
+    return [...map.entries()];
+  }, [monthAgenda]);
+
   function shiftMonth(delta: number) {
     if (!cursor) return;
     const date = new Date(Date.UTC(cursor.year, cursor.month + delta, 1));
@@ -414,7 +439,7 @@ export function CalendarPanel({ setError }: Props) {
             onClick={zoomOut}
           >
             <ChevronLeft className="size-4" />
-            달력
+            뒤로
           </Button>
         ) : (
           <Button
@@ -440,7 +465,7 @@ export function CalendarPanel({ setError }: Props) {
             size="icon-sm"
             className="text-[#8B95A1] hover:bg-[#F2F4F6]"
             onClick={zoomOut}
-            aria-label="달력으로"
+            aria-label="목록으로"
           >
             <X />
           </Button>
@@ -457,6 +482,33 @@ export function CalendarPanel({ setError }: Props) {
           </Button>
         )}
       </div>
+
+      {view === "month" ? (
+        <div className="px-5 pb-2">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+            {LAYOUTS.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLayout(tab.id)}
+                  aria-pressed={layout === tab.id}
+                  className={cn(
+                    "inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[12px] font-bold transition-colors",
+                    layout === tab.id
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <div className="px-5 pb-2">
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
@@ -504,66 +556,162 @@ export function CalendarPanel({ setError }: Props) {
 
       {view === "month" ? (
         <div
-          key="month"
+          key={`month-${layout}`}
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          <div className="shrink-0 px-4 pb-2">
-            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-              {WEEKDAYS.map((day) => (
-                <div key={day} className="py-0.5">
-                  {day}
-                </div>
-              ))}
+          {layout === "calendar" ? (
+            <div className="shrink-0 px-4 pb-2">
+              <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
+                {WEEKDAYS.map((day) => (
+                  <div key={day} className="py-0.5">
+                    {day}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {cells.map((date, index) => {
+                  if (!date)
+                    return (
+                      <div key={`blank-${index}`} className="aspect-square" />
+                    );
+                  const meta = byDate.get(date);
+                  const level = busyLevel(meta?.taskCount ?? 0);
+                  const dayEvents = allEventsByDate.get(date) ?? [];
+                  const hasWork = dayEvents.some(
+                    (e) => eventCategory(e.kind) === "work",
+                  );
+                  const hasPersonal = dayEvents.some(
+                    (e) => eventCategory(e.kind) === "personal",
+                  );
+                  const showWork =
+                    (filter === "all" || filter === "work") && hasWork;
+                  const showPersonal =
+                    (filter === "all" || filter === "personal") && hasPersonal;
+                  const isToday = date === today;
+                  const inMonth =
+                    Number(date.slice(5, 7)) === cursor.month + 1;
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      onClick={() => openWeek(date)}
+                      className={cn(
+                        "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
+                        BUSY_STYLE[level],
+                        isToday && "ring-2 ring-[#3182F6] ring-offset-1",
+                        !inMonth && "opacity-40",
+                      )}
+                    >
+                      {Number(date.slice(8))}
+                      <span className="mt-0.5 flex gap-0.5">
+                        {showWork ? (
+                          <span className="size-1 rounded-full bg-[#3182F6]" />
+                        ) : null}
+                        {showPersonal ? (
+                          <span className="size-1 rounded-full bg-[#8B95A1]" />
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((date, index) => {
-                if (!date)
-                  return <div key={`blank-${index}`} className="aspect-square" />;
-                const meta = byDate.get(date);
-                const level = busyLevel(meta?.taskCount ?? 0);
-                const dayEvents = allEventsByDate.get(date) ?? [];
-                const hasWork = dayEvents.some(
-                  (e) => eventCategory(e.kind) === "work",
-                );
-                const hasPersonal = dayEvents.some(
-                  (e) => eventCategory(e.kind) === "personal",
-                );
-                const showWork =
-                  (filter === "all" || filter === "work") && hasWork;
-                const showPersonal =
-                  (filter === "all" || filter === "personal") && hasPersonal;
-                const isToday = date === today;
-                const inMonth =
-                  Number(date.slice(5, 7)) === cursor.month + 1;
-                return (
-                  <button
-                    key={date}
-                    type="button"
-                    onClick={() => openWeek(date)}
-                    className={cn(
-                      "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
-                      BUSY_STYLE[level],
-                      isToday && "ring-2 ring-[#3182F6] ring-offset-1",
-                      !inMonth && "opacity-40",
-                    )}
-                  >
-                    {Number(date.slice(8))}
-                    <span className="mt-0.5 flex gap-0.5">
-                      {showWork ? (
-                        <span className="size-1 rounded-full bg-[#3182F6]" />
-                      ) : null}
-                      {showPersonal ? (
-                        <span className="size-1 rounded-full bg-[#8B95A1]" />
-                      ) : null}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          ) : null}
 
-          <div className="mx-4 mb-3 mt-1 space-y-1">
-            {monthAgenda.length === 0 ? (
+          <div
+            className={cn(
+              "mx-4 mb-3 space-y-1",
+              layout === "calendar" ? "mt-1" : "mt-0",
+            )}
+          >
+            {layout === "schedule" ? (
+              agendaByDate.length === 0 ? (
+                <p className="px-1 py-8 text-center text-[12px] text-[#8B95A1]">
+                  {filter === "personal"
+                    ? "이번 달 개인 일정이 없어요."
+                    : filter === "work"
+                      ? "이번 달 근무 일정이 없어요."
+                      : "이번 달 일정이 없어요."}
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {agendaByDate.map(([date, dayEvents]) => {
+                    const weekday = WEEKDAYS[
+                      new Date(
+                        Date.UTC(
+                          Number(date.slice(0, 4)),
+                          Number(date.slice(5, 7)) - 1,
+                          Number(date.slice(8)),
+                        ),
+                      ).getUTCDay()
+                    ]!;
+                    return (
+                      <section key={date}>
+                        <button
+                          type="button"
+                          onClick={() => openWeek(date)}
+                          className="mb-1.5 flex w-full items-baseline gap-2 px-0.5 text-left"
+                        >
+                          <span
+                            className={cn(
+                              "text-[14px] font-bold",
+                              date === today
+                                ? "text-[#3182F6]"
+                                : "text-[#191F28]",
+                            )}
+                          >
+                            {Number(date.slice(5, 7))}.{date.slice(8)}
+                          </span>
+                          <span className="text-[12px] font-medium text-[#8B95A1]">
+                            {weekday}
+                          </span>
+                          <span className="ml-auto text-[11px] font-semibold text-[#3182F6]">
+                            추가
+                          </span>
+                        </button>
+                        <ul className="space-y-1">
+                          {dayEvents.map((event) => {
+                            const cat = eventCategory(event.kind);
+                            const label =
+                              event.title &&
+                              event.title !== EVENT_KIND_LABEL[event.kind]
+                                ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
+                                : EVENT_KIND_LABEL[event.kind];
+                            return (
+                              <li key={event.id}>
+                                <button
+                                  type="button"
+                                  onClick={() => openWeek(event.date)}
+                                  className={cn(
+                                    "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-transform active:scale-[0.99]",
+                                    cat === "work"
+                                      ? "bg-[#E8F3FF] text-[#1B64DA]"
+                                      : "bg-[#F2F4F6] text-[#4E5968]",
+                                  )}
+                                >
+                                  {event.startTime ? (
+                                    <span className="w-11 shrink-0 text-[12px] font-bold tabular-nums opacity-80">
+                                      {formatHm(event.startTime)}
+                                    </span>
+                                  ) : (
+                                    <span className="w-11 shrink-0 text-[11px] font-semibold opacity-50">
+                                      종일
+                                    </span>
+                                  )}
+                                  <span className="min-w-0 truncate text-[13px] font-medium">
+                                    {label}
+                                  </span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )
+            ) : monthAgenda.length === 0 ? (
               <p className="px-1 py-2 text-center text-[12px] text-[#8B95A1]">
                 {filter === "personal"
                   ? "이번 달 개인 일정이 없어요."
@@ -966,7 +1114,7 @@ export function CalendarPanel({ setError }: Props) {
                   className="mt-3 h-9 w-full rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-white"
                   onClick={zoomOut}
                 >
-                  완료 · 달력으로
+                  완료 · 돌아가기
                 </Button>
               </div>
             )}
