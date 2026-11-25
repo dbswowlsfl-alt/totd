@@ -1378,60 +1378,64 @@ export function CalendarPanel({ setError }: Props) {
                           </button>
                         </div>
                       </div>
-
-                      {needsSource ? (
-                        <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
-                          <Input
-                            type="date"
-                            value={sourceDay}
-                            onChange={(event) =>
-                              setSourceDay(event.target.value)
-                            }
-                            aria-label="대체 원근무일"
-                            className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
-                          />
-                        </div>
-                      ) : null}
-                      {canAddLeave ||
-                      (workForm === "annual" && leaveStep === "root") ? (
-                        <p className="mt-1.5 text-[11px] text-[#8B95A1]">
-                          {formatScheduleHint(workForm, selected)}
-                          {isFullDayLeave(workForm) ? " · 하루" : ""}
-                        </p>
-                      ) : null}
-                      {leaveFormKindFromWorkForm(workForm) &&
-                      (canAddLeave ||
-                        (workForm === "annual" && leaveStep === "root") ||
-                        (workForm === "sub_full" && leaveStep === "sub")) ? (
-                        <div className="mt-2">
-                          <button
-                            type="button"
-                            onClick={() => setFormOpen((v) => !v)}
-                            className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
-                          >
-                            <span className="text-[11px] font-semibold text-[#4E5968]">
-                              휴무신청
-                            </span>
-                            <ChevronDown
-                              className={cn(
-                                "size-3.5 text-[#8B95A1] transition-transform",
-                                formOpen && "rotate-180",
-                              )}
-                            />
-                          </button>
-                          {formOpen ? (
-                            <div className="mt-2">
-                              <CopyFormButton
-                                kind={leaveFormKindFromWorkForm(workForm)!}
-                                applyDate={selected}
-                                sourceDate={sourceDay || null}
-                                leaveSlot={leaveSlot}
-                              />
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
                     </div>
+
+                    {/* 원근무일·힌트·신청서는 높이 애니메이션 밖 — overflow에 잘리지 않게 */}
+                    {needsSource ? (
+                      <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                        <p className="mb-1.5 text-[11px] font-semibold text-[#8B95A1]">
+                          어느 날 근무의 대체인가요?
+                        </p>
+                        <Input
+                          type="date"
+                          value={sourceDay}
+                          onChange={(event) =>
+                            setSourceDay(event.target.value)
+                          }
+                          aria-label="대체 원근무일"
+                          className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                        />
+                      </div>
+                    ) : null}
+                    {canAddLeave ||
+                    (workForm === "annual" && leaveStep === "root") ? (
+                      <p className="mt-1.5 text-[11px] text-[#8B95A1]">
+                        {formatScheduleHint(workForm, selected)}
+                        {isFullDayLeave(workForm) ? " · 하루" : ""}
+                      </p>
+                    ) : null}
+                    {leaveFormKindFromWorkForm(workForm) &&
+                    (canAddLeave ||
+                      (workForm === "annual" && leaveStep === "root") ||
+                      (workForm === "sub_full" && leaveStep === "sub")) ? (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          onClick={() => setFormOpen((v) => !v)}
+                          className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
+                        >
+                          <span className="text-[11px] font-semibold text-[#4E5968]">
+                            휴무신청
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-3.5 text-[#8B95A1] transition-transform",
+                              formOpen && "rotate-180",
+                            )}
+                          />
+                        </button>
+                        {formOpen ? (
+                          <div className="mt-2">
+                            <CopyFormButton
+                              kind={leaveFormKindFromWorkForm(workForm)!}
+                              applyDate={selected}
+                              sourceDate={sourceDay || null}
+                              leaveSlot={leaveSlot}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="mt-2 flex gap-2">
                       <Input
                         value={title}
@@ -1449,7 +1453,11 @@ export function CalendarPanel({ setError }: Props) {
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
-                        {!canAddLeave ? "선택 중" : "추가"}
+                        {!canAddLeave
+                          ? "선택 중"
+                          : needsSource && !sourceDay
+                            ? "원근무일 선택"
+                            : "추가"}
                       </Button>
                     </div>
                   </>
