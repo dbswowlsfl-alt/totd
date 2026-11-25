@@ -83,6 +83,26 @@ type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
 type ComposeChip = "work" | "leave" | "personal";
 
+const LEAVE_STEP_ORDER: Record<LeaveStep, number> = {
+  root: 0,
+  sub: 1,
+  slot: 2,
+};
+
+function leavePaneClass(step: LeaveStep, current: LeaveStep) {
+  const active = step === current;
+  const delta = LEAVE_STEP_ORDER[step] - LEAVE_STEP_ORDER[current];
+  return cn(
+    "w-full transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]",
+    active
+      ? "relative z-[1] translate-x-0 opacity-100"
+      : cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-0 opacity-0",
+          delta < 0 ? "-translate-x-2.5" : "translate-x-2.5",
+        ),
+  );
+}
+
 const FILTERS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "work", label: "근무" },
@@ -1190,15 +1210,8 @@ export function CalendarPanel({ setError }: Props) {
 
                 {composeChip === "leave" ? (
                   <>
-                    <div className="mt-2 overflow-hidden">
-                      <div
-                        className={cn(
-                          "transition-all duration-300 ease-out",
-                          leaveStep === "root"
-                            ? "max-h-48 translate-y-0 opacity-100"
-                            : "max-h-0 -translate-y-2 opacity-0",
-                        )}
-                      >
+                    <div className="relative mt-2 overflow-hidden">
+                      <div className={leavePaneClass("root", leaveStep)}>
                         <div className="flex flex-wrap gap-1.5">
                           {LEAVE_ROOT_OPTIONS.map((opt) => (
                             <button
@@ -1220,7 +1233,7 @@ export function CalendarPanel({ setError }: Props) {
                                 }
                               }}
                               className={cn(
-                                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all",
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                                 (opt.id === "annual" && workForm === "annual") ||
                                   (opt.id === "half" && workForm === "half") ||
                                   (opt.id === "quarter" &&
@@ -1235,18 +1248,11 @@ export function CalendarPanel({ setError }: Props) {
                         </div>
                       </div>
 
-                      <div
-                        className={cn(
-                          "transition-all duration-300 ease-out",
-                          leaveStep === "sub"
-                            ? "max-h-56 translate-y-0 opacity-100"
-                            : "pointer-events-none max-h-0 translate-y-3 opacity-0",
-                        )}
-                      >
+                      <div className={leavePaneClass("sub", leaveStep)}>
                         <button
                           type="button"
                           onClick={resetLeavePicker}
-                          className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                          className="text-[11px] font-medium text-[#8B95A1] transition-colors hover:text-[#3182F6]"
                         >
                           ← 다른 휴무
                         </button>
@@ -1264,7 +1270,7 @@ export function CalendarPanel({ setError }: Props) {
                                 }
                               }}
                               className={cn(
-                                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                                 workForm === opt.id
                                   ? "bg-[#191F28] text-white"
                                   : "bg-white text-[#4E5968]",
@@ -1276,14 +1282,7 @@ export function CalendarPanel({ setError }: Props) {
                         </div>
                       </div>
 
-                      <div
-                        className={cn(
-                          "transition-all duration-300 ease-out",
-                          leaveStep === "slot"
-                            ? "max-h-56 translate-y-0 opacity-100"
-                            : "pointer-events-none max-h-0 translate-y-3 opacity-0",
-                        )}
-                      >
+                      <div className={leavePaneClass("slot", leaveStep)}>
                         <button
                           type="button"
                           onClick={() => {
@@ -1298,7 +1297,7 @@ export function CalendarPanel({ setError }: Props) {
                               resetLeavePicker();
                             }
                           }}
-                          className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                          className="text-[11px] font-medium text-[#8B95A1] transition-colors hover:text-[#3182F6]"
                         >
                           ← 뒤로
                         </button>
@@ -1309,7 +1308,7 @@ export function CalendarPanel({ setError }: Props) {
                               type="button"
                               onClick={() => setLeaveSlot(slot)}
                               className={cn(
-                                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                                "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                                 leaveSlot === slot
                                   ? "bg-[#3182F6] text-white"
                                   : "bg-white text-[#4E5968]",
