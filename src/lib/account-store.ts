@@ -73,7 +73,7 @@ export async function accountCount(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** 가입 신청은 항상 열림 (yondew만 즉시 관리자·승인, 나머지는 승인 대기) */
+/** 가입 신청은 항상 열림 — 관리자 권한은 가입으로 절대 부여되지 않음 */
 export async function registrationOpen(): Promise<boolean> {
   return true;
 }
@@ -93,20 +93,22 @@ export async function createAccount(
   if (passwordError) throw new Error(passwordError);
 
   const username = normalizeUsername(usernameRaw);
+  // 예약된 관리자 아이디는 신규 가입 불가 (기존 DB 계정만 유지)
+  if (isAdminUsername(username)) {
+    throw new Error("이 아이디는 사용할 수 없어요.");
+  }
+
   const salt = randomBytes(16).toString("hex");
   const passwordHash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const name = displayName.trim() || username;
-  // 관리자는 yondew만 — 빈 DB 첫 가입자라도 관리자 아님
-  const isAdmin = isAdminUsername(username);
-  const approved = isAdmin;
 
   try {
     await sql(
       `insert into accounts
          (id, username, password_hash, salt, display_name, is_admin, approved)
-       values ($1::uuid, $2, $3, $4, $5, $6, $7)`,
-      [id, username, passwordHash, salt, name, isAdmin, approved],
+       values ($1::uuid, $2, $3, $4, $5, false, false)`,
+      [id, username, passwordHash, salt, name],
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
@@ -120,19 +122,16 @@ export async function createAccount(
     id,
     username,
     displayName: name,
-    isAdmin,
-    approved,
+    isAdmin: false,
+    approved: false,
   };
 
-  if (!approved) {
-    await pushAdminAlert(
-      "signup_pending",
-      `${username} 님이 가입 승인을 기다리고 있어요.`,
-      { accountId: id, username },
-    );
-    return { status: "pending", account };
-  }
-  return { status: "ready", account };
+  await pushAdminAlert(
+    "signup_pending",
+    `${username} 님이 가입 승인을 기다리고 있어요.`,
+    { accountId: id, username },
+  );
+  return { status: "pending", account };
 }
 
 type AccountRow = {
@@ -285,14 +284,13 @@ export async function verifyAccount(
   }
 
   await clearLoginFailures(row.id);
-  const isAdmin = isAdminUsername(row.username);
   return {
     ok: true,
     account: {
       id: row.id,
       username: row.username,
       displayName: row.display_name || row.username,
-      isAdmin,
+      isAdmin: Boolean(row.is_admin),
       approved: true,
     },
   };
@@ -323,14 +321,12 @@ export async function getAccountById(id: string): Promise<Account | null> {
   );
   const row = rows[0];
   if (!row) return null;
-  // DB 플래그와 무관하게 yondew만 관리자
-  const isAdmin = isAdminUsername(row.username);
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name || row.username,
-    isAdmin,
-    approved: Boolean(row.approved) || isAdmin,
+    isAdmin: Boolean(row.is_admin),
+    approved: Boolean(row.approved),
   };
 }
 
@@ -355,20 +351,17 @@ export async function listAccountsForAdmin(): Promise<AccountAdminRow[]> {
      order by approved asc, created_at asc`,
   );
   const now = Date.now();
-  return rows.map((r) => {
-    const isAdmin = isAdminUsername(r.username);
-    return {
-      id: r.id,
-      username: r.username,
-      displayName: r.display_name || r.username,
-      isAdmin,
-      approved: Boolean(r.approved) || isAdmin,
-      failedAttempts: r.failed_attempts,
-      locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
-      lockedUntil: r.locked_until,
-      createdAt: r.created_at,
-    };
-  });
+  return rows.map((r) => ({
+    id: r.id,
+    username: r.username,
+    displayName: r.display_name || r.username,
+    isAdmin: Boolean(r.is_admin),
+    approved: Boolean(r.approved),
+    failedAttempts: r.failed_attempts,
+    locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
+    lockedUntil: r.locked_until,
+    createdAt: r.created_at,
+  }));
 }
 
 export async function approveAccount(accountId: string): Promise<void> {

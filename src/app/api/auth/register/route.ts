@@ -1,7 +1,21 @@
-import { accountSub, createAccount } from "@/lib/account-store";
-import { mintSessionCookie } from "@/lib/session";
+import { createAccount } from "@/lib/account-store";
+import { clientKey, consumeRateLimit } from "@/lib/auth-rate-limit";
 
 export async function POST(request: Request) {
+  const limited = consumeRateLimit(`register:${clientKey(request)}`, 5, 60_000);
+  if (!limited.ok) {
+    return Response.json(
+      { error: `가입 요청이 너무 많아요. ${limited.retryAfterSec}초 뒤에 다시 해 주세요.` },
+      {
+        status: 429,
+        headers: {
+          "cache-control": "private, no-store",
+          "retry-after": String(limited.retryAfterSec),
+        },
+      },
+    );
+  }
+
   const body = (await request.json()) as {
     username?: string;
     password?: string;
@@ -15,43 +29,21 @@ export async function POST(request: Request) {
       body.displayName ?? "",
     );
 
-    if (result.status === "pending") {
-      return Response.json(
-        {
-          ok: true,
-          pending: true,
-          message:
-            "가입 신청이 접수됐어요. 관리자 승인 후 로그인할 수 있어요.",
-          user: {
-            username: result.account.username,
-            name: result.account.displayName,
-          },
-        },
-        { headers: { "cache-control": "private, no-store" } },
-      );
-    }
-
-    const account = result.account;
-    const cookie = mintSessionCookie({
-      sub: accountSub(account.id),
-      name: account.displayName,
-    });
+    // 신규 가입은 항상 승인 대기 — 세션 쿠키 발급 없음
     return Response.json(
       {
         ok: true,
-        pending: false,
+        pending: true,
+        message:
+          result.status === "pending"
+            ? "가입 신청이 접수됐어요. 관리자 승인 후 로그인할 수 있어요."
+            : "가입 신청이 접수됐어요. 관리자 승인 후 로그인할 수 있어요.",
         user: {
-          username: account.username,
-          name: account.displayName,
-          isAdmin: account.isAdmin,
+          username: result.account.username,
+          name: result.account.displayName,
         },
       },
-      {
-        headers: {
-          "Set-Cookie": cookie,
-          "cache-control": "private, no-store",
-        },
-      },
+      { headers: { "cache-control": "private, no-store" } },
     );
   } catch (error) {
     const message =

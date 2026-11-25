@@ -1,7 +1,22 @@
 import { accountSub, verifyAccount } from "@/lib/account-store";
+import { clientKey, consumeRateLimit } from "@/lib/auth-rate-limit";
 import { mintSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
+  const limited = consumeRateLimit(`login:${clientKey(request)}`, 20, 60_000);
+  if (!limited.ok) {
+    return Response.json(
+      { error: `너무 많이 시도했어요. ${limited.retryAfterSec}초 뒤에 다시 해 주세요.` },
+      {
+        status: 429,
+        headers: {
+          "cache-control": "private, no-store",
+          "retry-after": String(limited.retryAfterSec),
+        },
+      },
+    );
+  }
+
   const body = (await request.json()) as {
     username?: string;
     password?: string;
