@@ -1,5 +1,10 @@
 import { getIdentity } from "../../../../../cursor/identity";
-import { registrationOpen } from "@/lib/account-store";
+import {
+  accountIdFromSub,
+  getAccountById,
+  registrationOpen,
+  unreadAlertCount,
+} from "@/lib/account-store";
 import { readSessionFromRequest } from "@/lib/session";
 
 export async function GET(request: Request) {
@@ -12,12 +17,21 @@ export async function GET(request: Request) {
 
   const session = readSessionFromRequest(request);
   if (session) {
+    const id = accountIdFromSub(session.sub);
+    const account = id ? await getAccountById(id).catch(() => null) : null;
+    const isAdmin = Boolean(account?.isAdmin);
+    const unreadAlerts = isAdmin
+      ? await unreadAlertCount().catch(() => 0)
+      : 0;
     return Response.json(
       {
         authenticated: true,
         provider: "account",
         sub: session.sub,
-        name: session.name,
+        name: account?.displayName || session.name,
+        username: account?.username,
+        isAdmin,
+        unreadAlerts,
         authMode: "password",
         registrationOpen: canRegister,
       },

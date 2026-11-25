@@ -194,65 +194,73 @@ JSON만 출력하세요. 설명 금지.
 - 확실치 않으면 넣지 마세요.
 - 이번 사진은 ${input.year}년 ${input.month}월 근무표일 가능성이 큽니다.`;
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${key}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0,
-      max_tokens: 2500,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            {
-              type: "image_url",
-              image_url: {
-                url: `data:${input.mimeType};base64,${input.imageBase64}`,
-              },
-            },
-          ],
-        },
-      ],
-    }),
-  });
+  // 요청 본문에만 잠깐 쓰고, OpenAI 호출 직후 즉시 파기 (DB·디스크 저장 없음)
+  let imagePayload: string | null =
+    `data:${input.mimeType};base64,${input.imageBase64}`;
+  input.imageBase64 = "";
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    return {
-      year: input.year,
-      month: input.month,
-      person,
-      entries: [],
-      warnings: [
-        `사진 인식에 실패했어요 (${res.status}). ${errText.slice(0, 120)}`,
-      ],
-      usedAi: true,
-    };
-  }
-
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  const content = data.choices?.[0]?.message?.content ?? "{}";
-  let payload: VisionPayload = {};
   try {
-    payload = JSON.parse(content) as VisionPayload;
-  } catch {
-    return {
-      year: input.year,
-      month: input.month,
-      person,
-      entries: [],
-      warnings: ["인식 결과를 해석하지 못했어요. 사진을 다시 보내 주세요."],
-      usedAi: true,
-    };
-  }
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${key}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        temperature: 0,
+        max_tokens: 2500,
+        response_format: { type: "json_object" },
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "text", text: prompt },
+              {
+                type: "image_url",
+                image_url: { url: imagePayload },
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    imagePayload = null;
 
-  return visionToEntries(payload, person, input.year, input.month);
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        year: input.year,
+        month: input.month,
+        person,
+        entries: [],
+        warnings: [
+          `사진 인식에 실패했어요 (${res.status}). ${errText.slice(0, 120)}`,
+        ],
+        usedAi: true,
+      };
+    }
+
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const content = data.choices?.[0]?.message?.content ?? "{}";
+    let payload: VisionPayload = {};
+    try {
+      payload = JSON.parse(content) as VisionPayload;
+    } catch {
+      return {
+        year: input.year,
+        month: input.month,
+        person,
+        entries: [],
+        warnings: ["인식 결과를 해석하지 못했어요. 사진을 다시 보내 주세요."],
+        usedAi: true,
+      };
+    }
+
+    return visionToEntries(payload, person, input.year, input.month);
+  } finally {
+    imagePayload = null;
+  }
 }

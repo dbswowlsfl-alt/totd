@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     const status =
       message.includes("SESSION_SECRET")
         ? 503
-        : message.includes("이미 계정")
+        : message.includes("이미 가입") || message.includes("이미 계정")
           ? 403
           : 400;
     return Response.json(

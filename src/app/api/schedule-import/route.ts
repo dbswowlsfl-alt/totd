@@ -28,15 +28,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await parseScheduleImage({
-    imageBase64: body.imageBase64,
-    mimeType: body.mimeType,
-    year: body.year,
-    month: body.month,
-    person: body.person,
-  });
+  try {
+    const result = await parseScheduleImage({
+      imageBase64: body.imageBase64,
+      mimeType: body.mimeType,
+      year: body.year,
+      month: body.month,
+      person: body.person,
+    });
 
-  return Response.json(result, {
-    headers: { "cache-control": "private, no-store" },
-  });
+    return Response.json(result, {
+      headers: { "cache-control": "private, no-store" },
+    });
+  } finally {
+    // 요청 본문의 사진 바이트 즉시 파기
+    body.imageBase64 = "";
+  }
 }

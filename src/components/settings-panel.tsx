@@ -9,10 +9,12 @@ import {
   LogOut,
   Moon,
   RotateCcw,
+  Shield,
   Sun,
   Trash2,
   User,
 } from "lucide-react";
+import { AdminPanel } from "@/components/admin-panel";
 import { Button } from "@/components/ui/button";
 import { CHEERS } from "@/lib/cheers";
 import {
@@ -49,6 +51,9 @@ export function SettingsPanel({ setError }: Props) {
   const [busy, setBusy] = useState(false);
   const [addKind, setAddKind] = useState<"person" | "other">("person");
   const [accountName, setAccountName] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -71,11 +76,24 @@ export function SettingsPanel({ setError }: Props) {
     else setNotifPerm(Notification.permission);
     void fetch("/api/auth/me")
       .then((r) => r.json())
-      .then((data: { authenticated?: boolean; name?: string; provider?: string }) => {
-        if (data.authenticated && data.provider === "account") {
-          setAccountName(data.name ?? "계정");
-        }
-      })
+      .then(
+        (data: {
+          authenticated?: boolean;
+          name?: string;
+          provider?: string;
+          isAdmin?: boolean;
+          unreadAlerts?: number;
+        }) => {
+          if (data.authenticated && data.provider === "account") {
+            setAccountName(data.name ?? "계정");
+            setIsAdmin(Boolean(data.isAdmin));
+            setUnreadAlerts(Number(data.unreadAlerts ?? 0));
+            if (data.isAdmin && Number(data.unreadAlerts ?? 0) > 0) {
+              setAdminOpen(true);
+            }
+          }
+        },
+      )
       .catch(() => undefined);
 
     let cancelled = false;
@@ -190,6 +208,37 @@ export function SettingsPanel({ setError }: Props) {
             <LogOut className="size-3.5" />
             로그아웃
           </Button>
+        </section>
+      ) : null}
+
+      {isAdmin ? (
+        <section className="mt-6">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-2 text-left"
+            onClick={() => setAdminOpen((v) => !v)}
+          >
+            <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
+              <Shield className="size-3.5" />
+              관리자
+              {unreadAlerts > 0 ? (
+                <span className="rounded-full bg-[#F04452] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {unreadAlerts}
+                </span>
+              ) : null}
+            </h2>
+            <ChevronDown
+              className={cn(
+                "size-4 text-[#B0B8C1] transition-transform",
+                adminOpen && "rotate-180",
+              )}
+            />
+          </button>
+          {adminOpen ? (
+            <div className="mt-3">
+              <AdminPanel setError={setError} />
+            </div>
+          ) : null}
         </section>
       ) : null}
 

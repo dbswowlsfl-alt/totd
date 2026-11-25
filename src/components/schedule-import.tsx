@@ -62,19 +62,23 @@ export function useScheduleImport({
       setBusy(true);
       setError(null);
       setDraft(null);
+      let base64 = "";
       try {
-        const { base64, mime } = await fileToBase64(file);
+        const encoded = await fileToBase64(file);
+        base64 = encoded.base64;
         const res = await fetch("/api/schedule-import", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             imageBase64: base64,
-            mimeType: mime,
+            mimeType: encoded.mime,
             year,
             month: monthIndex + 1,
             person: APPLICANT_NAME,
           }),
         });
+        // 인식 요청 직후 브라우저 메모리의 원본 base64 파기
+        base64 = "";
         const data = (await res.json()) as ScheduleImportResult & {
           error?: string;
         };
@@ -92,6 +96,7 @@ export function useScheduleImport({
       } catch (error) {
         setError(error instanceof Error ? error.message : "업로드 실패");
       } finally {
+        base64 = "";
         setBusy(false);
         if (inputRef.current) inputRef.current.value = "";
       }

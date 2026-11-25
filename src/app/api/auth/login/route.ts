@@ -7,14 +7,18 @@ export async function POST(request: Request) {
     password?: string;
   };
 
-  const account = await verifyAccount(body.username ?? "", body.password ?? "");
-  if (!account) {
+  const result = await verifyAccount(body.username ?? "", body.password ?? "");
+  if (!result.ok) {
     return Response.json(
-      { error: "아이디 또는 비밀번호가 달라요." },
-      { status: 401, headers: { "cache-control": "private, no-store" } },
+      { error: result.message, locked: result.locked },
+      {
+        status: result.locked ? 423 : 401,
+        headers: { "cache-control": "private, no-store" },
+      },
     );
   }
 
+  const account = result.account;
   try {
     const cookie = mintSessionCookie({
       sub: accountSub(account.id),
@@ -26,6 +30,7 @@ export async function POST(request: Request) {
         user: {
           username: account.username,
           name: account.displayName,
+          isAdmin: account.isAdmin,
         },
       },
       {

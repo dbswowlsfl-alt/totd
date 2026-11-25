@@ -4,10 +4,32 @@ import { sql } from "@/lib/db";
 
 const scrypt = promisify(scryptCb);
 
+export const LOGIN_FAIL_LIMIT = 3;
+
 export type Account = {
   id: string;
   username: string;
   displayName: string;
+  isAdmin: boolean;
+};
+
+export type AccountAdminRow = {
+  id: string;
+  username: string;
+  displayName: string;
+  isAdmin: boolean;
+  failedAttempts: number;
+  locked: boolean;
+  lockedUntil: string | null;
+  createdAt: string;
+};
+
+export type AdminAlert = {
+  id: string;
+  kind: string;
+  message: string;
+  createdAt: string;
+  readAt: string | null;
 };
 
 function normalizeUsername(raw: string): string {
@@ -42,7 +64,7 @@ export async function accountCount(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** 첫 계정만 가입 가능 (무한 가입 방지) */
+/** 첫 계정만 가입 가능 */
 export async function registrationOpen(): Promise<boolean> {
   return (await accountCount()) === 0;
 }
@@ -53,7 +75,9 @@ export async function createAccount(
   displayName = "",
 ): Promise<Account> {
   if (!(await registrationOpen())) {
-    throw new Error("이미 계정이 있어요. 로그인하세요.");
+    throw new Error(
+      "이미 가입 중인(또는 가입된) 계정이 있어요. 잠시 후 로그인하거나 관리자에게 문의하세요.",
+    );
   }
 
   const usernameError = validateUsername(usernameRaw);
@@ -69,56 +93,298 @@ export async function createAccount(
 
   try {
     await sql(
-      `insert into accounts (id, username, password_hash, salt, display_name)
-       values ($1::uuid, $2, $3, $4, $5)`,
+      `insert into accounts (id, username, password_hash, salt, display_name, is_admin)
+       values ($1::uuid, $2, $3, $4, $5, true)`,
       [id, username, passwordHash, salt, name],
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
     if (msg.includes("unique") || msg.includes("duplicate")) {
-      throw new Error("이미 있는 아이디예요.");
+      throw new Error(
+        "이미 가입 중인(또는 가입된) 계정이 있어요. 잠시 후 로그인하거나 관리자에게 문의하세요.",
+      );
     }
     throw error;
   }
 
-  return { id, username, displayName: name };
+  return { id, username, displayName: name, isAdmin: true };
 }
 
-export async function verifyAccount(
-  usernameRaw: string,
-  password: string,
-): Promise<Account | null> {
-  const username = normalizeUsername(usernameRaw);
-  if (!username || !password) return null;
+type AccountRow = {
+  id: string;
+  username: string;
+  display_name: string;
+  password_hash: string;
+  salt: string;
+  is_admin: boolean;
+  failed_attempts: number;
+  locked_until: string | null;
+};
 
-  const rows = await sql<{
-    id: string;
-    username: string;
-    display_name: string;
-    password_hash: string;
-    salt: string;
-  }>(
-    `select id::text, username, display_name, password_hash, salt
+async function findAccountRow(username: string): Promise<AccountRow | null> {
+  const rows = await sql<AccountRow>(
+    `select id::text, username, display_name, password_hash, salt,
+            coalesce(is_admin, false) as is_admin,
+            coalesce(failed_attempts, 0) as failed_attempts,
+            locked_until::text
      from accounts
      where lower(username) = $1
      limit 1`,
     [username],
   );
-  const row = rows[0];
-  if (!row) return null;
+  return rows[0] ?? null;
+}
+
+export async function pushAdminAlert(
+  kind: string,
+  message: string,
+  meta: Record<string, unknown> = {},
+): Promise<void> {
+  await sql(
+    `insert into admin_alerts (id, kind, message, meta)
+     values ($1::uuid, $2, $3, $4::jsonb)`,
+    [crypto.randomUUID(), kind, message, JSON.stringify(meta)],
+  );
+}
+
+export async function recordLoginFailure(usernameRaw: string): Promise<{
+  locked: boolean;
+  remaining: number;
+  message: string;
+}> {
+  const username = normalizeUsername(usernameRaw);
+  const row = await findAccountRow(username);
+  if (!row) {
+    return {
+      locked: false,
+      remaining: LOGIN_FAIL_LIMIT,
+      message: "아이디 또는 비밀번호가 달라요.",
+    };
+  }
+
+  if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+    return {
+      locked: true,
+      remaining: 0,
+      message: "계정이 잠겼어요. 관리자에게 잠금 해제를 요청하세요.",
+    };
+  }
+
+  const next = row.failed_attempts + 1;
+  if (next >= LOGIN_FAIL_LIMIT) {
+    await sql(
+      `update accounts
+       set failed_attempts = $2, locked_until = now() + interval '100 years'
+       where id = $1::uuid`,
+      [row.id, next],
+    );
+    await pushAdminAlert(
+      "login_lock",
+      `${row.username} 계정이 비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 잠겼어요.`,
+      { accountId: row.id, username: row.username },
+    );
+    return {
+      locked: true,
+      remaining: 0,
+      message: `비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 잠겼어요. 관리자에게 알림이 갔어요.`,
+    };
+  }
+
+  await sql(`update accounts set failed_attempts = $2 where id = $1::uuid`, [
+    row.id,
+    next,
+  ]);
+  return {
+    locked: false,
+    remaining: LOGIN_FAIL_LIMIT - next,
+    message: `아이디 또는 비밀번호가 달라요. (${LOGIN_FAIL_LIMIT - next}회 남음)`,
+  };
+}
+
+export async function clearLoginFailures(accountId: string): Promise<void> {
+  await sql(
+    `update accounts set failed_attempts = 0, locked_until = null where id = $1::uuid`,
+    [accountId],
+  );
+}
+
+export async function verifyAccount(
+  usernameRaw: string,
+  password: string,
+): Promise<
+  | { ok: true; account: Account }
+  | { ok: false; locked: boolean; message: string }
+> {
+  const username = normalizeUsername(usernameRaw);
+  if (!username || !password) {
+    return {
+      ok: false,
+      locked: false,
+      message: "아이디 또는 비밀번호가 달라요.",
+    };
+  }
+
+  const row = await findAccountRow(username);
+  if (!row) {
+    return {
+      ok: false,
+      locked: false,
+      message: "아이디 또는 비밀번호가 달라요.",
+    };
+  }
+
+  if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+    return {
+      ok: false,
+      locked: true,
+      message: "계정이 잠겼어요. 관리자에게 잠금 해제를 요청하세요.",
+    };
+  }
 
   const hashed = await hashPassword(password, row.salt);
   const a = Buffer.from(hashed, "hex");
   const b = Buffer.from(row.password_hash, "hex");
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    const fail = await recordLoginFailure(username);
+    return { ok: false, locked: fail.locked, message: fail.message };
+  }
 
+  await clearLoginFailures(row.id);
   return {
-    id: row.id,
-    username: row.username,
-    displayName: row.display_name || row.username,
+    ok: true,
+    account: {
+      id: row.id,
+      username: row.username,
+      displayName: row.display_name || row.username,
+      isAdmin: Boolean(row.is_admin),
+    },
   };
 }
 
 export function accountSub(id: string): string {
   return `user:${id}`;
+}
+
+export function accountIdFromSub(sub: string): string | null {
+  if (!sub.startsWith("user:")) return null;
+  return sub.slice(5) || null;
+}
+
+export async function getAccountById(id: string): Promise<Account | null> {
+  const rows = await sql<{
+    id: string;
+    username: string;
+    display_name: string;
+    is_admin: boolean;
+  }>(
+    `select id::text, username, display_name, coalesce(is_admin, false) as is_admin
+     from accounts where id = $1::uuid limit 1`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name || row.username,
+    isAdmin: Boolean(row.is_admin),
+  };
+}
+
+export async function listAccountsForAdmin(): Promise<AccountAdminRow[]> {
+  const rows = await sql<{
+    id: string;
+    username: string;
+    display_name: string;
+    is_admin: boolean;
+    failed_attempts: number;
+    locked_until: string | null;
+    created_at: string;
+  }>(
+    `select id::text, username, display_name,
+            coalesce(is_admin, false) as is_admin,
+            coalesce(failed_attempts, 0) as failed_attempts,
+            locked_until::text,
+            created_at::text
+     from accounts
+     order by created_at asc`,
+  );
+  const now = Date.now();
+  return rows.map((r) => ({
+    id: r.id,
+    username: r.username,
+    displayName: r.display_name || r.username,
+    isAdmin: Boolean(r.is_admin),
+    failedAttempts: r.failed_attempts,
+    locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
+    lockedUntil: r.locked_until,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function unlockAccount(accountId: string): Promise<void> {
+  await clearLoginFailures(accountId);
+  await pushAdminAlert("unlock", `계정 잠금이 해제되었어요.`, {
+    accountId,
+  });
+}
+
+export async function adminSetPassword(
+  accountId: string,
+  password: string,
+): Promise<void> {
+  const passwordError = validatePassword(password);
+  if (passwordError) throw new Error(passwordError);
+  const salt = randomBytes(16).toString("hex");
+  const passwordHash = await hashPassword(password, salt);
+  await sql(
+    `update accounts
+     set password_hash = $2, salt = $3, failed_attempts = 0, locked_until = null
+     where id = $1::uuid`,
+    [accountId, passwordHash, salt],
+  );
+}
+
+export async function listAdminAlerts(limit = 30): Promise<AdminAlert[]> {
+  const rows = await sql<{
+    id: string;
+    kind: string;
+    message: string;
+    created_at: string;
+    read_at: string | null;
+  }>(
+    `select id::text, kind, message, created_at::text, read_at::text
+     from admin_alerts
+     order by created_at desc
+     limit $1`,
+    [limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    kind: r.kind,
+    message: r.message,
+    createdAt: r.created_at,
+    readAt: r.read_at,
+  }));
+}
+
+export async function markAlertsRead(ids?: string[]): Promise<void> {
+  if (ids && ids.length > 0) {
+    await sql(
+      `update admin_alerts set read_at = now()
+       where read_at is null and id = any($1::uuid[])`,
+      [ids],
+    );
+    return;
+  }
+  await sql(
+    `update admin_alerts set read_at = now() where read_at is null`,
+  );
+}
+
+export async function unreadAlertCount(): Promise<number> {
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from admin_alerts where read_at is null`,
+  );
+  return Number(rows[0]?.n ?? 0);
 }
