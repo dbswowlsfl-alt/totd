@@ -710,7 +710,7 @@ export function TodayPanel({
                   <button
                     type="button"
                     disabled={busy}
-                    className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#8B95A1] hover:bg-white hover:text-[#F04452]"
+                    className="mt-0.5 shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
                     aria-label="배운 것 삭제"
                     onClick={() =>
                       void run(() =>
@@ -723,7 +723,6 @@ export function TodayPanel({
                     }
                   >
                     <Trash2 className="size-3.5" />
-                    삭제
                   </button>
                 </li>
               ))}
