@@ -6,8 +6,8 @@ const scrypt = promisify(scryptCb);
 
 export const LOGIN_FAIL_LIMIT = 3;
 
-/** 유일한 관리자 아이디 — 이 계정만 관리자 권한 */
-export const ADMIN_USERNAME = "yondew";
+/** 유일한 관리자 로그인 아이디 — 닉네임(표시이름)이 아님 */
+export const ADMIN_USERNAME = "dkisdokkgi";
 
 function isAdminUsername(username: string): boolean {
   return normalizeUsername(username) === ADMIN_USERNAME;

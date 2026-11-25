@@ -24,7 +24,6 @@ export async function requireAdmin(
     );
   }
   const account = await getAccountById(id);
-  // getAccountById: yondew만 isAdmin=true
   if (!account?.isAdmin) {
     return Response.json(
       { error: "관리자 권한이 없어요." },
