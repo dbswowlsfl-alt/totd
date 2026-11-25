@@ -15,6 +15,7 @@ import { formatKoreanDate, formatKstClock, todayKeyKst } from "@/lib/time";
 import {
   busyLevel,
   EVENT_KIND_LABEL,
+  isSubstituteEventKind,
   type BusyLevel,
   type CalendarDay,
   type CalendarEvent,
@@ -36,7 +37,10 @@ const EVENT_KINDS: CalendarEventKind[] = [
   "holiday",
   "annual_leave",
   "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
   "half_day",
+  "quarter_day",
   "other",
 ];
 
@@ -56,7 +60,9 @@ export function CalendarPanel({ setError }: Props) {
   const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState<CalendarEventKind>("annual_leave");
   const [title, setTitle] = useState("");
+  const [sourceDay, setSourceDay] = useState("");
   const [busy, setBusy] = useState(false);
+  const needsSource = isSubstituteEventKind(kind);
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -163,6 +169,10 @@ export function CalendarPanel({ setError }: Props) {
 
   async function onAddEvent() {
     if (!selected) return;
+    if (needsSource && !sourceDay) {
+      setError("어느 날 근무의 대체휴무인지 날짜를 골라 주세요.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -170,9 +180,11 @@ export function CalendarPanel({ setError }: Props) {
         date: selected,
         kind,
         title: title.trim() || EVENT_KIND_LABEL[kind],
+        sourceDay: needsSource ? sourceDay : null,
       });
       setEvents((prev) => [...prev, event]);
       setTitle("");
+      setSourceDay("");
     } catch (error) {
       setError(error instanceof Error ? error.message : "일정 추가 실패");
     } finally {
@@ -301,7 +313,10 @@ export function CalendarPanel({ setError }: Props) {
                   <button
                     key={item}
                     type="button"
-                    onClick={() => setKind(item)}
+                    onClick={() => {
+                      setKind(item);
+                      if (!isSubstituteEventKind(item)) setSourceDay("");
+                    }}
                     className={cn(
                       "rounded-full px-2.5 py-1 text-[11px] font-semibold",
                       kind === item
@@ -313,6 +328,22 @@ export function CalendarPanel({ setError }: Props) {
                   </button>
                 ))}
               </div>
+              {needsSource ? (
+                <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                  <p className="text-[11px] font-semibold text-[#4E5968]">
+                    어느 날 근무의 대체휴무인가요?
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+                    주말·휴일 근무일을 골라 주세요
+                  </p>
+                  <Input
+                    type="date"
+                    value={sourceDay}
+                    onChange={(event) => setSourceDay(event.target.value)}
+                    className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                  />
+                </div>
+              ) : null}
               <div className="mt-2 flex gap-2">
                 <Input
                   value={title}
@@ -322,8 +353,8 @@ export function CalendarPanel({ setError }: Props) {
                 />
                 <Button
                   type="button"
-                  disabled={busy}
-                  className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA]"
+                  disabled={busy || (needsSource && !sourceDay)}
+                  className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                   onClick={() => void onAddEvent()}
                 >
                   추가
@@ -336,14 +367,19 @@ export function CalendarPanel({ setError }: Props) {
                       key={event.id}
                       className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
                     >
-                      <span className="font-medium text-[#191F28]">
+                      <span className="min-w-0 font-medium text-[#191F28]">
                         {EVENT_KIND_LABEL[event.kind]}
                         {event.title ? ` · ${event.title}` : ""}
+                        {event.sourceDay ? (
+                          <span className="mt-0.5 block text-[11px] font-normal text-[#8B95A1]">
+                            {event.sourceDay} 근무 대체
+                          </span>
+                        ) : null}
                       </span>
                       <button
                         type="button"
                         disabled={busy}
-                        className="text-[#B0B8C1] hover:text-[#F04452]"
+                        className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
                         onClick={() => void onDeleteEvent(event.id)}
                         aria-label="일정 삭제"
                       >

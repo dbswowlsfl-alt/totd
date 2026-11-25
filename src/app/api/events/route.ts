@@ -7,7 +7,10 @@ const KINDS: CalendarEventKind[] = [
   "holiday",
   "annual_leave",
   "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
   "half_day",
+  "quarter_day",
   "other",
 ];
 
@@ -34,6 +37,7 @@ export async function POST(request: Request) {
     date?: string;
     kind?: CalendarEventKind;
     title?: string;
+    sourceDay?: string | null;
   };
   if (!body.date || !body.kind || !KINDS.includes(body.kind)) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
@@ -44,6 +48,7 @@ export async function POST(request: Request) {
     body.date,
     body.kind,
     body.title ?? "",
+    body.sourceDay ?? null,
   );
   return Response.json(
     { event },

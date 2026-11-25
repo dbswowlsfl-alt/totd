@@ -51,6 +51,16 @@ export function leavePayFraction(form: WorkForm): number {
   return LEAVE_FRACTION[form] ?? 0;
 }
 
+/** 반차·반반차·대체반차·대체반반차는 오전/오후 필요 */
+export function needsLeaveSlot(form: WorkForm): boolean {
+  return (
+    form === "half" ||
+    form === "quarter" ||
+    form === "sub_half" ||
+    form === "sub_quarter"
+  );
+}
+
 /** KST calendar weekday 0=Sun … 6=Sat */
 export function weekdayKst(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);

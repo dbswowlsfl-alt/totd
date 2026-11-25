@@ -20,9 +20,12 @@ export type WorkForm =
   | "sub_half"
   | "sub_quarter";
 
+export type LeaveSlot = "am" | "pm";
+
 export type DayLog = {
   date: string;
   workForm: WorkForm;
+  leaveSlot: LeaveSlot | null;
   clockInAt: string | null;
   clockInMessage: string | null;
   clockOutAt: string | null;
@@ -58,7 +61,10 @@ export type CalendarEventKind =
   | "holiday"
   | "annual_leave"
   | "substitute_holiday"
+  | "substitute_half"
+  | "substitute_quarter"
   | "half_day"
+  | "quarter_day"
   | "other";
 
 export type CalendarEvent = {
@@ -66,6 +72,7 @@ export type CalendarEvent = {
   date: string;
   kind: CalendarEventKind;
   title: string;
+  sourceDay: string | null;
 };
 
 export type BusyLevel = "empty" | "light" | "normal" | "busy";
@@ -74,9 +81,20 @@ export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
   holiday: "휴무",
   annual_leave: "연차",
   substitute_holiday: "대체휴무",
+  substitute_half: "대체반차",
+  substitute_quarter: "대체반반차",
   half_day: "반차",
+  quarter_day: "반반차",
   other: "기타",
 };
+
+export function isSubstituteEventKind(kind: CalendarEventKind): boolean {
+  return (
+    kind === "substitute_holiday" ||
+    kind === "substitute_half" ||
+    kind === "substitute_quarter"
+  );
+}
 
 export function busyLevel(taskCount: number): BusyLevel {
   if (taskCount <= 0) return "empty";
