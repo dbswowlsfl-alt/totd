@@ -1298,15 +1298,7 @@ export function CalendarPanel({ setError }: Props) {
                         aria-hidden={leaveStep !== "sub"}
                         className={leavePaneClass("sub", leaveStep)}
                       >
-                        <button
-                          type="button"
-                          tabIndex={leaveStep === "sub" ? 0 : -1}
-                          onClick={resetLeavePicker}
-                          className="text-[11px] font-medium text-[#8B95A1] transition-colors hover:text-[#3182F6]"
-                        >
-                          ← 다른 휴무
-                        </button>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {SUB_LEAVE_OPTIONS.map((opt) => (
                             <button
                               key={opt.id}
@@ -1330,6 +1322,14 @@ export function CalendarPanel({ setError }: Props) {
                               {opt.label}
                             </button>
                           ))}
+                          <button
+                            type="button"
+                            tabIndex={leaveStep === "sub" ? 0 : -1}
+                            onClick={resetLeavePicker}
+                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[#3182F6]"
+                          >
+                            ← 뒤로
+                          </button>
                         </div>
                       </div>
 
@@ -1340,26 +1340,7 @@ export function CalendarPanel({ setError }: Props) {
                         aria-hidden={leaveStep !== "slot"}
                         className={leavePaneClass("slot", leaveStep)}
                       >
-                        <button
-                          type="button"
-                          tabIndex={leaveStep === "slot" ? 0 : -1}
-                          onClick={() => {
-                            setLeaveSlot(null);
-                            if (
-                              workForm === "sub_half" ||
-                              workForm === "sub_quarter" ||
-                              workForm === "sub_full"
-                            ) {
-                              setLeaveStep("sub");
-                            } else {
-                              resetLeavePicker();
-                            }
-                          }}
-                          className="text-[11px] font-medium text-[#8B95A1] transition-colors hover:text-[#3182F6]"
-                        >
-                          ← 뒤로
-                        </button>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {(["am", "pm"] as const).map((slot) => (
                             <button
                               key={slot}
@@ -1376,6 +1357,25 @@ export function CalendarPanel({ setError }: Props) {
                               {SLOT_LABEL[slot]}
                             </button>
                           ))}
+                          <button
+                            type="button"
+                            tabIndex={leaveStep === "slot" ? 0 : -1}
+                            onClick={() => {
+                              setLeaveSlot(null);
+                              if (
+                                workForm === "sub_half" ||
+                                workForm === "sub_quarter" ||
+                                workForm === "sub_full"
+                              ) {
+                                setLeaveStep("sub");
+                              } else {
+                                resetLeavePicker();
+                              }
+                            }}
+                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[#3182F6]"
+                          >
+                            ← 뒤로
+                          </button>
                         </div>
                       </div>
 

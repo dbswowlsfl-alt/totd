@@ -30,11 +30,11 @@ function localPolish(body: string): string {
 
   if (!text) text = body.replace(/\s+/g, " ").trim();
 
-  // 너무 길면 잘라서 키워드 느낌
-  if (text.length > 24) {
-    const cut = text.slice(0, 24);
+  // 핵심 단어 느낌으로 더 짧게
+  if (text.length > 14) {
+    const cut = text.slice(0, 14);
     const space = Math.max(cut.lastIndexOf(" "), cut.lastIndexOf("/"));
-    text = (space > 10 ? cut.slice(0, space) : cut).trim() + "…";
+    text = (space > 5 ? cut.slice(0, space) : cut).trim();
   }
 
   return text;
@@ -59,7 +59,7 @@ async function openAiPolish(body: string): Promise<string | null> {
           {
             role: "system",
             content:
-              "사용자의 '오늘 배운 것'을 짧은 한국어 Tip 키워드로 다듬어. 명사구 또는 짧은 핵심 한 줄. 18자 이내. 따옴표·번호·설명 없이 tip만 출력.",
+              "사용자의 메모에서 핵심이 되는 한국어 키워드만 뽑아. 명사·짧은 명사구. 12자 이내. 따옴표·번호·설명·문장 없이 키워드만 출력.",
           },
           { role: "user", content: body },
         ],
