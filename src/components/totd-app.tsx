@@ -83,7 +83,6 @@ export function TotdApp() {
 
   function handleDayChange(next: DayLog) {
     setDay(next);
-    if (next.learnings?.length) setTipsKey((value) => value + 1);
   }
 
   function handleGoToDate(date: string) {
@@ -277,7 +276,10 @@ export function TotdApp() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => setTab(item.id)}
+                    onClick={() => {
+                      setTab(item.id);
+                      if (item.id === "tips") setTipsKey((v) => v + 1);
+                    }}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold transition-colors",
                       active ? "text-[#3182F6]" : "text-[#B0B8C1]",

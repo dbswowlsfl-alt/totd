@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   fetchDay,
   patchTask,
@@ -73,7 +72,6 @@ export function TodayPanel({
 }: Props) {
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
-  const [learnedDraft, setLearnedDraft] = useState("");
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -113,7 +111,6 @@ export function TodayPanel({
   }, [workPlan.defaultForm, mode, day.clockInAt]);
 
   useEffect(() => {
-    setLearnedDraft("");
     setLeaveSlot(day.leaveSlot ?? null);
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
@@ -478,7 +475,7 @@ export function TodayPanel({
         <div className="rounded-[20px] bg-[#F2F8FF] px-4 py-3.5">
           <div className="flex items-start justify-between gap-2">
             <p className="text-[12px] font-semibold text-[#3182F6]">
-              {isPartialLeave(day.workForm) ? "반차 출근" : "오늘의 응원"}
+              {isPartialLeave(day.workForm) ? "반차 출근" : "sotd"}
             </p>
             <button
               type="button"
@@ -687,82 +684,9 @@ export function TodayPanel({
       </div>
 
       <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
-        <div>
-          <p className="mb-2 text-[13px] font-semibold text-[#191F28]">
-            오늘 배운 것
-          </p>
-          {(day.learnings ?? []).length > 0 ? (
-            <ul className="mb-2 space-y-1.5">
-              {(day.learnings ?? []).map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-start gap-2 rounded-xl bg-[#F2F8FF] px-3 py-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[12px] font-bold text-[#3182F6]">
-                      {item.tip}
-                    </p>
-                    {item.body !== item.tip ? (
-                      <p className="mt-0.5 text-[12px] leading-4 text-[#4E5968]">
-                        {item.body}
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="mt-0.5 shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
-                    aria-label="배운 것 삭제"
-                    onClick={() =>
-                      void run(() =>
-                        postDay({
-                          action: "delete_learned",
-                          date: day.date,
-                          learningId: item.id,
-                        }),
-                      )
-                    }
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <Textarea
-            value={learnedDraft}
-            disabled={busy}
-            onChange={(event) => setLearnedDraft(event.target.value)}
-            placeholder="오늘 새롭게 알게 된 점을 적어보세요"
-            className="min-h-16 w-full rounded-xl border-0 bg-[#F2F4F6] text-[14px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
-          />
-          <Button
-            type="button"
-            disabled={busy || !learnedDraft.trim()}
-            className="mt-2 h-10 w-full rounded-xl bg-[#3182F6] text-[14px] font-semibold text-white hover:bg-[#1B64DA] disabled:opacity-40"
-            onClick={() => {
-              const text = learnedDraft.trim();
-              if (!text) return;
-              void run(async () => {
-                const next = await postDay({
-                  action: "add_learned",
-                  date: day.date,
-                  learned: text,
-                });
-                setLearnedDraft("");
-                return next;
-              });
-            }}
-          >
-            등록
-          </Button>
-        </div>
-
         {day.clockOutAt ? (
           <div className="rounded-2xl bg-[#F9FAFB] px-4 py-3">
-            <p className="text-[11px] font-semibold tracking-wide text-[#8B95A1]">
-              퇴근 한마디
-            </p>
+            <p className="text-[12px] font-semibold text-[#3182F6]">sotd</p>
             <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
               {day.clockOutMessage}
             </p>
