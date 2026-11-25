@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Delete } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +19,16 @@ export function PinGate({ children, framed }: Props) {
   const [pending, setPending] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const modeRef = useRef(mode);
+  const busyRef = useRef(busy);
+  const digitsRef = useRef(digits);
+  const pendingRef = useRef(pending);
+
+  modeRef.current = mode;
+  busyRef.current = busy;
+  digitsRef.current = digits;
+  pendingRef.current = pending;
 
   useEffect(() => {
     let cancelled = false;
@@ -42,37 +52,58 @@ export function PinGate({ children, framed }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    if (mode === "loading" || mode === "open") return;
+    inputRef.current?.focus();
+  }, [mode]);
+
+  function focusPad() {
+    inputRef.current?.focus();
+  }
+
   function press(n: string) {
-    if (busy || digits.length >= 4) return;
+    if (busyRef.current || digitsRef.current.length >= 4) return;
+    if (!/^\d$/.test(n)) return;
     setError(null);
-    const next = digits + n;
+    const next = digitsRef.current + n;
     setDigits(next);
+    digitsRef.current = next;
     if (next.length === 4) {
       void submit(next);
     }
   }
 
   function backspace() {
-    if (busy) return;
+    if (busyRef.current) return;
     setError(null);
-    setDigits((d) => d.slice(0, -1));
+    setDigits((d) => {
+      const next = d.slice(0, -1);
+      digitsRef.current = next;
+      return next;
+    });
   }
 
   async function submit(pin: string) {
     setBusy(true);
+    busyRef.current = true;
     setError(null);
+    const currentMode = modeRef.current;
     try {
-      if (mode === "setup") {
+      if (currentMode === "setup") {
         setPending(pin);
+        pendingRef.current = pin;
         setDigits("");
+        digitsRef.current = "";
         setMode("confirm");
         return;
       }
-      if (mode === "confirm") {
-        if (pin !== pending) {
+      if (currentMode === "confirm") {
+        if (pin !== pendingRef.current) {
           setError("처음 입력과 달라요. 다시 설정해 주세요.");
           setPending("");
+          pendingRef.current = "";
           setDigits("");
+          digitsRef.current = "";
           setMode("setup");
           return;
         }
@@ -87,7 +118,9 @@ export function PinGate({ children, framed }: Props) {
         if (!res.ok) {
           setError(data?.error || "설정에 실패했어요.");
           setDigits("");
+          digitsRef.current = "";
           setPending("");
+          pendingRef.current = "";
           setMode("setup");
           return;
         }
@@ -95,7 +128,7 @@ export function PinGate({ children, framed }: Props) {
         setMode("open");
         return;
       }
-      if (mode === "unlock") {
+      if (currentMode === "unlock") {
         const res = await fetch("/api/pin", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -107,6 +140,7 @@ export function PinGate({ children, framed }: Props) {
         if (!res.ok) {
           setError(data?.error || "PIN이 틀려요.");
           setDigits("");
+          digitsRef.current = "";
           return;
         }
         sessionStorage.setItem(SESSION_KEY, "1");
@@ -114,8 +148,42 @@ export function PinGate({ children, framed }: Props) {
       }
     } finally {
       setBusy(false);
+      busyRef.current = false;
+      queueMicrotask(() => inputRef.current?.focus());
     }
   }
+
+  useEffect(() => {
+    if (mode === "loading" || mode === "open") return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      // Hidden tel input drives digits via onChange — skip duplicate handling.
+      if (target === inputRef.current) return;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (event.key >= "0" && event.key <= "9") {
+        event.preventDefault();
+        press(event.key);
+        return;
+      }
+      if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        backspace();
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mode]);
 
   if (mode === "open") return <>{children}</>;
 
@@ -130,11 +198,11 @@ export function PinGate({ children, framed }: Props) {
 
   const subtitle =
     mode === "setup"
-      ? "숫자 4자리로 잠금을 걸어요"
+      ? "숫자 4자리 · 키보드로도 입력"
       : mode === "confirm"
-        ? "같은 번호를 다시 눌러 주세요"
+        ? "같은 번호를 다시 입력해 주세요"
         : mode === "unlock"
-          ? "totd를 열려면 PIN이 필요해요"
+          ? "숫자 키로도 입력할 수 있어요"
           : "";
 
   return (
@@ -143,8 +211,9 @@ export function PinGate({ children, framed }: Props) {
         "flex min-h-full flex-1 flex-col items-center justify-center px-6",
         framed ? "bg-white" : "bg-[#F2F4F6]",
       )}
+      onClick={focusPad}
     >
-      <div className="w-full max-w-[320px]">
+      <div className="relative w-full max-w-[320px]">
         <p className="text-center text-[22px] font-extrabold tracking-tight text-[#191F28]">
           {title}
         </p>
@@ -153,6 +222,29 @@ export function PinGate({ children, framed }: Props) {
             {subtitle}
           </p>
         ) : null}
+
+        <input
+          ref={inputRef}
+          type="tel"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          autoComplete="one-time-code"
+          autoFocus
+          value={digits}
+          aria-label="PIN 숫자 입력"
+          disabled={busy || mode === "loading"}
+          onChange={(event) => {
+            const cleaned = event.target.value.replace(/\D/g, "").slice(0, 4);
+            setError(null);
+            const prev = digitsRef.current;
+            setDigits(cleaned);
+            digitsRef.current = cleaned;
+            if (cleaned.length === 4 && cleaned !== prev) {
+              void submit(cleaned);
+            }
+          }}
+          className="pointer-events-none absolute h-px w-px opacity-0"
+        />
 
         <div className="mt-8 flex justify-center gap-3">
           {Array.from({ length: 4 }, (_, i) => (
@@ -184,7 +276,11 @@ export function PinGate({ children, framed }: Props) {
                     key="del"
                     type="button"
                     disabled={busy || mode === "loading"}
-                    onClick={backspace}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      backspace();
+                      focusPad();
+                    }}
                     className="flex h-14 items-center justify-center rounded-2xl text-[#4E5968] transition-colors hover:bg-[#F2F4F6] active:scale-95 disabled:opacity-40"
                     aria-label="지우기"
                   >
@@ -197,7 +293,11 @@ export function PinGate({ children, framed }: Props) {
                   key={key}
                   type="button"
                   disabled={busy || mode === "loading"}
-                  onClick={() => press(key)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    press(key);
+                    focusPad();
+                  }}
                   className="h-14 rounded-2xl text-[22px] font-bold text-[#191F28] transition-colors hover:bg-[#F2F4F6] active:scale-95 disabled:opacity-40"
                 >
                   {key}
