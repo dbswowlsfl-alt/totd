@@ -1,17 +1,7 @@
-import {
-  accountSub,
-  createAccount,
-  ensureAdminAccount,
-} from "@/lib/account-store";
+import { accountSub, createAccount } from "@/lib/account-store";
 import { mintSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
-  try {
-    await ensureAdminAccount();
-  } catch {
-    // ignore
-  }
-
   const body = (await request.json()) as {
     username?: string;
     password?: string;
@@ -50,7 +40,12 @@ export async function POST(request: Request) {
         : error instanceof Error
           ? error.message
           : "가입 실패";
-    const status = message.includes("SESSION_SECRET") ? 503 : 400;
+    const status =
+      message.includes("SESSION_SECRET")
+        ? 503
+        : message.includes("이미 계정")
+          ? 403
+          : 400;
     return Response.json(
       { error: message },
       { status, headers: { "cache-control": "private, no-store" } },

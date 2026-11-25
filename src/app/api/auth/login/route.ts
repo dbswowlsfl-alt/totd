@@ -1,17 +1,7 @@
-import {
-  accountSub,
-  ensureAdminAccount,
-  verifyAccount,
-} from "@/lib/account-store";
+import { accountSub, verifyAccount } from "@/lib/account-store";
 import { mintSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
-  try {
-    await ensureAdminAccount();
-  } catch {
-    // seed 실패해도 로그인은 시도
-  }
-
   const body = (await request.json()) as {
     username?: string;
     password?: string;

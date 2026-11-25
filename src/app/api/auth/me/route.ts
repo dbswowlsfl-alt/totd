@@ -1,13 +1,15 @@
 import { getIdentity } from "../../../../../cursor/identity";
-import { ensureAdminAccount } from "@/lib/account-store";
+import { registrationOpen } from "@/lib/account-store";
 import { readSessionFromRequest } from "@/lib/session";
 
 export async function GET(request: Request) {
+  let canRegister = false;
   try {
-    await ensureAdminAccount();
+    canRegister = await registrationOpen();
   } catch {
-    // ignore
+    canRegister = false;
   }
+
   const session = readSessionFromRequest(request);
   if (session) {
     return Response.json(
@@ -17,6 +19,7 @@ export async function GET(request: Request) {
         sub: session.sub,
         name: session.name,
         authMode: "password",
+        registrationOpen: canRegister,
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -26,7 +29,11 @@ export async function GET(request: Request) {
     Boolean(process.env.CURSOR_APP_ID?.trim()) || process.env.VERCEL === "1";
   if (published) {
     return Response.json(
-      { authenticated: false, authMode: "password" },
+      {
+        authenticated: false,
+        authMode: "password",
+        registrationOpen: canRegister,
+      },
       { headers: { "cache-control": "private, no-store" } },
     );
   }
@@ -40,13 +47,18 @@ export async function GET(request: Request) {
         sub: identity.sub,
         name: identity.name || "totd",
         authMode: "password",
+        registrationOpen: canRegister,
       },
       { headers: { "cache-control": "private, no-store" } },
     );
   }
 
   return Response.json(
-    { authenticated: false, authMode: "password" },
+    {
+      authenticated: false,
+      authMode: "password",
+      registrationOpen: canRegister,
+    },
     { headers: { "cache-control": "private, no-store" } },
   );
 }

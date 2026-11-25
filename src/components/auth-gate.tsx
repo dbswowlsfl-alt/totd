@@ -10,6 +10,7 @@ type Me = {
   authenticated: boolean;
   name?: string;
   provider?: "account" | "cursor";
+  registrationOpen?: boolean;
 };
 
 type Mode = "login" | "register";
@@ -32,14 +33,15 @@ export function AuthGate({ children, framed }: Props) {
     const res = await fetch("/api/auth/me");
     const data = (await res.json()) as Me;
     setMe(data);
+    if (data.registrationOpen) setMode("register");
+    else setMode("login");
   }
 
   useEffect(() => {
     let cancelled = false;
-    void loadMe()
-      .catch(() => {
-        if (!cancelled) setMe({ authenticated: false });
-      });
+    void loadMe().catch(() => {
+      if (!cancelled) setMe({ authenticated: false, registrationOpen: false });
+    });
     return () => {
       cancelled = true;
     };
@@ -92,6 +94,9 @@ export function AuthGate({ children, framed }: Props) {
     return <>{children}</>;
   }
 
+  const canRegister = Boolean(me.registrationOpen);
+  const activeMode = canRegister ? mode : "login";
+
   return (
     <div
       className={cn(
@@ -104,44 +109,48 @@ export function AuthGate({ children, framed }: Props) {
           totd
         </p>
         <p className="mt-2 text-[14px] leading-relaxed text-[#4E5968]">
-          아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요.
+          {canRegister
+            ? "처음이에요. 아이디와 비밀번호(8자 이상)로 계정을 만드세요."
+            : "아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요."}
         </p>
 
-        <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("login");
-              setError(null);
-            }}
-            className={cn(
-              "rounded-xl py-2 text-[13px] font-semibold",
-              mode === "login"
-                ? "bg-white text-[#191F28] shadow-sm"
-                : "text-[#8B95A1]",
-            )}
-          >
-            로그인
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("register");
-              setError(null);
-            }}
-            className={cn(
-              "rounded-xl py-2 text-[13px] font-semibold",
-              mode === "register"
-                ? "bg-white text-[#191F28] shadow-sm"
-                : "text-[#8B95A1]",
-            )}
-          >
-            가입
-          </button>
-        </div>
+        {canRegister ? (
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login");
+                setError(null);
+              }}
+              className={cn(
+                "rounded-xl py-2 text-[13px] font-semibold",
+                activeMode === "login"
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              로그인
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register");
+                setError(null);
+              }}
+              className={cn(
+                "rounded-xl py-2 text-[13px] font-semibold",
+                activeMode === "register"
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              가입
+            </button>
+          </div>
+        ) : null}
 
         <form className="mt-4 space-y-2.5" onSubmit={(e) => void submit(e)}>
-          {mode === "register" ? (
+          {activeMode === "register" ? (
             <Input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -162,10 +171,12 @@ export function AuthGate({ children, framed }: Props) {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder={mode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"}
+            placeholder={
+              activeMode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"
+            }
             className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
             autoComplete={
-              mode === "register" ? "new-password" : "current-password"
+              activeMode === "register" ? "new-password" : "current-password"
             }
             required
           />
@@ -179,17 +190,13 @@ export function AuthGate({ children, framed }: Props) {
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />
-            ) : mode === "login" ? (
+            ) : activeMode === "login" ? (
               "로그인"
             ) : (
               "가입하고 시작"
             )}
           </Button>
         </form>
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
-          테스트 계정 · 아이디 <span className="font-semibold text-[#8B95A1]">admin</span> ·
-          비번 <span className="font-semibold text-[#8B95A1]">1234</span>
-        </p>
       </div>
     </div>
   );

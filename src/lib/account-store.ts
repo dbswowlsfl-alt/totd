@@ -35,11 +35,27 @@ async function hashPassword(password: string, saltHex: string): Promise<string> 
   return derived.toString("hex");
 }
 
+export async function accountCount(): Promise<number> {
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from accounts`,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** 첫 계정만 가입 가능 (무한 가입 방지) */
+export async function registrationOpen(): Promise<boolean> {
+  return (await accountCount()) === 0;
+}
+
 export async function createAccount(
   usernameRaw: string,
   password: string,
   displayName = "",
 ): Promise<Account> {
+  if (!(await registrationOpen())) {
+    throw new Error("이미 계정이 있어요. 로그인하세요.");
+  }
+
   const usernameError = validateUsername(usernameRaw);
   if (usernameError) throw new Error(usernameError);
   const passwordError = validatePassword(password);
@@ -105,38 +121,4 @@ export async function verifyAccount(
 
 export function accountSub(id: string): string {
   return `user:${id}`;
-}
-
-const ADMIN_USER = "admin";
-const ADMIN_PASS = "1234";
-let adminSeedPromise: Promise<void> | undefined;
-
-/** 테스트용 admin / 1234 — 없을 때만 생성 */
-export async function ensureAdminAccount(): Promise<void> {
-  if (!adminSeedPromise) {
-    adminSeedPromise = (async () => {
-      const existing = await sql(
-        `select 1 as ok from accounts where lower(username) = $1 limit 1`,
-        [ADMIN_USER],
-      );
-      if (existing.length > 0) return;
-
-      const salt = randomBytes(16).toString("hex");
-      const passwordHash = await hashPassword(ADMIN_PASS, salt);
-      const id = crypto.randomUUID();
-      try {
-        await sql(
-          `insert into accounts (id, username, password_hash, salt, display_name)
-           values ($1::uuid, $2, $3, $4, $5)`,
-          [id, ADMIN_USER, passwordHash, salt, "admin"],
-        );
-      } catch {
-        // 동시 생성 race면 무시
-      }
-    })().catch((error: unknown) => {
-      adminSeedPromise = undefined;
-      throw error;
-    });
-  }
-  await adminSeedPromise;
 }

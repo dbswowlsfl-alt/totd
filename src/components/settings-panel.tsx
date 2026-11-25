@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
+  Cat,
+  ChevronDown,
   ImagePlus,
   LogOut,
   Moon,
@@ -10,7 +12,6 @@ import {
   Sun,
   Trash2,
   User,
-  Cat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CHEERS } from "@/lib/cheers";
@@ -48,6 +49,7 @@ export function SettingsPanel({ setError }: Props) {
   const [busy, setBusy] = useState(false);
   const [addKind, setAddKind] = useState<"person" | "other">("person");
   const [accountName, setAccountName] = useState<string | null>(null);
+  const [cheersOpen, setCheersOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reloadCheers() {
@@ -267,118 +269,136 @@ export function SettingsPanel({ setError }: Props) {
       </section>
 
       <section className="mt-6">
-        <div className="flex items-end justify-between gap-2">
-          <div>
+        <button
+          type="button"
+          onClick={() => setCheersOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={cheersOpen}
+        >
+          <div className="min-w-0">
             <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
               응원 사진
             </h2>
             <p className="mt-1 text-[12px] text-[#8B95A1]">
-              랜덤으로 나오는 전체 리스트 · {counts.active}장
+              랜덤 리스트 · {counts.active}장
               {counts.custom > 0 ? ` · 추가 ${counts.custom}` : ""}
             </p>
           </div>
-          {counts.removedBuiltin > 0 ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void onRestoreBuiltins()}
-              className="flex items-center gap-1 text-[11px] font-semibold text-[#3182F6]"
-            >
-              <RotateCcw className="size-3" />
-              기본 복구
-            </button>
-          ) : null}
-        </div>
-
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            onClick={() => setAddKind("person")}
+          <ChevronDown
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
-              addKind === "person"
-                ? "bg-[#191F28] text-white"
-                : "bg-[#F2F4F6] text-[#8B95A1]",
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              cheersOpen && "rotate-180",
             )}
-          >
-            <User className="size-3.5" />
-            사람
-          </button>
-          <button
-            type="button"
-            onClick={() => setAddKind("other")}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
-              addKind === "other"
-                ? "bg-[#191F28] text-white"
-                : "bg-[#F2F4F6] text-[#8B95A1]",
-            )}
-          >
-            <Cat className="size-3.5" />
-            그 외
-          </button>
-        </div>
-        <p className="mt-1.5 text-[11px] text-[#B0B8C1]">
-          추가 시 캡션:{" "}
-          {addKind === "person" ? "얘보고힘내세요누나.." : "아좌잣!!!!!!"}
-        </p>
+          />
+        </button>
 
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => void onAddFiles(e.target.files)}
-        />
-        <Button
-          type="button"
-          disabled={busy}
-          className="mt-2 h-11 w-full rounded-2xl bg-[#3182F6] text-[13px] font-semibold text-white hover:bg-[#1B64DA]"
-          onClick={() => fileRef.current?.click()}
-        >
-          <ImagePlus className="size-4" />
-          사진 추가
-        </Button>
-
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {cheers.map((item) => (
-            <div
-              key={item.id}
-              className="group relative overflow-hidden rounded-2xl bg-[#F2F4F6]"
-            >
-              <div className="aspect-square">
-                {item.src ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={item.src}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div className="grid size-full place-items-center text-[10px] text-[#B0B8C1]">
-                    —
-                  </div>
-                )}
-              </div>
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/55 to-transparent px-1.5 pt-4 pb-1.5">
-                <span className="truncate text-[9px] font-semibold text-white/90">
-                  {item.builtin ? "기본" : "추가"} ·{" "}
-                  {item.kind === "person" ? "사람" : "그외"}
-                </span>
+        {cheersOpen ? (
+          <div className="mt-3">
+            <div className="flex items-center justify-end">
+              {counts.removedBuiltin > 0 ? (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => void onRemove(item.id)}
-                  className="grid size-6 place-items-center rounded-full bg-white/95 text-[#F04452] shadow-sm"
-                  aria-label="리스트에서 빼기"
+                  onClick={() => void onRestoreBuiltins()}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-[#3182F6]"
                 >
-                  <Trash2 className="size-3" />
+                  <RotateCcw className="size-3" />
+                  기본 복구
                 </button>
-              </div>
+              ) : null}
             </div>
-          ))}
-        </div>
+
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAddKind("person")}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
+                  addKind === "person"
+                    ? "bg-[#191F28] text-white"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                <User className="size-3.5" />
+                사람
+              </button>
+              <button
+                type="button"
+                onClick={() => setAddKind("other")}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
+                  addKind === "other"
+                    ? "bg-[#191F28] text-white"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                <Cat className="size-3.5" />
+                그 외
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#B0B8C1]">
+              추가 시 캡션:{" "}
+              {addKind === "person" ? "얘보고힘내세요누나.." : "아좌잣!!!!!!"}
+            </p>
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(e) => void onAddFiles(e.target.files)}
+            />
+            <Button
+              type="button"
+              disabled={busy}
+              className="mt-2 h-11 w-full rounded-2xl bg-[#3182F6] text-[13px] font-semibold text-white hover:bg-[#1B64DA]"
+              onClick={() => fileRef.current?.click()}
+            >
+              <ImagePlus className="size-4" />
+              사진 추가
+            </Button>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {cheers.map((item) => (
+                <div
+                  key={item.id}
+                  className="group relative overflow-hidden rounded-2xl bg-[#F2F4F6]"
+                >
+                  <div className="aspect-square">
+                    {item.src ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.src}
+                        alt=""
+                        className="size-full object-cover"
+                      />
+                    ) : (
+                      <div className="grid size-full place-items-center text-[10px] text-[#B0B8C1]">
+                        —
+                      </div>
+                    )}
+                  </div>
+                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/55 to-transparent px-1.5 pt-4 pb-1.5">
+                    <span className="truncate text-[9px] font-semibold text-white/90">
+                      {item.builtin ? "기본" : "추가"} ·{" "}
+                      {item.kind === "person" ? "사람" : "그외"}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void onRemove(item.id)}
+                      className="grid size-6 place-items-center rounded-full bg-white/95 text-[#F04452] shadow-sm"
+                      aria-label="리스트에서 빼기"
+                    >
+                      <Trash2 className="size-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
