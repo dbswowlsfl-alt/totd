@@ -37,7 +37,6 @@ import type {
   DayLog,
   LeaveSlot,
   Task,
-  TaskCategory,
   TaskStatus,
   WorkForm,
 } from "@/lib/types";
@@ -55,30 +54,20 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
-const CATEGORY_LABEL: Record<TaskCategory, string> = {
-  work: "업무",
-  personal: "개인",
-};
-
-type TaskSectionId = "overdue" | "dueToday" | "later" | "done";
+type TaskSectionId = "overdue" | "dueToday" | "open" | "later" | "done";
 
 const SECTION_LABEL: Record<TaskSectionId, string> = {
   overdue: "지난 미완료",
   dueToday: "오늘 마감",
+  open: "할 일",
   later: "예정",
   done: "완료",
 };
 
-function taskDue(task: Task, fallbackDay: string): string {
-  return task.dueDate || fallbackDay;
-}
-
-function sectionForTask(
-  task: Task,
-  viewDay: string,
-): TaskSectionId {
+function sectionForTask(task: Task, viewDay: string): TaskSectionId {
   if (task.status === "done") return "done";
-  const due = taskDue(task, viewDay);
+  const due = task.dueDate;
+  if (!due) return "open";
   if (due < viewDay) return "overdue";
   if (due === viewDay) return "dueToday";
   return "later";
@@ -112,8 +101,7 @@ export function TodayPanel({
 }: Props) {
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
-  const [category, setCategory] = useState<TaskCategory>("work");
-  const [dueDate, setDueDate] = useState(day.date);
+  const [dueDate, setDueDate] = useState("");
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -154,7 +142,7 @@ export function TodayPanel({
 
   useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
-    setDueDate(day.date);
+    setDueDate("");
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
       setLeaveStep("root");
@@ -175,15 +163,16 @@ export function TodayPanel({
     const rank: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
     return [...day.tasks].sort((a, b) => {
       if (FEATURE_TASK_WORK_DESK) {
-        const dueA = taskDue(a, day.date);
-        const dueB = taskDue(b, day.date);
+        const dueA = a.dueDate ?? "9999-99-99";
+        const dueB = b.dueDate ?? "9999-99-99";
         const secA = sectionForTask(a, day.date);
         const secB = sectionForTask(b, day.date);
         const sectionRank: Record<TaskSectionId, number> = {
           overdue: 0,
           dueToday: 1,
-          later: 2,
-          done: 3,
+          open: 2,
+          later: 3,
+          done: 4,
         };
         const bySection = sectionRank[secA] - sectionRank[secB];
         if (bySection !== 0) return bySection;
@@ -197,18 +186,19 @@ export function TodayPanel({
 
   const taskSections = useMemo(() => {
     if (!FEATURE_TASK_WORK_DESK) {
-      return [{ id: "dueToday" as const, tasks: sortedTasks }];
+      return [{ id: "open" as const, tasks: sortedTasks }];
     }
     const buckets: Record<TaskSectionId, Task[]> = {
       overdue: [],
       dueToday: [],
+      open: [],
       later: [],
       done: [],
     };
     for (const task of sortedTasks) {
       buckets[sectionForTask(task, day.date)].push(task);
     }
-    return (["overdue", "dueToday", "later", "done"] as const)
+    return (["overdue", "dueToday", "open", "later", "done"] as const)
       .map((id) => ({ id, tasks: buckets[id] }))
       .filter((section) => section.tasks.length > 0);
   }, [day.date, sortedTasks]);
@@ -578,45 +568,41 @@ export function TodayPanel({
                 time,
                 ...(FEATURE_TASK_WORK_DESK
                   ? {
-                      category,
-                      dueDate: dueDate || day.date,
+                      category: "work" as const,
+                      dueDate: dueDate || null,
                     }
                   : {}),
               });
               setTitle("");
               setTime("");
-              setDueDate(day.date);
-              setCategory("work");
+              setDueDate("");
               return next;
             });
           }}
         >
           {FEATURE_TASK_WORK_DESK ? (
             <div className="flex items-center gap-2">
-              <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-[#F2F4F6] p-1">
-                {(["work", "personal"] as const).map((id) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setCategory(id)}
-                    className={cn(
-                      "rounded-lg py-1.5 text-[12px] font-bold transition-colors",
-                      category === id
-                        ? "bg-white text-[#191F28] shadow-sm"
-                        : "text-[#8B95A1]",
-                    )}
-                  >
-                    {CATEGORY_LABEL[id]}
-                  </button>
-                ))}
-              </div>
               <Input
                 type="date"
                 value={dueDate}
                 onChange={(event) => setDueDate(event.target.value)}
-                className="h-9 w-[9.5rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
-                aria-label="마감일"
+                className="h-9 w-[9.5rem] rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                aria-label="마감일 (선택)"
+                title="마감일 (없으면 비워 두세요)"
               />
+              {dueDate ? (
+                <button
+                  type="button"
+                  onClick={() => setDueDate("")}
+                  className="h-9 shrink-0 rounded-xl px-2 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#4E5968]"
+                >
+                  지우기
+                </button>
+              ) : (
+                <span className="text-[11px] font-medium text-[#B0B8C1]">
+                  마감일 (선택)
+                </span>
+              )}
             </div>
           ) : null}
           <div className="flex gap-2">
@@ -633,9 +619,7 @@ export function TodayPanel({
               onChange={(event) => setTitle(event.target.value)}
               placeholder={
                 FEATURE_TASK_WORK_DESK
-                  ? category === "work"
-                    ? "업무 할 일을 입력하세요"
-                    : "개인 할 일을 입력하세요"
+                  ? "업무를 입력하세요"
                   : "할 일을 입력하세요"
               }
               className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
@@ -663,7 +647,7 @@ export function TodayPanel({
               {isPartialLeave(day.workForm)
                 ? "반차인 날도 짧게 할 일을 적어보세요."
                 : FEATURE_TASK_WORK_DESK
-                  ? "업무·개인 구분과 마감일을 넣어 보세요."
+                  ? "업무를 적고, 필요하면 마감일도 골라 보세요."
                   : "일정에 맞춰 오늘 할 일을 적어보세요."}
             </p>
           </div>
@@ -689,9 +673,10 @@ export function TodayPanel({
                 <ul className="space-y-1.5">
                   {section.tasks.map((task) => {
                     const checked = task.status === "done";
-                    const due = taskDue(task, day.date);
-                    const isOverdue =
-                      !checked && due < day.date;
+                    const due = task.dueDate;
+                    const isOverdue = Boolean(
+                      !checked && due && due < day.date,
+                    );
                     return (
                       <li
                         key={task.id}
@@ -743,22 +728,11 @@ export function TodayPanel({
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-[#8B95A1]">
                                 {FEATURE_TASK_WORK_DESK ? (
-                                  <span
-                                    className={cn(
-                                      "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
-                                      (task.category ?? "work") === "work"
-                                        ? "bg-[#E8F3FF] text-[#3182F6]"
-                                        : "bg-[#F2F4F6] text-[#4E5968]",
-                                    )}
-                                  >
-                                    {
-                                      CATEGORY_LABEL[
-                                        task.category ?? "work"
-                                      ]
-                                    }
+                                  <span className="rounded-md bg-[#E8F3FF] px-1.5 py-0.5 text-[10px] font-bold text-[#3182F6]">
+                                    업무
                                   </span>
                                 ) : null}
-                                {FEATURE_TASK_WORK_DESK ? (
+                                {FEATURE_TASK_WORK_DESK && due ? (
                                   <span
                                     className={cn(
                                       "tabular-nums",

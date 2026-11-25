@@ -10,8 +10,8 @@ export type Task = {
   status: TaskStatus;
   /** 기본 work. FEATURE_TASK_WORK_DESK off여도 값은 유지 */
   category: TaskCategory;
-  /** YYYY-MM-DD. 없으면 생성일(day)과 동일하게 취급 */
-  dueDate: string;
+  /** YYYY-MM-DD. 없으면 마감 없음 */
+  dueDate: string | null;
   createdAt: number;
 };
 

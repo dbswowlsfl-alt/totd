@@ -60,10 +60,9 @@ function mapCategory(value: string | null | undefined): TaskCategory {
 }
 
 function mapTask(row: TaskRow): Task {
-  const dayKey = toDateKey(row.day);
   const due =
     row.due_date == null || row.due_date === ""
-      ? dayKey
+      ? null
       : toDateKey(row.due_date);
   return {
     id: row.id,
@@ -382,10 +381,11 @@ export async function addTask(
   },
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
-  const category: TaskCategory =
-    options?.category === "personal" ? "personal" : "work";
-  const dueRaw = options?.dueDate?.trim() || day;
-  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : day;
+  // 오늘 할 일은 업무만 사용
+  const category: TaskCategory = "work";
+  const dueRaw = options?.dueDate?.trim() ?? "";
+  const dueDate =
+    dueRaw && /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
   await sql(
     `insert into tasks (id, owner_sub, stage, day, title, time, status, category, due_date)
      values ($8::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date)`,
@@ -476,7 +476,7 @@ export async function listCalendar(
               select count(*)::int from tasks t
               where t.owner_sub = d.owner_sub
                 and t.stage = d.stage
-                and coalesce(t.due_date, t.day) = d.day
+                and t.due_date = d.day
                 and t.status <> 'done'
             ) as due_open_count,
             (
@@ -501,15 +501,16 @@ export async function listCalendar(
     due_date: string;
     due_open_count: number | string;
   }>(
-    `select coalesce(due_date, day)::text as due_date,
+    `select due_date::text as due_date,
             count(*)::int as due_open_count
      from tasks
      where owner_sub = $1
        and stage = $2
        and status <> 'done'
-       and coalesce(due_date, day) >= $3::date
-       and coalesce(due_date, day) <= $4::date
-     group by coalesce(due_date, day)`,
+       and due_date is not null
+       and due_date >= $3::date
+       and due_date <= $4::date
+     group by due_date`,
     [ownerSub, stage, from, to],
   );
   const dueMap = new Map(
