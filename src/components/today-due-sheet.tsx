@@ -181,12 +181,12 @@ export function TodayDueSheet({
         onClick={onClose}
       />
       <div
-        className="relative z-[1] max-h-[78%] animate-in slide-in-from-bottom-4 fade-in duration-200 overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] flex max-h-[min(88%,640px)] min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
         role="dialog"
         aria-modal="true"
         aria-label="마감 · 일정 보기"
       >
-        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+        <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
           <div>
             <p className="text-[15px] font-bold text-[#191F28]">마감 · 일정</p>
             <p className="mt-0.5 text-[11px] text-[#8B95A1]">
@@ -205,7 +205,7 @@ export function TodayDueSheet({
           </Button>
         </div>
 
-        <div className="overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           <div className="mb-2 flex items-center justify-between gap-2">
             <Button
               type="button"
