@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin-panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
+import { fetchLeaveBalance, saveLeaveBalance } from "@/lib/client-api";
+import { todayKeyKst } from "@/lib/time";
 import {
   addCheerToLibrary,
   CHEER_LIBRARY_EVENT,
@@ -56,6 +59,11 @@ export function SettingsPanel({ setError }: Props) {
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
+  const [annualBalance, setAnnualBalance] = useState("0");
+  const [subFull, setSubFull] = useState("0");
+  const [subHalf, setSubHalf] = useState("0");
+  const [subQuarter, setSubQuarter] = useState("0");
+  const [leaveSaved, setLeaveSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reloadCheers() {
@@ -95,6 +103,17 @@ export function SettingsPanel({ setError }: Props) {
           }
         },
       )
+      .catch(() => undefined);
+
+    const today = todayKeyKst();
+    const monthFrom = `${today.slice(0, 7)}-01`;
+    void fetchLeaveBalance(monthFrom, today)
+      .then((data) => {
+        setAnnualBalance(String(data.settings.annualBalance));
+        setSubFull(String(data.settings.sub.full));
+        setSubHalf(String(data.settings.sub.half));
+        setSubQuarter(String(data.settings.sub.quarter));
+      })
       .catch(() => undefined);
 
     let cancelled = false;
@@ -190,6 +209,27 @@ export function SettingsPanel({ setError }: Props) {
     }
   }
 
+  async function onSaveLeaveSettings() {
+    setBusy(true);
+    setLeaveSaved(false);
+    setError(null);
+    try {
+      await saveLeaveBalance({
+        annualBalance: Number(annualBalance) || 0,
+        sub: {
+          full: Number(subFull) || 0,
+          half: Number(subHalf) || 0,
+          quarter: Number(subQuarter) || 0,
+        },
+      });
+      setLeaveSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "연차 설정 저장 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
       {accountName ? (
@@ -266,6 +306,81 @@ export function SettingsPanel({ setError }: Props) {
           Mac: npm install → npm run dist:mac →
           release/Totd-0.1.0-mac-arm64.dmg (또는 x64)
         </p>
+      </section>
+
+      <section className="mt-6">
+        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+          연차 · 대체휴무
+        </h2>
+        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
+          기초 잔여(이월)를 직접 넣어요. 캘린더 사용·적립 계산에 바로 반영돼요.
+        </p>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="text-[11px] font-semibold text-[#8B95A1]">
+            연차 (일)
+            <Input
+              type="number"
+              step="0.25"
+              min="0"
+              value={annualBalance}
+              onChange={(e) => {
+                setAnnualBalance(e.target.value);
+                setLeaveSaved(false);
+              }}
+              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            />
+          </label>
+          <label className="text-[11px] font-semibold text-[#8B95A1]">
+            대체휴무 (일)
+            <Input
+              type="number"
+              step="1"
+              min="0"
+              value={subFull}
+              onChange={(e) => {
+                setSubFull(e.target.value);
+                setLeaveSaved(false);
+              }}
+              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            />
+          </label>
+          <label className="text-[11px] font-semibold text-[#8B95A1]">
+            대체반차
+            <Input
+              type="number"
+              step="1"
+              min="0"
+              value={subHalf}
+              onChange={(e) => {
+                setSubHalf(e.target.value);
+                setLeaveSaved(false);
+              }}
+              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            />
+          </label>
+          <label className="text-[11px] font-semibold text-[#8B95A1]">
+            대체반반차
+            <Input
+              type="number"
+              step="1"
+              min="0"
+              value={subQuarter}
+              onChange={(e) => {
+                setSubQuarter(e.target.value);
+                setLeaveSaved(false);
+              }}
+              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            />
+          </label>
+        </div>
+        <Button
+          type="button"
+          disabled={busy}
+          className="mt-2 h-10 w-full rounded-xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
+          onClick={() => void onSaveLeaveSettings()}
+        >
+          {leaveSaved ? "저장됨" : "연차 설정 저장"}
+        </Button>
       </section>
 
       <section className="mt-6">

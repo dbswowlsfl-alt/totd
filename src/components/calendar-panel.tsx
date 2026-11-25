@@ -26,13 +26,12 @@ import {
   fetchEvents,
   fetchLeaveBalance,
   removeEvent,
-  saveLeaveBalance,
 } from "@/lib/client-api";
 import {
   guardLeaveRules,
   personalConflictsWithWork,
 } from "@/lib/conflicts";
-import { formatSubBuckets } from "@/lib/leave-balance";
+import { formatLeaveDays, formatSubBuckets } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
 import {
   LEAVE_ROOT_OPTIONS,
@@ -255,11 +254,6 @@ export function CalendarPanel({ setError }: Props) {
   const leaveShellRef = useRef<HTMLDivElement>(null);
   const leaveHeightReady = useRef(false);
   const [leaveHeight, setLeaveHeight] = useState<number | null>(null);
-  const [showCarry, setShowCarry] = useState(false);
-  const [annualStart, setAnnualStart] = useState("0");
-  const [subFull, setSubFull] = useState("0");
-  const [subHalf, setSubHalf] = useState("0");
-  const [subQuarter, setSubQuarter] = useState("0");
   const [balance, setBalance] = useState<{
     remaining: {
       annual: number;
@@ -518,10 +512,6 @@ export function CalendarPanel({ setError }: Props) {
 
   async function reloadBalance(rangeFrom: string, rangeTo: string) {
     const data = await fetchLeaveBalance(rangeFrom, rangeTo);
-    setAnnualStart(String(data.settings.annualBalance));
-    setSubFull(String(data.settings.sub.full));
-    setSubHalf(String(data.settings.sub.half));
-    setSubQuarter(String(data.settings.sub.quarter));
     setBalance({
       remaining: data.report.remaining,
       earned: data.report.earned,
@@ -542,10 +532,6 @@ export function CalendarPanel({ setError }: Props) {
         if (cancelled) return;
         setDays(dayRows);
         setEvents(eventRows);
-        setAnnualStart(String(leave.settings.annualBalance));
-        setSubFull(String(leave.settings.sub.full));
-        setSubHalf(String(leave.settings.sub.half));
-        setSubQuarter(String(leave.settings.sub.quarter));
         setBalance({
           remaining: leave.report.remaining,
           earned: leave.report.earned,
@@ -765,28 +751,6 @@ export function CalendarPanel({ setError }: Props) {
     }
   }
 
-  async function onSaveCarry() {
-    if (!from || !to) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await saveLeaveBalance({
-        annualBalance: Number(annualStart) || 0,
-        sub: {
-          full: Number(subFull) || 0,
-          half: Number(subHalf) || 0,
-          quarter: Number(subQuarter) || 0,
-        },
-      });
-      await reloadBalance(from, to);
-      setShowCarry(false);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "잔여 저장 실패");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const selectedMeta = selected ? byDate.get(selected) : undefined;
   const selectedEvents = selected ? (eventsByDate.get(selected) ?? []) : [];
 
@@ -933,12 +897,7 @@ export function CalendarPanel({ setError }: Props) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowLeaveBalance((v) => {
-                      if (v) setShowCarry(false);
-                      return !v;
-                    })
-                  }
+                  onClick={() => setShowLeaveBalance((v) => !v)}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
                     showLeaveBalance
@@ -970,25 +929,16 @@ export function CalendarPanel({ setError }: Props) {
                 ) : null}
               </div>
               {showLeaveBalance && balance ? (
-                <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[12px] font-bold text-[#191F28]">
-                      연차 {balance.remaining.annual} · 대체{" "}
-                      {formatSubBuckets(balance.remaining.sub)}
-                    </p>
-                    {balance.warnings[0] ? (
-                      <p className="truncate text-[10px] text-[#F04452]">
-                        {balance.warnings[0]}
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCarry((v) => !v)}
-                    className="shrink-0 text-[11px] font-semibold text-[#3182F6]"
-                  >
-                    {showCarry ? "닫기" : "기초"}
-                  </button>
+                <div className="mt-2 rounded-2xl bg-[#F2F8FF] px-3 py-2.5">
+                  <p className="text-[13px] font-bold text-[#191F28]">
+                    연차 {formatLeaveDays(balance.remaining.annual)}
+                  </p>
+                  <p className="mt-0.5 text-[12px] font-semibold text-[#4E5968]">
+                    대체휴무 {formatSubBuckets(balance.remaining.sub)}
+                  </p>
+                  <p className="mt-1 text-[10px] leading-snug text-[#8B95A1]">
+                    기초값 변경은 설정 탭에서 할 수 있어요.
+                  </p>
                 </div>
               ) : null}
             </div>
@@ -1276,63 +1226,6 @@ export function CalendarPanel({ setError }: Props) {
             )}
           </div>
 
-          {showLeaveBalance && showCarry && filter !== "personal" ? (
-            <div className="mx-5 mb-4 rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
-              <p className="text-[12px] font-semibold text-[#4E5968]">
-                이월 잔여 (기초)
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <label className="text-[11px] text-[#8B95A1]">
-                  연차
-                  <Input
-                    type="number"
-                    step="0.25"
-                    value={annualStart}
-                    onChange={(e) => setAnnualStart(e.target.value)}
-                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                  />
-                </label>
-                <label className="text-[11px] text-[#8B95A1]">
-                  대체휴무
-                  <Input
-                    type="number"
-                    step="1"
-                    value={subFull}
-                    onChange={(e) => setSubFull(e.target.value)}
-                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                  />
-                </label>
-                <label className="text-[11px] text-[#8B95A1]">
-                  대체반차
-                  <Input
-                    type="number"
-                    step="1"
-                    value={subHalf}
-                    onChange={(e) => setSubHalf(e.target.value)}
-                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                  />
-                </label>
-                <label className="text-[11px] text-[#8B95A1]">
-                  대체반반차
-                  <Input
-                    type="number"
-                    step="1"
-                    value={subQuarter}
-                    onChange={(e) => setSubQuarter(e.target.value)}
-                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                  />
-                </label>
-              </div>
-              <Button
-                type="button"
-                disabled={busy}
-                className="mt-2 h-9 w-full rounded-xl bg-[#191F28] text-[12px] text-white hover:bg-[#333D4B]"
-                onClick={() => void onSaveCarry()}
-              >
-                기초 잔여 저장
-              </Button>
-            </div>
-          ) : null}
         </div>
       ) : (
         <div
