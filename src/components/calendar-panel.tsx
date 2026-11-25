@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,11 +45,12 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
 };
 
 type FilterTab = "all" | "work" | "personal";
+type ViewMode = "month" | "week";
 
 const FILTERS: { id: FilterTab; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "work", label: "Work" },
-  { id: "personal", label: "Personal" },
+  { id: "all", label: "전체" },
+  { id: "work", label: "근무" },
+  { id: "personal", label: "개인" },
 ];
 
 const WORK_KINDS_SCHEDULE: CalendarEventKind[] = [
@@ -69,6 +70,18 @@ const WORK_KINDS_LEAVE: CalendarEventKind[] = [
   "other",
 ];
 
+function weekKeysFor(dateKey: string): string[] {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const utc = new Date(Date.UTC(y!, m! - 1, d!));
+  const start = new Date(utc);
+  start.setUTCDate(utc.getUTCDate() - utc.getUTCDay());
+  return Array.from({ length: 7 }, (_, i) => {
+    const x = new Date(start);
+    x.setUTCDate(start.getUTCDate() + i);
+    return `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, "0")}-${String(x.getUTCDate()).padStart(2, "0")}`;
+  });
+}
+
 type Props = {
   setError: (message: string | null) => void;
 };
@@ -81,6 +94,7 @@ export function CalendarPanel({ setError }: Props) {
   const [days, setDays] = useState<CalendarDay[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<ViewMode>("month");
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
@@ -90,6 +104,7 @@ export function CalendarPanel({ setError }: Props) {
   const [startTime, setStartTime] = useState("");
   const [sourceDay, setSourceDay] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showCarry, setShowCarry] = useState(false);
   const [annualStart, setAnnualStart] = useState("0");
   const [subFull, setSubFull] = useState("0");
   const [subHalf, setSubHalf] = useState("0");
@@ -102,7 +117,6 @@ export function CalendarPanel({ setError }: Props) {
     earned: { full: number; half: number; quarter: number };
     warnings: string[];
   } | null>(null);
-  const detailRef = useRef<HTMLDivElement>(null);
 
   const activeCompose: CalendarEventCategory =
     filter === "personal"
@@ -132,9 +146,20 @@ export function CalendarPanel({ setError }: Props) {
         eventCategory(prev) === "personal" ? "work_day" : prev,
       );
     }
-    requestAnimationFrame(() => {
-      detailRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    });
+  }
+
+  function openWeek(date: string) {
+    setSelected(date);
+    setView("week");
+    const [y, m] = date.split("-").map(Number);
+    setCursor({ year: y!, month: m! - 1 });
+  }
+
+  function zoomOut() {
+    setView("month");
+    setTitle("");
+    setStartTime("");
+    setSourceDay("");
   }
 
   const from = cursor
@@ -199,7 +224,7 @@ export function CalendarPanel({ setError }: Props) {
   }, [from, to, setError]);
 
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || view !== "week") return;
     let cancelled = false;
     fetchDay(selected)
       .then((log) => {
@@ -217,7 +242,7 @@ export function CalendarPanel({ setError }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [selected, setError]);
+  }, [selected, view, setError]);
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarDay>();
@@ -267,10 +292,16 @@ export function CalendarPanel({ setError }: Props) {
     return [...blanks, ...dates];
   }, [cursor, lastDay]);
 
+  const weekKeys = useMemo(
+    () => (selected ? weekKeysFor(selected) : []),
+    [selected],
+  );
+
   function shiftMonth(delta: number) {
     if (!cursor) return;
     const date = new Date(Date.UTC(cursor.year, cursor.month + delta, 1));
     setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() });
+    setView("month");
   }
 
   async function onAddEvent() {
@@ -302,6 +333,8 @@ export function CalendarPanel({ setError }: Props) {
       setStartTime("");
       setSourceDay("");
       await reloadBalance(from, to);
+      // 입력 완료 → 달력으로 줌아웃
+      setView("month");
     } catch (error) {
       setError(error instanceof Error ? error.message : "일정 추가 실패");
     } finally {
@@ -338,6 +371,7 @@ export function CalendarPanel({ setError }: Props) {
         },
       });
       await reloadBalance(from, to);
+      setShowCarry(false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "잔여 저장 실패");
     } finally {
@@ -359,29 +393,57 @@ export function CalendarPanel({ setError }: Props) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-          onClick={() => shiftMonth(-1)}
-          aria-label="이전 달"
-        >
-          <ChevronLeft />
-        </Button>
+        {view === "week" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1 px-2 text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+            onClick={zoomOut}
+          >
+            <ChevronLeft className="size-4" />
+            달력
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+            onClick={() => shiftMonth(-1)}
+            aria-label="이전 달"
+          >
+            <ChevronLeft />
+          </Button>
+        )}
         <p className="text-[15px] font-bold text-[#191F28]">
-          {cursor.year}년 {cursor.month + 1}월
+          {view === "week"
+            ? formatKoreanDate(selected)
+            : `${cursor.year}년 ${cursor.month + 1}월`}
         </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-          onClick={() => shiftMonth(1)}
-          aria-label="다음 달"
-        >
-          <ChevronRight />
-        </Button>
+        {view === "week" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+            onClick={zoomOut}
+            aria-label="달력으로"
+          >
+            <X />
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+            onClick={() => shiftMonth(1)}
+            aria-label="다음 달"
+          >
+            <ChevronRight />
+          </Button>
+        )}
       </div>
 
       <div className="px-5 pb-2">
@@ -393,7 +455,7 @@ export function CalendarPanel({ setError }: Props) {
               onClick={() => selectFilter(tab.id)}
               aria-pressed={filter === tab.id}
               className={cn(
-                "rounded-xl py-2 text-[12px] font-bold transition-colors",
+                "rounded-xl py-1.5 text-[12px] font-bold transition-colors",
                 filter === tab.id
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
@@ -405,391 +467,457 @@ export function CalendarPanel({ setError }: Props) {
         </div>
       </div>
 
-      {filter !== "personal" && balance ? (
-        <div className="mx-5 mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
-          <p className="text-[12px] font-bold text-[#191F28]">
-            <span className="mr-1 text-[11px] font-semibold text-[#3182F6]">
-              잔여
-            </span>
-            연차 {balance.remaining.annual} · 대체{" "}
-            {formatSubBuckets(balance.remaining.sub)}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-            발생{" "}
-            {formatSubBuckets(balance.earned) === "없음"
-              ? "없음"
-              : formatSubBuckets(balance.earned)}
-          </p>
-          {balance.warnings.length > 0 ? (
-            <ul className="mt-1 space-y-1">
-              {balance.warnings.slice(0, 2).map((w) => (
-                <li key={w} className="text-[11px] leading-4 text-[#F04452]">
-                  {w}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+      {filter !== "personal" && balance && view === "month" ? (
+        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-bold text-[#191F28]">
+              연차 {balance.remaining.annual} · 대체{" "}
+              {formatSubBuckets(balance.remaining.sub)}
+            </p>
+            {balance.warnings[0] ? (
+              <p className="truncate text-[10px] text-[#F04452]">
+                {balance.warnings[0]}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowCarry((v) => !v)}
+            className="shrink-0 text-[11px] font-semibold text-[#3182F6]"
+          >
+            {showCarry ? "닫기" : "기초"}
+          </button>
         </div>
       ) : null}
 
-      <div className="shrink-0 px-4 pb-2">
-        <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-          {WEEKDAYS.map((day) => (
-            <div key={day} className="py-0.5">
-              {day}
+      {view === "month" ? (
+        <div
+          key="month"
+          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
+          <div className="shrink-0 px-4 pb-2">
+            <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
+              {WEEKDAYS.map((day) => (
+                <div key={day} className="py-0.5">
+                  {day}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-0.5">
-          {cells.map((date, index) => {
-            if (!date)
-              return <div key={`blank-${index}`} className="h-8" />;
-            const meta = byDate.get(date);
-            const level = busyLevel(meta?.taskCount ?? 0);
-            const dayEvents = allEventsByDate.get(date) ?? [];
-            const hasWork = dayEvents.some(
-              (e) => eventCategory(e.kind) === "work",
-            );
-            const hasPersonal = dayEvents.some(
-              (e) => eventCategory(e.kind) === "personal",
-            );
-            const showWork =
-              (filter === "all" || filter === "work") && hasWork;
-            const showPersonal =
-              (filter === "all" || filter === "personal") && hasPersonal;
-            const isSelected = date === selected;
-            const isToday = date === today;
-            return (
-              <button
-                key={date}
-                type="button"
-                onClick={() => setSelected(date)}
-                className={cn(
-                  "relative flex h-8 items-center justify-center rounded-lg text-[12px] font-semibold transition-transform active:scale-95",
-                  BUSY_STYLE[level],
-                  isSelected && "ring-2 ring-[#191F28] ring-offset-1",
-                  isToday && !isSelected && "outline outline-1 outline-[#3182F6]",
-                )}
-              >
-                {Number(date.slice(8))}
-                <span className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5">
-                  {showWork ? (
-                    <span className="size-1 rounded-full bg-[#3182F6]" />
-                  ) : null}
-                  {showPersonal ? (
-                    <span className="size-1 rounded-full bg-[#F59E0B]" />
-                  ) : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-1.5 flex flex-wrap gap-3 text-[10px] text-[#8B95A1]">
-          <span className="inline-flex items-center gap-1">
-            <span className="size-1.5 rounded-full bg-[#3182F6]" /> Work
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="size-1.5 rounded-full bg-[#F59E0B]" /> Personal
-          </span>
-        </div>
-      </div>
+            <div className="grid grid-cols-7 gap-1">
+              {cells.map((date, index) => {
+                if (!date)
+                  return <div key={`blank-${index}`} className="aspect-square" />;
+                const meta = byDate.get(date);
+                const level = busyLevel(meta?.taskCount ?? 0);
+                const dayEvents = allEventsByDate.get(date) ?? [];
+                const hasWork = dayEvents.some(
+                  (e) => eventCategory(e.kind) === "work",
+                );
+                const hasPersonal = dayEvents.some(
+                  (e) => eventCategory(e.kind) === "personal",
+                );
+                const showWork =
+                  (filter === "all" || filter === "work") && hasWork;
+                const showPersonal =
+                  (filter === "all" || filter === "personal") && hasPersonal;
+                const isToday = date === today;
+                const inMonth =
+                  Number(date.slice(5, 7)) === cursor.month + 1;
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    onClick={() => openWeek(date)}
+                    className={cn(
+                      "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
+                      BUSY_STYLE[level],
+                      isToday && "ring-2 ring-[#3182F6] ring-offset-1",
+                      !inMonth && "opacity-40",
+                    )}
+                  >
+                    {Number(date.slice(8))}
+                    <span className="mt-0.5 flex gap-0.5">
+                      {showWork ? (
+                        <span className="size-1 rounded-full bg-[#3182F6]" />
+                      ) : null}
+                      {showPersonal ? (
+                        <span className="size-1 rounded-full bg-[#F59E0B]" />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-3 text-center text-[12px] text-[#8B95A1]">
+              날짜를 고르면 그 주로 확대돼요
+            </p>
+          </div>
 
-      <div
-        ref={detailRef}
-        className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-3"
-      >
-        {loading && !detail ? (
-          <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
-        ) : (
-          <div className="space-y-3">
-            <div
-              className={cn(
-                "rounded-2xl px-3.5 py-3",
-                activeCompose === "personal" ? "bg-[#FFF8F0]" : "bg-[#F2F8FF]",
-              )}
-            >
-              <p className="text-[13px] font-bold text-[#191F28]">
-                {formatKoreanDate(selected)}
+          {showCarry && filter !== "personal" ? (
+            <div className="mx-5 mb-4 rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
+              <p className="text-[12px] font-semibold text-[#4E5968]">
+                이월 잔여 (기초)
               </p>
-              <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-                {detail?.clockInAt
-                  ? `${WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근 ${formatKstClock(detail.clockInAt)}`
-                  : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
-              </p>
-              {filter === "all" ? (
-                <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
-                  {(
-                    [
-                      { id: "work", label: "근무 일정" },
-                      { id: "personal", label: "개인 일정" },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        setCompose(tab.id);
-                        setKind(tab.id === "personal" ? "personal" : "work_day");
-                      }}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <label className="text-[11px] text-[#8B95A1]">
+                  연차
+                  <Input
+                    type="number"
+                    step="0.25"
+                    value={annualStart}
+                    onChange={(e) => setAnnualStart(e.target.value)}
+                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                  />
+                </label>
+                <label className="text-[11px] text-[#8B95A1]">
+                  대체휴무
+                  <Input
+                    type="number"
+                    step="1"
+                    value={subFull}
+                    onChange={(e) => setSubFull(e.target.value)}
+                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                  />
+                </label>
+                <label className="text-[11px] text-[#8B95A1]">
+                  대체반차
+                  <Input
+                    type="number"
+                    step="1"
+                    value={subHalf}
+                    onChange={(e) => setSubHalf(e.target.value)}
+                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                  />
+                </label>
+                <label className="text-[11px] text-[#8B95A1]">
+                  대체반반차
+                  <Input
+                    type="number"
+                    step="1"
+                    value={subQuarter}
+                    onChange={(e) => setSubQuarter(e.target.value)}
+                    className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                  />
+                </label>
+              </div>
+              <Button
+                type="button"
+                disabled={busy}
+                className="mt-2 h-9 w-full rounded-xl bg-[#191F28] text-[12px] text-white hover:bg-[#333D4B]"
+                onClick={() => void onSaveCarry()}
+              >
+                기초 잔여 저장
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <div
+          key="week"
+          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
+          <div className="shrink-0 px-3 pb-2">
+            <div className="grid grid-cols-7 gap-1">
+              {weekKeys.map((date, i) => {
+                const dayEvents = allEventsByDate.get(date) ?? [];
+                const hasWork = dayEvents.some(
+                  (e) => eventCategory(e.kind) === "work",
+                );
+                const hasPersonal = dayEvents.some(
+                  (e) => eventCategory(e.kind) === "personal",
+                );
+                const isSelected = date === selected;
+                const isToday = date === today;
+                const outsideMonth =
+                  Number(date.slice(5, 7)) !== cursor.month + 1;
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    onClick={() => setSelected(date)}
+                    className={cn(
+                      "flex flex-col items-center rounded-2xl px-0.5 py-2 transition-transform active:scale-95",
+                      isSelected
+                        ? "bg-[#191F28] text-white"
+                        : "bg-[#F2F4F6] text-[#191F28]",
+                      outsideMonth && !isSelected && "opacity-50",
+                    )}
+                  >
+                    <span
                       className={cn(
-                        "rounded-lg py-1.5 text-[11px] font-bold",
-                        compose === tab.id
-                          ? "bg-[#191F28] text-white"
-                          : "text-[#8B95A1]",
+                        "text-[10px] font-medium",
+                        isSelected ? "text-white/70" : "text-[#8B95A1]",
                       )}
                     >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p
-                  className={cn(
-                    "mt-2 text-[12px] font-semibold",
-                    activeCompose === "personal"
-                      ? "text-[#F59E0B]"
-                      : "text-[#3182F6]",
-                  )}
-                >
-                  {activeCompose === "personal"
-                    ? "개인 일정 추가"
-                    : "근무 · 휴무 일정 추가"}
-                </p>
-              )}
-
-              {activeCompose === "work" ? (
-                <>
-                  <p className="mt-1 text-[11px] text-[#8B95A1]">근무형태</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {WORK_KINDS_SCHEDULE.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => {
-                          setKind(item);
-                          setSourceDay("");
-                        }}
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                          kind === item
-                            ? "bg-[#3182F6] text-white"
-                            : "bg-white text-[#8B95A1]",
-                        )}
-                      >
-                        {EVENT_KIND_LABEL[item]}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-[11px] text-[#8B95A1]">휴무 · 연차</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {WORK_KINDS_LEAVE.map((item) => (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => {
-                          setKind(item);
-                          if (!isSubstituteEventKind(item)) setSourceDay("");
-                        }}
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                          kind === item
-                            ? "bg-[#191F28] text-white"
-                            : "bg-white text-[#8B95A1]",
-                        )}
-                      >
-                        {EVENT_KIND_LABEL[item]}
-                      </button>
-                    ))}
-                  </div>
-                  {needsSource ? (
-                    <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
-                      <p className="text-[11px] font-semibold text-[#4E5968]">
-                        어느 날 근무의 대체휴무인가요?
-                      </p>
-                      <Input
-                        type="date"
-                        value={sourceDay}
-                        onChange={(event) => setSourceDay(event.target.value)}
-                        className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
-                      />
-                    </div>
-                  ) : null}
-                  <div className="mt-2 flex gap-2">
-                    <Input
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      placeholder="메모 (선택)"
-                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                    <Button
-                      type="button"
-                      disabled={busy || (needsSource && !sourceDay)}
-                      className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
-                      onClick={() => void onAddEvent()}
+                      {WEEKDAYS[i]}
+                    </span>
+                    <span
+                      className={cn(
+                        "mt-0.5 text-[15px] font-bold",
+                        isToday && !isSelected && "text-[#3182F6]",
+                      )}
                     >
-                      추가
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="mt-1 text-[11px] text-[#8B95A1]">
-                    약속·개인 일정을 근무와 겹쳐 보세요
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <Input
-                      type="time"
-                      value={startTime}
-                      onChange={(event) => setStartTime(event.target.value)}
-                      className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                      aria-label="시작 시간"
-                    />
-                    <Input
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      placeholder="일정 제목"
-                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                    <Button
-                      type="button"
-                      disabled={busy || !title.trim()}
-                      className="h-9 rounded-xl bg-[#F59E0B] px-3 text-[12px] text-white hover:bg-[#D97706] disabled:opacity-40"
-                      onClick={() => void onAddEvent()}
-                    >
-                      추가
-                    </Button>
-                  </div>
-                </>
-              )}
-
-              {selectedEvents.length > 0 ? (
-                <ul className="mt-3 space-y-1.5">
-                  {selectedEvents.map((event) => {
-                    const cat = eventCategory(event.kind);
-                    return (
-                      <li
-                        key={event.id}
-                        className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
-                      >
-                        <span className="min-w-0">
-                          <span
-                            className={cn(
-                              "mr-1.5 inline-block size-1.5 rounded-full align-middle",
-                              cat === "work" ? "bg-[#3182F6]" : "bg-[#F59E0B]",
-                            )}
-                          />
-                          <span className="font-medium text-[#191F28]">
-                            {event.startTime
-                              ? `${formatHm(event.startTime)} `
-                              : ""}
-                            {EVENT_KIND_LABEL[event.kind]}
-                            {event.title &&
-                            event.title !== EVENT_KIND_LABEL[event.kind]
-                              ? ` · ${event.title}`
-                              : ""}
-                          </span>
-                          {event.sourceDay ? (
-                            <span className="mt-0.5 block pl-3 text-[11px] text-[#8B95A1]">
-                              {event.sourceDay} 근무 대체
-                            </span>
-                          ) : null}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
-                          onClick={() => void onDeleteEvent(event.id)}
-                          aria-label="일정 삭제"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="mt-3 text-[12px] text-[#8B95A1]">
-                  {filter === "personal"
-                    ? "이 날 개인 일정이 없어요."
-                    : filter === "work"
-                      ? "이 날 근무·휴무 일정이 없어요."
-                      : "이 날 등록된 일정이 없어요."}
-                </p>
-              )}
+                      {Number(date.slice(8))}
+                    </span>
+                    <span className="mt-1 flex h-1.5 gap-0.5">
+                      {hasWork && (filter === "all" || filter === "work") ? (
+                        <span
+                          className={cn(
+                            "size-1 rounded-full",
+                            isSelected ? "bg-white" : "bg-[#3182F6]",
+                          )}
+                        />
+                      ) : null}
+                      {hasPersonal &&
+                      (filter === "all" || filter === "personal") ? (
+                        <span
+                          className={cn(
+                            "size-1 rounded-full",
+                            isSelected ? "bg-[#FBBF24]" : "bg-[#F59E0B]",
+                          )}
+                        />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            {filter !== "personal" ? (
-              <div className="rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
-                <p className="text-[12px] font-semibold text-[#4E5968]">
-                  이월 잔여 (기초)
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-3">
+            {loading && !detail ? (
+              <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
+            ) : (
+              <div
+                className={cn(
+                  "rounded-2xl px-3.5 py-3",
+                  activeCompose === "personal" ? "bg-[#FFF8F0]" : "bg-[#F2F8FF]",
+                )}
+              >
+                <p className="text-[11px] text-[#8B95A1]">
+                  {detail?.clockInAt
+                    ? `${WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근 ${formatKstClock(detail.clockInAt)}`
+                    : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-                  스케줄 넣기 전 가지고 있던 연차·대체를 적어 주세요
-                </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <label className="text-[11px] text-[#8B95A1]">
-                    연차
-                    <Input
-                      type="number"
-                      step="0.25"
-                      value={annualStart}
-                      onChange={(e) => setAnnualStart(e.target.value)}
-                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                  </label>
-                  <label className="text-[11px] text-[#8B95A1]">
-                    대체휴무
-                    <Input
-                      type="number"
-                      step="1"
-                      value={subFull}
-                      onChange={(e) => setSubFull(e.target.value)}
-                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                  </label>
-                  <label className="text-[11px] text-[#8B95A1]">
-                    대체반차
-                    <Input
-                      type="number"
-                      step="1"
-                      value={subHalf}
-                      onChange={(e) => setSubHalf(e.target.value)}
-                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                  </label>
-                  <label className="text-[11px] text-[#8B95A1]">
-                    대체반반차
-                    <Input
-                      type="number"
-                      step="1"
-                      value={subQuarter}
-                      onChange={(e) => setSubQuarter(e.target.value)}
-                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                  </label>
-                </div>
+
+                {filter === "all" ? (
+                  <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
+                    {(
+                      [
+                        { id: "work", label: "근무" },
+                        { id: "personal", label: "개인" },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setCompose(tab.id);
+                          setKind(
+                            tab.id === "personal" ? "personal" : "work_day",
+                          );
+                        }}
+                        className={cn(
+                          "rounded-lg py-1.5 text-[11px] font-bold",
+                          compose === tab.id
+                            ? "bg-[#191F28] text-white"
+                            : "text-[#8B95A1]",
+                        )}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p
+                    className={cn(
+                      "mt-2 text-[12px] font-semibold",
+                      activeCompose === "personal"
+                        ? "text-[#F59E0B]"
+                        : "text-[#3182F6]",
+                    )}
+                  >
+                    {activeCompose === "personal"
+                      ? "개인 일정 추가"
+                      : "근무 · 휴무 추가"}
+                  </p>
+                )}
+
+                {activeCompose === "work" ? (
+                  <>
+                    <p className="mt-2 text-[11px] text-[#8B95A1]">근무형태</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {WORK_KINDS_SCHEDULE.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setKind(item);
+                            setSourceDay("");
+                          }}
+                          className={cn(
+                            "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                            kind === item
+                              ? "bg-[#3182F6] text-white"
+                              : "bg-white text-[#8B95A1]",
+                          )}
+                        >
+                          {EVENT_KIND_LABEL[item]}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#8B95A1]">휴무 · 연차</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {WORK_KINDS_LEAVE.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => {
+                            setKind(item);
+                            if (!isSubstituteEventKind(item)) setSourceDay("");
+                          }}
+                          className={cn(
+                            "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                            kind === item
+                              ? "bg-[#191F28] text-white"
+                              : "bg-white text-[#8B95A1]",
+                          )}
+                        >
+                          {EVENT_KIND_LABEL[item]}
+                        </button>
+                      ))}
+                    </div>
+                    {needsSource ? (
+                      <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                        <p className="text-[11px] font-semibold text-[#4E5968]">
+                          어느 날 근무의 대체휴무인가요?
+                        </p>
+                        <Input
+                          type="date"
+                          value={sourceDay}
+                          onChange={(event) => setSourceDay(event.target.value)}
+                          className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                        />
+                      </div>
+                    ) : null}
+                    <div className="mt-2 flex gap-2">
+                      <Input
+                        value={title}
+                        onChange={(event) => setTitle(event.target.value)}
+                        placeholder="메모 (선택)"
+                        className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      />
+                      <Button
+                        type="button"
+                        disabled={busy || (needsSource && !sourceDay)}
+                        className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                        onClick={() => void onAddEvent()}
+                      >
+                        추가
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1 text-[11px] text-[#8B95A1]">
+                      약속·개인 일정을 근무와 겹쳐 보세요
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <Input
+                        type="time"
+                        value={startTime}
+                        onChange={(event) => setStartTime(event.target.value)}
+                        className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                        aria-label="시작 시간"
+                      />
+                      <Input
+                        value={title}
+                        onChange={(event) => setTitle(event.target.value)}
+                        placeholder="일정 제목"
+                        className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      />
+                      <Button
+                        type="button"
+                        disabled={busy || !title.trim()}
+                        className="h-9 rounded-xl bg-[#F59E0B] px-3 text-[12px] text-white hover:bg-[#D97706] disabled:opacity-40"
+                        onClick={() => void onAddEvent()}
+                      >
+                        추가
+                      </Button>
+                    </div>
+                  </>
+                )}
+
+                {selectedEvents.length > 0 ? (
+                  <ul className="mt-3 space-y-1.5">
+                    {selectedEvents.map((event) => {
+                      const cat = eventCategory(event.kind);
+                      return (
+                        <li
+                          key={event.id}
+                          className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
+                        >
+                          <span className="min-w-0">
+                            <span
+                              className={cn(
+                                "mr-1.5 inline-block size-1.5 rounded-full align-middle",
+                                cat === "work"
+                                  ? "bg-[#3182F6]"
+                                  : "bg-[#F59E0B]",
+                              )}
+                            />
+                            <span className="font-medium text-[#191F28]">
+                              {event.startTime
+                                ? `${formatHm(event.startTime)} `
+                                : ""}
+                              {EVENT_KIND_LABEL[event.kind]}
+                              {event.title &&
+                              event.title !== EVENT_KIND_LABEL[event.kind]
+                                ? ` · ${event.title}`
+                                : ""}
+                            </span>
+                            {event.sourceDay ? (
+                              <span className="mt-0.5 block pl-3 text-[11px] text-[#8B95A1]">
+                                {event.sourceDay} 근무 대체
+                              </span>
+                            ) : null}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
+                            onClick={() => void onDeleteEvent(event.id)}
+                            aria-label="일정 삭제"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-[12px] text-[#8B95A1]">
+                    {filter === "personal"
+                      ? "이 날 개인 일정이 없어요."
+                      : filter === "work"
+                        ? "이 날 근무·휴무 일정이 없어요."
+                        : "이 날 등록된 일정이 없어요."}
+                  </p>
+                )}
+
                 <Button
                   type="button"
-                  disabled={busy}
-                  className="mt-2 h-9 w-full rounded-xl bg-[#191F28] text-[12px] text-white hover:bg-[#333D4B]"
-                  onClick={() => void onSaveCarry()}
+                  variant="ghost"
+                  className="mt-3 h-9 w-full rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-white"
+                  onClick={zoomOut}
                 >
-                  기초 잔여 저장
+                  완료 · 달력으로
                 </Button>
               </div>
-            ) : null}
-
-            {detail?.learned.trim() ? (
-              <div className="rounded-2xl bg-[#F2F8FF] px-3.5 py-3">
-                <p className="text-[12px] font-semibold text-[#3182F6]">배운 것</p>
-                <p className="mt-1 text-[13px] leading-5 text-[#191F28]">
-                  {detail.learned}
-                </p>
-              </div>
-            ) : null}
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
