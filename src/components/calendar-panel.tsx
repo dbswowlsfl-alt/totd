@@ -89,7 +89,7 @@ const KIND_TONE: Record<CalendarEventKind, string> = {
   substitute_quarter: "bg-[#E4F6FB] text-[#0B8FB8]",
   half_day: "bg-[#FEF3C7] text-[#B45309]",
   quarter_day: "bg-[#FEF3C7] text-[#B45309]",
-  other: "bg-[#E8F3FF] text-[#4E5968]",
+  other: "bg-[#F0EBE3] text-[#78716C]",
   personal: "bg-[#F2F4F6] text-[#4E5968]",
 };
 
@@ -118,8 +118,8 @@ const KIND_PRIORITY: CalendarEventKind[] = [
   "half_day",
   "quarter_day",
   "work_day",
-  "holiday",
   "other",
+  "holiday",
   "personal",
 ];
 
@@ -152,10 +152,11 @@ type LayoutMode = "calendar" | "schedule";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
 type ComposeChip = "work" | "leave" | "personal";
-type BulkWorkKind = "day" | "night";
+type BulkWorkKind = "day" | "night" | "other";
 
 function bulkFormForDate(dateKey: string, kind: BulkWorkKind): WorkForm {
   if (kind === "night") return "night_remote";
+  if (kind === "other") return "other";
   return isWeekendKst(dateKey) ? "day_remote" : "day_office";
 }
 
@@ -956,6 +957,7 @@ export function CalendarPanel({ setError }: Props) {
                       [
                         { id: "day" as const, label: "일근" },
                         { id: "night" as const, label: "야근" },
+                        { id: "other" as const, label: "기타" },
                       ] as const
                     ).map((opt) => (
                       <button

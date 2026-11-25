@@ -13,6 +13,7 @@ export type WorkForm =
   | "day_remote"
   | "night_remote"
   | "night_out"
+  | "other"
   | "annual"
   | "half"
   | "quarter"
@@ -107,7 +108,7 @@ export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
   substitute_quarter: "대체반반차",
   half_day: "반차",
   quarter_day: "반반차",
-  other: "근무 기타",
+  other: "기타",
   personal: "개인",
 };
 

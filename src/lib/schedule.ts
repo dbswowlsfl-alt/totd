@@ -9,6 +9,7 @@ export const WORK_FORM_OPTIONS: {
   { id: "day_remote", label: "일근", group: "work" },
   { id: "night_remote", label: "야근", group: "work" },
   { id: "night_out", label: "야출", group: "work" },
+  { id: "other", label: "기타", group: "work" },
   { id: "annual", label: "연차", group: "leave" },
   { id: "half", label: "반차", group: "leave" },
   { id: "quarter", label: "반반차", group: "leave" },
@@ -44,6 +45,7 @@ export const WORK_FORM_LABEL: Record<WorkForm, string> = {
   day_remote: "일근·재택",
   night_remote: "야근·재택",
   night_out: "야출",
+  other: "기타",
   annual: "연차",
   half: "반차",
   quarter: "반반차",
@@ -204,9 +206,10 @@ export function workChoicesForDay(
       choices: [
         { id: "day_remote", label: "일근" },
         { id: "night_remote", label: "야근" },
+        { id: "other", label: "기타" },
       ],
       locked: false,
-      note: "주말·공휴일 재택 · 일근 09–17(8H) / 야근 17–25(8H) → 대체휴무 1건",
+      note: "주말·공휴일 재택 · 일근 09–17(8H) / 야근 17–25(8H) → 대체휴무 1건 · 기타(외근·이슈)",
       defaultForm: "day_remote",
     };
   }
@@ -215,11 +218,12 @@ export function workChoicesForDay(
     choices: [
       { id: "day_office", label: "일근" },
       { id: "night_remote", label: "야근" },
+      { id: "other", label: "기타" },
     ],
     locked: false,
     note: isFridayKst(dateKey)
-      ? "평일 일근 08:30–17:30 · 금요일 야근은 대체반차 1건(4H)"
-      : "평일 일근 08:30–17:30 · 야근은 회사→이동→재택(18–25)",
+      ? "평일 일근 08:30–17:30 · 금요일 야근은 대체반차 1건(4H) · 기타(외근·이슈)"
+      : "평일 일근 08:30–17:30 · 야근은 회사→이동→재택(18–25) · 기타(외근·이슈)",
     defaultForm: "day_office",
   };
 }
@@ -233,6 +237,8 @@ export function workFormToEventKind(form: WorkForm): CalendarEventKind {
       return "work_night";
     case "night_out":
       return "work_night_out";
+    case "other":
+      return "other";
     case "annual":
       return "annual_leave";
     case "half":
@@ -259,6 +265,7 @@ export function eventKindToWorkForm(
   }
   if (kind === "work_night") return "night_remote";
   if (kind === "work_night_out") return "night_out";
+  if (kind === "other") return "other";
   if (kind === "annual_leave") return "annual";
   if (kind === "half_day") return "half";
   if (kind === "quarter_day") return "quarter";
@@ -296,6 +303,9 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
     if (f === 1) return "연차 1일 사용";
     if (f === 0.5) return "연차 반차(0.5) · 오전/오후";
     return "연차 반반차(0.25)";
+  }
+  if (form === "other") {
+    return "외근·이슈 등 · 시간은 메모로 남겨 주세요";
   }
   if (form === "night_out") {
     const afterSundayNight =

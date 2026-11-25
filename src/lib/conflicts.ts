@@ -105,6 +105,15 @@ export function workBusyWindow(
 
   if (!form) return null;
 
+  if (form === "other" || kind === "other") {
+    return {
+      allDay: true,
+      start: 0,
+      end: 24 * 60,
+      label: EVENT_KIND_LABEL.other,
+    };
+  }
+
   if (form === "night_out") {
     // 일요일 야근 다음날(월요일) 야출은 12:00–17:30
     const afterSundayNight = weekdayKst(previousDateKey(dateKey)) === 0;
