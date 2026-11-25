@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const COOKIE = "totd_session";
 const MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30일
+const DEV_FALLBACK = "totd-dev-session-only";
 
 export type AppSession = {
   sub: string;
@@ -9,8 +10,20 @@ export type AppSession = {
   exp: number;
 };
 
-function sessionSecret(): string {
-  return process.env.SESSION_SECRET?.trim() || "totd-dev-session-only";
+function isPublishedHost(): boolean {
+  return (
+    Boolean(process.env.CURSOR_APP_ID?.trim()) || process.env.VERCEL === "1"
+  );
+}
+
+/** 배포에서는 SESSION_SECRET 필수. 로컬만 개발용 폴백. */
+export function sessionSecret(): string {
+  const fromEnv = process.env.SESSION_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+  if (isPublishedHost()) {
+    throw new Error("SESSION_SECRET_required");
+  }
+  return DEV_FALLBACK;
 }
 
 function b64url(buf: Buffer | string): string {
@@ -40,10 +53,7 @@ export function mintSessionCookie(session: Omit<AppSession, "exp">): string {
   };
   const payload = b64url(JSON.stringify(body));
   const token = `${payload}.${sign(payload)}`;
-  const secure =
-    process.env.NODE_ENV === "production" ||
-    process.env.VERCEL === "1" ||
-    Boolean(process.env.CURSOR_APP_ID);
+  const secure = isPublishedHost() || process.env.NODE_ENV === "production";
   return [
     `${COOKIE}=${token}`,
     "Path=/",
@@ -64,10 +74,10 @@ export function readSessionFromRequest(request: Request): AppSession | null {
   const raw = request.headers.get("cookie") ?? "";
   const match = raw.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
   if (!match?.[1]) return null;
-  const [payload, sig] = match[1].split(".");
-  if (!payload || !sig) return null;
-  const expected = sign(payload);
   try {
+    const [payload, sig] = match[1].split(".");
+    if (!payload || !sig) return null;
+    const expected = sign(payload);
     const a = Buffer.from(sig);
     const b = Buffer.from(expected);
     if (a.length !== b.length || !timingSafeEqual(a, b)) return null;

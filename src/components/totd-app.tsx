@@ -14,7 +14,6 @@ import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { AuthGate } from "@/components/auth-gate";
-import { PinGate } from "@/components/pin-gate";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
@@ -154,7 +153,6 @@ export function TotdApp() {
 
   return (
     <AuthGate framed={framed}>
-    <PinGate framed={framed}>
     <div
       className={cn(
         "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
@@ -359,7 +357,6 @@ export function TotdApp() {
         </section>
       ) : null}
     </div>
-    </PinGate>
     </AuthGate>
   );
 }

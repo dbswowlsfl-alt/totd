@@ -47,10 +47,6 @@ export function SettingsPanel({ setError }: Props) {
   const [counts, setCounts] = useState({ active: 0, removedBuiltin: 0, custom: 0 });
   const [busy, setBusy] = useState(false);
   const [addKind, setAddKind] = useState<"person" | "other">("person");
-  const [pinCurrent, setPinCurrent] = useState("");
-  const [pinNext, setPinNext] = useState("");
-  const [pinConfirm, setPinConfirm] = useState("");
-  const [pinMsg, setPinMsg] = useState<string | null>(null);
   const [accountName, setAccountName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -161,43 +157,6 @@ export function SettingsPanel({ setError }: Props) {
     if (typeof Notification === "undefined") return;
     const next = await Notification.requestPermission();
     setNotifPerm(next);
-  }
-
-  async function changePin() {
-    setPinMsg(null);
-    if (pinNext.length !== 4 || !/^\d{4}$/.test(pinNext)) {
-      setPinMsg("새 PIN은 숫자 4자리예요.");
-      return;
-    }
-    if (pinNext !== pinConfirm) {
-      setPinMsg("새 PIN 확인이 달라요.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await fetch("/api/pin", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "change",
-          current: pinCurrent,
-          next: pinNext,
-        }),
-      });
-      const data = (await res.json()) as { error?: string };
-      if (!res.ok) {
-        setPinMsg(data.error ?? "PIN 변경 실패");
-        return;
-      }
-      setPinCurrent("");
-      setPinNext("");
-      setPinConfirm("");
-      setPinMsg("PIN을 바꿨어요.");
-    } catch {
-      setPinMsg("PIN 변경 실패");
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function logout() {
@@ -422,55 +381,10 @@ export function SettingsPanel({ setError }: Props) {
         </div>
       </section>
 
-      <section className="mt-6">
-        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
-          PIN 변경
-        </h2>
-        <div className="mt-2 space-y-2">
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="현재 PIN"
-            value={pinCurrent}
-            onChange={(e) => setPinCurrent(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
-          />
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="새 PIN"
-            value={pinNext}
-            onChange={(e) => setPinNext(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
-          />
-          <input
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            placeholder="새 PIN 확인"
-            value={pinConfirm}
-            onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 4))}
-            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
-          />
-          <Button
-            type="button"
-            disabled={busy}
-            className="h-10 w-full rounded-xl bg-[#4E5968] text-[13px] text-white hover:bg-[#333D4B]"
-            onClick={() => void changePin()}
-          >
-            PIN 바꾸기
-          </Button>
-          {pinMsg ? (
-            <p className="text-[12px] text-[#4E5968]">{pinMsg}</p>
-          ) : null}
-        </div>
-      </section>
-
       <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
         응원 사진 추가는 이 기기에만 저장돼요. 일정·할 일은 계정으로
-        동기화됩니다.
+        동기화됩니다. 근무표 인식·Tips 다듬기는 OpenAI로 내용이 전송될 수
+        있어요.
       </p>
     </div>
   );

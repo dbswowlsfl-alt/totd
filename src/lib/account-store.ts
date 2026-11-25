@@ -106,3 +106,37 @@ export async function verifyAccount(
 export function accountSub(id: string): string {
   return `user:${id}`;
 }
+
+const ADMIN_USER = "admin";
+const ADMIN_PASS = "1234";
+let adminSeedPromise: Promise<void> | undefined;
+
+/** 테스트용 admin / 1234 — 없을 때만 생성 */
+export async function ensureAdminAccount(): Promise<void> {
+  if (!adminSeedPromise) {
+    adminSeedPromise = (async () => {
+      const existing = await sql(
+        `select 1 as ok from accounts where lower(username) = $1 limit 1`,
+        [ADMIN_USER],
+      );
+      if (existing.length > 0) return;
+
+      const salt = randomBytes(16).toString("hex");
+      const passwordHash = await hashPassword(ADMIN_PASS, salt);
+      const id = crypto.randomUUID();
+      try {
+        await sql(
+          `insert into accounts (id, username, password_hash, salt, display_name)
+           values ($1::uuid, $2, $3, $4, $5)`,
+          [id, ADMIN_USER, passwordHash, salt, "admin"],
+        );
+      } catch {
+        // 동시 생성 race면 무시
+      }
+    })().catch((error: unknown) => {
+      adminSeedPromise = undefined;
+      throw error;
+    });
+  }
+  await adminSeedPromise;
+}

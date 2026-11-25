@@ -1,7 +1,13 @@
 import { getIdentity } from "../../../../../cursor/identity";
+import { ensureAdminAccount } from "@/lib/account-store";
 import { readSessionFromRequest } from "@/lib/session";
 
 export async function GET(request: Request) {
+  try {
+    await ensureAdminAccount();
+  } catch {
+    // ignore
+  }
   const session = readSessionFromRequest(request);
   if (session) {
     return Response.json(

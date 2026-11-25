@@ -202,6 +202,11 @@ export function ScheduleImportDraft({
       <p className="text-[12px] font-bold text-[#191F28]">
         {draft.month}월 · {draft.person}
       </p>
+      {draft.usedAi ? (
+        <p className="mt-1 text-[10px] leading-snug text-[#8B95A1]">
+          이 사진은 인식을 위해 OpenAI로 전송됐어요.
+        </p>
+      ) : null}
       {draft.entries.length === 0 ? (
         <p className="mt-2 text-[12px] text-[#F04452]">인식된 일정이 없어요.</p>
       ) : (

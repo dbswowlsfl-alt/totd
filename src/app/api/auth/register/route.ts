@@ -1,10 +1,17 @@
 import {
   accountSub,
   createAccount,
+  ensureAdminAccount,
 } from "@/lib/account-store";
 import { mintSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
+  try {
+    await ensureAdminAccount();
+  } catch {
+    // ignore
+  }
+
   const body = (await request.json()) as {
     username?: string;
     password?: string;
@@ -37,10 +44,16 @@ export async function POST(request: Request) {
       },
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "가입 실패";
+    const message =
+      error instanceof Error && error.message === "SESSION_SECRET_required"
+        ? "SESSION_SECRET이 필요해요. 시크릿에 넣어 주세요."
+        : error instanceof Error
+          ? error.message
+          : "가입 실패";
+    const status = message.includes("SESSION_SECRET") ? 503 : 400;
     return Response.json(
       { error: message },
-      { status: 400, headers: { "cache-control": "private, no-store" } },
+      { status, headers: { "cache-control": "private, no-store" } },
     );
   }
 }

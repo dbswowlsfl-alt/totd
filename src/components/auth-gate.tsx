@@ -186,6 +186,10 @@ export function AuthGate({ children, framed }: Props) {
             )}
           </Button>
         </form>
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
+          테스트 계정 · 아이디 <span className="font-semibold text-[#8B95A1]">admin</span> ·
+          비번 <span className="font-semibold text-[#8B95A1]">1234</span>
+        </p>
       </div>
     </div>
   );
