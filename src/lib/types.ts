@@ -6,12 +6,16 @@ export type TaskCategory = "work" | "personal";
 export type Task = {
   id: string;
   title: string;
+  /** 마감 시각 HH:mm (마감일 있을 때만 의미 있음) */
   time: string;
   status: TaskStatus;
   /** 기본 work. FEATURE_TASK_WORK_DESK off여도 값은 유지 */
   category: TaskCategory;
   /** YYYY-MM-DD. 없으면 마감 없음 */
   dueDate: string | null;
+  /** 할 일이 속한 day_logs 날짜 (생성일) */
+  day?: string;
+  sortOrder: number;
   createdAt: number;
 };
 

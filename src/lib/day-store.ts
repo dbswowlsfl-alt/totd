@@ -34,6 +34,7 @@ type TaskRow = {
   category: string | null;
   due_date: string | Date | null;
   day: string | Date;
+  sort_order: number | string | null;
   created_at: string | Date;
 };
 
@@ -67,15 +68,43 @@ function mapTask(row: TaskRow): Task {
   return {
     id: row.id,
     title: row.title,
-    time: row.time ?? "",
+    time: due ? row.time ?? "" : "",
     status: (row.status as TaskStatus) || "todo",
     category: mapCategory(row.category),
     dueDate: due,
+    day: toDateKey(row.day),
+    sortOrder: Number(row.sort_order ?? 0),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
         : new Date(row.created_at).getTime(),
   };
+}
+
+const TASK_SELECT =
+  "id::text, title, time, status, category, due_date, day, sort_order, created_at";
+
+/** 마감일 있는 미완료 업무 — 임박순(날짜 → 시각) */
+export async function listOpenDueTasks(
+  ownerSub: string,
+  stage: string,
+  limit = 20,
+): Promise<Task[]> {
+  const rows = await sql<TaskRow>(
+    `select ${TASK_SELECT}
+     from tasks
+     where owner_sub = $1
+       and stage = $2
+       and status <> 'done'
+       and due_date is not null
+       and coalesce(category, 'work') = 'work'
+     order by due_date asc,
+              case when time = '' or time is null then '99:99' else time end asc,
+              created_at asc
+     limit $3`,
+    [ownerSub, stage, limit],
+  );
+  return rows.map(mapTask);
 }
 
 function mergeTasksById(primary: Task[], extra: Task[]): Task[] {
@@ -173,22 +202,22 @@ export async function getDayLog(
   await migrateLegacyLearned(ownerSub, stage, day, row?.learned ?? "");
 
   const dayTasks = await sql<TaskRow>(
-    `select id::text, title, time, status, category, due_date, day, created_at
+    `select ${TASK_SELECT}
      from tasks
      where owner_sub = $1 and stage = $2 and day = $3::date
-     order by created_at asc`,
+     order by sort_order asc, created_at asc`,
     [ownerSub, stage, day],
   );
 
   // 다른 날에 만들었지만 오늘이 마감인 미완료
   const dueToday = await sql<TaskRow>(
-    `select id::text, title, time, status, category, due_date, day, created_at
+    `select ${TASK_SELECT}
      from tasks
      where owner_sub = $1 and stage = $2
        and due_date = $3::date
        and day <> $3::date
        and status <> 'done'
-     order by created_at asc`,
+     order by sort_order asc, created_at asc`,
     [ownerSub, stage, day],
   );
 
@@ -196,13 +225,15 @@ export async function getDayLog(
   // 실제 오늘 화면에서만 지난 미완료를 끌어옴 (과거/미래 날짜 열람 시 노이즈 방지)
   if (day === todayKeyKst()) {
     overdue = await sql<TaskRow>(
-      `select id::text, title, time, status, category, due_date, day, created_at
+      `select ${TASK_SELECT}
        from tasks
        where owner_sub = $1 and stage = $2
          and due_date is not null
          and due_date < $3::date
          and status <> 'done'
-       order by due_date asc, created_at asc`,
+       order by due_date asc,
+                case when time = '' or time is null then '99:99' else time end asc,
+                created_at asc`,
       [ownerSub, stage, day],
     );
   }
@@ -386,20 +417,57 @@ export async function addTask(
   const dueRaw = options?.dueDate?.trim() ?? "";
   const dueDate =
     dueRaw && /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
+  // 마감 시각은 마감일이 있을 때만 저장
+  const dueTimeRaw = time.trim();
+  const dueTime =
+    dueDate && /^\d{1,2}:\d{2}$/.test(dueTimeRaw) ? dueTimeRaw : "";
+  const maxRows = await sql<{ n: number | string }>(
+    `select coalesce(max(sort_order), 0)::int as n
+     from tasks
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
   await sql(
-    `insert into tasks (id, owner_sub, stage, day, title, time, status, category, due_date)
-     values ($8::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date)`,
+    `insert into tasks (id, owner_sub, stage, day, title, time, status, category, due_date, sort_order)
+     values ($9::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date, $8)`,
     [
       ownerSub,
       stage,
       day,
       title.trim(),
-      time,
+      dueTime,
       category,
       dueDate,
+      nextOrder,
       crypto.randomUUID(),
     ],
   );
+  return getDayLog(ownerSub, stage, day);
+}
+
+/** 같은 날짜 할 일 순서를 ids 배열 순으로 저장 */
+export async function reorderTasks(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  orderedIds: string[],
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  let order = 1;
+  for (const id of orderedIds) {
+    if (!id) continue;
+    await sql(
+      `update tasks
+       set sort_order = $4
+       where id = $3::uuid
+         and owner_sub = $1
+         and stage = $2
+         and day = $5::date`,
+      [ownerSub, stage, id, order, day],
+    );
+    order += 1;
+  }
   return getDayLog(ownerSub, stage, day);
 }
 

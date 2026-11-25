@@ -4,6 +4,7 @@ import type {
   CalendarEventKind,
   DayLog,
   SalarySettings,
+  Task,
   TaskStatus,
   Tip,
 } from "@/lib/types";
@@ -55,6 +56,30 @@ export async function removeTask(
   return parse(
     await fetch(`/api/tasks?${qs.toString()}`, {
       method: "DELETE",
+    }),
+  );
+}
+
+export async function fetchUpcomingDueTasks(): Promise<Task[]> {
+  const data = await parse<{ tasks: Task[] }>(
+    await fetch("/api/tasks?upcoming=1"),
+  );
+  return data.tasks;
+}
+
+export async function reorderDayTasks(
+  date: string,
+  orderedIds: string[],
+): Promise<DayLog> {
+  return parse(
+    await fetch("/api/tasks", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "reorder",
+        date,
+        orderedIds,
+      }),
     }),
   );
 }

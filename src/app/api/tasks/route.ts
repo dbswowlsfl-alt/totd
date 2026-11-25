@@ -1,18 +1,58 @@
 import { requireViewer } from "@/lib/api-auth";
-import { deleteTask, updateTaskStatus } from "@/lib/day-store";
+import {
+  deleteTask,
+  listOpenDueTasks,
+  reorderTasks,
+  updateTaskStatus,
+} from "@/lib/day-store";
+import { todayKeyKst } from "@/lib/time";
 import type { TaskStatus } from "@/lib/types";
 
 const STATUSES: TaskStatus[] = ["todo", "doing", "done"];
+
+export async function GET(request: Request) {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
+
+  const url = new URL(request.url);
+  const upcoming = url.searchParams.get("upcoming");
+  if (upcoming === "1" || upcoming === "true") {
+    const tasks = await listOpenDueTasks(viewer.sub, viewer.stage, 30);
+    return Response.json(
+      { tasks },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+  return Response.json({ error: "unknown_query" }, { status: 400 });
+}
 
 export async function PATCH(request: Request) {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
 
   const body = (await request.json()) as {
+    action?: string;
     id?: string;
     status?: TaskStatus;
     viewDate?: string;
+    orderedIds?: string[];
+    date?: string;
   };
+
+  if (body.action === "reorder") {
+    const day = body.date || todayKeyKst();
+    const ids = Array.isArray(body.orderedIds)
+      ? body.orderedIds.filter((id): id is string => typeof id === "string")
+      : [];
+    if (ids.length === 0) {
+      return Response.json({ error: "ordered_ids_required" }, { status: 400 });
+    }
+    const log = await reorderTasks(viewer.sub, viewer.stage, day, ids);
+    return Response.json(log, {
+      headers: { "cache-control": "private, no-store" },
+    });
+  }
+
   if (!body.id || !body.status || !STATUSES.includes(body.status)) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
   }

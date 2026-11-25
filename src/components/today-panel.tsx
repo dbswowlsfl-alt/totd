@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
 import { ProgressRing } from "@/components/progress-ring";
+import { TodayTaskCalendar } from "@/components/today-task-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   fetchDay,
+  fetchUpcomingDueTasks,
   patchTask,
   postDay,
   removeTask,
+  reorderDayTasks,
 } from "@/lib/client-api";
 import {
   formatScheduleHint,
@@ -54,23 +57,28 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
-type TaskSectionId = "overdue" | "dueToday" | "open" | "later" | "done";
+type TaskSectionId = "overdue" | "active" | "done";
 
 const SECTION_LABEL: Record<TaskSectionId, string> = {
   overdue: "지난 미완료",
-  dueToday: "오늘 마감",
-  open: "할 일",
-  later: "예정",
+  active: "할 일",
   done: "완료",
 };
 
 function sectionForTask(task: Task, viewDay: string): TaskSectionId {
   if (task.status === "done") return "done";
   const due = task.dueDate;
-  if (!due) return "open";
-  if (due < viewDay) return "overdue";
-  if (due === viewDay) return "dueToday";
-  return "later";
+  if (due && due < viewDay) return "overdue";
+  return "active";
+}
+
+function formatDueLabel(task: Task, viewDay: string): string | null {
+  if (!task.dueDate) return null;
+  const datePart =
+    task.dueDate === viewDay
+      ? "오늘 마감"
+      : `${task.dueDate.slice(5).replace("-", ".")} 마감`;
+  return task.time ? `${datePart} ${task.time}` : datePart;
 }
 
 type LeaveStep = "root" | "sub" | "slot";
@@ -100,8 +108,10 @@ export function TodayPanel({
   setError,
 }: Props) {
   const [title, setTitle] = useState("");
-  const [time, setTime] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [dueTime, setDueTime] = useState("");
+  const [upcoming, setUpcoming] = useState<Task[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -143,6 +153,7 @@ export function TodayPanel({
   useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
     setDueDate("");
+    setDueTime("");
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
       setLeaveStep("root");
@@ -152,6 +163,21 @@ export function TodayPanel({
     }
   }, [day.date]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when date changes
 
+  useEffect(() => {
+    if (!FEATURE_TASK_WORK_DESK || !day.clockInAt) return;
+    let cancelled = false;
+    fetchUpcomingDueTasks()
+      .then((tasks) => {
+        if (!cancelled) setUpcoming(tasks);
+      })
+      .catch(() => {
+        if (!cancelled) setUpcoming([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [day.clockInAt, day.tasks]);
+
   const doneCount = day.tasks.filter((task) => task.status === "done").length;
   const doingCount = day.tasks.filter((task) => task.status === "doing").length;
   const progress =
@@ -160,48 +186,47 @@ export function TodayPanel({
       : Math.round((doneCount / day.tasks.length) * 100);
 
   const sortedTasks = useMemo(() => {
-    const rank: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
     return [...day.tasks].sort((a, b) => {
-      if (FEATURE_TASK_WORK_DESK) {
-        const dueA = a.dueDate ?? "9999-99-99";
-        const dueB = b.dueDate ?? "9999-99-99";
-        const secA = sectionForTask(a, day.date);
-        const secB = sectionForTask(b, day.date);
-        const sectionRank: Record<TaskSectionId, number> = {
-          overdue: 0,
-          dueToday: 1,
-          open: 2,
-          later: 3,
-          done: 4,
-        };
-        const bySection = sectionRank[secA] - sectionRank[secB];
-        if (bySection !== 0) return bySection;
+      const secA = sectionForTask(a, day.date);
+      const secB = sectionForTask(b, day.date);
+      const sectionRank: Record<TaskSectionId, number> = {
+        overdue: 0,
+        active: 1,
+        done: 2,
+      };
+      const bySection = sectionRank[secA] - sectionRank[secB];
+      if (bySection !== 0) return bySection;
+      if (secA === "overdue") {
+        const dueA = a.dueDate ?? "";
+        const dueB = b.dueDate ?? "";
         if (dueA !== dueB) return dueA.localeCompare(dueB);
+        const timeA = a.time || "99:99";
+        const timeB = b.time || "99:99";
+        if (timeA !== timeB) return timeA.localeCompare(timeB);
       }
-      const byStatus = rank[a.status] - rank[b.status];
-      if (byStatus !== 0) return byStatus;
+      const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+      if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
     });
   }, [day.date, day.tasks]);
 
   const taskSections = useMemo(() => {
-    if (!FEATURE_TASK_WORK_DESK) {
-      return [{ id: "open" as const, tasks: sortedTasks }];
-    }
     const buckets: Record<TaskSectionId, Task[]> = {
       overdue: [],
-      dueToday: [],
-      open: [],
-      later: [],
+      active: [],
       done: [],
     };
     for (const task of sortedTasks) {
       buckets[sectionForTask(task, day.date)].push(task);
     }
-    return (["overdue", "dueToday", "open", "later", "done"] as const)
+    return (["overdue", "active", "done"] as const)
       .map((id) => ({ id, tasks: buckets[id] }))
       .filter((section) => section.tasks.length > 0);
   }, [day.date, sortedTasks]);
+
+  const upcomingBlocks = useMemo(() => {
+    return upcoming.filter((task) => task.status !== "done").slice(0, 12);
+  }, [upcoming]);
 
   async function run(action: () => Promise<DayLog>) {
     setBusy(true);
@@ -214,6 +239,35 @@ export function TodayPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  function ownedTaskIdsInOrder(): string[] {
+    return sortedTasks
+      .filter((task) => (task.day ?? day.date) === day.date)
+      .map((task) => task.id);
+  }
+
+  async function onDropReorder(targetId: string) {
+    if (!dragId || dragId === targetId || day.clockOutAt) {
+      setDragId(null);
+      return;
+    }
+    const ids = ownedTaskIdsInOrder();
+    const from = ids.indexOf(dragId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) {
+      setDragId(null);
+      return;
+    }
+    const next = [...ids];
+    const [moved] = next.splice(from, 1);
+    if (!moved) {
+      setDragId(null);
+      return;
+    }
+    next.splice(to, 0, moved);
+    setDragId(null);
+    await run(() => reorderDayTasks(day.date, next));
   }
 
   function resetLeavePicker() {
@@ -553,6 +607,14 @@ export function TodayPanel({
         </div>
       </div>
 
+      {FEATURE_TASK_WORK_DESK ? (
+        <TodayTaskCalendar
+          selectedDate={day.date}
+          onSelectDate={onGoToDate}
+          setError={setError}
+        />
+      ) : null}
+
       {!day.clockOutAt ? (
         <form
           className="space-y-2 px-5 pb-3"
@@ -565,7 +627,7 @@ export function TodayPanel({
                 action: "add_task",
                 date: day.date,
                 title: trimmed,
-                time,
+                time: dueDate ? dueTime : "",
                 ...(FEATURE_TASK_WORK_DESK
                   ? {
                       category: "work" as const,
@@ -574,46 +636,56 @@ export function TodayPanel({
                   : {}),
               });
               setTitle("");
-              setTime("");
               setDueDate("");
+              setDueTime("");
               return next;
             });
           }}
         >
           {FEATURE_TASK_WORK_DESK ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 type="date"
                 value={dueDate}
-                onChange={(event) => setDueDate(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setDueDate(next);
+                  if (!next) setDueTime("");
+                }}
                 className="h-9 w-[9.5rem] rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
                 aria-label="마감일 (선택)"
                 title="마감일 (없으면 비워 두세요)"
               />
               {dueDate ? (
-                <button
-                  type="button"
-                  onClick={() => setDueDate("")}
-                  className="h-9 shrink-0 rounded-xl px-2 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#4E5968]"
-                >
-                  지우기
-                </button>
+                <>
+                  <Input
+                    type="time"
+                    value={dueTime}
+                    onChange={(event) => setDueTime(event.target.value)}
+                    step={60}
+                    className="h-9 w-[7.5rem] rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                    aria-label="마감 시각 (선택)"
+                    title="마감 시각"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDueDate("");
+                      setDueTime("");
+                    }}
+                    className="h-9 shrink-0 rounded-xl px-2 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#4E5968]"
+                  >
+                    지우기
+                  </button>
+                </>
               ) : (
                 <span className="text-[11px] font-medium text-[#B0B8C1]">
-                  마감일 (선택)
+                  마감일 · 시각 (선택)
                 </span>
               )}
             </div>
           ) : null}
           <div className="flex gap-2">
-            <Input
-              type="time"
-              value={time}
-              onChange={(event) => setTime(event.target.value)}
-              step={60}
-              className="h-11 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2.5 text-[15px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30 [&::-webkit-calendar-picker-indicator]:mr-0.5 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
-              aria-label="시간"
-            />
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -637,7 +709,7 @@ export function TodayPanel({
         </form>
       ) : null}
 
-      <div className="max-h-[220px] overflow-y-auto px-3 pb-3">
+      <div className="max-h-[240px] overflow-y-auto px-3 pb-2">
         {sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
@@ -647,7 +719,7 @@ export function TodayPanel({
               {isPartialLeave(day.workForm)
                 ? "반차인 날도 짧게 할 일을 적어보세요."
                 : FEATURE_TASK_WORK_DESK
-                  ? "업무를 적고, 필요하면 마감일도 골라 보세요."
+                  ? "업무를 적고, 필요하면 마감일·시각을 골라 보세요."
                   : "일정에 맞춰 오늘 할 일을 적어보세요."}
             </p>
           </div>
@@ -655,7 +727,7 @@ export function TodayPanel({
           <div className="space-y-3">
             {taskSections.map((section) => (
               <div key={section.id}>
-                {FEATURE_TASK_WORK_DESK && taskSections.length > 1 ? (
+                {taskSections.length > 1 ? (
                   <p
                     className={cn(
                       "mb-1 px-3 text-[11px] font-bold tracking-wide",
@@ -673,21 +745,47 @@ export function TodayPanel({
                 <ul className="space-y-1.5">
                   {section.tasks.map((task) => {
                     const checked = task.status === "done";
-                    const due = task.dueDate;
-                    const isOverdue = Boolean(
-                      !checked && due && due < day.date,
-                    );
+                    const dueLabel = formatDueLabel(task, day.date);
+                    const isOverdue = section.id === "overdue";
+                    const canDrag =
+                      !day.clockOutAt &&
+                      !busy &&
+                      (task.day ?? day.date) === day.date;
                     return (
                       <li
                         key={task.id}
+                        draggable={canDrag}
+                        onDragStart={() => {
+                          if (canDrag) setDragId(task.id);
+                        }}
+                        onDragOver={(event) => {
+                          if (!canDrag || !dragId) return;
+                          event.preventDefault();
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (canDrag) void onDropReorder(task.id);
+                        }}
+                        onDragEnd={() => setDragId(null)}
                         className={cn(
-                          "group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors",
+                          "group flex items-start gap-2 rounded-2xl px-2 py-3 transition-colors",
                           task.status === "doing" && "bg-[#F2F8FF]",
                           task.status === "done" && "bg-[#F9FAFB]",
                           task.status === "todo" && "hover:bg-[#F9FAFB]",
                           isOverdue && "bg-[#FFF5F5]",
+                          dragId === task.id && "opacity-60",
                         )}
                       >
+                        {canDrag ? (
+                          <span
+                            className="mt-0.5 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
+                            aria-hidden
+                          >
+                            <GripVertical className="size-4" />
+                          </span>
+                        ) : (
+                          <span className="mt-0.5 w-4" aria-hidden />
+                        )}
                         <Checkbox
                           checked={checked}
                           disabled={busy || Boolean(day.clockOutAt)}
@@ -732,7 +830,7 @@ export function TodayPanel({
                                     업무
                                   </span>
                                 ) : null}
-                                {FEATURE_TASK_WORK_DESK && due ? (
+                                {dueLabel ? (
                                   <span
                                     className={cn(
                                       "tabular-nums",
@@ -740,14 +838,7 @@ export function TodayPanel({
                                         "font-semibold text-[#F04452]",
                                     )}
                                   >
-                                    {due === day.date
-                                      ? "오늘 마감"
-                                      : `${due.slice(5).replace("-", ".")} 마감`}
-                                  </span>
-                                ) : null}
-                                {task.time ? (
-                                  <span className="tabular-nums">
-                                    {task.time}
+                                    {dueLabel}
                                   </span>
                                 ) : null}
                               </div>
@@ -810,6 +901,45 @@ export function TodayPanel({
             ))}
           </div>
         )}
+
+        {FEATURE_TASK_WORK_DESK && upcomingBlocks.length > 0 ? (
+          <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
+            <p className="px-1 text-[11px] font-bold tracking-wide text-[#8B95A1]">
+              마감 임박
+            </p>
+            {upcomingBlocks.map((task) => {
+              const label = formatDueLabel(task, day.date) ?? "마감";
+              const overdue = Boolean(
+                task.dueDate && task.dueDate < day.date,
+              );
+              return (
+                <button
+                  key={`up-${task.id}`}
+                  type="button"
+                  onClick={() =>
+                    onGoToDate(task.dueDate || task.day || day.date)
+                  }
+                  className={cn(
+                    "flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6]",
+                    overdue ? "bg-[#FFF5F5]" : "bg-[#F9FAFB]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-bold tabular-nums",
+                      overdue ? "text-[#F04452]" : "text-[#3182F6]",
+                    )}
+                  >
+                    {label}
+                  </span>
+                  <span className="min-w-0 truncate text-[13px] font-medium text-[#191F28]">
+                    {task.title}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
       <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
