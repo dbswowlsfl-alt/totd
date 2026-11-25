@@ -6,6 +6,13 @@ const scrypt = promisify(scryptCb);
 
 export const LOGIN_FAIL_LIMIT = 3;
 
+/** 유일한 관리자 아이디 — 이 계정만 관리자 권한 */
+export const ADMIN_USERNAME = "yondew";
+
+function isAdminUsername(username: string): boolean {
+  return normalizeUsername(username) === ADMIN_USERNAME;
+}
+
 export type Account = {
   id: string;
   username: string;
@@ -66,7 +73,7 @@ export async function accountCount(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** 가입 신청은 항상 열림 (첫 계정은 즉시 관리자, 이후는 승인 대기) */
+/** 가입 신청은 항상 열림 (yondew만 즉시 관리자·승인, 나머지는 승인 대기) */
 export async function registrationOpen(): Promise<boolean> {
   return true;
 }
@@ -90,9 +97,9 @@ export async function createAccount(
   const passwordHash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const name = displayName.trim() || username;
-  const isBootstrap = (await accountCount()) === 0;
-  const isAdmin = isBootstrap;
-  const approved = isBootstrap;
+  // 관리자는 yondew만 — 빈 DB 첫 가입자라도 관리자 아님
+  const isAdmin = isAdminUsername(username);
+  const approved = isAdmin;
 
   try {
     await sql(
@@ -315,12 +322,14 @@ export async function getAccountById(id: string): Promise<Account | null> {
   );
   const row = rows[0];
   if (!row) return null;
+  // DB 플래그와 무관하게 yondew만 관리자
+  const isAdmin = isAdminUsername(row.username);
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name || row.username,
-    isAdmin: Boolean(row.is_admin),
-    approved: Boolean(row.approved),
+    isAdmin,
+    approved: Boolean(row.approved) || isAdmin,
   };
 }
 
