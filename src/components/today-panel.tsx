@@ -1,0 +1,355 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { ProgressRing } from "@/components/progress-ring";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  patchTask,
+  postDay,
+  removeTask,
+} from "@/lib/client-api";
+import {
+  formatKoreanDate,
+  formatKstClock,
+  formatKstDateTime,
+} from "@/lib/time";
+import type { DayLog, TaskStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const STATUS_CYCLE: TaskStatus[] = ["todo", "doing", "done"];
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: "할 일",
+  doing: "진행 중",
+  done: "완료",
+};
+
+function nextStatus(status: TaskStatus): TaskStatus {
+  const index = STATUS_CYCLE.indexOf(status);
+  return STATUS_CYCLE[(index + 1) % STATUS_CYCLE.length]!;
+}
+
+type Props = {
+  day: DayLog;
+  onChange: (day: DayLog) => void;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  setError: (message: string | null) => void;
+};
+
+export function TodayPanel({
+  day,
+  onChange,
+  busy,
+  setBusy,
+  setError,
+}: Props) {
+  const [title, setTitle] = useState("");
+  const [time, setTime] = useState("");
+  const [learnedDraft, setLearnedDraft] = useState(day.learned);
+
+  const doneCount = day.tasks.filter((task) => task.status === "done").length;
+  const doingCount = day.tasks.filter((task) => task.status === "doing").length;
+  const progress =
+    day.tasks.length === 0
+      ? 0
+      : Math.round((doneCount / day.tasks.length) * 100);
+
+  const sortedTasks = useMemo(() => {
+    const rank: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
+    return [...day.tasks].sort((a, b) => {
+      const byStatus = rank[a.status] - rank[b.status];
+      if (byStatus !== 0) return byStatus;
+      return a.createdAt - b.createdAt;
+    });
+  }, [day.tasks]);
+
+  async function run(action: () => Promise<DayLog>) {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await action();
+      onChange(next);
+      setLearnedDraft(next.learned);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!day.clockInAt) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+        <p className="text-[28px] font-extrabold tracking-tight text-[#191F28]">
+          totd
+        </p>
+        <p className="mt-1 text-[12px] font-medium tracking-wide text-[#3182F6]">
+          Task of the Day
+        </p>
+        <p className="mt-3 text-[14px] text-[#8B95A1]">
+          {formatKoreanDate(day.date)}
+        </p>
+        <p className="mt-6 max-w-[260px] text-[15px] leading-6 text-[#4E5968]">
+          출근 버튼을 누르면 오늘의 응원 문구와 함께 할 일 체크를 시작해요.
+        </p>
+        <Button
+          type="button"
+          disabled={busy}
+          className="mt-8 h-12 rounded-2xl bg-[#3182F6] px-8 text-[16px] font-bold text-white hover:bg-[#1B64DA]"
+          onClick={() =>
+            run(() => postDay({ action: "clock_in", date: day.date }))
+          }
+        >
+          출근하기
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <div className="border-b border-[#F2F4F6] px-5 py-4">
+        <div className="rounded-2xl bg-[#F2F8FF] px-4 py-3">
+          <p className="text-[15px] font-semibold text-[#191F28]">
+            {day.clockInMessage}
+          </p>
+          <p className="mt-1 text-[12px] text-[#8B95A1]">
+            출근 {formatKstDateTime(day.clockInAt)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-4 px-5 py-4">
+        <ProgressRing value={progress} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold text-[#191F28]">
+            오늘 {doneCount}개 끝냈어요
+          </p>
+          <p className="mt-1 text-[13px] text-[#8B95A1]">
+            전체 {day.tasks.length}개 · 진행 중 {doingCount}개
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E5E8EB]">
+            <div
+              className="h-full rounded-full bg-[#3182F6] transition-all duration-500 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {!day.clockOutAt ? (
+        <form
+          className="flex gap-2 px-5 pb-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const trimmed = title.trim();
+            if (!trimmed) return;
+            void run(async () => {
+              const next = await postDay({
+                action: "add_task",
+                date: day.date,
+                title: trimmed,
+                time,
+              });
+              setTitle("");
+              setTime("");
+              return next;
+            });
+          }}
+        >
+          <Input
+            type="time"
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+            className="h-11 w-[108px] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+            aria-label="시간"
+          />
+          <Input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="할 일을 입력하세요"
+            className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+          />
+          <Button
+            type="submit"
+            size="icon-lg"
+            disabled={busy}
+            className="size-11 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
+            aria-label="할 일 추가"
+          >
+            <Plus className="size-5" />
+          </Button>
+        </form>
+      ) : null}
+
+      <div className="max-h-[220px] overflow-y-auto px-3 pb-3">
+        {sortedTasks.length === 0 ? (
+          <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
+            <p className="text-[14px] font-semibold text-[#191F28]">
+              아직 할 일이 없어요
+            </p>
+            <p className="mt-1 text-[12px] text-[#8B95A1]">
+              일정에 맞춰 오늘 할 일을 적어보세요.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-1.5">
+            {sortedTasks.map((task) => {
+              const checked = task.status === "done";
+              return (
+                <li
+                  key={task.id}
+                  className={cn(
+                    "group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors",
+                    task.status === "doing" && "bg-[#F2F8FF]",
+                    task.status === "done" && "bg-[#F9FAFB]",
+                    task.status === "todo" && "hover:bg-[#F9FAFB]",
+                  )}
+                >
+                  <Checkbox
+                    checked={checked}
+                    disabled={busy || Boolean(day.clockOutAt)}
+                    onCheckedChange={() =>
+                      void run(() =>
+                        patchTask(task.id, checked ? "todo" : "done"),
+                      )
+                    }
+                    className="mt-0.5 size-5 rounded-[6px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 text-left"
+                        disabled={busy || Boolean(day.clockOutAt)}
+                        onClick={() =>
+                          void run(() =>
+                            patchTask(task.id, nextStatus(task.status)),
+                          )
+                        }
+                      >
+                        <p
+                          className={cn(
+                            "text-[15px] leading-5 font-medium break-words text-[#191F28]",
+                            checked && "text-[#8B95A1] line-through",
+                          )}
+                        >
+                          {task.title}
+                        </p>
+                        {task.time ? (
+                          <p className="mt-1 text-[12px] tabular-nums text-[#8B95A1]">
+                            {task.time}
+                          </p>
+                        ) : null}
+                      </button>
+                      {!day.clockOutAt ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
+                          disabled={busy}
+                          onClick={() => void run(() => removeTask(task.id))}
+                          aria-label="삭제"
+                        >
+                          <Trash2 />
+                        </Button>
+                      ) : null}
+                    </div>
+                    <div className="mt-2 flex items-center gap-1.5">
+                      {STATUS_CYCLE.map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          disabled={busy || Boolean(day.clockOutAt)}
+                          onClick={() =>
+                            void run(() => patchTask(task.id, status))
+                          }
+                          className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
+                        >
+                          <Badge
+                            variant="secondary"
+                            className={cn(
+                              "h-6 rounded-full border-0 px-2.5 text-[11px] font-semibold",
+                              task.status === status
+                                ? status === "done"
+                                  ? "bg-[#E8F8F0] text-[#03B26C]"
+                                  : status === "doing"
+                                    ? "bg-[#E8F3FF] text-[#3182F6]"
+                                    : "bg-[#E8EBEE] text-[#4E5968]"
+                                : "bg-transparent text-[#B0B8C1] hover:bg-[#F2F4F6]",
+                            )}
+                          >
+                            {STATUS_LABEL[status]}
+                          </Badge>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
+        <div>
+          <p className="mb-2 text-[13px] font-semibold text-[#191F28]">
+            오늘 배운 것
+          </p>
+          <Textarea
+            value={learnedDraft}
+            disabled={busy}
+            onChange={(event) => setLearnedDraft(event.target.value)}
+            onBlur={() => {
+              if (learnedDraft === day.learned) return;
+              void run(() =>
+                postDay({
+                  action: "save_learned",
+                  date: day.date,
+                  learned: learnedDraft,
+                }),
+              );
+            }}
+            placeholder="오늘 새롭게 알게 된 점을 적어보세요"
+            className="min-h-20 rounded-xl border-0 bg-[#F2F4F6] text-[14px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+          />
+        </div>
+
+        {day.clockOutAt ? (
+          <div className="rounded-2xl bg-[#F9FAFB] px-4 py-3">
+            <p className="text-[15px] font-semibold text-[#191F28]">
+              {day.clockOutMessage}
+            </p>
+            <p className="mt-2 text-[13px] leading-5 text-[#4E5968]">
+              {day.clockOutSummary}
+            </p>
+            <p className="mt-2 text-[12px] text-[#8B95A1]">
+              퇴근 {formatKstDateTime(day.clockOutAt)}
+              {day.clockInAt
+                ? ` · 출근 ${formatKstClock(day.clockInAt)}`
+                : null}
+            </p>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            disabled={busy}
+            className="h-11 w-full rounded-xl bg-[#191F28] text-[15px] font-semibold text-white hover:bg-[#333D4B]"
+            onClick={() =>
+              void run(() => postDay({ action: "clock_out", date: day.date }))
+            }
+          >
+            퇴근하기
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

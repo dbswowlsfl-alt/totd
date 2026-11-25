@@ -2,43 +2,39 @@
 
 신입·직장인을 위한 **데스크 팝업형** 오늘 할 일 체크 도구입니다.
 
-출근해서 오늘 할 일을 적고, 진행 중/완료를 체크하며 하루를 가시적으로 관리하세요.  
-보고문은 회사 양식에 따로 쓰면 되고, totd는 할 일과 진행만 깔끔하게 보여줍니다.
+출근 → 할 일 체크 → 배운 것 기록 → 퇴근 요약까지 한 흐름으로 관리하고,  
+캘린더·Tips! 탭으로 지난 기록을 다시 볼 수 있습니다.
 
 ## 기능
 
-- 팝업처럼 떠 있는 오늘 할 일 패널
-- 시간 + 할 일 추가
-- 할 일 / 진행 중 / 완료 상태 전환
-- 체크박스로 완료 토글
-- 진행률 링·바
-- 최소화하면 우측 하단 플로팅 버튼으로 접힘
-- 브라우저 `localStorage`에 오늘 날짜 기준으로 자동 저장 (자정 지나면 새 날)
+- **오늘** 탭: 출근/퇴근 모드, 할 일 체크, 오늘 배운 것
+- 출근 시 랜덤 응원 문구 + **KST** 시각 기록
+- 퇴근 시 “오늘은 ~을 했어요” 요약 + 고생 문구
+- **캘린더** 탭: 날짜별 기록, 할 일 개수로 바쁨 색 표시  
+  (0 없음 / 1–2 덜 바쁨 / 3–5 보통 / 6+ 바쁨)
+- **Tips!** 탭: 날짜별로 적은 배운 것 모아보기
+- PWA 설치로 Chrome 주소창 없는 독립 창
+- 데이터는 Postgres에 저장 (로컬 개발은 PGlite)
 
 ## 실행
 
 ```bash
 npm install
-npm run dev -- -p 3847
+env -u DATABASE_URL npm run dev -- -p 3847
 ```
 
-브라우저에서 [http://localhost:3847](http://localhost:3847) 을 엽니다.
+브라우저에서 [http://localhost:3847](http://localhost:3847) 을 엽니다.  
+로컬에서는 Cursor identity 시뮬레이터(`cursor/identity.dev`)로 로그인된 것처럼 동작합니다.
 
 ## 크롬 탭이 아닌 앱 창으로 쓰기
 
-totd는 PWA로 설치할 수 있습니다. Chrome에서 설치하면 주소창 없는 독립 창으로 열립니다.
-
-1. https://totd.apps.grok.bot 를 Chrome으로 연다
-2. 주소창 오른쪽 **설치** 아이콘을 누르거나, 메뉴 → **앱 설치** / **바로가기 만들기**
-3. **창으로 열기** 옵션을 켠다
-4. 열린 창 크기를 팝업처럼 줄여 두고 쓰면 된다
-
-> OS 최상단에 항상 고정되는 네이티브 위젯은 별도 데스크톱 앱이 필요합니다. PWA는 Chrome UI 없는 독립 창까지 지원합니다.
+1. 배포된 totd를 Chrome으로 연다
+2. 주소창 **설치** 또는 메뉴 → 앱 설치 / 바로가기 만들기
+3. **창으로 열기**를 켠다
 
 ## 스택
 
 - Next.js (App Router)
-- TypeScript
-- Tailwind CSS
-- shadcn/ui
-- PWA (manifest + service worker)
+- TypeScript · Tailwind · shadcn/ui
+- Postgres (`DATABASE_URL`) / 로컬 PGlite
+- Cursor app identity (private 앱 로그인)
