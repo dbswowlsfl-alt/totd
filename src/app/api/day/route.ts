@@ -4,6 +4,7 @@ import {
   clockIn,
   clockOut,
   getDayLog,
+  resetClock,
   saveLearned,
   setWorkForm,
 } from "@/lib/day-store";
@@ -64,6 +65,12 @@ export async function POST(request: Request) {
     }
     if (body.action === "clock_out") {
       const log = await clockOut(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "reset_clock") {
+      const log = await resetClock(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

@@ -251,9 +251,23 @@ export function TodayPanel({
     <div className="flex flex-1 flex-col">
       <div className="border-b border-[#F2F4F6] px-5 py-4">
         <div className="rounded-2xl bg-[#F2F8FF] px-4 py-3">
-          <p className="text-[11px] font-semibold tracking-wide text-[#3182F6]">
-            오늘의 응원
-          </p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-[11px] font-semibold tracking-wide text-[#3182F6]">
+              오늘의 응원
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void run(() =>
+                  postDay({ action: "reset_clock", date: day.date }),
+                )
+              }
+              className="shrink-0 text-[11px] font-medium text-[#8B95A1] underline-offset-2 hover:text-[#3182F6] hover:underline disabled:opacity-50"
+            >
+              다시 입력하기
+            </button>
+          </div>
           <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
             {day.clockInMessage}
           </p>

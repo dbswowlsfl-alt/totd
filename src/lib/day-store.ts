@@ -161,6 +161,26 @@ export async function clockOut(
   return getDayLog(ownerSub, stage, day);
 }
 
+/** Clear clock-in/out so user can pick work form again. Keeps tasks & learned. */
+export async function resetClock(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  await sql(
+    `update day_logs
+     set clock_in_at = null,
+         clock_in_message = null,
+         clock_out_at = null,
+         clock_out_message = null,
+         clock_out_summary = null
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
 export async function saveLearned(
   ownerSub: string,
   stage: string,

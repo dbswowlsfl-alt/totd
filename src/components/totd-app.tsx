@@ -15,8 +15,20 @@ import { cn } from "@/lib/utils";
 
 type Tab = "today" | "calendar" | "tips" | "salary";
 
+function detectStandalone(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
+    Boolean(
+      (navigator as Navigator & { standalone?: boolean }).standalone,
+    )
+  );
+}
+
 export function TotdApp() {
   const [mounted, setMounted] = useState(false);
+  const [standalone, setStandalone] = useState(false);
   const [open, setOpen] = useState(true);
   const [entered, setEntered] = useState(false);
   const [tab, setTab] = useState<Tab>("today");
@@ -34,6 +46,7 @@ export function TotdApp() {
 
   useEffect(() => {
     setToday(todayKeyKst());
+    setStandalone(detectStandalone());
   }, []);
 
   useEffect(() => {
@@ -66,7 +79,12 @@ export function TotdApp() {
 
   if (!mounted) {
     return (
-      <div className="flex min-h-full flex-1 items-center justify-center bg-[#F2F4F6]">
+      <div
+        className={cn(
+          "flex min-h-full flex-1 items-center justify-center",
+          standalone ? "bg-white" : "bg-[#F2F4F6]",
+        )}
+      >
         <div className="h-10 w-10 animate-pulse rounded-full bg-[#E5E8EB]" />
       </div>
     );
@@ -75,18 +93,26 @@ export function TotdApp() {
   const doneCount = day?.tasks.filter((task) => task.status === "done").length ?? 0;
   const total = day?.tasks.length ?? 0;
   const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+  const panelOpen = standalone || open;
 
   return (
-    <div className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden bg-[#F2F4F6] px-4 py-8">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-70"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 18% 20%, rgba(49,130,246,0.10), transparent 36%), radial-gradient(circle at 82% 78%, rgba(49,130,246,0.08), transparent 32%)",
-        }}
-      />
+    <div
+      className={cn(
+        "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
+        standalone ? "bg-white p-0" : "bg-[#F2F4F6] px-4 py-8",
+      )}
+    >
+      {!standalone ? (
+        <div
+          className="pointer-events-none absolute inset-0 opacity-70"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 18% 20%, rgba(49,130,246,0.10), transparent 36%), radial-gradient(circle at 82% 78%, rgba(49,130,246,0.08), transparent 32%)",
+          }}
+        />
+      ) : null}
 
-      {!open && (
+      {!standalone && !panelOpen ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -108,12 +134,15 @@ export function TotdApp() {
             </p>
           </div>
         </button>
-      )}
+      ) : null}
 
-      {open && (
+      {panelOpen ? (
         <section
           className={cn(
-            "relative z-10 flex h-[min(720px,92vh)] w-full max-w-[420px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.12)] transition-all duration-400 ease-out",
+            "relative z-10 flex w-full flex-col overflow-hidden bg-white transition-all duration-400 ease-out",
+            standalone
+              ? "h-dvh max-w-none rounded-none shadow-none"
+              : "h-[min(720px,92vh)] max-w-[420px] rounded-[24px] shadow-[0_16px_48px_rgba(25,31,40,0.12)]",
             entered
               ? "translate-y-0 scale-100 opacity-100"
               : "translate-y-6 scale-[0.98] opacity-0",
@@ -132,28 +161,30 @@ export function TotdApp() {
                 {today ? formatKoreanDate(today) : "…"}
               </p>
             </div>
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                onClick={() => setOpen(false)}
-                aria-label="최소화"
-              >
-                <Minus />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                onClick={() => setOpen(false)}
-                aria-label="닫기"
-              >
-                <X />
-              </Button>
-            </div>
+            {!standalone ? (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                  onClick={() => setOpen(false)}
+                  aria-label="최소화"
+                >
+                  <Minus />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                  onClick={() => setOpen(false)}
+                  aria-label="닫기"
+                >
+                  <X />
+                </Button>
+              </div>
+            ) : null}
           </header>
 
           {error ? (
@@ -172,7 +203,7 @@ export function TotdApp() {
             </div>
           ) : null}
 
-          {tab === "today" ? <InstallHint /> : null}
+          {tab === "today" && !standalone ? <InstallHint /> : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === "today" && day ? (
@@ -193,7 +224,7 @@ export function TotdApp() {
             ) : null}
           </div>
 
-          <nav className="grid grid-cols-4 border-t border-[#F2F4F6] bg-white px-1.5 py-2">
+          <nav className="grid grid-cols-4 border-t border-[#F2F4F6] bg-white px-1.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
             {(
               [
                 { id: "today", label: "오늘", icon: SunMedium },
@@ -223,7 +254,7 @@ export function TotdApp() {
             })}
           </nav>
         </section>
-      )}
+      ) : null}
     </div>
   );
 }
