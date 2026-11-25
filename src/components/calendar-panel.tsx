@@ -76,6 +76,23 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
   busy: "bg-[#1B64DA] text-white",
 };
 
+/** 야근=하단 목록과 같은 블루, 야출=핑크 */
+function workEventTone(kind: CalendarEventKind): string | null {
+  if (kind === "work_night") return "bg-[#E8F3FF] text-[#1B64DA]";
+  if (kind === "work_night_out") return "bg-[#FFE4EF] text-[#E84B8A]";
+  return null;
+}
+
+function agendaRowClass(
+  kind: CalendarEventKind,
+  cat: CalendarEventCategory,
+): string {
+  const tone = workEventTone(kind);
+  if (tone) return tone;
+  if (cat === "work") return "bg-[#E8F3FF] text-[#1B64DA]";
+  return "bg-[#F2F4F6] text-[#4E5968]";
+}
+
 type FilterTab = "all" | "work" | "personal";
 type ViewMode = "month" | "week";
 type LayoutMode = "calendar" | "schedule";
@@ -808,40 +825,68 @@ export function CalendarPanel({ setError }: Props) {
                   const meta = byDate.get(date);
                   const level = busyLevel(meta?.taskCount ?? 0);
                   const dayEvents = allEventsByDate.get(date) ?? [];
-                  const hasWork = dayEvents.some(
-                    (e) => eventCategory(e.kind) === "work",
-                  );
-                  const hasPersonal = dayEvents.some(
-                    (e) => eventCategory(e.kind) === "personal",
-                  );
-                  const showWork =
-                    (filter === "all" || filter === "work") && hasWork;
-                  const showPersonal =
-                    (filter === "all" || filter === "personal") && hasPersonal;
+                  const showWorkFilter =
+                    filter === "all" || filter === "work";
+                  const showPersonalFilter =
+                    filter === "all" || filter === "personal";
+                  // 같은 날짜 회색 버블 안에 (야근)/(야출) 표기
+                  const nightTag = showWorkFilter
+                    ? dayEvents.some((e) => e.kind === "work_night_out")
+                      ? "야출"
+                      : dayEvents.some((e) => e.kind === "work_night")
+                        ? "야근"
+                        : null
+                    : null;
+                  const hasOtherWork =
+                    showWorkFilter &&
+                    !nightTag &&
+                    dayEvents.some(
+                      (e) => eventCategory(e.kind) === "work",
+                    );
+                  const hasPersonal =
+                    showPersonalFilter &&
+                    dayEvents.some(
+                      (e) => eventCategory(e.kind) === "personal",
+                    );
                   const isToday = date === today;
                   const inMonth =
                     Number(date.slice(5, 7)) === cursor.month + 1;
+                  // 야근/야출 날은 날짜 버블 자체를 톤에 맞춤 (안에 텍스트만)
+                  const cellTone =
+                    nightTag === "야출"
+                      ? "bg-[#FFE4EF] text-[#E84B8A]"
+                      : nightTag === "야근"
+                        ? "bg-[#E8F3FF] text-[#1B64DA]"
+                        : BUSY_STYLE[level];
                   return (
                     <button
                       key={date}
                       type="button"
                       onClick={() => openWeek(date)}
                       className={cn(
-                        "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
-                        BUSY_STYLE[level],
+                        "relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
+                        cellTone,
                         isToday && "ring-2 ring-[#3182F6] ring-offset-1",
                         !inMonth && "opacity-40",
                       )}
                     >
-                      {Number(date.slice(8))}
-                      <span className="mt-0.5 flex gap-0.5">
-                        {showWork ? (
-                          <span className="size-1 rounded-full bg-[#3182F6]" />
-                        ) : null}
-                        {showPersonal ? (
-                          <span className="size-1 rounded-full bg-[#8B95A1]" />
-                        ) : null}
+                      <span className="leading-none">
+                        {Number(date.slice(8))}
                       </span>
+                      {nightTag ? (
+                        <span className="text-[8px] font-bold leading-none tracking-tight opacity-90">
+                          ({nightTag})
+                        </span>
+                      ) : (
+                        <span className="flex h-1.5 gap-0.5">
+                          {hasOtherWork ? (
+                            <span className="size-1 rounded-full bg-[#3182F6]" />
+                          ) : null}
+                          {hasPersonal ? (
+                            <span className="size-1 self-center rounded-full bg-[#8B95A1]" />
+                          ) : null}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -915,9 +960,7 @@ export function CalendarPanel({ setError }: Props) {
                                   onClick={() => openWeek(event.date)}
                                   className={cn(
                                     "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-transform active:scale-[0.99]",
-                                    cat === "work"
-                                      ? "bg-[#E8F3FF] text-[#1B64DA]"
-                                      : "bg-[#F2F4F6] text-[#4E5968]",
+                                    agendaRowClass(event.kind, cat),
                                   )}
                                 >
                                   {event.startTime ? (
@@ -965,9 +1008,7 @@ export function CalendarPanel({ setError }: Props) {
                     onClick={() => openWeek(event.date)}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
-                      cat === "work"
-                        ? "bg-[#E8F3FF] text-[#1B64DA]"
-                        : "bg-[#F2F4F6] text-[#4E5968]",
+                      agendaRowClass(event.kind, cat),
                     )}
                   >
                     <span className="shrink-0 text-[11px] font-bold tabular-nums">
