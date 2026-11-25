@@ -3,16 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchCalendar, fetchDay } from "@/lib/client-api";
-import { todayKeyKst } from "@/lib/time";
-import type { CalendarDay, Task } from "@/lib/types";
+import {
+  fetchCalendar,
+  fetchEvents,
+  fetchUpcomingDueTasks,
+} from "@/lib/client-api";
+import { formatHm, todayKeyKst } from "@/lib/time";
+import {
+  EVENT_KIND_LABEL,
+  type CalendarDay,
+  type CalendarEvent,
+  type Task,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 type Props = {
   selectedDate: string;
-  onSelectDate: (date: string) => void;
   setError: (message: string | null) => void;
 };
 
@@ -28,30 +36,33 @@ function shiftCursor(
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
 }
 
-export function TodayTaskCalendar({
-  selectedDate,
-  onSelectDate,
-  setError,
-}: Props) {
+function eventLabel(event: CalendarEvent): string {
+  if (event.kind === "other") {
+    const memo = event.title.trim();
+    return memo && memo !== EVENT_KIND_LABEL.other ? memo : "기타";
+  }
+  if (event.title && event.title !== EVENT_KIND_LABEL[event.kind]) {
+    return `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`;
+  }
+  return EVENT_KIND_LABEL[event.kind];
+}
+
+export function TodayTaskCalendar({ selectedDate, setError }: Props) {
   const [open, setOpen] = useState(false);
   const [today, setToday] = useState(selectedDate);
+  const [peekDate, setPeekDate] = useState(selectedDate);
   const [cursor, setCursor] = useState(() => {
     const [y, m] = selectedDate.split("-").map(Number);
     return { year: y!, month: m! - 1 };
   });
   const [days, setDays] = useState<CalendarDay[]>([]);
-  const [previewTasks, setPreviewTasks] = useState<Task[]>([]);
+  const [dueTasks, setDueTasks] = useState<Task[]>([]);
+  const [dayEvents, setDayEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     setToday(todayKeyKst());
   }, []);
-
-  useEffect(() => {
-    const [y, m] = selectedDate.split("-").map(Number);
-    if (!y || !m) return;
-    setCursor({ year: y, month: m - 1 });
-  }, [selectedDate]);
 
   const from = useMemo(() => {
     const m = String(cursor.month + 1).padStart(2, "0");
@@ -59,7 +70,9 @@ export function TodayTaskCalendar({
   }, [cursor]);
 
   const to = useMemo(() => {
-    const last = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate();
+    const last = new Date(
+      Date.UTC(cursor.year, cursor.month + 1, 0),
+    ).getUTCDate();
     const m = String(cursor.month + 1).padStart(2, "0");
     return `${cursor.year}-${m}-${String(last).padStart(2, "0")}`;
   }, [cursor]);
@@ -92,24 +105,38 @@ export function TodayTaskCalendar({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    fetchDay(selectedDate)
-      .then((log) => {
+    Promise.all([
+      fetchUpcomingDueTasks(),
+      fetchEvents(peekDate, peekDate),
+    ])
+      .then(([tasks, events]) => {
         if (cancelled) return;
-        setPreviewTasks(
-          log.tasks.filter(
-            (task) =>
-              task.status !== "done" &&
-              (task.category ?? "work") === "work",
-          ),
+        setDueTasks(
+          tasks
+            .filter(
+              (task) =>
+                task.dueDate &&
+                task.dueDate <= peekDate &&
+                task.status !== "done",
+            )
+            .sort((a, b) => {
+              const due = (a.dueDate ?? "").localeCompare(b.dueDate ?? "");
+              if (due !== 0) return due;
+              return (a.time || "99:99").localeCompare(b.time || "99:99");
+            }),
         );
+        setDayEvents(events);
       })
       .catch(() => {
-        if (!cancelled) setPreviewTasks([]);
+        if (!cancelled) {
+          setDueTasks([]);
+          setDayEvents([]);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [open, selectedDate]);
+  }, [open, peekDate]);
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarDay>();
@@ -125,7 +152,9 @@ export function TodayTaskCalendar({
       { length: firstWeekday },
       () => null as string | null,
     );
-    const last = new Date(Date.UTC(cursor.year, cursor.month + 1, 0)).getUTCDate();
+    const last = new Date(
+      Date.UTC(cursor.year, cursor.month + 1, 0),
+    ).getUTCDate();
     const dates = Array.from({ length: last }, (_, i) => {
       const d = String(i + 1).padStart(2, "0");
       const m = String(cursor.month + 1).padStart(2, "0");
@@ -133,16 +162,6 @@ export function TodayTaskCalendar({
     });
     return [...blanks, ...dates];
   }, [cursor]);
-
-  const openDueOnSelected = byDate.get(selectedDate)?.dueOpenCount ?? 0;
-  const openTasksOnSelected =
-    byDate.get(selectedDate)?.taskCount != null
-      ? Math.max(
-          0,
-          (byDate.get(selectedDate)?.taskCount ?? 0) -
-            (byDate.get(selectedDate)?.doneCount ?? 0),
-        )
-      : previewTasks.length;
 
   return (
     <div className="mx-5 mb-2 overflow-hidden rounded-2xl bg-[#F7F8FA]">
@@ -156,8 +175,8 @@ export function TodayTaskCalendar({
           <p className="text-[13px] font-bold text-[#191F28]">업무 캘린더</p>
           <p className="mt-0.5 text-[11px] text-[#8B95A1]">
             {open
-              ? "날짜를 골라 그날 업무를 확인해요"
-              : "접혀 있어요 · 열어 마감·할 일 확인"}
+              ? "날짜를 누르면 마감 할 일·일정을 보여줘요"
+              : "접혀 있어요 · 열어 마감·일정 확인"}
           </p>
         </div>
         <ChevronDown
@@ -216,21 +235,21 @@ export function TodayTaskCalendar({
                 (meta?.taskCount ?? 0) - (meta?.doneCount ?? 0),
               );
               const hasMark = dueOpen > 0 || openCount > 0;
-              const isSelected = date === selectedDate;
+              const isPeek = date === peekDate;
               const isToday = date === today;
               return (
                 <button
                   key={date}
                   type="button"
-                  onClick={() => onSelectDate(date)}
+                  onClick={() => setPeekDate(date)}
                   className={cn(
                     "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-transform active:scale-95",
-                    isSelected
+                    isPeek
                       ? "bg-[#3182F6] text-white"
                       : hasMark
                         ? "bg-[#E8F3FF] text-[#1B64DA]"
                         : "bg-white text-[#4E5968]",
-                    isToday && !isSelected && "ring-1 ring-[#3182F6]",
+                    isToday && !isPeek && "ring-1 ring-[#3182F6]",
                   )}
                 >
                   <span className="leading-none">{Number(date.slice(8))}</span>
@@ -238,7 +257,7 @@ export function TodayTaskCalendar({
                     <span
                       className={cn(
                         "mt-0.5 size-1 rounded-full",
-                        isSelected ? "bg-white" : "bg-[#3182F6]",
+                        isPeek ? "bg-white" : "bg-[#3182F6]",
                       )}
                       aria-hidden
                     />
@@ -248,41 +267,79 @@ export function TodayTaskCalendar({
             })}
           </div>
 
-          <div className="mt-2.5 rounded-xl bg-white px-3 py-2.5">
+          <div className="mt-2.5 max-h-[180px] space-y-2 overflow-y-auto overscroll-contain rounded-xl bg-white px-3 py-2.5">
             <p className="text-[11px] font-semibold text-[#8B95A1]">
-              {selectedDate.slice(5).replace("-", ".")} 업무
+              {peekDate.slice(5).replace("-", ".")} 기준
               {loading ? " · 불러오는 중" : null}
             </p>
-            {previewTasks.length === 0 ? (
-              <p className="mt-1 text-[12px] text-[#B0B8C1]">
-                {openDueOnSelected > 0 || openTasksOnSelected > 0
-                  ? `미완료 ${Math.max(openDueOnSelected, openTasksOnSelected)}개`
-                  : "이 날 남은 업무 없어요"}
+
+            <div>
+              <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                이날까지 할 일
               </p>
-            ) : (
-              <ul className="mt-1.5 space-y-1">
-                {previewTasks.slice(0, 4).map((task) => (
-                  <li
-                    key={task.id}
-                    className="truncate text-[12px] font-medium text-[#191F28]"
-                  >
-                    {task.title}
-                    {task.dueDate ? (
-                      <span className="ml-1.5 text-[10px] font-semibold text-[#8B95A1]">
-                        {task.dueDate === selectedDate
-                          ? "오늘 마감"
-                          : `${task.dueDate.slice(5).replace("-", ".")} 마감`}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-                {previewTasks.length > 4 ? (
-                  <li className="text-[11px] text-[#8B95A1]">
-                    +{previewTasks.length - 4}개 더
-                  </li>
-                ) : null}
-              </ul>
-            )}
+              {dueTasks.length === 0 ? (
+                <p className="mt-1 text-[12px] text-[#B0B8C1]">
+                  마감 업무 없어요
+                </p>
+              ) : (
+                <ul className="mt-1 space-y-1">
+                  {dueTasks.map((task) => {
+                    const overdue = Boolean(
+                      task.dueDate && task.dueDate < peekDate,
+                    );
+                    return (
+                      <li
+                        key={task.id}
+                        className="flex items-baseline gap-2 text-[12px]"
+                      >
+                        <span
+                          className={cn(
+                            "shrink-0 font-bold tabular-nums",
+                            overdue ? "text-[#F04452]" : "text-[#3182F6]",
+                          )}
+                        >
+                          {task.dueDate === peekDate
+                            ? task.time
+                              ? `오늘 ${task.time}`
+                              : "오늘"
+                            : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
+                                task.time ? ` ${task.time}` : ""
+                              }`}
+                        </span>
+                        <span className="min-w-0 truncate font-medium text-[#191F28]">
+                          {task.title}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div>
+              <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                이날 일정
+              </p>
+              {dayEvents.length === 0 ? (
+                <p className="mt-1 text-[12px] text-[#B0B8C1]">일정 없어요</p>
+              ) : (
+                <ul className="mt-1 space-y-1">
+                  {dayEvents.map((event) => (
+                    <li
+                      key={event.id}
+                      className="truncate text-[12px] font-medium text-[#191F28]"
+                    >
+                      {event.startTime ? (
+                        <span className="mr-1.5 tabular-nums text-[#8B95A1]">
+                          {formatHm(event.startTime)}
+                        </span>
+                      ) : null}
+                      {eventLabel(event)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       ) : null}

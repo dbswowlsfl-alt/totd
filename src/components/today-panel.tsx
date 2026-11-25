@@ -578,7 +578,7 @@ export function TodayPanel({
 
   // 근무 · 반차/반반차/대체반차 → 할 일 페이지
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="px-5 pt-1 pb-3">
         <CheerCard
           key={cheerKey}
@@ -608,11 +608,7 @@ export function TodayPanel({
       </div>
 
       {FEATURE_TASK_WORK_DESK ? (
-        <TodayTaskCalendar
-          selectedDate={day.date}
-          onSelectDate={onGoToDate}
-          setError={setError}
-        />
+        <TodayTaskCalendar selectedDate={day.date} setError={setError} />
       ) : null}
 
       {!day.clockOutAt ? (
@@ -709,7 +705,7 @@ export function TodayPanel({
         </form>
       ) : null}
 
-      <div className="max-h-[240px] overflow-y-auto px-3 pb-2">
+      <div className="px-3 pb-2">
         {sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">

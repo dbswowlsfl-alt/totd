@@ -25,6 +25,7 @@ import {
   fetchDay,
   fetchEvents,
   fetchLeaveBalance,
+  fetchUpcomingDueTasks,
   removeEvent,
 } from "@/lib/client-api";
 import {
@@ -63,6 +64,7 @@ import {
   type CalendarEventKind,
   type DayLog,
   type LeaveSlot,
+  type Task,
   type WorkForm,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -249,6 +251,7 @@ export function CalendarPanel({ setError }: Props) {
   const [view, setView] = useState<ViewMode>("month");
   const [layout, setLayout] = useState<LayoutMode>("calendar");
   const [detail, setDetail] = useState<DayLog | null>(null);
+  const [duePeekTasks, setDuePeekTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
@@ -573,9 +576,23 @@ export function CalendarPanel({ setError }: Props) {
   useEffect(() => {
     if (!selected || view !== "week") return;
     let cancelled = false;
-    fetchDay(selected)
-      .then((log) => {
-        if (!cancelled) setDetail(log);
+    Promise.all([fetchDay(selected), fetchUpcomingDueTasks()])
+      .then(([log, upcoming]) => {
+        if (cancelled) return;
+        setDetail(log);
+        const byId = new Map<string, Task>();
+        for (const task of [...log.tasks, ...upcoming]) {
+          if (task.status === "done") continue;
+          if (!task.dueDate || task.dueDate > selected) continue;
+          byId.set(task.id, task);
+        }
+        setDuePeekTasks(
+          [...byId.values()].sort((a, b) => {
+            const byDue = (a.dueDate ?? "").localeCompare(b.dueDate ?? "");
+            if (byDue !== 0) return byDue;
+            return (a.time || "99:99").localeCompare(b.time || "99:99");
+          }),
+        );
       })
       .catch((error) => {
         if (!cancelled) {
@@ -1256,9 +1273,9 @@ export function CalendarPanel({ setError }: Props) {
       ) : (
         <div
           key="week"
-          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-hidden"
+          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
         >
-          <div className="shrink-0 px-3 pb-2">
+          <div className="sticky top-0 z-[1] shrink-0 bg-white px-3 pb-2">
             <div className="grid grid-cols-7 gap-1">
               {weekKeys.map((date, i) => {
                 const dayEvents = allEventsByDate.get(date) ?? [];
@@ -1326,7 +1343,7 @@ export function CalendarPanel({ setError }: Props) {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-3">
+          <div className="border-t border-[#F2F4F6] px-5 py-3 pb-8">
             {loading && !detail ? (
               <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
             ) : (
@@ -1339,8 +1356,80 @@ export function CalendarPanel({ setError }: Props) {
                 <p className="text-[11px] text-[#8B95A1]">
                   {detail?.clockInAt
                     ? `${WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근 ${formatKstClock(detail.clockInAt)}`
-                    : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
+                    : formatKoreanDate(selected)}
                 </p>
+
+                {(() => {
+                  const dueBySelected = duePeekTasks;
+                  return (
+                    <div className="mt-2 rounded-xl bg-white/80 px-3 py-2.5">
+                      <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                        이날까지 할 일
+                      </p>
+                      {dueBySelected.length === 0 ? (
+                        <p className="mt-1 text-[12px] text-[#B0B8C1]">
+                          마감 업무 없어요
+                          {(selectedMeta?.taskCount ?? 0) > 0
+                            ? ` · 기록된 할 일 ${selectedMeta?.taskCount}개`
+                            : ""}
+                        </p>
+                      ) : (
+                        <ul className="mt-1.5 space-y-1">
+                          {dueBySelected.map((task) => (
+                            <li
+                              key={task.id}
+                              className="flex items-baseline gap-2 text-[12px]"
+                            >
+                              <span
+                                className={cn(
+                                  "shrink-0 font-bold tabular-nums",
+                                  task.dueDate && task.dueDate < selected
+                                    ? "text-[#F04452]"
+                                    : "text-[#3182F6]",
+                                )}
+                              >
+                                {task.dueDate === selected
+                                  ? task.time
+                                    ? `오늘 ${task.time}`
+                                    : "오늘"
+                                  : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
+                                      task.time ? ` ${task.time}` : ""
+                                    }`}
+                              </span>
+                              <span className="min-w-0 truncate font-medium text-[#191F28]">
+                                {task.title}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="mt-2.5 text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                        이날 일정
+                      </p>
+                      {selectedEvents.length === 0 ? (
+                        <p className="mt-1 text-[12px] text-[#B0B8C1]">
+                          등록된 일정 없어요
+                        </p>
+                      ) : (
+                        <ul className="mt-1 space-y-1">
+                          {selectedEvents.map((event) => (
+                            <li
+                              key={`sum-${event.id}`}
+                              className="truncate text-[12px] font-medium text-[#191F28]"
+                            >
+                              {event.startTime ? (
+                                <span className="mr-1.5 tabular-nums text-[#8B95A1]">
+                                  {formatHm(event.startTime)}
+                                </span>
+                              ) : null}
+                              {eventLabel(event)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {filter !== "personal" ? (
                   <div className="mt-2 flex flex-wrap gap-1.5">
