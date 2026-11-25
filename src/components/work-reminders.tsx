@@ -10,6 +10,10 @@ import {
   reminderRangeKeys,
   type WorkReminder,
 } from "@/lib/work-reminders";
+import {
+  isWorkRemindersEnabled,
+  SETTINGS_EVENT,
+} from "@/lib/settings";
 import { Button } from "@/components/ui/button";
 
 const DISMISS_KEY = "totd-remind-perm-dismissed";
@@ -71,6 +75,7 @@ export function WorkReminders() {
 
     function arm(reminders: WorkReminder[]) {
       clearTimers();
+      if (!isWorkRemindersEnabled()) return;
       remindersRef.current = reminders;
       const now = Date.now();
       for (const reminder of reminders) {
@@ -78,6 +83,7 @@ export function WorkReminders() {
         const delay = Math.max(0, reminder.fireAt - now);
         const timer = window.setTimeout(() => {
           if (cancelled) return;
+          if (!isWorkRemindersEnabled()) return;
           if (loadFiredReminderIds().has(reminder.id)) return;
           markReminderFired(reminder.id);
           void showReminder(reminder);
@@ -88,6 +94,10 @@ export function WorkReminders() {
 
     async function refresh() {
       try {
+        if (!isWorkRemindersEnabled()) {
+          clearTimers();
+          return;
+        }
         const { from, to } = reminderRangeKeys();
         const events = await fetchEvents(from, to);
         if (cancelled) return;
@@ -100,13 +110,16 @@ export function WorkReminders() {
     void refresh();
     const poll = window.setInterval(() => void refresh(), 60_000);
     const onFocus = () => void refresh();
+    const onSettings = () => void refresh();
     window.addEventListener("focus", onFocus);
+    window.addEventListener(SETTINGS_EVENT, onSettings);
 
     return () => {
       cancelled = true;
       clearTimers();
       window.clearInterval(poll);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(SETTINGS_EVENT, onSettings);
     };
   }, [ready, permission]);
 

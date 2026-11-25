@@ -93,11 +93,12 @@ export const CHEERS: Cheer[] = [
   { id: "84", src: "/cheers/84.jpg", kind: "person", caption: "얘보고힘내세요누나.." },
 ];
 
+/** 기본 번들만. 설정 라이브러리는 pickFromLibrary 사용 */
 export function pickCheer(excludeId?: string | null): Cheer {
-  const pool =
-    excludeId && CHEERS.length > 1
-      ? CHEERS.filter((c) => c.id !== excludeId)
-      : CHEERS;
+  let pool = CHEERS;
+  if (excludeId && pool.length > 1) {
+    pool = pool.filter((c) => c.id !== excludeId);
+  }
   return pool[Math.floor(Math.random() * pool.length)] ?? CHEERS[0]!;
 }
 

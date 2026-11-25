@@ -1,0 +1,437 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  Bell,
+  ImagePlus,
+  Moon,
+  RotateCcw,
+  Sun,
+  Trash2,
+  User,
+  Cat,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CHEERS } from "@/lib/cheers";
+import {
+  addCheerToLibrary,
+  CHEER_LIBRARY_EVENT,
+  getCachedCheerPool,
+  libraryCounts,
+  refreshCheerPoolCache,
+  removeCheerFromLibrary,
+  restoreBuiltinCheers,
+  type LibraryCheer,
+} from "@/lib/cheer-library";
+import {
+  getTheme,
+  isWorkRemindersEnabled,
+  setTheme,
+  setWorkRemindersEnabled,
+  type ThemeMode,
+} from "@/lib/settings";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  setError: (message: string | null) => void;
+};
+
+export function SettingsPanel({ setError }: Props) {
+  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [reminders, setReminders] = useState(true);
+  const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(
+    "default",
+  );
+  const [cheers, setCheers] = useState<LibraryCheer[]>([]);
+  const [counts, setCounts] = useState({ active: 0, removedBuiltin: 0, custom: 0 });
+  const [busy, setBusy] = useState(false);
+  const [addKind, setAddKind] = useState<"person" | "other">("person");
+  const [pinCurrent, setPinCurrent] = useState("");
+  const [pinNext, setPinNext] = useState("");
+  const [pinConfirm, setPinConfirm] = useState("");
+  const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function reloadCheers() {
+    const pool = await refreshCheerPoolCache();
+    const builtinIds = new Set(CHEERS.map((c) => c.id));
+    setCheers(
+      pool.map((c) => ({
+        ...c,
+        builtin: builtinIds.has(c.id),
+      })),
+    );
+    setCounts(libraryCounts());
+  }
+
+  useEffect(() => {
+    setThemeState(getTheme());
+    setReminders(isWorkRemindersEnabled());
+    if (typeof Notification === "undefined") setNotifPerm("unsupported");
+    else setNotifPerm(Notification.permission);
+
+    let cancelled = false;
+    void reloadCheers()
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        if (cancelled) return;
+      });
+
+    const onLib = () => {
+      if (cancelled) return;
+      const pool = getCachedCheerPool();
+      if (!pool) {
+        void reloadCheers().catch(() => undefined);
+        return;
+      }
+      const builtinIds = new Set(CHEERS.map((c) => c.id));
+      setCheers(
+        pool.map((c) => ({
+          ...c,
+          builtin: builtinIds.has(c.id),
+        })),
+      );
+      setCounts(libraryCounts());
+    };
+    window.addEventListener(CHEER_LIBRARY_EVENT, onLib);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(CHEER_LIBRARY_EVENT, onLib);
+    };
+  }, []);
+
+  function onTheme(mode: ThemeMode) {
+    setTheme(mode);
+    setThemeState(mode);
+  }
+
+  async function onRemove(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await removeCheerFromLibrary(id);
+      await reloadCheers();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "삭제 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onAddFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const file of Array.from(files)) {
+        if (!file.type.startsWith("image/")) continue;
+        await addCheerToLibrary(file, addKind);
+      }
+      await reloadCheers();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "추가 실패");
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function onRestoreBuiltins() {
+    setBusy(true);
+    try {
+      await restoreBuiltinCheers();
+      await reloadCheers();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enableNotifications() {
+    if (typeof Notification === "undefined") return;
+    const next = await Notification.requestPermission();
+    setNotifPerm(next);
+  }
+
+  async function changePin() {
+    setPinMsg(null);
+    if (pinNext.length !== 4 || !/^\d{4}$/.test(pinNext)) {
+      setPinMsg("새 PIN은 숫자 4자리예요.");
+      return;
+    }
+    if (pinNext !== pinConfirm) {
+      setPinMsg("새 PIN 확인이 달라요.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/pin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "change",
+          current: pinCurrent,
+          next: pinNext,
+        }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setPinMsg(data.error ?? "PIN 변경 실패");
+        return;
+      }
+      setPinCurrent("");
+      setPinNext("");
+      setPinConfirm("");
+      setPinMsg("PIN을 바꿨어요.");
+    } catch {
+      setPinMsg("PIN 변경 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
+      <section className="mt-1">
+        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+          화면
+        </h2>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onTheme("light")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold transition-colors",
+              theme === "light"
+                ? "bg-[#3182F6] text-white"
+                : "bg-[#F2F4F6] text-[#4E5968]",
+            )}
+          >
+            <Sun className="size-4" />
+            일반
+          </button>
+          <button
+            type="button"
+            onClick={() => onTheme("dark")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold transition-colors",
+              theme === "dark"
+                ? "bg-[#3182F6] text-white"
+                : "bg-[#F2F4F6] text-[#4E5968]",
+            )}
+          >
+            <Moon className="size-4" />
+            나이트
+          </button>
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+          업무 알림
+        </h2>
+        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
+          근무·업무 일정 시작 10분·5분 전 푸시 (개인 일정 제외)
+        </p>
+        <div className="mt-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !reminders;
+              setWorkRemindersEnabled(next);
+              setReminders(next);
+            }}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold",
+              reminders ? "bg-[#EBF4FF] text-[#1B64DA]" : "bg-[#F2F4F6] text-[#8B95A1]",
+            )}
+          >
+            <Bell className="size-4" />
+            {reminders ? "알림 켜짐" : "알림 꺼짐"}
+          </button>
+          {reminders && notifPerm === "default" ? (
+            <Button
+              type="button"
+              size="sm"
+              className="h-11 rounded-2xl bg-[#3182F6] px-3 text-[12px] text-white"
+              onClick={() => void enableNotifications()}
+            >
+              권한
+            </Button>
+          ) : null}
+        </div>
+        {notifPerm === "denied" ? (
+          <p className="mt-1.5 text-[11px] text-[#F04452]">
+            브라우저에서 알림이 차단돼 있어요.
+          </p>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+              응원 사진
+            </h2>
+            <p className="mt-1 text-[12px] text-[#8B95A1]">
+              랜덤으로 나오는 전체 리스트 · {counts.active}장
+              {counts.custom > 0 ? ` · 추가 ${counts.custom}` : ""}
+            </p>
+          </div>
+          {counts.removedBuiltin > 0 ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void onRestoreBuiltins()}
+              className="flex items-center gap-1 text-[11px] font-semibold text-[#3182F6]"
+            >
+              <RotateCcw className="size-3" />
+              기본 복구
+            </button>
+          ) : null}
+        </div>
+
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setAddKind("person")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
+              addKind === "person"
+                ? "bg-[#191F28] text-white"
+                : "bg-[#F2F4F6] text-[#8B95A1]",
+            )}
+          >
+            <User className="size-3.5" />
+            사람
+          </button>
+          <button
+            type="button"
+            onClick={() => setAddKind("other")}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
+              addKind === "other"
+                ? "bg-[#191F28] text-white"
+                : "bg-[#F2F4F6] text-[#8B95A1]",
+            )}
+          >
+            <Cat className="size-3.5" />
+            그 외
+          </button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-[#B0B8C1]">
+          추가 시 캡션:{" "}
+          {addKind === "person" ? "얘보고힘내세요누나.." : "아좌잣!!!!!!"}
+        </p>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => void onAddFiles(e.target.files)}
+        />
+        <Button
+          type="button"
+          disabled={busy}
+          className="mt-2 h-11 w-full rounded-2xl bg-[#3182F6] text-[13px] font-semibold text-white hover:bg-[#1B64DA]"
+          onClick={() => fileRef.current?.click()}
+        >
+          <ImagePlus className="size-4" />
+          사진 추가
+        </Button>
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {cheers.map((item) => (
+            <div
+              key={item.id}
+              className="group relative overflow-hidden rounded-2xl bg-[#F2F4F6]"
+            >
+              <div className="aspect-square">
+                {item.src ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.src}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <div className="grid size-full place-items-center text-[10px] text-[#B0B8C1]">
+                    —
+                  </div>
+                )}
+              </div>
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-gradient-to-t from-black/55 to-transparent px-1.5 pt-4 pb-1.5">
+                <span className="truncate text-[9px] font-semibold text-white/90">
+                  {item.builtin ? "기본" : "추가"} ·{" "}
+                  {item.kind === "person" ? "사람" : "그외"}
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void onRemove(item.id)}
+                  className="grid size-6 place-items-center rounded-full bg-white/95 text-[#F04452] shadow-sm"
+                  aria-label="리스트에서 빼기"
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6">
+        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+          PIN 변경
+        </h2>
+        <div className="mt-2 space-y-2">
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="현재 PIN"
+            value={pinCurrent}
+            onChange={(e) => setPinCurrent(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="새 PIN"
+            value={pinNext}
+            onChange={(e) => setPinNext(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            maxLength={4}
+            placeholder="새 PIN 확인"
+            value={pinConfirm}
+            onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, "").slice(0, 4))}
+            className="h-10 w-full rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] outline-none focus:ring-2 focus:ring-[#3182F6]/30"
+          />
+          <Button
+            type="button"
+            disabled={busy}
+            className="h-10 w-full rounded-xl bg-[#4E5968] text-[13px] text-white hover:bg-[#333D4B]"
+            onClick={() => void changePin()}
+          >
+            PIN 바꾸기
+          </Button>
+          {pinMsg ? (
+            <p className="text-[12px] text-[#4E5968]">{pinMsg}</p>
+          ) : null}
+        </div>
+      </section>
+
+      <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
+        더 넣을 수 있는 것: 출근 기본 근무형태, D-day 배너 on/off,
+        데이터보내기. 필요하면 말해 주세요.
+      </p>
+    </div>
+  );
+}

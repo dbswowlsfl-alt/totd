@@ -6,6 +6,7 @@ import {
   Lightbulb,
   Minus,
   RefreshCw,
+  Settings,
   SunMedium,
   X,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { PinGate } from "@/components/pin-gate";
+import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
 import { WorkReminders } from "@/components/work-reminders";
@@ -23,7 +25,7 @@ import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Tab = "today" | "calendar" | "tips";
+type Tab = "today" | "calendar" | "tips" | "settings";
 
 /** 설치된 앱이거나, window.open 팝업 창이면 여백 없이 꽉 채움 */
 function detectFramedApp(): boolean {
@@ -310,15 +312,19 @@ export function TotdApp() {
             {tab === "tips" ? (
               <TipsPanel refreshKey={tipsKey} setError={setError} />
             ) : null}
+            {tab === "settings" ? (
+              <SettingsPanel setError={setError} />
+            ) : null}
           </div>
 
           <nav className="border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
-            <div className="grid grid-cols-3">
+            <div className="grid grid-cols-4">
               {(
                 [
                   { id: "today", label: "오늘", icon: SunMedium },
                   { id: "calendar", label: "캘린더", icon: CalendarDays },
                   { id: "tips", label: "Tips", icon: Lightbulb },
+                  { id: "settings", label: "설정", icon: Settings },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;

@@ -74,7 +74,7 @@ export function CopyFormButton({
           <Input
             value={swapWith}
             onChange={(e) => onSwapWithChange?.(e.target.value)}
-            placeholder="대체자 이름 (예: 김토스)"
+            placeholder="대체자 이름 (예: 김원필)"
             className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
           />
           <p className="pt-1 text-[11px] font-semibold text-[#4E5968]">
