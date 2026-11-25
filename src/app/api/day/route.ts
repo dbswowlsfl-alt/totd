@@ -1,11 +1,12 @@
 import { requireViewer } from "@/lib/api-auth";
 import {
+  addLearned,
   addTask,
   clockIn,
   clockOut,
+  deleteLearned,
   getDayLog,
   resetClock,
-  saveLearned,
   setWorkForm,
 } from "@/lib/day-store";
 import { todayKeyKst } from "@/lib/time";
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     title?: string;
     time?: string;
     learned?: string;
+    learningId?: string;
     workForm?: WorkForm;
     leaveSlot?: LeaveSlot | null;
   };
@@ -93,13 +95,42 @@ export async function POST(request: Request) {
         headers: { "cache-control": "private, no-store" },
       });
     }
-    if (body.action === "save_learned") {
-      const log = await saveLearned(
+    if (body.action === "add_learned") {
+      const log = await addLearned(
         viewer.sub,
         viewer.stage,
         day,
         body.learned ?? "",
       );
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "delete_learned") {
+      if (!body.learningId) {
+        return Response.json({ error: "learning_id_required" }, { status: 400 });
+      }
+      const log = await deleteLearned(
+        viewer.sub,
+        viewer.stage,
+        body.learningId,
+      );
+      if (!log) {
+        return Response.json({ error: "not_found" }, { status: 404 });
+      }
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    // 하위 호환: 예전 단일 textarea 저장 → 비어 있지 않으면 한 건 추가
+    if (body.action === "save_learned") {
+      const text = (body.learned ?? "").trim();
+      if (!text) {
+        return Response.json(await getDayLog(viewer.sub, viewer.stage, day), {
+          headers: { "cache-control": "private, no-store" },
+        });
+      }
+      const log = await addLearned(viewer.sub, viewer.stage, day, text);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

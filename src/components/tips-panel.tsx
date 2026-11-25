@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchTips } from "@/lib/client-api";
 import { formatKoreanDate } from "@/lib/time";
 import type { Tip } from "@/lib/types";
@@ -36,6 +36,16 @@ export function TipsPanel({ refreshKey, setError }: Props) {
     };
   }, [refreshKey, setError]);
 
+  const byDate = useMemo(() => {
+    const map = new Map<string, Tip[]>();
+    for (const tip of tips) {
+      const list = map.get(tip.date) ?? [];
+      list.push(tip);
+      map.set(tip.date, list);
+    }
+    return [...map.entries()];
+  }, [tips]);
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="px-5 pt-2 pb-3">
@@ -43,7 +53,7 @@ export function TipsPanel({ refreshKey, setError }: Props) {
           Tips
         </p>
         <p className="mt-1 text-[13px] text-[#8B95A1]">
-          날짜마다 적은 “오늘 배운 것”을 모아봐요
+          배운 걸 키워드로 다듬어 모아봐요
         </p>
       </div>
 
@@ -56,24 +66,29 @@ export function TipsPanel({ refreshKey, setError }: Props) {
               아직 저장된 Tip이 없어요
             </p>
             <p className="mt-1.5 text-[12px] leading-5 text-[#8B95A1]">
-              오늘 탭에서 “오늘 배운 것”을 적으면
+              오늘 탭에서 “배운 것”을 하나씩 추가하면
               <br />
-              여기에 차곡차곡 쌓여요.
+              여기에 키워드로 쌓여요.
             </p>
           </div>
         ) : (
-          <ul className="space-y-2">
-            {tips.map((tip) => (
-              <li
-                key={tip.date}
-                className="rounded-2xl border border-[#F2F4F6] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(25,31,40,0.04)]"
-              >
-                <p className="text-[12px] font-semibold text-[#3182F6]">
-                  {formatKoreanDate(tip.date)}
+          <ul className="space-y-4">
+            {byDate.map(([date, items]) => (
+              <li key={date}>
+                <p className="mb-2 px-1 text-[12px] font-semibold text-[#3182F6]">
+                  {formatKoreanDate(date)}
                 </p>
-                <p className="mt-1.5 whitespace-pre-wrap text-[14px] leading-5 text-[#191F28]">
-                  {tip.learned}
-                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {items.map((tip) => (
+                    <span
+                      key={tip.id}
+                      title={tip.body}
+                      className="inline-flex max-w-full items-center rounded-full bg-[#E8F3FF] px-3 py-1.5 text-[13px] font-semibold text-[#1B64DA]"
+                    >
+                      <span className="truncate">{tip.tip}</span>
+                    </span>
+                  ))}
+                </div>
               </li>
             ))}
           </ul>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Lightbulb, Minus, SunMedium, X } from "lucide-react";
 import { CalendarPanel } from "@/components/calendar-panel";
 import { InstallHint } from "@/components/install-hint";
+import { PinGate } from "@/components/pin-gate";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ export function TotdApp() {
 
   function handleDayChange(next: DayLog) {
     setDay(next);
-    if (next.learned.trim()) setTipsKey((value) => value + 1);
+    if (next.learnings?.length) setTipsKey((value) => value + 1);
   }
 
   function handleGoToDate(date: string) {
@@ -118,6 +119,7 @@ export function TotdApp() {
   }
 
   return (
+    <PinGate framed={framed}>
     <div
       className={cn(
         "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
@@ -292,5 +294,6 @@ export function TotdApp() {
         </section>
       ) : null}
     </div>
+    </PinGate>
   );
 }
