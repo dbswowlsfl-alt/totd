@@ -248,8 +248,8 @@ export function SettingsPanel({ setError }: Props) {
           데스크톱 앱
         </h2>
         <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
-          픽셀 하트 아이콘 · 프레임 없는 팝업 창. zip 받아 풀고 npm으로 exe를
-          만들 수 있어요.
+          픽셀 하트 아이콘 · 프레임 없는 팝업 창. Windows exe / Mac dmg 모두
+          같은 키트로 만들 수 있어요.
         </p>
         <a
           href="/downloads/totd-desktop-shell.zip"
@@ -259,7 +259,12 @@ export function SettingsPanel({ setError }: Props) {
           Totd 데스크톱 키트 받기
         </a>
         <p className="mt-1.5 text-[11px] leading-snug text-[#B0B8C1]">
-          풀고 → npm.cmd install → npm.cmd run dist → release\Totd-0.1.0-portable.exe
+          Win: npm.cmd install → npm.cmd run dist:win →
+          release\Totd-0.1.0-portable.exe
+        </p>
+        <p className="mt-1 text-[11px] leading-snug text-[#B0B8C1]">
+          Mac: npm install → npm run dist:mac →
+          release/Totd-0.1.0-mac-arm64.dmg (또는 x64)
         </p>
       </section>
 

@@ -6,7 +6,9 @@
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
-    "dist": "electron-builder --win portable --x64"
+    "dist": "electron-builder --win portable --x64",
+    "dist:win": "electron-builder --win portable --x64",
+    "dist:mac": "electron-builder --mac dmg zip --arm64 --x64"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -20,7 +22,6 @@
       "buildResources": "build"
     },
     "files": ["desktop/**/*", "package.json"],
-    "icon": "icon.ico",
     "win": {
       "target": [{ "target": "portable", "arch": ["x64"] }],
       "icon": "icon.ico",
@@ -28,6 +29,16 @@
     },
     "portable": {
       "artifactName": "Totd-${version}-portable.exe"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] },
+        { "target": "zip", "arch": ["arm64", "x64"] }
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "artifactName": "Totd-${version}-mac-${arch}.${ext}"
     },
     "asar": true,
     "npmRebuild": false
