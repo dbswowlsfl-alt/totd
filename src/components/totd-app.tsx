@@ -14,6 +14,7 @@ import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { AuthGate } from "@/components/auth-gate";
+import { HeaderClock } from "@/components/header-clock";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
@@ -248,6 +249,7 @@ export function TotdApp() {
               </div>
             </div>
             <div className="app-no-drag flex items-center gap-0.5">
+              <HeaderClock />
               {!framed ? (
                 <Button
                   type="button"

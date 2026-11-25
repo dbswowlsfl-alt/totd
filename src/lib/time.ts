@@ -45,6 +45,17 @@ export function formatKstClock(iso: string | null | undefined): string {
   }).format(new Date(iso));
 }
 
+/** 지금 시각 KST HH:mm:ss */
+export function formatNowKstHms(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: KST,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
 /** HH:mm 문자열만 포맷 (타임존 변환 없음) */
 export function formatHm(hm: string | null | undefined): string {
   if (!hm) return "";
