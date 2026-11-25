@@ -76,21 +76,73 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
   busy: "bg-[#1B64DA] text-white",
 };
 
-/** 야근=하단 목록과 같은 블루, 야출=핑크 */
-function workEventTone(kind: CalendarEventKind): string | null {
-  if (kind === "work_night") return "bg-[#E8F3FF] text-[#1B64DA]";
-  if (kind === "work_night_out") return "bg-[#FFE4EF] text-[#E84B8A]";
-  return null;
+/** 캘린더 칸·하단 목록 공통 색 */
+const KIND_TONE: Record<CalendarEventKind, string> = {
+  work_day: "bg-[#E6F7F1] text-[#0B9B6B]",
+  work_night: "bg-[#E8F3FF] text-[#1B64DA]",
+  work_night_out: "bg-[#FFE4EF] text-[#E84B8A]",
+  holiday: "bg-[#EEF0F3] text-[#6B7684]",
+  annual_leave: "bg-[#FFF1E0] text-[#D97706]",
+  substitute_holiday: "bg-[#E4F6FB] text-[#0B8FB8]",
+  substitute_half: "bg-[#E4F6FB] text-[#0B8FB8]",
+  substitute_quarter: "bg-[#E4F6FB] text-[#0B8FB8]",
+  half_day: "bg-[#FEF3C7] text-[#B45309]",
+  quarter_day: "bg-[#FEF3C7] text-[#B45309]",
+  other: "bg-[#E8F3FF] text-[#4E5968]",
+  personal: "bg-[#F2F4F6] text-[#4E5968]",
+};
+
+const KIND_SHORT: Record<CalendarEventKind, string> = {
+  work_day: "일근",
+  work_night: "야근",
+  work_night_out: "야출",
+  holiday: "휴무",
+  annual_leave: "연차",
+  substitute_holiday: "대휴",
+  substitute_half: "대반",
+  substitute_quarter: "대반반",
+  half_day: "반차",
+  quarter_day: "반반",
+  other: "기타",
+  personal: "개인",
+};
+
+const KIND_PRIORITY: CalendarEventKind[] = [
+  "work_night_out",
+  "work_night",
+  "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
+  "annual_leave",
+  "half_day",
+  "quarter_day",
+  "work_day",
+  "holiday",
+  "other",
+  "personal",
+];
+
+function agendaRowClass(kind: CalendarEventKind): string {
+  return KIND_TONE[kind];
 }
 
-function agendaRowClass(
-  kind: CalendarEventKind,
-  cat: CalendarEventCategory,
-): string {
-  const tone = workEventTone(kind);
-  if (tone) return tone;
-  if (cat === "work") return "bg-[#E8F3FF] text-[#1B64DA]";
-  return "bg-[#F2F4F6] text-[#4E5968]";
+function dayCellTags(
+  events: CalendarEvent[],
+  showWork: boolean,
+  showPersonal: boolean,
+): CalendarEventKind[] {
+  const kinds = [
+    ...new Set(
+      events
+        .filter((e) => {
+          const cat = eventCategory(e.kind);
+          if (cat === "personal") return showPersonal;
+          return showWork;
+        })
+        .map((e) => e.kind),
+    ),
+  ];
+  return KIND_PRIORITY.filter((k) => kinds.includes(k)).slice(0, 2);
 }
 
 type FilterTab = "all" | "work" | "personal";
@@ -175,6 +227,7 @@ export function CalendarPanel({ setError }: Props) {
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
+  const [showBottomList, setShowBottomList] = useState(false);
   const [compose, setCompose] = useState<CalendarEventCategory>("work");
   const [workMode, setWorkMode] = useState<WorkComposeMode>("work");
   const [workForm, setWorkForm] = useState<WorkForm>("day_office");
@@ -308,6 +361,11 @@ export function CalendarPanel({ setError }: Props) {
     setToday(key);
     setSelected(key);
     setCursor({ year: y!, month: m! - 1 });
+    try {
+      setShowBottomList(localStorage.getItem("totd-cal-bottom-list") === "1");
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   function selectFilter(next: FilterTab) {
@@ -829,42 +887,25 @@ export function CalendarPanel({ setError }: Props) {
                     filter === "all" || filter === "work";
                   const showPersonalFilter =
                     filter === "all" || filter === "personal";
-                  // 같은 날짜 회색 버블 안에 (야근)/(야출) 표기
-                  const nightTag = showWorkFilter
-                    ? dayEvents.some((e) => e.kind === "work_night_out")
-                      ? "야출"
-                      : dayEvents.some((e) => e.kind === "work_night")
-                        ? "야근"
-                        : null
-                    : null;
-                  const hasOtherWork =
-                    showWorkFilter &&
-                    !nightTag &&
-                    dayEvents.some(
-                      (e) => eventCategory(e.kind) === "work",
-                    );
-                  const hasPersonal =
-                    showPersonalFilter &&
-                    dayEvents.some(
-                      (e) => eventCategory(e.kind) === "personal",
-                    );
+                  const tags = dayCellTags(
+                    dayEvents,
+                    showWorkFilter,
+                    showPersonalFilter,
+                  );
+                  const primary = tags[0];
                   const isToday = date === today;
                   const inMonth =
                     Number(date.slice(5, 7)) === cursor.month + 1;
-                  // 야근/야출 날은 날짜 버블 자체를 톤에 맞춤 (안에 텍스트만)
-                  const cellTone =
-                    nightTag === "야출"
-                      ? "bg-[#FFE4EF] text-[#E84B8A]"
-                      : nightTag === "야근"
-                        ? "bg-[#E8F3FF] text-[#1B64DA]"
-                        : BUSY_STYLE[level];
+                  const cellTone = primary
+                    ? KIND_TONE[primary]
+                    : BUSY_STYLE[level];
                   return (
                     <button
                       key={date}
                       type="button"
                       onClick={() => openWeek(date)}
                       className={cn(
-                        "relative flex aspect-square flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
+                        "relative flex aspect-square flex-col items-center justify-center gap-px rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
                         cellTone,
                         isToday && "ring-2 ring-[#3182F6] ring-offset-1",
                         !inMonth && "opacity-40",
@@ -873,20 +914,18 @@ export function CalendarPanel({ setError }: Props) {
                       <span className="leading-none">
                         {Number(date.slice(8))}
                       </span>
-                      {nightTag ? (
-                        <span className="text-[8px] font-bold leading-none tracking-tight opacity-90">
-                          ({nightTag})
+                      {tags.length > 0 ? (
+                        <span className="flex max-w-full flex-col items-center leading-none">
+                          {tags.map((kind) => (
+                            <span
+                              key={kind}
+                              className="max-w-full truncate text-[8px] font-bold tracking-tight opacity-95"
+                            >
+                              ({KIND_SHORT[kind]})
+                            </span>
+                          ))}
                         </span>
-                      ) : (
-                        <span className="flex h-1.5 gap-0.5">
-                          {hasOtherWork ? (
-                            <span className="size-1 rounded-full bg-[#3182F6]" />
-                          ) : null}
-                          {hasPersonal ? (
-                            <span className="size-1 self-center rounded-full bg-[#8B95A1]" />
-                          ) : null}
-                        </span>
-                      )}
+                      ) : null}
                     </button>
                   );
                 })}
@@ -947,7 +986,6 @@ export function CalendarPanel({ setError }: Props) {
                         </button>
                         <ul className="space-y-1">
                           {dayEvents.map((event) => {
-                            const cat = eventCategory(event.kind);
                             const label =
                               event.title &&
                               event.title !== EVENT_KIND_LABEL[event.kind]
@@ -960,7 +998,7 @@ export function CalendarPanel({ setError }: Props) {
                                   onClick={() => openWeek(event.date)}
                                   className={cn(
                                     "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-transform active:scale-[0.99]",
-                                    agendaRowClass(event.kind, cat),
+                                    agendaRowClass(event.kind),
                                   )}
                                 >
                                   {event.startTime ? (
@@ -985,46 +1023,74 @@ export function CalendarPanel({ setError }: Props) {
                   })}
                 </div>
               )
-            ) : monthAgenda.length === 0 ? (
-              <p className="px-1 py-2 text-center text-[12px] text-[#8B95A1]">
-                {filter === "personal"
-                  ? "이번 달 개인 일정이 없어요."
-                  : filter === "work"
-                    ? "이번 달 근무 일정이 없어요."
-                    : "이번 달 일정이 없어요."}
-              </p>
             ) : (
-              monthAgenda.map((event) => {
-                const cat = eventCategory(event.kind);
-                const label =
-                  event.title && event.title !== EVENT_KIND_LABEL[event.kind]
-                    ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
-                    : EVENT_KIND_LABEL[event.kind];
-                const md = `${Number(event.date.slice(5, 7))}.${event.date.slice(8)}`;
-                return (
-                  <button
-                    key={event.id}
-                    type="button"
-                    onClick={() => openWeek(event.date)}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
-                      agendaRowClass(event.kind, cat),
-                    )}
-                  >
-                    <span className="shrink-0 text-[11px] font-bold tabular-nums">
-                      {md}
-                    </span>
-                    {event.startTime ? (
-                      <span className="shrink-0 text-[11px] font-semibold tabular-nums opacity-80">
-                        {formatHm(event.startTime)}
-                      </span>
-                    ) : null}
-                    <span className="min-w-0 truncate text-[12px] font-medium">
-                      {label}
-                    </span>
-                  </button>
-                );
-              })
+              <>
+                <label className="flex cursor-pointer items-center gap-2 px-0.5 py-1">
+                  <input
+                    type="checkbox"
+                    checked={showBottomList}
+                    onChange={(event) => {
+                      const next = event.target.checked;
+                      setShowBottomList(next);
+                      try {
+                        localStorage.setItem(
+                          "totd-cal-bottom-list",
+                          next ? "1" : "0",
+                        );
+                      } catch {
+                        /* ignore */
+                      }
+                    }}
+                    className="size-3.5 rounded border-[#D1D6DB] text-[#3182F6] accent-[#3182F6]"
+                  />
+                  <span className="text-[12px] font-semibold text-[#4E5968]">
+                    하단 목록 표시
+                  </span>
+                </label>
+                {showBottomList ? (
+                  monthAgenda.length === 0 ? (
+                    <p className="px-1 py-2 text-center text-[12px] text-[#8B95A1]">
+                      {filter === "personal"
+                        ? "이번 달 개인 일정이 없어요."
+                        : filter === "work"
+                          ? "이번 달 근무 일정이 없어요."
+                          : "이번 달 일정이 없어요."}
+                    </p>
+                  ) : (
+                    monthAgenda.map((event) => {
+                      const label =
+                        event.title &&
+                        event.title !== EVENT_KIND_LABEL[event.kind]
+                          ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
+                          : EVENT_KIND_LABEL[event.kind];
+                      const md = `${Number(event.date.slice(5, 7))}.${event.date.slice(8)}`;
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          onClick={() => openWeek(event.date)}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
+                            agendaRowClass(event.kind),
+                          )}
+                        >
+                          <span className="shrink-0 text-[11px] font-bold tabular-nums">
+                            {md}
+                          </span>
+                          {event.startTime ? (
+                            <span className="shrink-0 text-[11px] font-semibold tabular-nums opacity-80">
+                              {formatHm(event.startTime)}
+                            </span>
+                          ) : null}
+                          <span className="min-w-0 truncate text-[12px] font-medium">
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )
+                ) : null}
+              </>
             )}
           </div>
 
