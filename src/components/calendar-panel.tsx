@@ -1461,7 +1461,8 @@ export function CalendarPanel({ setError }: Props) {
                       type="time"
                       value={startTime}
                       onChange={(event) => setStartTime(event.target.value)}
-                      className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      step={60}
+                      className="h-9 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-white px-2 text-[13px] tabular-nums shadow-none [&::-webkit-calendar-picker-indicator]:h-3.5 [&::-webkit-calendar-picker-indicator]:w-3.5 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
                       aria-label="시작 시간"
                     />
                     <Input

@@ -19,6 +19,9 @@
 
 # production
 /build
+/desktop-dist
+/release
+/.data
 
 # misc
 .DS_Store

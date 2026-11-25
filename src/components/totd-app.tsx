@@ -15,9 +15,10 @@ import { InstallHint } from "@/components/install-hint";
 import { PinGate } from "@/components/pin-gate";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
+import { WorkReminders } from "@/components/work-reminders";
 import { Button } from "@/components/ui/button";
 import { fetchDay, postDay } from "@/lib/client-api";
-import { isTotdPopupMode } from "@/lib/popup";
+import { isTotdDesktop, isTotdPopupMode } from "@/lib/popup";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ function detectFramedApp(): boolean {
   if (typeof window === "undefined") return false;
   return (
     isTotdPopupMode() ||
+    isTotdDesktop() ||
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: minimal-ui)").matches ||
     window.matchMedia("(display-mode: borderless)").matches ||
@@ -290,6 +292,7 @@ export function TotdApp() {
           {tab === "today" ? (
             <DdayBanner onGoToDate={handleGoToDate} />
           ) : null}
+          {tab === "today" ? <WorkReminders /> : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === "today" && day ? (

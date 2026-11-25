@@ -2,11 +2,18 @@
   "name": "totd",
   "version": "0.1.0",
   "private": true,
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "desktop:server": "env -u DATABASE_URL TOTD_DATA_DIR=.data/pglite TOTD_DESKTOP=1 next start -H 127.0.0.1 -p 3847",
+    "desktop:dev": "env -u DATABASE_URL TOTD_DATA_DIR=.data/pglite TOTD_DESKTOP=1 next dev -H 127.0.0.1 -p 3847",
+    "desktop": "wait-on http://127.0.0.1:3847 && electron .",
+    "desktop:build": "next build && node scripts/prepare-desktop.mjs",
+    "desktop:dist": "npm run desktop:build && electron-builder --win portable --x64",
+    "desktop:dist:dir": "npm run desktop:build && electron-builder --win dir --x64"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -27,9 +34,46 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wait-on": "^9.5.1"
+  },
+  "build": {
+    "appId": "bot.grok.totd",
+    "productName": "totd",
+    "copyright": "Copyright © totd",
+    "directories": {
+      "output": "release",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "desktop/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop-dist",
+        "to": "app-server"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "totd-${version}-portable.${ext}",
+      "icon": "public/icon-512.png"
+    },
+    "portable": {
+      "artifactName": "totd-${version}-portable.exe"
+    },
+    "asar": true,
+    "npmRebuild": false
   }
 }

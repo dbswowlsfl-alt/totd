@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Download, ExternalLink, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isTotdPopupMode, openTotdPopup } from "@/lib/popup";
+import { isTotdDesktop, isTotdPopupMode, openTotdPopup } from "@/lib/popup";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -33,7 +33,7 @@ export function InstallHint() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const standalone = isStandaloneDisplay();
+    const standalone = isStandaloneDisplay() || isTotdDesktop();
     const popup = isTotdPopupMode();
     setAppMode(standalone);
     setPopupOnly(popup && !standalone);

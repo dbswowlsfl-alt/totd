@@ -24,3 +24,15 @@ export function isTotdPopupMode(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("popup") === "1";
 }
+
+/** Electron 데스크톱 셸 (?desktop=1 또는 preload 플래그) */
+export function isTotdDesktop(): boolean {
+  if (typeof window === "undefined") return false;
+  if (new URLSearchParams(window.location.search).get("desktop") === "1") {
+    return true;
+  }
+  return Boolean(
+    (window as Window & { totdDesktop?: { isDesktop?: boolean } }).totdDesktop
+      ?.isDesktop,
+  );
+}

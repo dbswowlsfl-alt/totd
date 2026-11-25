@@ -514,7 +514,8 @@ export function TodayPanel({
             type="time"
             value={time}
             onChange={(event) => setTime(event.target.value)}
-            className="h-11 w-[108px] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+            step={60}
+            className="h-11 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2.5 text-[15px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30 [&::-webkit-calendar-picker-indicator]:mr-0.5 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
             aria-label="시간"
           />
           <Input
