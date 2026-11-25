@@ -11,6 +11,7 @@ export type Account = {
   username: string;
   displayName: string;
   isAdmin: boolean;
+  approved: boolean;
 };
 
 export type AccountAdminRow = {
@@ -18,6 +19,7 @@ export type AccountAdminRow = {
   username: string;
   displayName: string;
   isAdmin: boolean;
+  approved: boolean;
   failedAttempts: number;
   locked: boolean;
   lockedUntil: string | null;
@@ -64,22 +66,20 @@ export async function accountCount(): Promise<number> {
   return Number(rows[0]?.n ?? 0);
 }
 
-/** 첫 계정만 가입 가능 */
+/** 가입 신청은 항상 열림 (첫 계정은 즉시 관리자, 이후는 승인 대기) */
 export async function registrationOpen(): Promise<boolean> {
-  return (await accountCount()) === 0;
+  return true;
 }
+
+export type CreateAccountResult =
+  | { status: "ready"; account: Account }
+  | { status: "pending"; account: Account };
 
 export async function createAccount(
   usernameRaw: string,
   password: string,
   displayName = "",
-): Promise<Account> {
-  if (!(await registrationOpen())) {
-    throw new Error(
-      "이미 가입 중인(또는 가입된) 계정이 있어요. 잠시 후 로그인하거나 관리자에게 문의하세요.",
-    );
-  }
-
+): Promise<CreateAccountResult> {
   const usernameError = validateUsername(usernameRaw);
   if (usernameError) throw new Error(usernameError);
   const passwordError = validatePassword(password);
@@ -90,24 +90,42 @@ export async function createAccount(
   const passwordHash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
   const name = displayName.trim() || username;
+  const isBootstrap = (await accountCount()) === 0;
+  const isAdmin = isBootstrap;
+  const approved = isBootstrap;
 
   try {
     await sql(
-      `insert into accounts (id, username, password_hash, salt, display_name, is_admin)
-       values ($1::uuid, $2, $3, $4, $5, true)`,
-      [id, username, passwordHash, salt, name],
+      `insert into accounts
+         (id, username, password_hash, salt, display_name, is_admin, approved)
+       values ($1::uuid, $2, $3, $4, $5, $6, $7)`,
+      [id, username, passwordHash, salt, name, isAdmin, approved],
     );
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
     if (msg.includes("unique") || msg.includes("duplicate")) {
-      throw new Error(
-        "이미 가입 중인(또는 가입된) 계정이 있어요. 잠시 후 로그인하거나 관리자에게 문의하세요.",
-      );
+      throw new Error("이미 있는 아이디예요.");
     }
     throw error;
   }
 
-  return { id, username, displayName: name, isAdmin: true };
+  const account: Account = {
+    id,
+    username,
+    displayName: name,
+    isAdmin,
+    approved,
+  };
+
+  if (!approved) {
+    await pushAdminAlert(
+      "signup_pending",
+      `${username} 님이 가입 승인을 기다리고 있어요.`,
+      { accountId: id, username },
+    );
+    return { status: "pending", account };
+  }
+  return { status: "ready", account };
 }
 
 type AccountRow = {
@@ -117,6 +135,7 @@ type AccountRow = {
   password_hash: string;
   salt: string;
   is_admin: boolean;
+  approved: boolean;
   failed_attempts: number;
   locked_until: string | null;
 };
@@ -125,6 +144,7 @@ async function findAccountRow(username: string): Promise<AccountRow | null> {
   const rows = await sql<AccountRow>(
     `select id::text, username, display_name, password_hash, salt,
             coalesce(is_admin, false) as is_admin,
+            coalesce(approved, false) as approved,
             coalesce(failed_attempts, 0) as failed_attempts,
             locked_until::text
      from accounts
@@ -249,6 +269,14 @@ export async function verifyAccount(
     return { ok: false, locked: fail.locked, message: fail.message };
   }
 
+  if (!row.approved) {
+    return {
+      ok: false,
+      locked: false,
+      message: "관리자 승인 대기 중이에요. 승인되면 로그인할 수 있어요.",
+    };
+  }
+
   await clearLoginFailures(row.id);
   return {
     ok: true,
@@ -257,6 +285,7 @@ export async function verifyAccount(
       username: row.username,
       displayName: row.display_name || row.username,
       isAdmin: Boolean(row.is_admin),
+      approved: true,
     },
   };
 }
@@ -276,8 +305,11 @@ export async function getAccountById(id: string): Promise<Account | null> {
     username: string;
     display_name: string;
     is_admin: boolean;
+    approved: boolean;
   }>(
-    `select id::text, username, display_name, coalesce(is_admin, false) as is_admin
+    `select id::text, username, display_name,
+            coalesce(is_admin, false) as is_admin,
+            coalesce(approved, false) as approved
      from accounts where id = $1::uuid limit 1`,
     [id],
   );
@@ -288,6 +320,7 @@ export async function getAccountById(id: string): Promise<Account | null> {
     username: row.username,
     displayName: row.display_name || row.username,
     isAdmin: Boolean(row.is_admin),
+    approved: Boolean(row.approved),
   };
 }
 
@@ -297,17 +330,19 @@ export async function listAccountsForAdmin(): Promise<AccountAdminRow[]> {
     username: string;
     display_name: string;
     is_admin: boolean;
+    approved: boolean;
     failed_attempts: number;
     locked_until: string | null;
     created_at: string;
   }>(
     `select id::text, username, display_name,
             coalesce(is_admin, false) as is_admin,
+            coalesce(approved, true) as approved,
             coalesce(failed_attempts, 0) as failed_attempts,
             locked_until::text,
             created_at::text
      from accounts
-     order by created_at asc`,
+     order by approved asc, created_at asc`,
   );
   const now = Date.now();
   return rows.map((r) => ({
@@ -315,11 +350,39 @@ export async function listAccountsForAdmin(): Promise<AccountAdminRow[]> {
     username: r.username,
     displayName: r.display_name || r.username,
     isAdmin: Boolean(r.is_admin),
+    approved: Boolean(r.approved),
     failedAttempts: r.failed_attempts,
     locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
     lockedUntil: r.locked_until,
     createdAt: r.created_at,
   }));
+}
+
+export async function approveAccount(accountId: string): Promise<void> {
+  await sql(`update accounts set approved = true where id = $1::uuid`, [
+    accountId,
+  ]);
+  const account = await getAccountById(accountId);
+  await pushAdminAlert(
+    "signup_approved",
+    `${account?.username ?? "계정"} 가입이 승인되었어요.`,
+    { accountId },
+  );
+}
+
+export async function rejectAccount(accountId: string): Promise<void> {
+  const account = await getAccountById(accountId);
+  if (account?.isAdmin) {
+    throw new Error("관리자 계정은 거절할 수 없어요.");
+  }
+  await sql(`delete from accounts where id = $1::uuid and approved = false`, [
+    accountId,
+  ]);
+  await pushAdminAlert(
+    "signup_rejected",
+    `${account?.username ?? "계정"} 가입 신청을 거절했어요.`,
+    { accountId },
+  );
 }
 
 export async function unlockAccount(accountId: string): Promise<void> {

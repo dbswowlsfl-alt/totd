@@ -12,14 +12,20 @@
   },
   "build": {
     "appId": "bot.grok.totd",
-    "productName": "totd",
-    "directories": { "output": "release" },
+    "productName": "Totd",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
     "files": ["desktop/**/*", "package.json"],
     "win": {
       "target": [{ "target": "portable", "arch": ["x64"] }],
-      "artifactName": "totd-${version}-portable.${ext}"
+      "icon": "build/icon.ico",
+      "artifactName": "Totd-${version}-portable.${ext}"
     },
-    "portable": { "artifactName": "totd-${version}-portable.exe" },
+    "portable": {
+      "artifactName": "Totd-${version}-portable.exe"
+    },
     "asar": true,
     "npmRebuild": false
   }

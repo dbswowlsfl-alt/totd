@@ -44,11 +44,11 @@
   },
   "build": {
     "appId": "bot.grok.totd",
-    "productName": "totd",
-    "copyright": "Copyright © totd",
+    "productName": "Totd",
+    "copyright": "Copyright © Totd",
     "directories": {
       "output": "release",
-      "buildResources": "desktop/build"
+      "buildResources": "shell-kit/build"
     },
     "files": [
       "desktop/**/*",
@@ -67,11 +67,11 @@
           "arch": ["x64"]
         }
       ],
-      "artifactName": "totd-${version}-portable.${ext}",
-      "icon": "public/icon-512.png"
+      "artifactName": "Totd-${version}-portable.${ext}",
+      "icon": "shell-kit/build/icon.ico"
     },
     "portable": {
-      "artifactName": "totd-${version}-portable.exe"
+      "artifactName": "Totd-${version}-portable.exe"
     },
     "asar": true,
     "npmRebuild": false

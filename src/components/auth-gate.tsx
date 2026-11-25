@@ -28,19 +28,18 @@ export function AuthGate({ children, framed }: Props) {
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   async function loadMe() {
     const res = await fetch("/api/auth/me");
     const data = (await res.json()) as Me;
     setMe(data);
-    if (data.registrationOpen) setMode("register");
-    else setMode("login");
   }
 
   useEffect(() => {
     let cancelled = false;
     void loadMe().catch(() => {
-      if (!cancelled) setMe({ authenticated: false, registrationOpen: false });
+      if (!cancelled) setMe({ authenticated: false, registrationOpen: true });
     });
     return () => {
       cancelled = true;
@@ -51,6 +50,7 @@ export function AuthGate({ children, framed }: Props) {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setInfo(null);
     try {
       const res = await fetch(
         mode === "login" ? "/api/auth/login" : "/api/auth/register",
@@ -64,9 +64,22 @@ export function AuthGate({ children, framed }: Props) {
           }),
         },
       );
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as {
+        error?: string;
+        pending?: boolean;
+        message?: string;
+      };
       if (!res.ok) {
         setError(data.error ?? "실패했어요.");
+        return;
+      }
+      if (mode === "register" && data.pending) {
+        setInfo(
+          data.message ??
+            "가입 신청이 접수됐어요. 관리자 승인 후 로그인하세요.",
+        );
+        setMode("login");
+        setPassword("");
         return;
       }
       await loadMe();
@@ -94,8 +107,7 @@ export function AuthGate({ children, framed }: Props) {
     return <>{children}</>;
   }
 
-  const canRegister = Boolean(me.registrationOpen);
-  const activeMode = canRegister ? mode : "login";
+  const canRegister = me.registrationOpen !== false;
 
   return (
     <div
@@ -106,11 +118,11 @@ export function AuthGate({ children, framed }: Props) {
     >
       <div className="w-full max-w-[360px] rounded-[28px] bg-white px-6 py-8 shadow-[0_8px_28px_rgba(25,31,40,0.08)] ring-1 ring-black/[0.03]">
         <p className="text-[26px] font-extrabold tracking-tight text-[#191F28]">
-          totd
+          Totd
         </p>
         <p className="mt-2 text-[14px] leading-relaxed text-[#4E5968]">
-          {canRegister
-            ? "처음이에요. 아이디와 비밀번호(8자 이상)로 계정을 만드세요."
+          {mode === "register"
+            ? "가입 후 관리자 승인이 끝나면 로그인할 수 있어요."
             : "아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요."}
         </p>
 
@@ -121,10 +133,11 @@ export function AuthGate({ children, framed }: Props) {
               onClick={() => {
                 setMode("login");
                 setError(null);
+                setInfo(null);
               }}
               className={cn(
                 "rounded-xl py-2 text-[13px] font-semibold",
-                activeMode === "login"
+                mode === "login"
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
               )}
@@ -136,10 +149,11 @@ export function AuthGate({ children, framed }: Props) {
               onClick={() => {
                 setMode("register");
                 setError(null);
+                setInfo(null);
               }}
               className={cn(
                 "rounded-xl py-2 text-[13px] font-semibold",
-                activeMode === "register"
+                mode === "register"
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
               )}
@@ -150,7 +164,7 @@ export function AuthGate({ children, framed }: Props) {
         ) : null}
 
         <form className="mt-4 space-y-2.5" onSubmit={(e) => void submit(e)}>
-          {activeMode === "register" ? (
+          {mode === "register" ? (
             <Input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
@@ -172,16 +186,19 @@ export function AuthGate({ children, framed }: Props) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={
-              activeMode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"
+              mode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"
             }
             className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
             autoComplete={
-              activeMode === "register" ? "new-password" : "current-password"
+              mode === "register" ? "new-password" : "current-password"
             }
             required
           />
           {error ? (
             <p className="text-[12px] text-[#F04452]">{error}</p>
+          ) : null}
+          {info ? (
+            <p className="text-[12px] text-[#3182F6]">{info}</p>
           ) : null}
           <Button
             type="submit"
@@ -190,10 +207,10 @@ export function AuthGate({ children, framed }: Props) {
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />
-            ) : activeMode === "login" ? (
+            ) : mode === "login" ? (
               "로그인"
             ) : (
-              "가입하고 시작"
+              "가입 신청"
             )}
           </Button>
         </form>

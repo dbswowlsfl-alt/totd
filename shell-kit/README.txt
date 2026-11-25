@@ -1,5 +1,7 @@
-totd Windows exe (클라우드 연동)
-1) 이 폴더에서 터미널 열기
-2) npm install
-3) npm run dist
-4) release\totd-0.1.0-portable.exe 실행
+Totd Windows portable (cloud sync)
+1) npm.cmd install
+2) npm.cmd run dist
+3) Open release\Totd-0.1.0-portable.exe
+
+Icon: pixel blue heart. Window is frameless rounded popup.
+Or download the ready exe from the app: Settings → Totd.exe 다운로드

@@ -10,13 +10,13 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
-  title: "totd",
+  title: "Totd",
   description: "오늘 할 일을 적고, 진행을 체크하는 데스크 팝업",
-  applicationName: "totd",
+  applicationName: "Totd",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "totd",
+    title: "Totd",
   },
   icons: {
     icon: [
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('totd-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
+              "try{if(localStorage.getItem('totd-theme')==='dark')document.documentElement.classList.add('dark');if(new URLSearchParams(location.search).get('desktop')==='1')document.documentElement.classList.add('totd-desktop')}catch(e){}",
           }}
         />
       </head>

@@ -15,6 +15,10 @@ import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { AuthGate } from "@/components/auth-gate";
 import { HeaderClock } from "@/components/header-clock";
+import {
+  hasCompletedOnboarding,
+  OnboardingGuide,
+} from "@/components/onboarding-guide";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
@@ -55,6 +59,7 @@ export function TotdApp() {
   const [cheerKey, setCheerKey] = useState(0);
   const [today, setToday] = useState<string | null>(null);
   const [viewDate, setViewDate] = useState<string | null>(null);
+  const [showGuide, setShowGuide] = useState(false);
 
   const activeDate = viewDate ?? today;
 
@@ -69,6 +74,7 @@ export function TotdApp() {
     setToday(key);
     setViewDate(key);
     setFramed(detectFramedApp());
+    setShowGuide(!hasCompletedOnboarding());
   }, []);
 
   useEffect(() => {
@@ -154,10 +160,18 @@ export function TotdApp() {
 
   return (
     <AuthGate framed={framed}>
+    <>
+    {showGuide ? (
+      <OnboardingGuide onDone={() => setShowGuide(false)} />
+    ) : null}
     <div
       className={cn(
         "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
-        framed ? "bg-white p-0" : "bg-[#F4F5F7] px-4 py-8",
+        isTotdDesktop()
+          ? "bg-transparent p-0"
+          : framed
+            ? "bg-white p-0"
+            : "bg-[#F4F5F7] px-4 py-8",
       )}
     >
       {!framed ? (
@@ -198,20 +212,23 @@ export function TotdApp() {
         <section
           className={cn(
             "relative z-10 flex w-full flex-col overflow-hidden bg-white transition-all duration-400 ease-out",
-            framed
-              ? "h-dvh max-w-none rounded-none shadow-none"
-              : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03]",
+            // exe(desktop): 프레임리스 + 둥근 팝업 / PWA: 창 꽉 채움 / 웹: 카드
+            isTotdDesktop()
+              ? "h-dvh max-w-none rounded-[28px] shadow-[0_12px_40px_rgba(25,31,40,0.18)] ring-1 ring-black/[0.06]"
+              : framed
+                ? "h-dvh max-w-none rounded-none shadow-none"
+                : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03]",
             entered
               ? "translate-y-0 scale-100 opacity-100"
               : "translate-y-6 scale-[0.985] opacity-0",
           )}
-          aria-label="totd — Task of the Day"
+          aria-label="Totd — Task of the Day"
         >
           <header className="app-drag flex items-center justify-between gap-3 px-5 pt-6 pb-3">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
                 <p className="text-[26px] leading-none font-extrabold tracking-tight text-[#191F28]">
-                  totd
+                  Totd
                 </p>
                 <p className="text-[12px] font-medium tracking-tight text-[#B0B8C1]">
                   Task of the Day
@@ -359,6 +376,7 @@ export function TotdApp() {
         </section>
       ) : null}
     </div>
+    </>
     </AuthGate>
   );
 }

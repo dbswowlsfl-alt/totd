@@ -147,7 +147,8 @@ export type WorkChoice = {
 
 /**
  * 주말 → 무조건 재택, 일근/야근만
- * 평일 + 전날(평일) 야근 → 야출 고정
+ * 평일 + 전날 평일 야근 → 야출 고정
+ * 월요일 + 전날(일요일) 야근 → 야출 고정 (12:00–17:30)
  * 평일 → 일근(출근) / 야근
  */
 export function workChoicesForDay(
@@ -160,17 +161,26 @@ export function workChoicesForDay(
   defaultForm: WorkForm;
 } {
   const weekend = isWeekendKst(dateKey);
-  const prevWeekend = previousWorkForm
-    ? isWeekendKst(previousDateKey(dateKey))
-    : true;
+  const prevKey = previousDateKey(dateKey);
+  const prevWasSunday = weekdayKst(prevKey) === 0;
+  const prevWasWeekdayNight =
+    previousWorkForm === "night_remote" && !isWeekendKst(prevKey);
+  const prevWasSundayNight =
+    previousWorkForm === "night_remote" && prevWasSunday;
+  // 평일 야근 다음날, 또는 일요일 야근 → 월요일 야출
   const forcedNightOut =
-    !weekend && previousWorkForm === "night_remote" && !prevWeekend;
+    !weekend &&
+    previousWorkForm === "night_remote" &&
+    (prevWasWeekdayNight || prevWasSundayNight);
 
   if (forcedNightOut) {
+    const sundayAfter = prevWasSundayNight;
     return {
       choices: [{ id: "night_out", label: "야출" }],
       locked: true,
-      note: "전날 평일 야근 → 오늘은 야출(13:30–17:30)로 고정돼요",
+      note: sundayAfter
+        ? "일요일 야근 다음날 → 야출(12:00–17:30)로 고정돼요"
+        : "전날 평일 야근 → 오늘은 야출(13:30–17:30)로 고정돼요",
       defaultForm: "night_out",
     };
   }
@@ -274,7 +284,9 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
     return "연차 반반차(0.25)";
   }
   if (form === "night_out") {
-    return weekend
+    const afterSundayNight =
+      dateKey && weekdayKst(previousDateKey(dateKey)) === 0;
+    return afterSundayNight || weekend
       ? "야출 12:00–17:30 (일요일 야근 후)"
       : "야출 13:30–17:30 · 이후 반차/대체반차 사용 불가";
   }

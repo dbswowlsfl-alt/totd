@@ -5,6 +5,7 @@ import {
   isWeekendKst,
   nextDateKey,
   previousDateKey,
+  weekdayKst,
 } from "@/lib/schedule";
 import {
   EVENT_KIND_LABEL,
@@ -105,9 +106,12 @@ export function workBusyWindow(
   if (!form) return null;
 
   if (form === "night_out") {
-    const hours = weekend
-      ? SCHEDULE_HOURS.weekend.nightOut
-      : SCHEDULE_HOURS.weekday.nightOut;
+    // 일요일 야근 다음날(월요일) 야출은 12:00–17:30
+    const afterSundayNight = weekdayKst(previousDateKey(dateKey)) === 0;
+    const hours =
+      weekend || afterSundayNight
+        ? SCHEDULE_HOURS.weekend.nightOut
+        : SCHEDULE_HOURS.weekday.nightOut;
     return {
       allDay: false,
       start: hmToMinutes(hours.start) ?? 13 * 60 + 30,

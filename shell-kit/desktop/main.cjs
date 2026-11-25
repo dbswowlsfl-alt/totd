@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell } = require("electron");
+const path = require("node:path");
 
 const WIDTH = 400;
 const HEIGHT = 760;
@@ -14,9 +15,15 @@ function createWindow() {
     minWidth: 360,
     minHeight: 560,
     show: false,
+    frame: false,
+    transparent: true,
+    resizable: true,
+    hasShadow: true,
+    roundedCorners: true,
     autoHideMenuBar: true,
-    title: "totd",
-    backgroundColor: "#FFFFFF",
+    title: "Totd",
+    backgroundColor: "#00000000",
+    icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

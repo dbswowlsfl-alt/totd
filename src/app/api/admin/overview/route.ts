@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       alerts,
       unreadAlerts: unread,
       registrationOpen: open,
-      tip: "아이디·비밀번호는 Postgres accounts 테이블에 해시로 저장돼요. 여기 관리자 화면에서 잠금 해제·비밀번호 변경을 하세요.",
+      tip: "아이디·비밀번호는 Postgres에 해시로만 저장돼요. 신규 가입은 승인 후 로그인 가능하고, 여기서 승인·거절·잠금 해제·비밀번호 변경을 하세요.",
     },
     { headers: { "cache-control": "private, no-store" } },
   );

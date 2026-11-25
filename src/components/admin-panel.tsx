@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Shield, Unlock } from "lucide-react";
+import { Check, Download, Loader2, Shield, Trash2, Unlock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ type AccountRow = {
   username: string;
   displayName: string;
   isAdmin: boolean;
+  approved: boolean;
   failedAttempts: number;
   locked: boolean;
   createdAt: string;
@@ -73,6 +74,25 @@ export function AdminPanel({ setError }: Props) {
     }
   }
 
+  async function decide(accountId: string, action: "approve" | "reject") {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/approve", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ accountId, action }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "처리 실패");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "처리 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function changePassword(accountId: string) {
     const password = pwd[accountId]?.trim() ?? "";
     setBusy(true);
@@ -118,26 +138,74 @@ export function AdminPanel({ setError }: Props) {
     );
   }
 
+  const pending = data.accounts.filter((a) => !a.approved);
+  const approved = data.accounts.filter((a) => a.approved);
+
   return (
     <div className="space-y-5">
       <div className="rounded-2xl bg-[#F2F4F6] px-3.5 py-3 text-[12px] leading-relaxed text-[#4E5968]">
         <p className="flex items-center gap-1.5 font-semibold text-[#191F28]">
           <Shield className="size-3.5 text-[#3182F6]" />
-          계정 DB 안내
+          계정 · 배포
         </p>
         <p className="mt-1.5">{data.tip}</p>
-        <p className="mt-1">
-          가입 상태:{" "}
-          {data.registrationOpen
-            ? "열려 있음 (첫 계정 대기)"
-            : "닫힘 (계정 1개 운영 중)"}
-        </p>
+        <a
+          href="/downloads/totd-desktop-shell.zip"
+          className="mt-2 inline-flex items-center gap-1.5 font-semibold text-[#3182F6]"
+        >
+          <Download className="size-3.5" />
+          Totd 데스크톱 키트 받기
+        </a>
       </div>
+
+      {pending.length > 0 ? (
+        <section>
+          <h3 className="mb-2 text-[13px] font-bold text-[#F04452]">
+            승인 대기 {pending.length}
+          </h3>
+          <ul className="space-y-2">
+            {pending.map((a) => (
+              <li
+                key={a.id}
+                className="rounded-2xl border border-[#FFD4D8] bg-[#FFF1F1] px-3.5 py-3"
+              >
+                <p className="text-[14px] font-semibold text-[#191F28]">
+                  {a.username}
+                  <span className="ml-1.5 text-[11px] font-medium text-[#8B95A1]">
+                    {a.displayName}
+                  </span>
+                </p>
+                <div className="mt-2 flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void decide(a.id, "approve")}
+                  >
+                    <Check className="size-3.5" />
+                    승인
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void decide(a.id, "reject")}
+                  >
+                    <Trash2 className="size-3.5" />
+                    거절
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section>
         <h3 className="mb-2 text-[13px] font-bold text-[#191F28]">계정</h3>
         <ul className="space-y-3">
-          {data.accounts.map((a) => (
+          {approved.map((a) => (
             <li
               key={a.id}
               className="rounded-2xl border border-[#E5E8EB] px-3.5 py-3"

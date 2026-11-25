@@ -5,6 +5,7 @@ import {
   Bell,
   Cat,
   ChevronDown,
+  Download,
   ImagePlus,
   LogOut,
   Moon,
@@ -242,7 +243,27 @@ export function SettingsPanel({ setError }: Props) {
         </section>
       ) : null}
 
-      <section className={accountName ? "mt-6" : "mt-1"}>
+      <section className="mt-6">
+        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+          데스크톱 앱
+        </h2>
+        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
+          픽셀 하트 아이콘 · 프레임 없는 팝업 창. zip 받아 풀고 npm으로 exe를
+          만들 수 있어요.
+        </p>
+        <a
+          href="/downloads/totd-desktop-shell.zip"
+          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#EBF4FF] text-[13px] font-semibold text-[#3182F6]"
+        >
+          <Download className="size-3.5" />
+          Totd 데스크톱 키트 받기
+        </a>
+        <p className="mt-1.5 text-[11px] leading-snug text-[#B0B8C1]">
+          풀고 → npm.cmd install → npm.cmd run dist → release\Totd-0.1.0-portable.exe
+        </p>
+      </section>
+
+      <section className="mt-6">
         <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
           화면
         </h2>
