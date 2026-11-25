@@ -162,11 +162,31 @@ export function SalaryPanel({ day, setError }: Props) {
 
       <div className="space-y-2.5 border-t border-[#F2F4F6] px-5 py-4">
         <p className="text-[13px] font-bold text-[#191F28]">급여 설정</p>
-        <Field
-          label="연봉 (세전, 원)"
-          value={draft.annualSalary}
-          onChange={(v) => setDraft((s) => ({ ...s, annualSalary: v }))}
-        />
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-medium text-[#8B95A1]">
+            연봉 (세전, 만원)
+          </span>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              inputMode="numeric"
+              value={Math.round((draft.annualSalary || 0) / 10000)}
+              onChange={(event) =>
+                setDraft((s) => ({
+                  ...s,
+                  annualSalary: Math.max(0, Number(event.target.value) || 0) * 10000,
+                }))
+              }
+              className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] text-[15px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+            />
+            <span className="shrink-0 text-[13px] font-semibold text-[#8B95A1]">
+              만원
+            </span>
+          </div>
+          <p className="mt-1.5 text-[12px] text-[#8B95A1]">
+            = {formatKrw(draft.annualSalary)} · 예: 3600 → 3,600만원
+          </p>
+        </label>
         <div className="grid grid-cols-2 gap-2">
           <Field
             label="하루 근무(시간) · 기본 8"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ProgressRing } from "@/components/progress-ring";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  fetchDay,
   patchTask,
   postDay,
   removeTask,
@@ -16,7 +17,10 @@ import {
 import {
   formatScheduleHint,
   isLeaveForm,
-  WORK_FORM_OPTIONS,
+  LEAVE_FORM_OPTIONS,
+  previousDateKey,
+  WORK_FORM_LABEL,
+  workChoicesForDay,
 } from "@/lib/schedule";
 import {
   formatKoreanDate,
@@ -56,9 +60,39 @@ export function TodayPanel({
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
   const [learnedDraft, setLearnedDraft] = useState(day.learned);
+  const [mode, setMode] = useState<"work" | "leave">(
+    isLeaveForm(day.workForm) ? "leave" : "work",
+  );
+  const [prevForm, setPrevForm] = useState<WorkForm | null>(null);
   const [workForm, setWorkFormLocal] = useState<WorkForm>(
     day.workForm || "day_office",
   );
+
+  const workPlan = useMemo(
+    () => workChoicesForDay(day.date, prevForm),
+    [day.date, prevForm],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDay(previousDateKey(day.date))
+      .then((log) => {
+        if (!cancelled) setPrevForm(log.workForm);
+      })
+      .catch(() => {
+        if (!cancelled) setPrevForm(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [day.date]);
+
+  useEffect(() => {
+    if (day.clockInAt) return;
+    if (mode === "work") {
+      setWorkFormLocal(workPlan.defaultForm);
+    }
+  }, [workPlan.defaultForm, mode, day.clockInAt]);
 
   const doneCount = day.tasks.filter((task) => task.status === "done").length;
   const doingCount = day.tasks.filter((task) => task.status === "doing").length;
@@ -105,46 +139,86 @@ export function TodayPanel({
           </p>
         </div>
 
-        <p className="mt-6 text-[13px] font-semibold text-[#191F28]">
-          오늘 근무형태
-        </p>
-        <p className="mt-1 text-[12px] text-[#8B95A1]">
-          {formatScheduleHint(workForm)}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {WORK_FORM_OPTIONS.filter((o) => o.group === "work").map((opt) => (
+        <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+          {(
+            [
+              { id: "work", label: "근무" },
+              { id: "leave", label: "휴무" },
+            ] as const
+          ).map((tab) => (
             <button
-              key={opt.id}
+              key={tab.id}
               type="button"
-              onClick={() => setWorkFormLocal(opt.id)}
+              onClick={() => {
+                setMode(tab.id);
+                if (tab.id === "work") setWorkFormLocal(workPlan.defaultForm);
+                else setWorkFormLocal("annual");
+              }}
               className={cn(
-                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
-                workForm === opt.id
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-[#F2F4F6] text-[#4E5968]",
+                "rounded-xl py-2.5 text-[13px] font-bold transition-colors",
+                mode === tab.id
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
               )}
             >
-              {opt.label}
+              {tab.label}
             </button>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {WORK_FORM_OPTIONS.filter((o) => o.group === "leave").map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setWorkFormLocal(opt.id)}
-              className={cn(
-                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
-                workForm === opt.id
-                  ? "bg-[#191F28] text-white"
-                  : "bg-[#F2F4F6] text-[#4E5968]",
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+
+        {mode === "work" ? (
+          <div className="mt-4">
+            <p className="text-[13px] font-semibold text-[#191F28]">근무형태</p>
+            <p className="mt-1 text-[12px] leading-5 text-[#8B95A1]">
+              {workPlan.note}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {workPlan.choices.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  disabled={workPlan.locked}
+                  onClick={() => setWorkFormLocal(opt.id)}
+                  className={cn(
+                    "h-12 rounded-2xl text-[15px] font-bold transition-colors",
+                    workForm === opt.id
+                      ? "bg-[#3182F6] text-white"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[12px] text-[#8B95A1]">
+              {formatScheduleHint(workForm)}
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4">
+            <p className="text-[13px] font-semibold text-[#191F28]">휴무 종류</p>
+            <p className="mt-1 text-[12px] text-[#8B95A1]">
+              연차·반차·대체휴무 등을 골라요
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {LEAVE_FORM_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setWorkFormLocal(opt.id)}
+                  className={cn(
+                    "rounded-full px-3.5 py-2 text-[13px] font-semibold",
+                    workForm === opt.id
+                      ? "bg-[#191F28] text-white"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <Button
           type="button"
@@ -155,12 +229,19 @@ export function TodayPanel({
               postDay({
                 action: "clock_in",
                 date: day.date,
-                workForm,
+                workForm:
+                  mode === "work"
+                    ? workPlan.locked
+                      ? "night_out"
+                      : workForm
+                    : workForm,
               }),
             )
           }
         >
-          {isLeaveForm(workForm) ? "오늘 휴무로 기록" : "출근하기"}
+          {mode === "leave" || isLeaveForm(workForm)
+            ? "오늘 휴무로 기록"
+            : "출근하기"}
         </Button>
       </div>
     );
@@ -177,9 +258,8 @@ export function TodayPanel({
             {day.clockInMessage}
           </p>
           <p className="mt-1 text-[12px] text-[#8B95A1]">
-            {WORK_FORM_OPTIONS.find((o) => o.id === day.workForm)?.label ??
-              "일근·출근"}{" "}
-            · 출근 {formatKstDateTime(day.clockInAt)}
+            {WORK_FORM_LABEL[day.workForm] ?? "일근"} · 출근{" "}
+            {formatKstDateTime(day.clockInAt)}
           </p>
         </div>
       </div>
