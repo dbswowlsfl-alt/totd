@@ -1,6 +1,8 @@
 {
   "name": "totd",
   "version": "0.1.0",
+  "description": "Totd desktop popup shell",
+  "author": "Totd",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {
@@ -18,9 +20,10 @@
       "buildResources": "build"
     },
     "files": ["desktop/**/*", "package.json"],
+    "icon": "icon.ico",
     "win": {
       "target": [{ "target": "portable", "arch": ["x64"] }],
-      "icon": "build/icon.ico",
+      "icon": "icon.ico",
       "artifactName": "Totd-${version}-portable.${ext}"
     },
     "portable": {

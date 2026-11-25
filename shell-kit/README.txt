@@ -1,7 +1,13 @@
-Totd Windows portable (cloud sync)
-1) npm.cmd install
-2) npm.cmd run dist
-3) Open release\Totd-0.1.0-portable.exe
+Totd desktop shell (Windows portable exe)
 
-Icon: pixel blue heart. Window is frameless rounded popup.
-Or download the ready exe from the app: Settings → Totd.exe 다운로드
+1) Install Node.js LTS if needed
+2) In this folder (PowerShell):
+
+   npm.cmd install
+   npm.cmd run dist
+
+3) Result:
+   release\Totd-0.1.0-portable.exe
+
+Icon: build\icon.ico (pixel blue heart).
+If the build log says "default Electron icon is used", the icon file is missing — unzip again so build\icon.ico exists.
