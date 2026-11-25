@@ -636,7 +636,7 @@ export function CalendarPanel({ setError }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const event = await createEvent({
+      const { event, followUps } = await createEvent({
         date: selected,
         kind: kindToSave,
         title:
@@ -653,7 +653,7 @@ export function CalendarPanel({ setError }: Props) {
             ? leaveSlot
             : null,
       });
-      setEvents((prev) => [...prev, event]);
+      setEvents((prev) => [...prev, event, ...followUps]);
       setTitle("");
       setStartTime("");
       setSourceDay("");

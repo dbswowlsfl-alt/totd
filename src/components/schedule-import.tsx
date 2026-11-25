@@ -118,13 +118,13 @@ export function useScheduleImport({
     try {
       const created: CalendarEvent[] = [];
       for (const e of picks) {
-        const event = await createEvent({
+        const { event, followUps } = await createEvent({
           date: e.date,
           kind: e.kind,
           title: e.title || EVENT_KIND_LABEL[e.kind],
           leaveSlot: e.leaveSlot,
         });
-        created.push(event);
+        created.push(event, ...followUps);
       }
       onImported(created);
       setDraft(null);

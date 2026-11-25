@@ -111,15 +111,18 @@ export async function createEvent(body: {
   sourceDay?: string | null;
   startTime?: string;
   leaveSlot?: "am" | "pm" | null;
-}): Promise<CalendarEvent> {
-  const data = await parse<{ event: CalendarEvent }>(
+}): Promise<{ event: CalendarEvent; followUps: CalendarEvent[] }> {
+  const data = await parse<{
+    event: CalendarEvent;
+    followUps?: CalendarEvent[];
+  }>(
     await fetch("/api/events", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
   );
-  return data.event;
+  return { event: data.event, followUps: data.followUps ?? [] };
 }
 
 export async function removeEvent(id: string): Promise<void> {

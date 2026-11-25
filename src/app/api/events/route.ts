@@ -4,8 +4,9 @@ import {
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { addEvent, deleteEvent, listEvents } from "@/lib/event-store";
+import { sundayNightFollowUp } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
-import type { CalendarEventKind, LeaveSlot } from "@/lib/types";
+import type { CalendarEvent, CalendarEventKind, LeaveSlot } from "@/lib/types";
 
 const KINDS: CalendarEventKind[] = [
   "work_day",
@@ -103,8 +104,41 @@ export async function POST(request: Request) {
     body.startTime ?? "",
     leaveSlot,
   );
+
+  const followUps: CalendarEvent[] = [];
+  const follow = sundayNightFollowUp(body.date, body.kind);
+  if (follow) {
+    // 월요일 범위도 커버 (말일 일요일 → 다음 달 1일)
+    const monthEvents = await listEvents(
+      viewer.sub,
+      viewer.stage,
+      follow.date.slice(0, 7) === body.date.slice(0, 7)
+        ? from
+        : `${follow.date.slice(0, 7)}-01`,
+      follow.date.slice(0, 7) === body.date.slice(0, 7)
+        ? to
+        : follow.date,
+    );
+    const already = [...existing, ...monthEvents, event].some(
+      (e) => e.date === follow.date && e.kind === "work_night_out",
+    );
+    if (!already) {
+      const linked = await addEvent(
+        viewer.sub,
+        viewer.stage,
+        follow.date,
+        follow.kind,
+        follow.title,
+        null,
+        "",
+        null,
+      );
+      followUps.push(linked);
+    }
+  }
+
   return Response.json(
-    { event },
+    { event, followUps },
     { headers: { "cache-control": "private, no-store" } },
   );
 }

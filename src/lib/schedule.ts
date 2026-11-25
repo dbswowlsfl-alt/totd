@@ -140,6 +140,20 @@ export function nextDateKey(dateKey: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
+/** 일요일 야근 → 다음날(월요일) 야출 자동 등록 대상 */
+export function sundayNightFollowUp(
+  dateKey: string,
+  kind: CalendarEventKind,
+): { date: string; kind: "work_night_out"; title: string } | null {
+  if (kind !== "work_night") return null;
+  if (weekdayKst(dateKey) !== 0) return null;
+  return {
+    date: nextDateKey(dateKey),
+    kind: "work_night_out",
+    title: "야출",
+  };
+}
+
 export type WorkChoice = {
   id: WorkForm;
   label: string;
