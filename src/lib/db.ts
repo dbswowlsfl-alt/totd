@@ -27,6 +27,13 @@ async function getPostgres(): Promise<pg.Pool> {
   postgresReady ??= (async () => {
     pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     await migratePostgres(pool);
+    // 마이그레이션 파일이 배포에 없어도, 이미 있는 yondew만 관리자로 맞춤
+    // (신규 가입으로 yondew 생성·관리자 부여는 account-store에서 계속 차단)
+    await pool.query(
+      `update accounts
+       set is_admin = true, approved = true
+       where lower(username) = 'yondew'`,
+    );
     return pool;
   })().catch((error: unknown) => {
     postgresReady = undefined;
