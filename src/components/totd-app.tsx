@@ -236,7 +236,8 @@ export function TotdApp() {
             </div>
           ) : null}
 
-          {tab === "today" && !framed ? <InstallHint /> : null}
+          {/* 완전 앱(standalone)만 숨김. 임시 팝업(?popup=1)은 주소창 안내를 보여줌 */}
+          {tab === "today" ? <InstallHint /> : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === "today" && day ? (
