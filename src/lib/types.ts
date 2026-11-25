@@ -33,7 +33,37 @@ export type Tip = {
   learned: string;
 };
 
+export type SalarySettings = {
+  annualSalary: number;
+  workHoursPerDay: number;
+  workDaysPerMonth: number;
+  taxRate: number;
+  payday: number;
+};
+
+export type CalendarEventKind =
+  | "holiday"
+  | "annual_leave"
+  | "substitute_holiday"
+  | "half_day"
+  | "other";
+
+export type CalendarEvent = {
+  id: string;
+  date: string;
+  kind: CalendarEventKind;
+  title: string;
+};
+
 export type BusyLevel = "empty" | "light" | "normal" | "busy";
+
+export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
+  holiday: "휴무",
+  annual_leave: "연차",
+  substitute_holiday: "대체휴무",
+  half_day: "반차",
+  other: "기타",
+};
 
 export function busyLevel(taskCount: number): BusyLevel {
   if (taskCount <= 0) return "empty";

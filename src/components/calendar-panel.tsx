@@ -1,11 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fetchCalendar, fetchDay } from "@/lib/client-api";
+import { Input } from "@/components/ui/input";
+import {
+  createEvent,
+  fetchCalendar,
+  fetchDay,
+  fetchEvents,
+  removeEvent,
+} from "@/lib/client-api";
 import { formatKoreanDate, formatKstClock, todayKeyKst } from "@/lib/time";
-import { busyLevel, type BusyLevel, type CalendarDay, type DayLog } from "@/lib/types";
+import {
+  busyLevel,
+  EVENT_KIND_LABEL,
+  type BusyLevel,
+  type CalendarDay,
+  type CalendarEvent,
+  type CalendarEventKind,
+  type DayLog,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -17,6 +32,14 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
   busy: "bg-[#1B64DA] text-white",
 };
 
+const EVENT_KINDS: CalendarEventKind[] = [
+  "holiday",
+  "annual_leave",
+  "substitute_holiday",
+  "half_day",
+  "other",
+];
+
 type Props = {
   setError: (message: string | null) => void;
 };
@@ -27,9 +50,13 @@ export function CalendarPanel({ setError }: Props) {
     null,
   );
   const [days, setDays] = useState<CalendarDay[]>([]);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [loading, setLoading] = useState(true);
+  const [kind, setKind] = useState<CalendarEventKind>("annual_leave");
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -53,13 +80,17 @@ export function CalendarPanel({ setError }: Props) {
     if (!from || !to) return;
     let cancelled = false;
     setLoading(true);
-    fetchCalendar(from, to)
-      .then((rows) => {
-        if (!cancelled) setDays(rows);
+    Promise.all([fetchCalendar(from, to), fetchEvents(from, to)])
+      .then(([dayRows, eventRows]) => {
+        if (cancelled) return;
+        setDays(dayRows);
+        setEvents(eventRows);
       })
       .catch((error) => {
         if (!cancelled) {
-          setError(error instanceof Error ? error.message : "캘린더를 불러오지 못했어요.");
+          setError(
+            error instanceof Error ? error.message : "캘린더를 불러오지 못했어요.",
+          );
         }
       })
       .finally(() => {
@@ -79,7 +110,11 @@ export function CalendarPanel({ setError }: Props) {
       })
       .catch((error) => {
         if (!cancelled) {
-          setError(error instanceof Error ? error.message : "하루 기록을 불러오지 못했어요.");
+          setError(
+            error instanceof Error
+              ? error.message
+              : "하루 기록을 불러오지 못했어요.",
+          );
         }
       });
     return () => {
@@ -93,10 +128,25 @@ export function CalendarPanel({ setError }: Props) {
     return map;
   }, [days]);
 
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const event of events) {
+      const list = map.get(event.date) ?? [];
+      list.push(event);
+      map.set(event.date, list);
+    }
+    return map;
+  }, [events]);
+
   const cells = useMemo(() => {
     if (!cursor) return [] as (string | null)[];
-    const firstWeekday = new Date(Date.UTC(cursor.year, cursor.month, 1)).getUTCDay();
-    const blanks = Array.from({ length: firstWeekday }, () => null as string | null);
+    const firstWeekday = new Date(
+      Date.UTC(cursor.year, cursor.month, 1),
+    ).getUTCDay();
+    const blanks = Array.from(
+      { length: firstWeekday },
+      () => null as string | null,
+    );
     const dates = Array.from({ length: lastDay }, (_, i) => {
       const d = String(i + 1).padStart(2, "0");
       const m = String(cursor.month + 1).padStart(2, "0");
@@ -111,7 +161,40 @@ export function CalendarPanel({ setError }: Props) {
     setCursor({ year: date.getUTCFullYear(), month: date.getUTCMonth() });
   }
 
+  async function onAddEvent() {
+    if (!selected) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const event = await createEvent({
+        date: selected,
+        kind,
+        title: title.trim() || EVENT_KIND_LABEL[kind],
+      });
+      setEvents((prev) => [...prev, event]);
+      setTitle("");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "일정 추가 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeleteEvent(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await removeEvent(id);
+      setEvents((prev) => prev.filter((event) => event.id !== id));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "일정 삭제 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const selectedMeta = selected ? byDate.get(selected) : undefined;
+  const selectedEvents = selected ? (eventsByDate.get(selected) ?? []) : [];
 
   if (!cursor || !today || !selected) {
     return (
@@ -162,6 +245,7 @@ export function CalendarPanel({ setError }: Props) {
             if (!date) return <div key={`blank-${index}`} className="aspect-square" />;
             const meta = byDate.get(date);
             const level = busyLevel(meta?.taskCount ?? 0);
+            const hasEvent = (eventsByDate.get(date)?.length ?? 0) > 0;
             const isSelected = date === selected;
             const isToday = date === today;
             return (
@@ -170,50 +254,112 @@ export function CalendarPanel({ setError }: Props) {
                 type="button"
                 onClick={() => setSelected(date)}
                 className={cn(
-                  "aspect-square rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
+                  "relative aspect-square rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
                   BUSY_STYLE[level],
                   isSelected && "ring-2 ring-[#191F28] ring-offset-1",
                   isToday && !isSelected && "outline outline-1 outline-[#3182F6]",
                 )}
               >
                 {Number(date.slice(8))}
+                {hasEvent ? (
+                  <span className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[#F04452]" />
+                ) : null}
               </button>
             );
           })}
         </div>
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#8B95A1]">
-          <span className="inline-flex items-center gap-1">
-            <i className="size-2.5 rounded-sm bg-[#F2F4F6]" /> 없음
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="size-2.5 rounded-sm bg-[#E8F3FF]" /> 덜 바쁨(1–2)
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="size-2.5 rounded-sm bg-[#3182F6]" /> 보통(3–5)
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <i className="size-2.5 rounded-sm bg-[#1B64DA]" /> 바쁨(6+)
-          </span>
+          <span>색 = 할 일 바쁨 · 빨간 점 = 휴무/연차</span>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-4">
         {loading && !detail ? (
           <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
-        ) : detail ? (
+        ) : (
           <div className="space-y-3">
             <div>
               <p className="text-[15px] font-bold text-[#191F28]">
-                {formatKoreanDate(detail.date)}
+                {formatKoreanDate(selected)}
               </p>
               <p className="mt-1 text-[12px] text-[#8B95A1]">
-                할 일 {selectedMeta?.taskCount ?? detail.tasks.length}개 · 완료{" "}
+                할 일 {selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개 ·
+                완료{" "}
                 {selectedMeta?.doneCount ??
-                  detail.tasks.filter((t) => t.status === "done").length}
+                  detail?.tasks.filter((t) => t.status === "done").length ??
+                  0}
                 개
               </p>
             </div>
-            {detail.clockInAt ? (
+
+            <div className="rounded-2xl bg-[#FFF8F0] px-3.5 py-3">
+              <p className="text-[12px] font-semibold text-[#F59E0B]">
+                휴무 · 연차 · 대체휴무
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {EVENT_KINDS.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setKind(item)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                      kind === item
+                        ? "bg-[#191F28] text-white"
+                        : "bg-white text-[#8B95A1]",
+                    )}
+                  >
+                    {EVENT_KIND_LABEL[item]}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="메모 (선택)"
+                  className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                />
+                <Button
+                  type="button"
+                  disabled={busy}
+                  className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA]"
+                  onClick={() => void onAddEvent()}
+                >
+                  추가
+                </Button>
+              </div>
+              {selectedEvents.length > 0 ? (
+                <ul className="mt-2 space-y-1.5">
+                  {selectedEvents.map((event) => (
+                    <li
+                      key={event.id}
+                      className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
+                    >
+                      <span className="font-medium text-[#191F28]">
+                        {EVENT_KIND_LABEL[event.kind]}
+                        {event.title ? ` · ${event.title}` : ""}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="text-[#B0B8C1] hover:text-[#F04452]"
+                        onClick={() => void onDeleteEvent(event.id)}
+                        aria-label="일정 삭제"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-2 text-[12px] text-[#8B95A1]">
+                  이 날 등록된 휴무/연차가 없어요.
+                </p>
+              )}
+            </div>
+
+            {detail?.clockInAt ? (
               <p className="text-[12px] text-[#8B95A1]">
                 출근 {formatKstClock(detail.clockInAt)}
                 {detail.clockOutAt
@@ -223,12 +369,12 @@ export function CalendarPanel({ setError }: Props) {
             ) : (
               <p className="text-[12px] text-[#8B95A1]">출근 기록이 없어요.</p>
             )}
-            {detail.clockOutSummary ? (
+            {detail?.clockOutSummary ? (
               <div className="rounded-2xl bg-[#F9FAFB] px-3.5 py-3 text-[13px] leading-5 text-[#4E5968]">
                 {detail.clockOutSummary}
               </div>
             ) : null}
-            {detail.learned.trim() ? (
+            {detail?.learned.trim() ? (
               <div className="rounded-2xl bg-[#F2F8FF] px-3.5 py-3">
                 <p className="text-[12px] font-semibold text-[#3182F6]">배운 것</p>
                 <p className="mt-1 text-[13px] leading-5 text-[#191F28]">
@@ -237,7 +383,7 @@ export function CalendarPanel({ setError }: Props) {
               </div>
             ) : null}
             <ul className="space-y-1.5">
-              {detail.tasks.map((task) => (
+              {(detail?.tasks ?? []).map((task) => (
                 <li
                   key={task.id}
                   className="rounded-xl bg-[#F9FAFB] px-3 py-2 text-[13px] text-[#191F28]"
@@ -254,7 +400,7 @@ export function CalendarPanel({ setError }: Props) {
               ))}
             </ul>
           </div>
-        ) : null}
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,12 @@
-import type { CalendarDay, DayLog, TaskStatus, Tip } from "@/lib/types";
+import type {
+  CalendarDay,
+  CalendarEvent,
+  CalendarEventKind,
+  DayLog,
+  SalarySettings,
+  TaskStatus,
+  Tip,
+} from "@/lib/types";
 
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -60,4 +68,59 @@ export async function fetchCalendar(
 export async function fetchTips(): Promise<Tip[]> {
   const data = await parse<{ tips: Tip[] }>(await fetch("/api/tips"));
   return data.tips;
+}
+
+export async function fetchSalary(): Promise<{
+  settings: SalarySettings;
+  monthEarned: number;
+  monthlyNet: number;
+  hourlyNet: number;
+}> {
+  return parse(await fetch("/api/salary"));
+}
+
+export async function saveSalary(
+  settings: SalarySettings,
+): Promise<SalarySettings> {
+  const data = await parse<{ settings: SalarySettings }>(
+    await fetch("/api/salary", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(settings),
+    }),
+  );
+  return data.settings;
+}
+
+export async function fetchEvents(
+  from: string,
+  to: string,
+): Promise<CalendarEvent[]> {
+  const data = await parse<{ events: CalendarEvent[] }>(
+    await fetch(
+      `/api/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
+  );
+  return data.events;
+}
+
+export async function createEvent(body: {
+  date: string;
+  kind: CalendarEventKind;
+  title?: string;
+}): Promise<CalendarEvent> {
+  const data = await parse<{ event: CalendarEvent }>(
+    await fetch("/api/events", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+  return data.event;
+}
+
+export async function removeEvent(id: string): Promise<void> {
+  await parse(await fetch(`/api/events?id=${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  }));
 }

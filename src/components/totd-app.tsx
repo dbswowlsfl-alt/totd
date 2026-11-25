@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Lightbulb, Minus, SunMedium, X } from "lucide-react";
+import { CalendarDays, Coins, Lightbulb, Minus, SunMedium, X } from "lucide-react";
 import { CalendarPanel } from "@/components/calendar-panel";
 import { InstallHint } from "@/components/install-hint";
+import { SalaryPanel } from "@/components/salary-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Tab = "today" | "calendar" | "tips";
+type Tab = "today" | "calendar" | "tips" | "salary";
 
 export function TotdApp() {
   const [mounted, setMounted] = useState(false);
@@ -187,14 +188,18 @@ export function TotdApp() {
             {tab === "tips" ? (
               <TipsPanel refreshKey={tipsKey} setError={setError} />
             ) : null}
+            {tab === "salary" ? (
+              <SalaryPanel day={day} setError={setError} />
+            ) : null}
           </div>
 
-          <nav className="grid grid-cols-3 border-t border-[#F2F4F6] bg-white px-2 py-2">
+          <nav className="grid grid-cols-4 border-t border-[#F2F4F6] bg-white px-1.5 py-2">
             {(
               [
                 { id: "today", label: "오늘", icon: SunMedium },
                 { id: "calendar", label: "캘린더", icon: CalendarDays },
                 { id: "tips", label: "Tips!", icon: Lightbulb },
+                { id: "salary", label: "#의지", icon: Coins },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
