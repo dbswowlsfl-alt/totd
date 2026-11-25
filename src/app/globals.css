@@ -257,54 +257,6 @@
   .dark .text-\[\#B0B8C1\] {
     color: var(--totd-gray-400) !important;
   }
-
-  /*
-   * 나이트모드에서도 밝은 회색/흰 버블은 배경을 밝게 유지하고
-   * 안쪽 글씨는 검정·차콜로 고정 (가독성)
-   */
-  .dark .bg-\[\#F2F4F6\],
-  .dark .bg-\[\#F4F5F7\],
-  .dark .bg-\[\#F7F8FA\],
-  .dark .bg-\[\#F9FAFB\] {
-    background-color: #f2f4f6 !important;
-    color: #191f28 !important;
-  }
-  .dark .bg-\[\#F2F4F6\] .text-\[\#191F28\],
-  .dark .bg-\[\#F4F5F7\] .text-\[\#191F28\],
-  .dark .bg-\[\#F7F8FA\] .text-\[\#191F28\],
-  .dark .bg-\[\#F9FAFB\] .text-\[\#191F28\],
-  .dark .bg-\[\#F2F4F6\].text-\[\#191F28\],
-  .dark .bg-\[\#F4F5F7\].text-\[\#191F28\] {
-    color: #191f28 !important;
-  }
-  .dark .bg-\[\#F2F4F6\] .text-\[\#4E5968\],
-  .dark .bg-\[\#F4F5F7\] .text-\[\#4E5968\],
-  .dark .bg-\[\#F2F4F6\].text-\[\#4E5968\],
-  .dark .bg-\[\#F4F5F7\].text-\[\#4E5968\] {
-    color: #4e5968 !important;
-  }
-  .dark .bg-\[\#F2F4F6\] .text-\[\#8B95A1\],
-  .dark .bg-\[\#F4F5F7\] .text-\[\#8B95A1\],
-  .dark .bg-\[\#F2F4F6\].text-\[\#8B95A1\],
-  .dark .bg-\[\#F4F5F7\].text-\[\#8B95A1\] {
-    color: #4e5968 !important;
-  }
-  .dark .bg-\[\#F2F4F6\] .text-\[\#B0B8C1\],
-  .dark .bg-\[\#F4F5F7\] .text-\[\#B0B8C1\] {
-    color: #8b95a1 !important;
-  }
-  .dark .bg-\[\#EBF4FF\],
-  .dark .bg-\[\#E8F3FF\],
-  .dark .bg-\[\#F2F8FF\] {
-    background-color: #ebf4ff !important;
-    color: #191f28 !important;
-  }
-  .dark .bg-\[\#EBF4FF\] .text-\[\#3182F6\],
-  .dark .bg-\[\#E8F3FF\] .text-\[\#1B64DA\],
-  .dark .bg-\[\#E8F3FF\].text-\[\#1B64DA\],
-  .dark .bg-\[\#EBF4FF\].text-\[\#3182F6\] {
-    color: #3182f6 !important;
-  }
   .dark .border-\[\#E5E8EB\],
   .dark .border-\[\#E5E8EB\]\/80 {
     border-color: var(--totd-gray-200) !important;
