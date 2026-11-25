@@ -116,7 +116,7 @@ export function TodayPanel({
       <div className="border-b border-[#F2F4F6] px-5 py-4">
         <div className="rounded-2xl bg-[#F2F8FF] px-4 py-3">
           <p className="text-[11px] font-semibold tracking-wide text-[#3182F6]">
-            오늘의 버블 응원
+            오늘의 응원
           </p>
           <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
             {day.clockInMessage}
@@ -328,7 +328,7 @@ export function TodayPanel({
         {day.clockOutAt ? (
           <div className="rounded-2xl bg-[#F9FAFB] px-4 py-3">
             <p className="text-[11px] font-semibold tracking-wide text-[#8B95A1]">
-              퇴근 버블
+              퇴근 한마디
             </p>
             <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
               {day.clockOutMessage}
