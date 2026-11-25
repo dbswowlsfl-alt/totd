@@ -69,19 +69,28 @@ npm run desktop:dist
 - Electron (Windows portable exe)
 - Cursor app identity (호스팅된 private 웹 앱)
 
-## 롤백 (업무 데스크 실험)
+## 롤백
 
-마음에 안 들면 아래 중 하나로 되돌릴 수 있습니다.
+### 오늘 탭 캘린더 실험만 되돌리기 (추천)
 
-1. **UI만 끄기 (가장 빠름)**  
-   `src/lib/features.ts` 에서 `FEATURE_TASK_WORK_DESK = false`  
-   → 예전 할 일 입력 UI로 돌아가고, DB 컬럼은 그대로 둡니다.
+오늘 탭에 미니캘린더/마감 시트를 넣기 **직전** 커밋:
 
-2. **코드 전체 롤백**  
-   이 기능 넣기 직 커밋: `43b47521956bc65067a27e99333b16d423181a32`  
-   ```bash
-   git revert <이-기능-커밋-SHA>
-   # 또는
-   git reset --hard 43b47521956bc65067a27e99333b16d423181a32
-   ```
-   DB에 남은 `category` / `due_date` 컬럼은 있어도 예전 코드와 충돌하지 않습니다.
+`ee5abf45a124246e0a44cfb990ebe47e9bc59df4`
+
+```bash
+git reset --hard ee5abf45a124246e0a44cfb990ebe47e9bc59df4
+git push -u origin main --force-with-lease
+```
+
+이 시점에는 업무 + 선택 마감일만 있고, 오늘 탭 캘린더는 없습니다.
+
+### UI만 끄기
+
+`src/lib/features.ts`
+
+- `FEATURE_TODAY_DUE_SHEET = false` → 마감 시트/달력 버튼만 숨김
+- `FEATURE_TASK_WORK_DESK = false` → 업무·마감 UI 전체 숨김
+
+### 업무 데스크 자체까지 되돌리기
+
+`43b47521956bc65067a27e99333b16d423181a32`

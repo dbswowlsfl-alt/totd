@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, GripVertical, Plus, Trash2 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
 import { ProgressRing } from "@/components/progress-ring";
-import { TodayTaskCalendar } from "@/components/today-task-calendar";
+import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,7 +30,10 @@ import {
   WORK_FORM_LABEL,
   workChoicesForDay,
 } from "@/lib/schedule";
-import { FEATURE_TASK_WORK_DESK } from "@/lib/features";
+import {
+  FEATURE_TASK_WORK_DESK,
+  FEATURE_TODAY_DUE_SHEET,
+} from "@/lib/features";
 import {
   formatKoreanDate,
   formatKstClock,
@@ -112,6 +115,8 @@ export function TodayPanel({
   const [dueTime, setDueTime] = useState("");
   const [upcoming, setUpcoming] = useState<Task[]>([]);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [dueSheetOpen, setDueSheetOpen] = useState(false);
+  const [peekDate, setPeekDate] = useState(day.date);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -578,7 +583,8 @@ export function TodayPanel({
 
   // 근무 · 반차/반반차/대체반차 → 할 일 페이지
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="px-5 pt-1 pb-3">
         <CheerCard
           key={cheerKey}
@@ -589,7 +595,7 @@ export function TodayPanel({
         />
       </div>
 
-      <div className="flex items-center gap-3.5 px-5 py-3">
+      <div className="flex items-center gap-3 px-5 py-3">
         <ProgressRing value={progress} />
         <div className="min-w-0 flex-1">
           <p className="text-[16px] font-bold tracking-tight text-[#191F28]">
@@ -605,11 +611,20 @@ export function TodayPanel({
             />
           </div>
         </div>
+        {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+          <button
+            type="button"
+            onClick={() => {
+              setPeekDate(day.date);
+              setDueSheetOpen(true);
+            }}
+            className="inline-flex shrink-0 flex-col items-center gap-1 rounded-2xl bg-[#E8F3FF] px-2.5 py-2 text-[#1B64DA] transition-colors hover:bg-[#D6E8FF]"
+          >
+            <CalendarDays className="size-4" />
+            <span className="text-[10px] font-bold">마감</span>
+          </button>
+        ) : null}
       </div>
-
-      {FEATURE_TASK_WORK_DESK ? (
-        <TodayTaskCalendar selectedDate={day.date} setError={setError} />
-      ) : null}
 
       {!day.clockOutAt ? (
         <form
@@ -898,42 +913,63 @@ export function TodayPanel({
           </div>
         )}
 
-        {FEATURE_TASK_WORK_DESK && upcomingBlocks.length > 0 ? (
+        {FEATURE_TASK_WORK_DESK ? (
           <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
-            <p className="px-1 text-[11px] font-bold tracking-wide text-[#8B95A1]">
-              마감 임박
-            </p>
-            {upcomingBlocks.map((task) => {
-              const label = formatDueLabel(task, day.date) ?? "마감";
-              const overdue = Boolean(
-                task.dueDate && task.dueDate < day.date,
-              );
-              return (
+            <div className="flex items-center justify-between px-1">
+              <p className="text-[11px] font-bold tracking-wide text-[#8B95A1]">
+                마감 임박
+              </p>
+              {FEATURE_TODAY_DUE_SHEET ? (
                 <button
-                  key={`up-${task.id}`}
                   type="button"
-                  onClick={() =>
-                    onGoToDate(task.dueDate || task.day || day.date)
-                  }
-                  className={cn(
-                    "flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6]",
-                    overdue ? "bg-[#FFF5F5]" : "bg-[#F9FAFB]",
-                  )}
+                  onClick={() => {
+                    setPeekDate(day.date);
+                    setDueSheetOpen(true);
+                  }}
+                  className="text-[11px] font-bold text-[#3182F6]"
                 >
-                  <span
+                  달력으로 보기
+                </button>
+              ) : null}
+            </div>
+            {upcomingBlocks.length === 0 ? (
+              <p className="rounded-xl bg-[#F9FAFB] px-3 py-2.5 text-[12px] text-[#B0B8C1]">
+                마감 잡힌 업무가 없어요
+              </p>
+            ) : (
+              upcomingBlocks.map((task) => {
+                const label = formatDueLabel(task, day.date) ?? "마감";
+                const overdue = Boolean(
+                  task.dueDate && task.dueDate < day.date,
+                );
+                return (
+                  <button
+                    key={`up-${task.id}`}
+                    type="button"
+                    onClick={() => {
+                      setPeekDate(task.dueDate || task.day || day.date);
+                      setDueSheetOpen(true);
+                    }}
                     className={cn(
-                      "shrink-0 text-[11px] font-bold tabular-nums",
-                      overdue ? "text-[#F04452]" : "text-[#3182F6]",
+                      "flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6]",
+                      overdue ? "bg-[#FFF5F5]" : "bg-[#F9FAFB]",
                     )}
                   >
-                    {label}
-                  </span>
-                  <span className="min-w-0 truncate text-[13px] font-medium text-[#191F28]">
-                    {task.title}
-                  </span>
-                </button>
-              );
-            })}
+                    <span
+                      className={cn(
+                        "shrink-0 text-[11px] font-bold tabular-nums",
+                        overdue ? "text-[#F04452]" : "text-[#3182F6]",
+                      )}
+                    >
+                      {label}
+                    </span>
+                    <span className="min-w-0 truncate text-[13px] font-medium text-[#191F28]">
+                      {task.title}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
         ) : null}
       </div>
@@ -964,6 +1000,17 @@ export function TodayPanel({
           </Button>
         )}
       </div>
+      </div>
+
+      {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+        <TodayDueSheet
+          open={dueSheetOpen}
+          onClose={() => setDueSheetOpen(false)}
+          peekDate={peekDate}
+          onPeekDateChange={setPeekDate}
+          setError={setError}
+        />
+      ) : null}
     </div>
   );
 }

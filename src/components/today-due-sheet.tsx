@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   fetchCalendar,
@@ -20,7 +20,10 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 type Props = {
-  selectedDate: string;
+  open: boolean;
+  onClose: () => void;
+  peekDate: string;
+  onPeekDateChange: (date: string) => void;
   setError: (message: string | null) => void;
 };
 
@@ -47,12 +50,17 @@ function eventLabel(event: CalendarEvent): string {
   return EVENT_KIND_LABEL[event.kind];
 }
 
-export function TodayTaskCalendar({ selectedDate, setError }: Props) {
-  const [open, setOpen] = useState(false);
-  const [today, setToday] = useState(selectedDate);
-  const [peekDate, setPeekDate] = useState(selectedDate);
+/** 오늘 탭용 마감·일정 확인 시트 (날짜로 Today를 바꾸지 않음) */
+export function TodayDueSheet({
+  open,
+  onClose,
+  peekDate,
+  onPeekDateChange,
+  setError,
+}: Props) {
+  const [today] = useState(() => todayKeyKst());
   const [cursor, setCursor] = useState(() => {
-    const [y, m] = selectedDate.split("-").map(Number);
+    const [y, m] = peekDate.split("-").map(Number);
     return { year: y!, month: m! - 1 };
   });
   const [days, setDays] = useState<CalendarDay[]>([]);
@@ -61,8 +69,10 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setToday(todayKeyKst());
-  }, []);
+    if (!open) return;
+    const [y, m] = peekDate.split("-").map(Number);
+    if (y && m) setCursor({ year: y, month: m - 1 });
+  }, [open, peekDate]);
 
   const from = useMemo(() => {
     const m = String(cursor.month + 1).padStart(2, "0");
@@ -90,7 +100,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
           setError(
             error instanceof Error
               ? error.message
-              : "업무 캘린더를 불러오지 못했어요.",
+              : "마감 캘린더를 불러오지 못했어요.",
           );
         }
       })
@@ -105,10 +115,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    Promise.all([
-      fetchUpcomingDueTasks(),
-      fetchEvents(peekDate, peekDate),
-    ])
+    Promise.all([fetchUpcomingDueTasks(), fetchEvents(peekDate, peekDate)])
       .then(([tasks, events]) => {
         if (cancelled) return;
         setDueTasks(
@@ -163,38 +170,48 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
     return [...blanks, ...dates];
   }, [cursor]);
 
+  if (!open) return null;
+
   return (
-    <div className="mx-5 mb-2 overflow-hidden rounded-2xl bg-[#F7F8FA]">
+    <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#191F28]/35">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left"
-        aria-expanded={open}
+        className="absolute inset-0 cursor-default"
+        aria-label="닫기"
+        onClick={onClose}
+      />
+      <div
+        className="relative z-[1] max-h-[78%] animate-in slide-in-from-bottom-4 fade-in duration-200 overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="마감 · 일정 보기"
       >
-        <div className="min-w-0">
-          <p className="text-[13px] font-bold text-[#191F28]">업무 캘린더</p>
-          <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-            {open
-              ? "날짜를 누르면 마감 할 일·일정을 보여줘요"
-              : "접혀 있어요 · 열어 마감·일정 확인"}
-          </p>
+        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+          <div>
+            <p className="text-[15px] font-bold text-[#191F28]">마감 · 일정</p>
+            <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+              날짜만 확인해요 · 오늘 화면은 그대로
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+            onClick={onClose}
+            aria-label="시트 닫기"
+          >
+            <X />
+          </Button>
         </div>
-        <ChevronDown
-          className={cn(
-            "size-4 shrink-0 text-[#8B95A1] transition-transform duration-200",
-            open && "rotate-180",
-          )}
-        />
-      </button>
 
-      {open ? (
-        <div className="border-t border-[#EEF0F3] px-3 pb-3 pt-2">
+        <div className="overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="mb-2 flex items-center justify-between gap-2">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-white"
+              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
               onClick={() => setCursor((c) => shiftCursor(c, -1))}
               aria-label="이전 달"
             >
@@ -207,7 +224,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-white"
+              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
               onClick={() => setCursor((c) => shiftCursor(c, 1))}
               aria-label="다음 달"
             >
@@ -241,14 +258,14 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
                 <button
                   key={date}
                   type="button"
-                  onClick={() => setPeekDate(date)}
+                  onClick={() => onPeekDateChange(date)}
                   className={cn(
                     "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-transform active:scale-95",
                     isPeek
                       ? "bg-[#3182F6] text-white"
                       : hasMark
                         ? "bg-[#E8F3FF] text-[#1B64DA]"
-                        : "bg-white text-[#4E5968]",
+                        : "bg-[#F7F8FA] text-[#4E5968]",
                     isToday && !isPeek && "ring-1 ring-[#3182F6]",
                   )}
                 >
@@ -267,7 +284,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
             })}
           </div>
 
-          <div className="mt-2.5 max-h-[180px] space-y-2 overflow-y-auto overscroll-contain rounded-xl bg-white px-3 py-2.5">
+          <div className="mt-3 space-y-3 rounded-2xl bg-[#F7F8FA] px-3.5 py-3">
             <p className="text-[11px] font-semibold text-[#8B95A1]">
               {peekDate.slice(5).replace("-", ".")} 기준
               {loading ? " · 불러오는 중" : null}
@@ -278,11 +295,11 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
                 이날까지 할 일
               </p>
               {dueTasks.length === 0 ? (
-                <p className="mt-1 text-[12px] text-[#B0B8C1]">
+                <p className="mt-1 text-[13px] text-[#B0B8C1]">
                   마감 업무 없어요
                 </p>
               ) : (
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-1.5 space-y-1.5">
                   {dueTasks.map((task) => {
                     const overdue = Boolean(
                       task.dueDate && task.dueDate < peekDate,
@@ -290,7 +307,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
                     return (
                       <li
                         key={task.id}
-                        className="flex items-baseline gap-2 text-[12px]"
+                        className="flex items-baseline gap-2 text-[13px]"
                       >
                         <span
                           className={cn(
@@ -321,13 +338,13 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
                 이날 일정
               </p>
               {dayEvents.length === 0 ? (
-                <p className="mt-1 text-[12px] text-[#B0B8C1]">일정 없어요</p>
+                <p className="mt-1 text-[13px] text-[#B0B8C1]">일정 없어요</p>
               ) : (
-                <ul className="mt-1 space-y-1">
+                <ul className="mt-1.5 space-y-1.5">
                   {dayEvents.map((event) => (
                     <li
                       key={event.id}
-                      className="truncate text-[12px] font-medium text-[#191F28]"
+                      className="truncate text-[13px] font-medium text-[#191F28]"
                     >
                       {event.startTime ? (
                         <span className="mr-1.5 tabular-nums text-[#8B95A1]">
@@ -342,7 +359,7 @@ export function TodayTaskCalendar({ selectedDate, setError }: Props) {
             </div>
           </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
