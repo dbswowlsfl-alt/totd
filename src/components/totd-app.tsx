@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Lightbulb, Minus, SunMedium, X } from "lucide-react";
 import { CalendarPanel } from "@/components/calendar-panel";
+import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { PinGate } from "@/components/pin-gate";
 import { TipsPanel } from "@/components/tips-panel";
@@ -240,6 +241,9 @@ export function TotdApp() {
 
           {/* 완전 앱(standalone)만 숨김. 임시 팝업(?popup=1)은 주소창 안내를 보여줌 */}
           {tab === "today" ? <InstallHint /> : null}
+          {tab === "today" ? (
+            <DdayBanner onGoToDate={handleGoToDate} />
+          ) : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === "today" && day ? (

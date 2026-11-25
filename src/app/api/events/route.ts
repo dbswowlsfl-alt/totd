@@ -1,7 +1,11 @@
 import { requireViewer } from "@/lib/api-auth";
+import {
+  guardLeaveRules,
+  personalConflictsWithWork,
+} from "@/lib/conflicts";
 import { addEvent, deleteEvent, listEvents } from "@/lib/event-store";
 import { todayKeyKst } from "@/lib/time";
-import type { CalendarEventKind } from "@/lib/types";
+import type { CalendarEventKind, LeaveSlot } from "@/lib/types";
 
 const KINDS: CalendarEventKind[] = [
   "work_day",
@@ -16,6 +20,16 @@ const KINDS: CalendarEventKind[] = [
   "quarter_day",
   "other",
   "personal",
+];
+
+const LEAVE_KINDS: CalendarEventKind[] = [
+  "annual_leave",
+  "half_day",
+  "quarter_day",
+  "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
+  "holiday",
 ];
 
 export async function GET(request: Request) {
@@ -43,6 +57,7 @@ export async function POST(request: Request) {
     title?: string;
     sourceDay?: string | null;
     startTime?: string;
+    leaveSlot?: LeaveSlot | null;
   };
   if (!body.date || !body.kind || !KINDS.includes(body.kind)) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
@@ -50,6 +65,34 @@ export async function POST(request: Request) {
   if (body.kind === "personal" && !(body.title ?? "").trim()) {
     return Response.json({ error: "title_required" }, { status: 400 });
   }
+  const leaveSlot =
+    body.leaveSlot === "am" || body.leaveSlot === "pm" ? body.leaveSlot : null;
+
+  // 가드용으로 같은 달 이벤트 로드
+  const [yy, mm] = body.date.split("-").map(Number);
+  const last = new Date(Date.UTC(yy!, mm!, 0)).getUTCDate();
+  const from = `${body.date.slice(0, 7)}-01`;
+  const to = `${body.date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
+  const existing = await listEvents(viewer.sub, viewer.stage, from, to);
+
+  if (body.kind === "personal") {
+    const conflict = personalConflictsWithWork(
+      body.date,
+      body.startTime ?? "",
+      existing.filter((e) => e.date === body.date),
+    );
+    if (conflict) {
+      return Response.json({ error: conflict }, { status: 400 });
+    }
+  }
+
+  if (LEAVE_KINDS.includes(body.kind)) {
+    const rule = guardLeaveRules(body.date, body.kind, existing);
+    if (rule) {
+      return Response.json({ error: rule }, { status: 400 });
+    }
+  }
+
   const event = await addEvent(
     viewer.sub,
     viewer.stage,
@@ -58,6 +101,7 @@ export async function POST(request: Request) {
     body.title ?? "",
     body.sourceDay ?? null,
     body.startTime ?? "",
+    leaveSlot,
   );
   return Response.json(
     { event },

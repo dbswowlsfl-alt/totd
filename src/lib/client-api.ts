@@ -110,6 +110,7 @@ export async function createEvent(body: {
   title?: string;
   sourceDay?: string | null;
   startTime?: string;
+  leaveSlot?: "am" | "pm" | null;
 }): Promise<CalendarEvent> {
   const data = await parse<{ event: CalendarEvent }>(
     await fetch("/api/events", {

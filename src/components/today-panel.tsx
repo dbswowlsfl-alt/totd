@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { CopyFormButton } from "@/components/copy-form-button";
 import { ProgressRing } from "@/components/progress-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import {
   postDay,
   removeTask,
 } from "@/lib/client-api";
+import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
 import {
   formatScheduleHint,
   isFullDayLeave,
@@ -85,6 +87,9 @@ export function TodayPanel({
     day.leaveSlot ?? null,
   );
   const [leaveStep, setLeaveStep] = useState<LeaveStep>("root");
+  const [swapWith, setSwapWith] = useState("");
+  const [swapDate, setSwapDate] = useState("");
+  const [leaveSourceDay, setLeaveSourceDay] = useState("");
 
   const workPlan = useMemo(
     () => workChoicesForDay(day.date, prevForm),
@@ -234,6 +239,19 @@ export function TodayPanel({
             <p className="mt-2 text-[12px] text-[#8B95A1]">
               {formatScheduleHint(workForm, day.date)}
             </p>
+            <div className="mt-4">
+              <p className="mb-1.5 text-[12px] font-semibold text-[#4E5968]">
+                근무 변경 신청 (댓글 복붙용)
+              </p>
+              <CopyFormButton
+                kind="work_swap"
+                applyDate={day.date}
+                swapWith={swapWith}
+                onSwapWithChange={setSwapWith}
+                swapDate={swapDate}
+                onSwapDateChange={setSwapDate}
+              />
+            </div>
           </div>
         ) : (
           <div className="mt-4 overflow-hidden">
@@ -382,6 +400,34 @@ export function TodayPanel({
                 ))}
               </div>
             </div>
+
+            {(workForm === "sub_full" ||
+              workForm === "sub_half" ||
+              workForm === "sub_quarter") &&
+            (leaveStep === "sub" || leaveStep === "slot") ? (
+              <div className="mt-3 rounded-xl bg-[#F9FAFB] px-3 py-2.5">
+                <p className="text-[11px] font-semibold text-[#4E5968]">
+                  어느 날 근무의 대체인가요? (양식용)
+                </p>
+                <Input
+                  type="date"
+                  value={leaveSourceDay}
+                  onChange={(e) => setLeaveSourceDay(e.target.value)}
+                  className="mt-2 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                />
+              </div>
+            ) : null}
+
+            {leaveFormKindFromWorkForm(workForm) && canClockInLeave ? (
+              <div className="mt-3">
+                <CopyFormButton
+                  kind={leaveFormKindFromWorkForm(workForm)!}
+                  applyDate={day.date}
+                  sourceDate={leaveSourceDay || null}
+                  leaveSlot={leaveSlot}
+                />
+              </div>
+            ) : null}
           </div>
         )}
 
