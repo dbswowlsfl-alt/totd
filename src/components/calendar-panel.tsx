@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,12 @@ import {
 } from "@/lib/client-api";
 import { formatSubBuckets } from "@/lib/leave-balance";
 import { WORK_FORM_LABEL } from "@/lib/schedule";
-import { formatKoreanDate, formatKstClock, todayKeyKst } from "@/lib/time";
+import {
+  formatHm,
+  formatKoreanDate,
+  formatKstClock,
+  todayKeyKst,
+} from "@/lib/time";
 import {
   EVENT_KIND_LABEL,
   busyLevel,
@@ -97,6 +102,7 @@ export function CalendarPanel({ setError }: Props) {
     earned: { full: number; half: number; quarter: number };
     warnings: string[];
   } | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
 
   const activeCompose: CalendarEventCategory =
     filter === "personal"
@@ -115,15 +121,21 @@ export function CalendarPanel({ setError }: Props) {
     setCursor({ year: y!, month: m! - 1 });
   }, []);
 
-  useEffect(() => {
-    if (filter === "personal") {
+  function selectFilter(next: FilterTab) {
+    setFilter(next);
+    if (next === "personal") {
       setCompose("personal");
       setKind("personal");
-    } else if (filter === "work") {
+    } else if (next === "work") {
       setCompose("work");
-      if (eventCategory(kind) === "personal") setKind("work_day");
+      setKind((prev) =>
+        eventCategory(prev) === "personal" ? "work_day" : prev,
+      );
     }
-  }, [filter, kind]);
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
 
   const from = cursor
     ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}-01`
@@ -378,7 +390,8 @@ export function CalendarPanel({ setError }: Props) {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setFilter(tab.id)}
+              onClick={() => selectFilter(tab.id)}
+              aria-pressed={filter === tab.id}
               className={cn(
                 "rounded-xl py-2 text-[12px] font-bold transition-colors",
                 filter === tab.id
@@ -393,21 +406,23 @@ export function CalendarPanel({ setError }: Props) {
       </div>
 
       {filter !== "personal" && balance ? (
-        <div className="mx-5 mb-2 rounded-2xl bg-[#F2F8FF] px-3.5 py-3">
-          <p className="text-[11px] font-semibold text-[#3182F6]">이번 달 잔여</p>
-          <p className="mt-1 text-[13px] font-bold text-[#191F28]">
-            연차 {balance.remaining.annual}일 · 대체{" "}
+        <div className="mx-5 mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
+          <p className="text-[12px] font-bold text-[#191F28]">
+            <span className="mr-1 text-[11px] font-semibold text-[#3182F6]">
+              잔여
+            </span>
+            연차 {balance.remaining.annual} · 대체{" "}
             {formatSubBuckets(balance.remaining.sub)}
           </p>
           <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-            이번 달 발생{" "}
+            발생{" "}
             {formatSubBuckets(balance.earned) === "없음"
-              ? "없음 (스케줄·출근만 반영)"
+              ? "없음"
               : formatSubBuckets(balance.earned)}
           </p>
           {balance.warnings.length > 0 ? (
-            <ul className="mt-2 space-y-1">
-              {balance.warnings.slice(0, 3).map((w) => (
+            <ul className="mt-1 space-y-1">
+              {balance.warnings.slice(0, 2).map((w) => (
                 <li key={w} className="text-[11px] leading-4 text-[#F04452]">
                   {w}
                 </li>
@@ -417,18 +432,18 @@ export function CalendarPanel({ setError }: Props) {
         </div>
       ) : null}
 
-      <div className="px-4 pb-2">
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[#8B95A1]">
+      <div className="shrink-0 px-4 pb-2">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
           {WEEKDAYS.map((day) => (
-            <div key={day} className="py-1">
+            <div key={day} className="py-0.5">
               {day}
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5">
           {cells.map((date, index) => {
             if (!date)
-              return <div key={`blank-${index}`} className="aspect-square" />;
+              return <div key={`blank-${index}`} className="h-8" />;
             const meta = byDate.get(date);
             const level = busyLevel(meta?.taskCount ?? 0);
             const dayEvents = allEventsByDate.get(date) ?? [];
@@ -450,14 +465,14 @@ export function CalendarPanel({ setError }: Props) {
                 type="button"
                 onClick={() => setSelected(date)}
                 className={cn(
-                  "relative aspect-square rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
+                  "relative flex h-8 items-center justify-center rounded-lg text-[12px] font-semibold transition-transform active:scale-95",
                   BUSY_STYLE[level],
                   isSelected && "ring-2 ring-[#191F28] ring-offset-1",
                   isToday && !isSelected && "outline outline-1 outline-[#3182F6]",
                 )}
               >
                 {Number(date.slice(8))}
-                <span className="absolute bottom-1 left-1/2 flex -translate-x-1/2 gap-0.5">
+                <span className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5">
                   {showWork ? (
                     <span className="size-1 rounded-full bg-[#3182F6]" />
                   ) : null}
@@ -469,7 +484,7 @@ export function CalendarPanel({ setError }: Props) {
             );
           })}
         </div>
-        <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-[#8B95A1]">
+        <div className="mt-1.5 flex flex-wrap gap-3 text-[10px] text-[#8B95A1]">
           <span className="inline-flex items-center gap-1">
             <span className="size-1.5 rounded-full bg-[#3182F6]" /> Work
           </span>
@@ -479,38 +494,30 @@ export function CalendarPanel({ setError }: Props) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-4">
+      <div
+        ref={detailRef}
+        className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-3"
+      >
         {loading && !detail ? (
           <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
         ) : (
           <div className="space-y-3">
-            <div>
-              <p className="text-[15px] font-bold text-[#191F28]">
-                {formatKoreanDate(selected)}
-              </p>
-              {detail?.clockInAt ? (
-                <p className="mt-1 text-[12px] text-[#8B95A1]">
-                  {WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근{" "}
-                  {formatKstClock(detail.clockInAt)}
-                  {detail.clockOutAt
-                    ? ` · 퇴근 ${formatKstClock(detail.clockOutAt)}`
-                    : ""}
-                </p>
-              ) : (
-                <p className="mt-1 text-[12px] text-[#8B95A1]">
-                  할 일 {selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개
-                </p>
-              )}
-            </div>
-
             <div
               className={cn(
                 "rounded-2xl px-3.5 py-3",
                 activeCompose === "personal" ? "bg-[#FFF8F0]" : "bg-[#F2F8FF]",
               )}
             >
+              <p className="text-[13px] font-bold text-[#191F28]">
+                {formatKoreanDate(selected)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+                {detail?.clockInAt
+                  ? `${WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근 ${formatKstClock(detail.clockInAt)}`
+                  : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
+              </p>
               {filter === "all" ? (
-                <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
+                <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
                   {(
                     [
                       { id: "work", label: "근무 일정" },
@@ -538,7 +545,7 @@ export function CalendarPanel({ setError }: Props) {
               ) : (
                 <p
                   className={cn(
-                    "text-[12px] font-semibold",
+                    "mt-2 text-[12px] font-semibold",
                     activeCompose === "personal"
                       ? "text-[#F59E0B]"
                       : "text-[#3182F6]",
@@ -672,7 +679,9 @@ export function CalendarPanel({ setError }: Props) {
                             )}
                           />
                           <span className="font-medium text-[#191F28]">
-                            {event.startTime ? `${event.startTime} ` : ""}
+                            {event.startTime
+                              ? `${formatHm(event.startTime)} `
+                              : ""}
                             {EVENT_KIND_LABEL[event.kind]}
                             {event.title &&
                             event.title !== EVENT_KIND_LABEL[event.kind]
