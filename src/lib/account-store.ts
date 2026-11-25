@@ -285,13 +285,14 @@ export async function verifyAccount(
   }
 
   await clearLoginFailures(row.id);
+  const isAdmin = isAdminUsername(row.username);
   return {
     ok: true,
     account: {
       id: row.id,
       username: row.username,
       displayName: row.display_name || row.username,
-      isAdmin: Boolean(row.is_admin),
+      isAdmin,
       approved: true,
     },
   };
@@ -354,17 +355,20 @@ export async function listAccountsForAdmin(): Promise<AccountAdminRow[]> {
      order by approved asc, created_at asc`,
   );
   const now = Date.now();
-  return rows.map((r) => ({
-    id: r.id,
-    username: r.username,
-    displayName: r.display_name || r.username,
-    isAdmin: Boolean(r.is_admin),
-    approved: Boolean(r.approved),
-    failedAttempts: r.failed_attempts,
-    locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
-    lockedUntil: r.locked_until,
-    createdAt: r.created_at,
-  }));
+  return rows.map((r) => {
+    const isAdmin = isAdminUsername(r.username);
+    return {
+      id: r.id,
+      username: r.username,
+      displayName: r.display_name || r.username,
+      isAdmin,
+      approved: Boolean(r.approved) || isAdmin,
+      failedAttempts: r.failed_attempts,
+      locked: Boolean(r.locked_until && new Date(r.locked_until).getTime() > now),
+      lockedUntil: r.locked_until,
+      createdAt: r.created_at,
+    };
+  });
 }
 
 export async function approveAccount(accountId: string): Promise<void> {
