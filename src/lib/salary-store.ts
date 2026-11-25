@@ -1,5 +1,6 @@
 import { sql } from "@/lib/db";
-import type { SalarySettings } from "@/lib/types";
+import { earnedForDay } from "@/lib/salary";
+import type { DayLog, SalarySettings, WorkForm } from "@/lib/types";
 
 type Row = {
   annual_salary: number | string;
@@ -26,6 +27,12 @@ function mapRow(row: Row | undefined): SalarySettings {
     taxRate: Number(row.tax_rate) || 0,
     payday: Number(row.payday) || 25,
   };
+}
+
+function toIso(value: string | Date | null): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  return new Date(value).toISOString();
 }
 
 export async function getSalarySettings(
@@ -71,33 +78,38 @@ export async function saveSalarySettings(
   return getSalarySettings(ownerSub, stage);
 }
 
-export async function sumMonthWorkedMs(
+export async function sumMonthEarned(
   ownerSub: string,
   stage: string,
   monthPrefix: string,
-  nowIso: string,
+  settings: SalarySettings,
+  nowMs = Date.now(),
 ): Promise<number> {
   const rows = await sql<{
+    day: string;
+    work_form: string | null;
     clock_in_at: string | Date | null;
     clock_out_at: string | Date | null;
   }>(
-    `select clock_in_at, clock_out_at
+    `select day::text, work_form, clock_in_at, clock_out_at
      from day_logs
      where owner_sub = $1
        and stage = $2
        and day >= $3::date
-       and day < ($3::date + interval '1 month')
-       and clock_in_at is not null`,
+       and day < ($3::date + interval '1 month')`,
     [ownerSub, stage, `${monthPrefix}-01`],
   );
 
-  const now = new Date(nowIso).getTime();
   let total = 0;
   for (const row of rows) {
-    if (!row.clock_in_at) continue;
-    const start = new Date(row.clock_in_at).getTime();
-    const end = row.clock_out_at ? new Date(row.clock_out_at).getTime() : now;
-    total += Math.max(0, end - start);
+    const day: Pick<DayLog, "date" | "workForm" | "clockInAt" | "clockOutAt"> =
+      {
+        date: String(row.day).slice(0, 10),
+        workForm: (row.work_form as WorkForm) || "day_office",
+        clockInAt: toIso(row.clock_in_at),
+        clockOutAt: toIso(row.clock_out_at),
+      };
+    total += earnedForDay(settings, day, nowMs);
   }
   return total;
 }

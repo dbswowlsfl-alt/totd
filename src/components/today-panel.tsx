@@ -14,11 +14,16 @@ import {
   removeTask,
 } from "@/lib/client-api";
 import {
+  formatScheduleHint,
+  isLeaveForm,
+  WORK_FORM_OPTIONS,
+} from "@/lib/schedule";
+import {
   formatKoreanDate,
   formatKstClock,
   formatKstDateTime,
 } from "@/lib/time";
-import type { DayLog, TaskStatus } from "@/lib/types";
+import type { DayLog, TaskStatus, WorkForm } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STATUS_CYCLE: TaskStatus[] = ["todo", "doing", "done"];
@@ -51,6 +56,9 @@ export function TodayPanel({
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
   const [learnedDraft, setLearnedDraft] = useState(day.learned);
+  const [workForm, setWorkFormLocal] = useState<WorkForm>(
+    day.workForm || "day_office",
+  );
 
   const doneCount = day.tasks.filter((task) => task.status === "done").length;
   const doingCount = day.tasks.filter((task) => task.status === "doing").length;
@@ -84,28 +92,75 @@ export function TodayPanel({
 
   if (!day.clockInAt) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-        <p className="text-[28px] font-extrabold tracking-tight text-[#191F28]">
-          totd
+      <div className="flex flex-1 flex-col px-5 py-6">
+        <div className="text-center">
+          <p className="text-[28px] font-extrabold tracking-tight text-[#191F28]">
+            totd
+          </p>
+          <p className="mt-1 text-[12px] font-medium tracking-wide text-[#3182F6]">
+            Task of the Day
+          </p>
+          <p className="mt-3 text-[14px] text-[#8B95A1]">
+            {formatKoreanDate(day.date)}
+          </p>
+        </div>
+
+        <p className="mt-6 text-[13px] font-semibold text-[#191F28]">
+          오늘 근무형태
         </p>
-        <p className="mt-1 text-[12px] font-medium tracking-wide text-[#3182F6]">
-          Task of the Day
+        <p className="mt-1 text-[12px] text-[#8B95A1]">
+          {formatScheduleHint(workForm)}
         </p>
-        <p className="mt-3 text-[14px] text-[#8B95A1]">
-          {formatKoreanDate(day.date)}
-        </p>
-        <p className="mt-6 max-w-[260px] text-[15px] leading-6 text-[#4E5968]">
-          출근 버튼을 누르면 오늘의 응원 문구와 함께 할 일 체크를 시작해요.
-        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {WORK_FORM_OPTIONS.filter((o) => o.group === "work").map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setWorkFormLocal(opt.id)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                workForm === opt.id
+                  ? "bg-[#3182F6] text-white"
+                  : "bg-[#F2F4F6] text-[#4E5968]",
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {WORK_FORM_OPTIONS.filter((o) => o.group === "leave").map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setWorkFormLocal(opt.id)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                workForm === opt.id
+                  ? "bg-[#191F28] text-white"
+                  : "bg-[#F2F4F6] text-[#4E5968]",
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
         <Button
           type="button"
           disabled={busy}
-          className="mt-8 h-12 rounded-2xl bg-[#3182F6] px-8 text-[16px] font-bold text-white hover:bg-[#1B64DA]"
+          className="mt-8 h-12 w-full rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA]"
           onClick={() =>
-            run(() => postDay({ action: "clock_in", date: day.date }))
+            run(() =>
+              postDay({
+                action: "clock_in",
+                date: day.date,
+                workForm,
+              }),
+            )
           }
         >
-          출근하기
+          {isLeaveForm(workForm) ? "오늘 휴무로 기록" : "출근하기"}
         </Button>
       </div>
     );
@@ -122,7 +177,9 @@ export function TodayPanel({
             {day.clockInMessage}
           </p>
           <p className="mt-1 text-[12px] text-[#8B95A1]">
-            출근 {formatKstDateTime(day.clockInAt)}
+            {WORK_FORM_OPTIONS.find((o) => o.id === day.workForm)?.label ??
+              "일근·출근"}{" "}
+            · 출근 {formatKstDateTime(day.clockInAt)}
           </p>
         </div>
       </div>

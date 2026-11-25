@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchSalary, saveSalary } from "@/lib/client-api";
 import {
+  dailyNet,
   dailyNetTarget,
-  earnedForShift,
+  earnedForDay,
   formatKrw,
+  hourlyNet,
   monthlyNet,
   nextPaydayLabel,
 } from "@/lib/salary";
@@ -45,12 +47,9 @@ export function SalaryPanel({ day, setError }: Props) {
         setDraft(data.settings);
         setMonthEarnedBase(data.monthEarned);
         setTodayAtFetch(
-          earnedForShift(
-            data.settings,
-            day?.clockInAt ?? null,
-            day?.clockOutAt ?? null,
-            Date.now(),
-          ),
+          day
+            ? earnedForDay(data.settings, day, Date.now())
+            : 0,
         );
         setLoaded(true);
       })
@@ -65,7 +64,7 @@ export function SalaryPanel({ day, setError }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [setError, day?.clockInAt, day?.clockOutAt]);
+  }, [setError, day]);
 
   useEffect(() => {
     if (day?.clockOutAt) return;
@@ -73,18 +72,12 @@ export function SalaryPanel({ day, setError }: Props) {
     return () => window.clearInterval(id);
   }, [day?.clockInAt, day?.clockOutAt]);
 
-  const todayEarned = useMemo(
-    () =>
-      earnedForShift(
-        settings,
-        day?.clockInAt ?? null,
-        day?.clockOutAt ?? null,
-        now,
-      ),
-    [settings, day?.clockInAt, day?.clockOutAt, now],
-  );
+  const todayEarned = useMemo(() => {
+    if (!day) return 0;
+    return earnedForDay(settings, day, now);
+  }, [settings, day, now]);
 
-  const dayTarget = dailyNetTarget(settings);
+  const dayTarget = dailyNetTarget(settings, day?.workForm ?? "day_office");
   const fill = dayTarget > 0 ? todayEarned / dayTarget : 0;
   const monthLive = Math.max(0, monthEarnedBase - todayAtFetch + todayEarned);
   const payday = nextPaydayLabel(settings.payday);
@@ -120,7 +113,7 @@ export function SalaryPanel({ day, setError }: Props) {
           #그의지는이미잃었고
         </p>
         <p className="mt-1 text-[12px] leading-5 text-[#8B95A1]">
-          연봉·근무·세금을 넣으면 오늘/이번 달 실급이 실시간으로 쌓여요
+          세후 월급 ÷ 월 근무일수 ÷ 하루 시간으로 대충 쌓아요. 동기부여용이에요.
         </p>
       </div>
 
@@ -128,14 +121,15 @@ export function SalaryPanel({ day, setError }: Props) {
         <div className="rounded-[24px] bg-[#F2F8FF] px-4 pt-5 pb-4">
           <PiggyBank fill={fill} />
           <p className="mt-1 text-center text-[13px] font-medium text-[#8B95A1]">
-            오늘 번 돈
+            오늘 번 돈 (대충)
           </p>
           <p className="mt-1 text-center text-[28px] font-extrabold tracking-tight tabular-nums text-[#191F28]">
             {formatKrw(todayEarned)}
           </p>
           <p className="mt-1 text-center text-[12px] text-[#8B95A1]">
-            하루 목표 {formatKrw(dayTarget)}
-            {!day?.clockInAt ? " · 출근하면 실시간 적립" : null}
+            하루치 {formatKrw(dailyNet(settings))} · 시급{" "}
+            {formatKrw(hourlyNet(settings))}
+            {!day?.clockInAt ? " · 출근하면 실시간" : null}
           </p>
         </div>
       </div>
@@ -150,9 +144,7 @@ export function SalaryPanel({ day, setError }: Props) {
         <div className="rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
           <p className="text-[11px] font-semibold text-[#8B95A1]">시급(세후)</p>
           <p className="mt-1 text-[16px] font-bold tabular-nums text-[#191F28]">
-            {formatKrw(
-              dayTarget > 0 ? dayTarget / Math.max(settings.workHoursPerDay, 1) : 0,
-            )}
+            {formatKrw(hourlyNet(settings))}
           </p>
         </div>
       </div>
@@ -177,12 +169,12 @@ export function SalaryPanel({ day, setError }: Props) {
         />
         <div className="grid grid-cols-2 gap-2">
           <Field
-            label="하루 근무(시간)"
+            label="하루 근무(시간) · 기본 8"
             value={draft.workHoursPerDay}
             onChange={(v) => setDraft((s) => ({ ...s, workHoursPerDay: v }))}
           />
           <Field
-            label="월 근무일수"
+            label="월 근무일수 · 주5≈20"
             value={draft.workDaysPerMonth}
             onChange={(v) => setDraft((s) => ({ ...s, workDaysPerMonth: v }))}
           />

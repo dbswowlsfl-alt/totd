@@ -2,7 +2,7 @@ import { requireViewer } from "@/lib/api-auth";
 import {
   getSalarySettings,
   saveSalarySettings,
-  sumMonthWorkedMs,
+  sumMonthEarned,
 } from "@/lib/salary-store";
 import { hourlyNet, monthlyNet } from "@/lib/salary";
 import { todayKeyKst } from "@/lib/time";
@@ -15,13 +15,13 @@ export async function GET(request: Request) {
   const settings = await getSalarySettings(viewer.sub, viewer.stage);
   const today = todayKeyKst();
   const monthPrefix = today.slice(0, 7);
-  const workedMs = await sumMonthWorkedMs(
+  const monthEarned = await sumMonthEarned(
     viewer.sub,
     viewer.stage,
     monthPrefix,
-    new Date().toISOString(),
+    settings,
+    Date.now(),
   );
-  const monthEarned = hourlyNet(settings) * (workedMs / (60 * 60 * 1000));
 
   return Response.json(
     {

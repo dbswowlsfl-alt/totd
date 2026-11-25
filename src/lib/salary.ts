@@ -1,4 +1,5 @@
-import type { SalarySettings } from "@/lib/types";
+import { isLeaveForm, leavePayFraction } from "@/lib/schedule";
+import type { DayLog, SalarySettings, WorkForm } from "@/lib/types";
 
 export function monthlyGross(annualSalary: number): number {
   return annualSalary / 12;
@@ -9,14 +10,26 @@ export function monthlyNet(annualSalary: number, taxRatePercent: number): number
   return monthlyGross(annualSalary) * (1 - rate);
 }
 
-export function hourlyNet(settings: SalarySettings): number {
-  const hours = settings.workHoursPerDay * settings.workDaysPerMonth;
-  if (hours <= 0) return 0;
-  return monthlyNet(settings.annualSalary, settings.taxRate) / hours;
+/** 세후 월급 ÷ 월 근무일수 */
+export function dailyNet(settings: SalarySettings): number {
+  const days = Math.max(1, settings.workDaysPerMonth);
+  return monthlyNet(settings.annualSalary, settings.taxRate) / days;
 }
 
-export function dailyNetTarget(settings: SalarySettings): number {
-  return hourlyNet(settings) * settings.workHoursPerDay;
+/** 하루치 ÷ 하루 근무시간 */
+export function hourlyNet(settings: SalarySettings): number {
+  const hours = Math.max(0.5, settings.workHoursPerDay);
+  return dailyNet(settings) / hours;
+}
+
+export function dailyNetTarget(
+  settings: SalarySettings,
+  form: WorkForm = "day_office",
+): number {
+  if (isLeaveForm(form)) {
+    return dailyNet(settings) * leavePayFraction(form);
+  }
+  return dailyNet(settings);
 }
 
 export function formatKrw(amount: number): string {
@@ -54,20 +67,29 @@ export function nextPaydayLabel(
   return { label, dateKey };
 }
 
-/** Elapsed work ms between clock-in and clock-out (or now). Caps at workHoursPerDay. */
-export function earnedForShift(
+/**
+ * 동기부여용 대략 계산 (포괄·주5일 가정)
+ * - 휴무/연차: 하루치 × 비율 (유급)
+ * - 근무: 시급 × 출근 후 경과시간 (하루치 상한)
+ */
+export function earnedForDay(
   settings: SalarySettings,
-  clockInAt: string | null,
-  clockOutAt: string | null,
+  day: Pick<DayLog, "workForm" | "clockInAt" | "clockOutAt">,
   nowMs = Date.now(),
 ): number {
-  if (!clockInAt) return 0;
-  const start = new Date(clockInAt).getTime();
-  const end = clockOutAt ? new Date(clockOutAt).getTime() : nowMs;
-  const elapsedMs = Math.max(0, end - start);
-  const cappedMs = Math.min(
-    elapsedMs,
-    settings.workHoursPerDay * 60 * 60 * 1000,
-  );
-  return hourlyNet(settings) * (cappedMs / (60 * 60 * 1000));
+  const form = day.workForm || "day_office";
+  const dayPay = dailyNet(settings);
+
+  if (isLeaveForm(form)) {
+    // 기록만 있으면 유급 분량 적립 (출근 시각 없어도 OK)
+    if (!day.clockInAt) return 0;
+    return dayPay * leavePayFraction(form);
+  }
+
+  if (!day.clockInAt) return 0;
+  const start = new Date(day.clockInAt).getTime();
+  const end = day.clockOutAt ? new Date(day.clockOutAt).getTime() : nowMs;
+  const hours = Math.max(0, end - start) / (60 * 60 * 1000);
+  const capped = Math.min(settings.workHoursPerDay, hours);
+  return Math.min(dayPay, hourlyNet(settings) * capped);
 }

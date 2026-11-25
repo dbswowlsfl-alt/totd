@@ -1,10 +1,18 @@
 import { sql } from "@/lib/db";
 import { buildClockOutSummary } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
-import type { CalendarDay, DayLog, Task, TaskStatus, Tip } from "@/lib/types";
+import type {
+  CalendarDay,
+  DayLog,
+  Task,
+  TaskStatus,
+  Tip,
+  WorkForm,
+} from "@/lib/types";
 
 type DayRow = {
   day: string;
+  work_form: string | null;
   clock_in_at: string | Date | null;
   clock_in_message: string | null;
   clock_out_at: string | Date | null;
@@ -61,7 +69,7 @@ export async function getDayLog(
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
-    `select day::text, clock_in_at, clock_in_message, clock_out_at,
+    `select day::text, work_form, clock_in_at, clock_in_message, clock_out_at,
             clock_out_message, clock_out_summary, learned
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
@@ -77,6 +85,7 @@ export async function getDayLog(
   const row = days[0];
   return {
     date: day,
+    workForm: (row?.work_form as WorkForm) || "day_office",
     clockInAt: toIso(row?.clock_in_at ?? null),
     clockInMessage: row?.clock_in_message ?? null,
     clockOutAt: toIso(row?.clock_out_at ?? null),
@@ -87,12 +96,32 @@ export async function getDayLog(
   };
 }
 
+export async function setWorkForm(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  workForm: WorkForm,
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  await sql(
+    `update day_logs
+     set work_form = $4
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day, workForm],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
 export async function clockIn(
   ownerSub: string,
   stage: string,
   day: string,
+  workForm?: WorkForm,
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
+  if (workForm) {
+    await setWorkForm(ownerSub, stage, day, workForm);
+  }
   const existing = await getDayLog(ownerSub, stage, day);
   if (existing.clockInAt) return existing;
 

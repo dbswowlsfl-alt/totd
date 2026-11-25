@@ -8,8 +8,21 @@ export type Task = {
   createdAt: number;
 };
 
+export type WorkForm =
+  | "day_office"
+  | "day_remote"
+  | "night_remote"
+  | "night_out"
+  | "annual"
+  | "half"
+  | "quarter"
+  | "sub_full"
+  | "sub_half"
+  | "sub_quarter";
+
 export type DayLog = {
   date: string;
+  workForm: WorkForm;
   clockInAt: string | null;
   clockInMessage: string | null;
   clockOutAt: string | null;

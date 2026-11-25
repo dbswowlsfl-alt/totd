@@ -5,8 +5,10 @@ import {
   clockOut,
   getDayLog,
   saveLearned,
+  setWorkForm,
 } from "@/lib/day-store";
 import { todayKeyKst } from "@/lib/time";
+import type { WorkForm } from "@/lib/types";
 
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
@@ -30,12 +32,32 @@ export async function POST(request: Request) {
     title?: string;
     time?: string;
     learned?: string;
+    workForm?: WorkForm;
   };
   const day = body.date || todayKeyKst();
 
   try {
+    if (body.action === "set_work_form") {
+      if (!body.workForm) {
+        return Response.json({ error: "work_form_required" }, { status: 400 });
+      }
+      const log = await setWorkForm(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.workForm,
+      );
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
     if (body.action === "clock_in") {
-      const log = await clockIn(viewer.sub, viewer.stage, day);
+      const log = await clockIn(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.workForm,
+      );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });
