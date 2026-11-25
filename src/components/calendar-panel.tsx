@@ -933,7 +933,12 @@ export function CalendarPanel({ setError }: Props) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowLeaveBalance((v) => !v)}
+                  onClick={() =>
+                    setShowLeaveBalance((v) => {
+                      if (v) setShowCarry(false);
+                      return !v;
+                    })
+                  }
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
                     showLeaveBalance
@@ -1271,7 +1276,7 @@ export function CalendarPanel({ setError }: Props) {
             )}
           </div>
 
-          {showCarry && filter !== "personal" ? (
+          {showLeaveBalance && showCarry && filter !== "personal" ? (
             <div className="mx-5 mb-4 rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
               <p className="text-[12px] font-semibold text-[#4E5968]">
                 이월 잔여 (기초)
