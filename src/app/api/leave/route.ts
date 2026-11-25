@@ -11,6 +11,8 @@ async function listWorkLogs(
   from: string,
   to: string,
 ) {
+  // work_form 기본값이 day_office라서, 날짜만 열어본 날(ensureDay)까지
+  // 주말 일근으로 잡혀 대체휴무가 잘못 발생하지 않게 — 실제 출근 기록만 사용
   const rows = await sql<{ day: string; work_form: string | null }>(
     `select day::text, work_form
      from day_logs
@@ -18,6 +20,7 @@ async function listWorkLogs(
        and stage = $2
        and day >= $3::date
        and day <= $4::date
+       and clock_in_at is not null
        and work_form is not null`,
     [ownerSub, stage, from, to],
   );

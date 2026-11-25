@@ -16,10 +16,14 @@ import {
 } from "@/lib/client-api";
 import {
   formatScheduleHint,
+  isFullDayLeave,
   isLeaveForm,
-  LEAVE_FORM_OPTIONS,
+  isPartialLeave,
+  LEAVE_ROOT_OPTIONS,
   needsLeaveSlot,
+  nextDateKey,
   previousDateKey,
+  SUB_LEAVE_OPTIONS,
   WORK_FORM_LABEL,
   workChoicesForDay,
 } from "@/lib/schedule";
@@ -43,6 +47,8 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
+type LeaveStep = "root" | "sub" | "slot";
+
 function nextStatus(status: TaskStatus): TaskStatus {
   const index = STATUS_CYCLE.indexOf(status);
   return STATUS_CYCLE[(index + 1) % STATUS_CYCLE.length]!;
@@ -51,6 +57,7 @@ function nextStatus(status: TaskStatus): TaskStatus {
 type Props = {
   day: DayLog;
   onChange: (day: DayLog) => void;
+  onGoToDate: (date: string) => void;
   busy: boolean;
   setBusy: (busy: boolean) => void;
   setError: (message: string | null) => void;
@@ -59,6 +66,7 @@ type Props = {
 export function TodayPanel({
   day,
   onChange,
+  onGoToDate,
   busy,
   setBusy,
   setError,
@@ -76,7 +84,7 @@ export function TodayPanel({
   const [leaveSlot, setLeaveSlot] = useState<LeaveSlot | null>(
     day.leaveSlot ?? null,
   );
-  const pickingSlot = mode === "leave" && needsLeaveSlot(workForm);
+  const [leaveStep, setLeaveStep] = useState<LeaveStep>("root");
 
   const workPlan = useMemo(
     () => workChoicesForDay(day.date, prevForm),
@@ -103,6 +111,18 @@ export function TodayPanel({
       setWorkFormLocal(workPlan.defaultForm);
     }
   }, [workPlan.defaultForm, mode, day.clockInAt]);
+
+  useEffect(() => {
+    setLearnedDraft(day.learned);
+    setLeaveSlot(day.leaveSlot ?? null);
+    if (!day.clockInAt) {
+      setMode(isLeaveForm(day.workForm) ? "leave" : "work");
+      setLeaveStep("root");
+      setWorkFormLocal(
+        isLeaveForm(day.workForm) ? "annual" : workPlan.defaultForm,
+      );
+    }
+  }, [day.date]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when date changes
 
   const doneCount = day.tasks.filter((task) => task.status === "done").length;
   const doingCount = day.tasks.filter((task) => task.status === "doing").length;
@@ -134,6 +154,18 @@ export function TodayPanel({
     }
   }
 
+  function resetLeavePicker() {
+    setLeaveStep("root");
+    setLeaveSlot(null);
+    setWorkFormLocal("annual");
+  }
+
+  const canClockInLeave =
+    mode === "leave" &&
+    ((workForm === "annual" && leaveStep === "root") ||
+      (workForm === "sub_full" && leaveStep === "sub") ||
+      (needsLeaveSlot(workForm) && leaveSlot != null));
+
   if (!day.clockInAt) {
     return (
       <div className="flex flex-1 flex-col px-5 py-6">
@@ -161,9 +193,8 @@ export function TodayPanel({
               type="button"
               onClick={() => {
                 setMode(tab.id);
-                setLeaveSlot(null);
+                resetLeavePicker();
                 if (tab.id === "work") setWorkFormLocal(workPlan.defaultForm);
-                else setWorkFormLocal("annual");
               }}
               className={cn(
                 "rounded-xl py-2.5 text-[13px] font-bold transition-colors",
@@ -202,36 +233,94 @@ export function TodayPanel({
               ))}
             </div>
             <p className="mt-2 text-[12px] text-[#8B95A1]">
-              {formatScheduleHint(workForm)}
+              {formatScheduleHint(workForm, day.date)}
             </p>
           </div>
         ) : (
           <div className="mt-4 overflow-hidden">
+            {/* 1단계: 연차 / 반차 / 반반차 / 대체 */}
             <div
               className={cn(
                 "transition-all duration-300 ease-out",
-                pickingSlot
-                  ? "max-h-0 -translate-y-2 opacity-0"
-                  : "max-h-40 translate-y-0 opacity-100",
+                leaveStep === "root"
+                  ? "max-h-48 translate-y-0 opacity-100"
+                  : "max-h-0 -translate-y-2 opacity-0",
               )}
             >
               <p className="text-[13px] font-semibold text-[#191F28]">
                 휴무 종류
               </p>
               <p className="mt-1 text-[12px] text-[#8B95A1]">
-                연차·반차·대체휴무 등을 골라요
+                연차·반차는 바로, 대체는 한 번 더 고를게요
               </p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {LEAVE_FORM_OPTIONS.map((opt) => (
+                {LEAVE_ROOT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setLeaveSlot(null);
+                      if (opt.id === "sub") {
+                        setLeaveStep("sub");
+                        setWorkFormLocal("sub_full");
+                        return;
+                      }
+                      setWorkFormLocal(opt.id);
+                      if (opt.id === "half" || opt.id === "quarter") {
+                        setLeaveStep("slot");
+                      } else {
+                        setLeaveStep("root");
+                      }
+                    }}
+                    className={cn(
+                      "rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all duration-300",
+                      (opt.id === "annual" && workForm === "annual") ||
+                        (opt.id === "half" && workForm === "half") ||
+                        (opt.id === "quarter" && workForm === "quarter")
+                        ? "bg-[#191F28] text-white"
+                        : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 2단계: 대체 종류 */}
+            <div
+              className={cn(
+                "transition-all duration-300 ease-out",
+                leaveStep === "sub"
+                  ? "max-h-56 translate-y-0 opacity-100"
+                  : "pointer-events-none max-h-0 translate-y-3 opacity-0",
+              )}
+            >
+              <button
+                type="button"
+                onClick={resetLeavePicker}
+                className="text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+              >
+                ← 다른 휴무 고르기
+              </button>
+              <p className="mt-3 text-[13px] font-semibold text-[#191F28]">
+                대체 종류
+              </p>
+              <p className="mt-1 text-[12px] text-[#8B95A1]">
+                대체휴무는 하루 통으로, 반차·반반차는 오전/오후를 골라요
+              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {SUB_LEAVE_OPTIONS.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => {
                       setWorkFormLocal(opt.id);
                       setLeaveSlot(null);
+                      if (needsLeaveSlot(opt.id)) setLeaveStep("slot");
                     }}
                     className={cn(
-                      "rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all duration-300",
+                      "rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all",
                       workForm === opt.id
                         ? "bg-[#191F28] text-white"
                         : "bg-[#F2F4F6] text-[#4E5968]",
@@ -243,10 +332,11 @@ export function TodayPanel({
               </div>
             </div>
 
+            {/* 3단계: 오전 / 오후 */}
             <div
               className={cn(
                 "transition-all duration-300 ease-out",
-                pickingSlot
+                leaveStep === "slot"
                   ? "max-h-56 translate-y-0 opacity-100"
                   : "pointer-events-none max-h-0 translate-y-3 opacity-0",
               )}
@@ -255,17 +345,25 @@ export function TodayPanel({
                 type="button"
                 onClick={() => {
                   setLeaveSlot(null);
-                  setWorkFormLocal("annual");
+                  if (
+                    workForm === "sub_half" ||
+                    workForm === "sub_quarter" ||
+                    workForm === "sub_full"
+                  ) {
+                    setLeaveStep("sub");
+                  } else {
+                    resetLeavePicker();
+                  }
                 }}
                 className="text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
               >
-                ← 다른 휴무 고르기
+                ← 뒤로
               </button>
               <p className="mt-3 text-[13px] font-semibold text-[#191F28]">
                 {WORK_FORM_LABEL[workForm]} · 오전 / 오후
               </p>
               <p className="mt-1 text-[12px] text-[#8B95A1]">
-                어느 쪽 반나절인지 골라 주세요
+                출근은 하되 늦게/일찍 하는 쪽을 골라 주세요
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 {(["am", "pm"] as const).map((slot) => (
@@ -290,7 +388,11 @@ export function TodayPanel({
 
         <Button
           type="button"
-          disabled={busy || (pickingSlot && !leaveSlot)}
+          disabled={
+            busy ||
+            (mode === "leave" && !canClockInLeave) ||
+            (mode === "leave" && leaveStep === "sub" && workForm !== "sub_full")
+          }
           className="mt-8 h-12 w-full rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-40"
           onClick={() =>
             run(() =>
@@ -303,27 +405,81 @@ export function TodayPanel({
                       ? "night_out"
                       : workForm
                     : workForm,
-                leaveSlot: pickingSlot ? leaveSlot : null,
+                leaveSlot:
+                  mode === "leave" && needsLeaveSlot(workForm)
+                    ? leaveSlot
+                    : null,
               }),
             )
           }
         >
-          {mode === "leave" || isLeaveForm(workForm)
-            ? pickingSlot && !leaveSlot
-              ? "오전 또는 오후를 골라 주세요"
-              : "오늘 휴무로 기록"
+          {mode === "leave"
+            ? leaveStep === "sub" && workForm !== "sub_full"
+              ? "대체 종류를 골라 주세요"
+              : leaveStep === "slot" && !leaveSlot
+                ? "오전 또는 오후를 골라 주세요"
+                : isFullDayLeave(workForm)
+                  ? "오늘 휴무로 기록"
+                  : "반차 기록하고 출근하기"
             : "출근하기"}
         </Button>
       </div>
     );
   }
 
+  // 연차 · 대체휴무 → zzz 쉬는 화면
+  if (isFullDayLeave(day.workForm)) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+        <p
+          className="text-[42px] leading-none font-extrabold tracking-[0.2em] text-[#B0B8C1]"
+          aria-hidden
+        >
+          zzz…
+        </p>
+        <p className="mt-6 text-[22px] font-extrabold tracking-tight text-[#191F28]">
+          푹 쉬세요!
+        </p>
+        <p className="mt-2 text-[14px] leading-6 text-[#8B95A1]">
+          오늘은 {WORK_FORM_LABEL[day.workForm]}라서
+          <br />
+          하루 통으로 쉬는 날이에요.
+        </p>
+        <p className="mt-4 text-[12px] text-[#B0B8C1]">
+          {formatKoreanDate(day.date)}
+        </p>
+        <Button
+          type="button"
+          className="mt-8 h-12 w-full max-w-[280px] rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
+          onClick={() => onGoToDate(nextDateKey(day.date))}
+        >
+          다음 날로 가기
+        </Button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void run(() =>
+              postDay({ action: "reset_clock", date: day.date }),
+            )
+          }
+          className="mt-3 text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6] disabled:opacity-50"
+        >
+          다시 입력하기
+        </button>
+      </div>
+    );
+  }
+
+  // 근무 · 반차/반반차/대체반차 → 할 일 페이지
   return (
     <div className="flex flex-1 flex-col">
       <div className="px-5 pt-1 pb-3">
         <div className="rounded-[20px] bg-[#F2F8FF] px-4 py-3.5">
           <div className="flex items-start justify-between gap-2">
-            <p className="text-[12px] font-semibold text-[#3182F6]">오늘의 응원</p>
+            <p className="text-[12px] font-semibold text-[#3182F6]">
+              {isPartialLeave(day.workForm) ? "반차 출근" : "오늘의 응원"}
+            </p>
             <button
               type="button"
               disabled={busy}
@@ -338,7 +494,13 @@ export function TodayPanel({
             </button>
           </div>
           <p className="mt-2 text-[16px] leading-6 font-bold tracking-tight text-[#191F28]">
-            {day.clockInMessage}
+            {isPartialLeave(day.workForm)
+              ? day.leaveSlot === "am"
+                ? "오전은 쉬고, 이어서 할 일 챙겨요."
+                : day.leaveSlot === "pm"
+                  ? "오전까지 달리고, 오후는 쉬어요."
+                  : day.clockInMessage
+              : day.clockInMessage}
           </p>
           <p className="mt-1.5 text-[12px] text-[#8B95A1]">
             {WORK_FORM_LABEL[day.workForm] ?? "일근"}
@@ -418,7 +580,9 @@ export function TodayPanel({
               아직 할 일이 없어요
             </p>
             <p className="mt-1 text-[12px] text-[#8B95A1]">
-              일정에 맞춰 오늘 할 일을 적어보세요.
+              {isPartialLeave(day.workForm)
+                ? "반차인 날도 짧게 할 일을 적어보세요."
+                : "일정에 맞춰 오늘 할 일을 적어보세요."}
             </p>
           </div>
         ) : (

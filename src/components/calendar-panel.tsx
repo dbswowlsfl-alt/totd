@@ -400,7 +400,10 @@ export function CalendarPanel({ setError }: Props) {
             {formatSubBuckets(balance.remaining.sub)}
           </p>
           <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-            이번 달 발생 {formatSubBuckets(balance.earned)}
+            이번 달 발생{" "}
+            {formatSubBuckets(balance.earned) === "없음"
+              ? "없음 (스케줄·출근만 반영)"
+              : formatSubBuckets(balance.earned)}
           </p>
           {balance.warnings.length > 0 ? (
             <ul className="mt-2 space-y-1">

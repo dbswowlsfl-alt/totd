@@ -21,6 +21,24 @@ export const LEAVE_FORM_OPTIONS = WORK_FORM_OPTIONS.filter(
   (o) => o.group === "leave",
 );
 
+/** 1단계: 연차 / 반차 / 반반차 / 대체 */
+export const LEAVE_ROOT_OPTIONS: {
+  id: "annual" | "half" | "quarter" | "sub";
+  label: string;
+}[] = [
+  { id: "annual", label: "연차" },
+  { id: "half", label: "반차" },
+  { id: "quarter", label: "반반차" },
+  { id: "sub", label: "대체" },
+];
+
+/** 대체 고르면 2단계 */
+export const SUB_LEAVE_OPTIONS: { id: WorkForm; label: string }[] = [
+  { id: "sub_full", label: "대체휴무" },
+  { id: "sub_half", label: "대체반차" },
+  { id: "sub_quarter", label: "대체반반차" },
+];
+
 export const WORK_FORM_LABEL: Record<WorkForm, string> = {
   day_office: "일근·출근",
   day_remote: "일근·재택",
@@ -81,6 +99,16 @@ export function needsLeaveSlot(form: WorkForm): boolean {
     form === "sub_half" ||
     form === "sub_quarter"
   );
+}
+
+/** 하루 통으로 쉼 → zzz 쉬는 화면 (연차·대체휴무) */
+export function isFullDayLeave(form: WorkForm): boolean {
+  return form === "annual" || form === "sub_full";
+}
+
+/** 반나절만 쉼 → 출근은 하되 늦게/일찍 (할 일 페이지) */
+export function isPartialLeave(form: WorkForm): boolean {
+  return needsLeaveSlot(form);
 }
 
 /** KST calendar weekday 0=Sun … 6=Sat */
