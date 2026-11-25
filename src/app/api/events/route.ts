@@ -4,6 +4,9 @@ import { todayKeyKst } from "@/lib/time";
 import type { CalendarEventKind } from "@/lib/types";
 
 const KINDS: CalendarEventKind[] = [
+  "work_day",
+  "work_night",
+  "work_night_out",
   "holiday",
   "annual_leave",
   "substitute_holiday",
@@ -12,6 +15,7 @@ const KINDS: CalendarEventKind[] = [
   "half_day",
   "quarter_day",
   "other",
+  "personal",
 ];
 
 export async function GET(request: Request) {
@@ -38,9 +42,13 @@ export async function POST(request: Request) {
     kind?: CalendarEventKind;
     title?: string;
     sourceDay?: string | null;
+    startTime?: string;
   };
   if (!body.date || !body.kind || !KINDS.includes(body.kind)) {
     return Response.json({ error: "invalid_body" }, { status: 400 });
+  }
+  if (body.kind === "personal" && !(body.title ?? "").trim()) {
+    return Response.json({ error: "title_required" }, { status: 400 });
   }
   const event = await addEvent(
     viewer.sub,
@@ -49,6 +57,7 @@ export async function POST(request: Request) {
     body.kind,
     body.title ?? "",
     body.sourceDay ?? null,
+    body.startTime ?? "",
   );
   return Response.json(
     { event },

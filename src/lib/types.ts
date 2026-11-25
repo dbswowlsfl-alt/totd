@@ -57,7 +57,12 @@ export type SalarySettings = {
   payday: number;
 };
 
+export type CalendarEventCategory = "work" | "personal";
+
 export type CalendarEventKind =
+  | "work_day"
+  | "work_night"
+  | "work_night_out"
   | "holiday"
   | "annual_leave"
   | "substitute_holiday"
@@ -65,7 +70,8 @@ export type CalendarEventKind =
   | "substitute_quarter"
   | "half_day"
   | "quarter_day"
-  | "other";
+  | "other"
+  | "personal";
 
 export type CalendarEvent = {
   id: string;
@@ -73,11 +79,15 @@ export type CalendarEvent = {
   kind: CalendarEventKind;
   title: string;
   sourceDay: string | null;
+  startTime: string;
 };
 
 export type BusyLevel = "empty" | "light" | "normal" | "busy";
 
 export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
+  work_day: "일근",
+  work_night: "야근",
+  work_night_out: "야출",
   holiday: "휴무",
   annual_leave: "연차",
   substitute_holiday: "대체휴무",
@@ -85,8 +95,29 @@ export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
   substitute_quarter: "대체반반차",
   half_day: "반차",
   quarter_day: "반반차",
-  other: "기타",
+  other: "근무 기타",
+  personal: "개인",
 };
+
+export const WORK_EVENT_KINDS: CalendarEventKind[] = [
+  "work_day",
+  "work_night",
+  "work_night_out",
+  "holiday",
+  "annual_leave",
+  "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
+  "half_day",
+  "quarter_day",
+  "other",
+];
+
+export const PERSONAL_EVENT_KINDS: CalendarEventKind[] = ["personal"];
+
+export function eventCategory(kind: CalendarEventKind): CalendarEventCategory {
+  return kind === "personal" ? "personal" : "work";
+}
 
 export function isSubstituteEventKind(kind: CalendarEventKind): boolean {
   return (

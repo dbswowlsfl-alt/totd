@@ -109,6 +109,7 @@ export async function createEvent(body: {
   kind: CalendarEventKind;
   title?: string;
   sourceDay?: string | null;
+  startTime?: string;
 }): Promise<CalendarEvent> {
   const data = await parse<{ event: CalendarEvent }>(
     await fetch("/api/events", {
@@ -124,4 +125,48 @@ export async function removeEvent(id: string): Promise<void> {
   await parse(await fetch(`/api/events?id=${encodeURIComponent(id)}`, {
     method: "DELETE",
   }));
+}
+
+export async function fetchLeaveBalance(
+  from: string,
+  to: string,
+): Promise<{
+  settings: {
+    annualBalance: number;
+    sub: { full: number; half: number; quarter: number };
+  };
+  report: {
+    earned: { full: number; half: number; quarter: number };
+    usedSub: { full: number; half: number; quarter: number };
+    usedAnnual: number;
+    remaining: {
+      annual: number;
+      sub: { full: number; half: number; quarter: number };
+    };
+    warnings: string[];
+  };
+}> {
+  return parse(
+    await fetch(
+      `/api/leave?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
+  );
+}
+
+export async function saveLeaveBalance(body: {
+  annualBalance: number;
+  sub: { full: number; half: number; quarter: number };
+}): Promise<{
+  settings: {
+    annualBalance: number;
+    sub: { full: number; half: number; quarter: number };
+  };
+}> {
+  return parse(
+    await fetch("/api/leave", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
 }
