@@ -127,23 +127,42 @@ function agendaRowClass(kind: CalendarEventKind): string {
   return KIND_TONE[kind];
 }
 
+type CellTag = { key: string; kind: CalendarEventKind; label: string };
+
 function dayCellTags(
   events: CalendarEvent[],
   showWork: boolean,
   showPersonal: boolean,
-): CalendarEventKind[] {
-  const kinds = [
-    ...new Set(
-      events
-        .filter((e) => {
-          const cat = eventCategory(e.kind);
-          if (cat === "personal") return showPersonal;
-          return showWork;
-        })
-        .map((e) => e.kind),
-    ),
-  ];
-  return KIND_PRIORITY.filter((k) => kinds.includes(k)).slice(0, 2);
+): CellTag[] {
+  const visible = events.filter((e) => {
+    const cat = eventCategory(e.kind);
+    if (cat === "personal") return showPersonal;
+    return showWork;
+  });
+  const kinds = [...new Set(visible.map((e) => e.kind))];
+  return KIND_PRIORITY.filter((k) => kinds.includes(k))
+    .slice(0, 2)
+    .map((kind) => {
+      if (kind === "other") {
+        const memo = visible.find(
+          (e) => e.kind === "other" && e.title.trim(),
+        )?.title;
+        const label = (memo ?? KIND_SHORT.other).trim();
+        return { key: `other:${label}`, kind, label };
+      }
+      return { key: kind, kind, label: KIND_SHORT[kind] };
+    });
+}
+
+function calendarEventLabel(event: CalendarEvent): string {
+  if (event.kind === "other") {
+    const memo = event.title.trim();
+    return memo && memo !== EVENT_KIND_LABEL.other ? memo : "기타";
+  }
+  if (event.title && event.title !== EVENT_KIND_LABEL[event.kind]) {
+    return `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`;
+  }
+  return EVENT_KIND_LABEL[event.kind];
 }
 
 type FilterTab = "all" | "work" | "personal";
@@ -198,10 +217,7 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
   ];
 
 function eventLabel(event: CalendarEvent): string {
-  const base =
-    event.title && event.title !== EVENT_KIND_LABEL[event.kind]
-      ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
-      : EVENT_KIND_LABEL[event.kind];
+  const base = calendarEventLabel(event);
   if (event.leaveSlot) return `${base} · ${SLOT_LABEL[event.leaveSlot]}`;
   return base;
 }
@@ -663,6 +679,15 @@ export function CalendarPanel({ setError }: Props) {
       setError("개인 일정 제목을 적어 주세요.");
       return;
     }
+    if (
+      activeCompose === "work" &&
+      workMode === "work" &&
+      (workPlan.locked ? "night_out" : workForm) === "other" &&
+      !title.trim()
+    ) {
+      setError("기타는 메모에 내용을 적어 주세요.");
+      return;
+    }
     if (activeCompose === "personal") {
       const conflict = personalConflictsWithWork(
         selected,
@@ -1030,7 +1055,7 @@ export function CalendarPanel({ setError }: Props) {
                     Number(date.slice(5, 7)) === cursor.month + 1;
                   const isBulkPick = bulkMode && bulkSelected.includes(date);
                   const cellTone = primary
-                    ? KIND_TONE[primary]
+                    ? KIND_TONE[primary.kind]
                     : BUSY_STYLE[level];
                   return (
                     <button
@@ -1050,12 +1075,12 @@ export function CalendarPanel({ setError }: Props) {
                       </span>
                       {tags.length > 0 ? (
                         <span className="flex max-w-full flex-col items-center leading-none">
-                          {tags.map((kind) => (
+                          {tags.map((tag) => (
                             <span
-                              key={kind}
+                              key={tag.key}
                               className="max-w-full truncate text-[8px] font-bold tracking-tight opacity-95"
                             >
-                              ({KIND_SHORT[kind]})
+                              ({tag.label})
                             </span>
                           ))}
                         </span>
@@ -1120,11 +1145,7 @@ export function CalendarPanel({ setError }: Props) {
                         </button>
                         <ul className="space-y-1">
                           {dayEvents.map((event) => {
-                            const label =
-                              event.title &&
-                              event.title !== EVENT_KIND_LABEL[event.kind]
-                                ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
-                                : EVENT_KIND_LABEL[event.kind];
+                            const label = calendarEventLabel(event);
                             return (
                               <li key={event.id}>
                                 <button
@@ -1192,11 +1213,7 @@ export function CalendarPanel({ setError }: Props) {
                     </p>
                   ) : (
                     monthAgenda.map((event) => {
-                      const label =
-                        event.title &&
-                        event.title !== EVENT_KIND_LABEL[event.kind]
-                          ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
-                          : EVENT_KIND_LABEL[event.kind];
+                      const label = calendarEventLabel(event);
                       const md = `${Number(event.date.slice(5, 7))}.${event.date.slice(8)}`;
                       return (
                         <button
@@ -1408,12 +1425,18 @@ export function CalendarPanel({ setError }: Props) {
                       <Input
                         value={title}
                         onChange={(event) => setTitle(event.target.value)}
-                        placeholder="메모 (선택)"
+                        placeholder={
+                          workForm === "other"
+                            ? "내용 (예: 송년회)"
+                            : "메모 (선택)"
+                        }
                         className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
                       />
                       <Button
                         type="button"
-                        disabled={busy}
+                        disabled={
+                          busy || (workForm === "other" && !title.trim())
+                        }
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
