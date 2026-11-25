@@ -58,6 +58,9 @@ export function SettingsPanel({ setError }: Props) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [desktopOpen, setDesktopOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
   const [annualBalance, setAnnualBalance] = useState("0");
   const [subFull, setSubFull] = useState("0");
@@ -285,106 +288,6 @@ export function SettingsPanel({ setError }: Props) {
 
       <section className="mt-6">
         <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
-          데스크톱 앱
-        </h2>
-        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
-          픽셀 하트 아이콘 · 프레임 없는 팝업 창. Windows exe / Mac dmg 모두
-          같은 키트로 만들 수 있어요.
-        </p>
-        <a
-          href="/downloads/totd-desktop-shell.zip"
-          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#EBF4FF] text-[13px] font-semibold text-[#3182F6]"
-        >
-          <Download className="size-3.5" />
-          Totd 데스크톱 키트 받기
-        </a>
-        <p className="mt-1.5 text-[11px] leading-snug text-[#B0B8C1]">
-          Win: npm.cmd install → npm.cmd run dist:win →
-          release\Totd-0.1.0-portable.exe
-        </p>
-        <p className="mt-1 text-[11px] leading-snug text-[#B0B8C1]">
-          Mac: npm install → npm run dist:mac →
-          release/Totd-0.1.0-mac-arm64.dmg (또는 x64)
-        </p>
-      </section>
-
-      <section className="mt-6">
-        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
-          연차 · 대체휴무
-        </h2>
-        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
-          기초 잔여(이월)를 직접 넣어요. 캘린더 사용·적립 계산에 바로 반영돼요.
-        </p>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <label className="text-[11px] font-semibold text-[#8B95A1]">
-            연차 (일)
-            <Input
-              type="number"
-              step="0.25"
-              min="0"
-              value={annualBalance}
-              onChange={(e) => {
-                setAnnualBalance(e.target.value);
-                setLeaveSaved(false);
-              }}
-              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
-            />
-          </label>
-          <label className="text-[11px] font-semibold text-[#8B95A1]">
-            대체휴무 (일)
-            <Input
-              type="number"
-              step="1"
-              min="0"
-              value={subFull}
-              onChange={(e) => {
-                setSubFull(e.target.value);
-                setLeaveSaved(false);
-              }}
-              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
-            />
-          </label>
-          <label className="text-[11px] font-semibold text-[#8B95A1]">
-            대체반차
-            <Input
-              type="number"
-              step="1"
-              min="0"
-              value={subHalf}
-              onChange={(e) => {
-                setSubHalf(e.target.value);
-                setLeaveSaved(false);
-              }}
-              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
-            />
-          </label>
-          <label className="text-[11px] font-semibold text-[#8B95A1]">
-            대체반반차
-            <Input
-              type="number"
-              step="1"
-              min="0"
-              value={subQuarter}
-              onChange={(e) => {
-                setSubQuarter(e.target.value);
-                setLeaveSaved(false);
-              }}
-              className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
-            />
-          </label>
-        </div>
-        <Button
-          type="button"
-          disabled={busy}
-          className="mt-2 h-10 w-full rounded-xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
-          onClick={() => void onSaveLeaveSettings()}
-        >
-          {leaveSaved ? "저장됨" : "연차 설정 저장"}
-        </Button>
-      </section>
-
-      <section className="mt-6">
-        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
           화면
         </h2>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -418,43 +321,197 @@ export function SettingsPanel({ setError }: Props) {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
-          업무 알림
-        </h2>
-        <p className="mt-1 text-[12px] leading-snug text-[#8B95A1]">
-          근무·업무 일정 시작 10분·5분 전 푸시 (개인 일정 제외)
-        </p>
-        <div className="mt-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !reminders;
-              setWorkRemindersEnabled(next);
-              setReminders(next);
-            }}
+        <button
+          type="button"
+          onClick={() => setDesktopOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={desktopOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            데스크톱 설정
+          </h2>
+          <ChevronDown
             className={cn(
-              "flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold",
-              reminders ? "bg-[#EBF4FF] text-[#1B64DA]" : "bg-[#F2F4F6] text-[#8B95A1]",
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              desktopOpen && "rotate-180",
             )}
-          >
-            <Bell className="size-4" />
-            {reminders ? "알림 켜짐" : "알림 꺼짐"}
-          </button>
-          {reminders && notifPerm === "default" ? (
+          />
+        </button>
+        {desktopOpen ? (
+          <div className="mt-3">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              픽셀 하트 아이콘 · 프레임 없는 팝업 창. Windows exe / Mac dmg 모두
+              같은 키트로 만들 수 있어요.
+            </p>
+            <a
+              href="/downloads/totd-desktop-shell.zip"
+              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#EBF4FF] text-[13px] font-semibold text-[#3182F6]"
+            >
+              <Download className="size-3.5" />
+              Totd 데스크톱 키트 받기
+            </a>
+            <p className="mt-1.5 text-[11px] leading-snug text-[#B0B8C1]">
+              Win: npm.cmd install → npm.cmd run dist:win →
+              release\Totd-0.1.0-portable.exe
+            </p>
+            <p className="mt-1 text-[11px] leading-snug text-[#B0B8C1]">
+              Mac: npm install → npm run dist:mac →
+              release/Totd-0.1.0-mac-arm64.dmg (또는 x64)
+            </p>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => setLeaveOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={leaveOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            연차 · 대체휴무 설정
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              leaveOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {leaveOpen ? (
+          <div className="mt-3">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              기초 잔여(이월)를 직접 넣어요. 캘린더 사용·적립 계산에 바로
+              반영돼요.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <label className="text-[11px] font-semibold text-[#8B95A1]">
+                연차 (일)
+                <Input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  value={annualBalance}
+                  onChange={(e) => {
+                    setAnnualBalance(e.target.value);
+                    setLeaveSaved(false);
+                  }}
+                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                />
+              </label>
+              <label className="text-[11px] font-semibold text-[#8B95A1]">
+                대체휴무 (일)
+                <Input
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={subFull}
+                  onChange={(e) => {
+                    setSubFull(e.target.value);
+                    setLeaveSaved(false);
+                  }}
+                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                />
+              </label>
+              <label className="text-[11px] font-semibold text-[#8B95A1]">
+                대체반차
+                <Input
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={subHalf}
+                  onChange={(e) => {
+                    setSubHalf(e.target.value);
+                    setLeaveSaved(false);
+                  }}
+                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                />
+              </label>
+              <label className="text-[11px] font-semibold text-[#8B95A1]">
+                대체반반차
+                <Input
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={subQuarter}
+                  onChange={(e) => {
+                    setSubQuarter(e.target.value);
+                    setLeaveSaved(false);
+                  }}
+                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                />
+              </label>
+            </div>
             <Button
               type="button"
-              size="sm"
-              className="h-11 rounded-2xl bg-[#3182F6] px-3 text-[12px] text-white"
-              onClick={() => void enableNotifications()}
+              disabled={busy}
+              className="mt-2 h-10 w-full rounded-xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
+              onClick={() => void onSaveLeaveSettings()}
             >
-              권한
+              {leaveSaved ? "저장됨" : "연차 설정 저장"}
             </Button>
-          ) : null}
-        </div>
-        {notifPerm === "denied" ? (
-          <p className="mt-1.5 text-[11px] text-[#F04452]">
-            브라우저에서 알림이 차단돼 있어요.
-          </p>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => setNotifyOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={notifyOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            알림 설정
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              notifyOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {notifyOpen ? (
+          <div className="mt-3">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              근무·업무 일정 시작 10분·5분 전 푸시 (개인 일정 제외)
+            </p>
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !reminders;
+                  setWorkRemindersEnabled(next);
+                  setReminders(next);
+                }}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold",
+                  reminders
+                    ? "bg-[#EBF4FF] text-[#1B64DA]"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                <Bell className="size-4" />
+                {reminders ? "알림 켜짐" : "알림 꺼짐"}
+              </button>
+              {reminders && notifPerm === "default" ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-11 rounded-2xl bg-[#3182F6] px-3 text-[12px] text-white"
+                  onClick={() => void enableNotifications()}
+                >
+                  권한
+                </Button>
+              ) : null}
+            </div>
+            {notifPerm === "denied" ? (
+              <p className="mt-1.5 text-[11px] text-[#F04452]">
+                브라우저에서 알림이 차단돼 있어요.
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </section>
 
@@ -465,15 +522,9 @@ export function SettingsPanel({ setError }: Props) {
           className="flex w-full items-center justify-between gap-2 text-left"
           aria-expanded={cheersOpen}
         >
-          <div className="min-w-0">
-            <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
-              응원 사진
-            </h2>
-            <p className="mt-1 text-[12px] text-[#8B95A1]">
-              랜덤 리스트 · {counts.active}장
-              {counts.custom > 0 ? ` · 추가 ${counts.custom}` : ""}
-            </p>
-          </div>
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            응원 사진
+          </h2>
           <ChevronDown
             className={cn(
               "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
@@ -484,7 +535,11 @@ export function SettingsPanel({ setError }: Props) {
 
         {cheersOpen ? (
           <div className="mt-3">
-            <div className="flex items-center justify-end">
+            <p className="text-[12px] text-[#8B95A1]">
+              랜덤 리스트 · {counts.active}장
+              {counts.custom > 0 ? ` · 추가 ${counts.custom}` : ""}
+            </p>
+            <div className="mt-2 flex items-center justify-end">
               {counts.removedBuiltin > 0 ? (
                 <button
                   type="button"
