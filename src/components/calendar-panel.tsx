@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   List,
@@ -10,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { CopyFormButton } from "@/components/copy-form-button";
+import { ScheduleImport } from "@/components/schedule-import";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -136,6 +138,7 @@ export function CalendarPanel({ setError }: Props) {
   const [sourceDay, setSourceDay] = useState("");
   const [swapWith, setSwapWith] = useState("");
   const [swapDate, setSwapDate] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showCarry, setShowCarry] = useState(false);
   const [annualStart, setAnnualStart] = useState("0");
@@ -229,6 +232,7 @@ export function CalendarPanel({ setError }: Props) {
     setSourceDay("");
     setTitle("");
     setStartTime("");
+    setFormOpen(false);
   }
 
   function zoomOut() {
@@ -249,6 +253,7 @@ export function CalendarPanel({ setError }: Props) {
     setWorkMode("work");
     setLeaveStep("root");
     setLeaveSlot(null);
+    setFormOpen(false);
   }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
 
   const from = cursor
@@ -675,6 +680,15 @@ export function CalendarPanel({ setError }: Props) {
           key={`month-${layout}`}
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
+          <ScheduleImport
+            year={cursor.year}
+            monthIndex={cursor.month}
+            setError={setError}
+            onImported={(created) => {
+              setEvents((prev) => [...prev, ...created]);
+              if (from && to) void reloadBalance(from, to);
+            }}
+          />
           {layout === "calendar" ? (
             <div className="shrink-0 px-4 pb-2">
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
@@ -1124,17 +1138,33 @@ export function CalendarPanel({ setError }: Props) {
                           )}
                         </p>
                         <div className="mt-3">
-                          <p className="mb-1.5 text-[11px] font-semibold text-[#4E5968]">
-                            근무 변경 신청 (댓글 복붙용)
-                          </p>
-                          <CopyFormButton
-                            kind="work_swap"
-                            applyDate={selected}
-                            swapWith={swapWith}
-                            onSwapWithChange={setSwapWith}
-                            swapDate={swapDate}
-                            onSwapDateChange={setSwapDate}
-                          />
+                          <button
+                            type="button"
+                            onClick={() => setFormOpen((v) => !v)}
+                            className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
+                          >
+                            <span className="text-[11px] font-semibold text-[#4E5968]">
+                              변경신청 · 댓글 복붙
+                            </span>
+                            <ChevronDown
+                              className={cn(
+                                "size-3.5 text-[#8B95A1] transition-transform",
+                                formOpen && "rotate-180",
+                              )}
+                            />
+                          </button>
+                          {formOpen ? (
+                            <div className="mt-2">
+                              <CopyFormButton
+                                kind="work_swap"
+                                applyDate={selected}
+                                swapWith={swapWith}
+                                onSwapWithChange={setSwapWith}
+                                swapDate={swapDate}
+                                onSwapDateChange={setSwapDate}
+                              />
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     ) : (
@@ -1305,12 +1335,31 @@ export function CalendarPanel({ setError }: Props) {
                           (workForm === "annual" && leaveStep === "root") ||
                           (workForm === "sub_full" && leaveStep === "sub")) ? (
                           <div className="mt-3">
-                            <CopyFormButton
-                              kind={leaveFormKindFromWorkForm(workForm)!}
-                              applyDate={selected}
-                              sourceDate={sourceDay || null}
-                              leaveSlot={leaveSlot}
-                            />
+                            <button
+                              type="button"
+                              onClick={() => setFormOpen((v) => !v)}
+                              className="flex w-full items-center justify-between rounded-xl bg-white/70 px-2.5 py-2 text-left"
+                            >
+                              <span className="text-[11px] font-semibold text-[#4E5968]">
+                                휴무신청 · 댓글 복붙
+                              </span>
+                              <ChevronDown
+                                className={cn(
+                                  "size-3.5 text-[#8B95A1] transition-transform",
+                                  formOpen && "rotate-180",
+                                )}
+                              />
+                            </button>
+                            {formOpen ? (
+                              <div className="mt-2">
+                                <CopyFormButton
+                                  kind={leaveFormKindFromWorkForm(workForm)!}
+                                  applyDate={selected}
+                                  sourceDate={sourceDay || null}
+                                  leaveSlot={leaveSlot}
+                                />
+                              </div>
+                            ) : null}
                           </div>
                         ) : null}
                       </div>
