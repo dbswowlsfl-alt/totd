@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { CheerCard } from "@/components/cheer-card";
 import { ProgressRing } from "@/components/progress-ring";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,6 +56,7 @@ function nextStatus(status: TaskStatus): TaskStatus {
 
 type Props = {
   day: DayLog;
+  cheerKey?: number;
   onChange: (day: DayLog) => void;
   onGoToDate: (date: string) => void;
   busy: boolean;
@@ -64,6 +66,7 @@ type Props = {
 
 export function TodayPanel({
   day,
+  cheerKey = 0,
   onChange,
   onGoToDate,
   busy,
@@ -452,18 +455,6 @@ export function TodayPanel({
         >
           다음 날로 가기
         </Button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            void run(() =>
-              postDay({ action: "reset_clock", date: day.date }),
-            )
-          }
-          className="mt-3 text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6] disabled:opacity-50"
-        >
-          다시 입력하기
-        </button>
       </div>
     );
   }
@@ -472,39 +463,13 @@ export function TodayPanel({
   return (
     <div className="flex flex-1 flex-col">
       <div className="px-5 pt-1 pb-3">
-        <div className="rounded-[20px] bg-[#F2F8FF] px-4 py-3.5">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-[12px] font-semibold text-[#3182F6]">
-              {isPartialLeave(day.workForm) ? "반차 출근" : "sotd"}
-            </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void run(() =>
-                  postDay({ action: "reset_clock", date: day.date }),
-                )
-              }
-              className="shrink-0 text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6] disabled:opacity-50"
-            >
-              다시 입력하기
-            </button>
-          </div>
-          <p className="mt-2 text-[16px] leading-6 font-bold tracking-tight text-[#191F28]">
-            {isPartialLeave(day.workForm)
-              ? day.leaveSlot === "am"
-                ? "오전은 쉬고, 이어서 할 일 챙겨요."
-                : day.leaveSlot === "pm"
-                  ? "오전까지 달리고, 오후는 쉬어요."
-                  : day.clockInMessage
-              : day.clockInMessage}
-          </p>
-          <p className="mt-1.5 text-[12px] text-[#8B95A1]">
-            {WORK_FORM_LABEL[day.workForm] ?? "일근"}
-            {day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""} ·{" "}
-            {formatKstDateTime(day.clockInAt)}
-          </p>
-        </div>
+        <CheerCard
+          key={cheerKey}
+          note={isPartialLeave(day.workForm) ? "반차 출근" : null}
+          meta={`${WORK_FORM_LABEL[day.workForm] ?? "일근"}${
+            day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
+          } · ${formatKstDateTime(day.clockInAt)}`}
+        />
       </div>
 
       <div className="flex items-center gap-3.5 px-5 py-3">
@@ -685,12 +650,8 @@ export function TodayPanel({
 
       <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
         {day.clockOutAt ? (
-          <div className="rounded-2xl bg-[#F9FAFB] px-4 py-3">
-            <p className="text-[12px] font-semibold text-[#3182F6]">sotd</p>
-            <p className="mt-1.5 text-[15px] leading-6 font-semibold text-[#191F28]">
-              {day.clockOutMessage}
-            </p>
-            <p className="mt-2 text-[13px] leading-5 text-[#4E5968]">
+          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
+            <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
               {day.clockOutSummary}
             </p>
             <p className="mt-2 text-[12px] text-[#8B95A1]">

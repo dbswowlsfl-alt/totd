@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Lightbulb, Minus, SunMedium, X } from "lucide-react";
+import {
+  CalendarDays,
+  Lightbulb,
+  Minus,
+  RefreshCw,
+  SunMedium,
+  X,
+} from "lucide-react";
 import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
@@ -9,7 +16,7 @@ import { PinGate } from "@/components/pin-gate";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
 import { Button } from "@/components/ui/button";
-import { fetchDay } from "@/lib/client-api";
+import { fetchDay, postDay } from "@/lib/client-api";
 import { isTotdPopupMode } from "@/lib/popup";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
@@ -40,6 +47,7 @@ export function TotdApp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tipsKey, setTipsKey] = useState(0);
+  const [cheerKey, setCheerKey] = useState(0);
   const [today, setToday] = useState<string | null>(null);
   const [viewDate, setViewDate] = useState<string | null>(null);
 
@@ -88,6 +96,27 @@ export function TotdApp() {
   function handleGoToDate(date: string) {
     setViewDate(date);
     setTab("today");
+  }
+
+  async function handleRefresh() {
+    if (!activeDate || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // 출근 상태면 다시 입력(근무형태 재선택), 항상 사진 카드도 새로고침
+      if (day?.clockInAt) {
+        const next = await postDay({
+          action: "reset_clock",
+          date: activeDate,
+        });
+        setDay(next);
+      }
+      setCheerKey((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "새로고침 실패");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!mounted) {
@@ -183,18 +212,36 @@ export function TotdApp() {
                   Task of the Day
                 </p>
               </div>
-              <p className="mt-2 text-[13px] font-medium text-[#8B95A1]">
-                {activeDate ? formatKoreanDate(activeDate) : "…"}
+              <div className="mt-2 flex items-center gap-1.5">
+                <p className="text-[13px] font-medium text-[#8B95A1]">
+                  {activeDate ? formatKoreanDate(activeDate) : "…"}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleRefresh()}
+                  className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                  aria-label="새로고침"
+                  title={
+                    day?.clockInAt
+                      ? "다시 입력 · 사진 바꾸기"
+                      : "사진 바꾸기"
+                  }
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", busy && "animate-spin")}
+                  />
+                </button>
                 {today && activeDate && activeDate !== today ? (
                   <button
                     type="button"
-                    className="app-no-drag ml-2 text-[#3182F6]"
+                    className="app-no-drag text-[12px] font-medium text-[#3182F6]"
                     onClick={() => setViewDate(today)}
                   >
                     오늘로
                   </button>
                 ) : null}
-              </p>
+              </div>
             </div>
             <div className="app-no-drag flex items-center gap-0.5">
               {!framed ? (
@@ -248,6 +295,7 @@ export function TotdApp() {
             {tab === "today" && day ? (
               <TodayPanel
                 day={day}
+                cheerKey={cheerKey}
                 onChange={handleDayChange}
                 onGoToDate={handleGoToDate}
                 busy={busy}
