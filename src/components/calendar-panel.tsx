@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
+  CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -39,6 +40,7 @@ import {
   WORK_FORM_LABEL,
   formatScheduleHint,
   isFullDayLeave,
+  isWeekendKst,
   needsLeaveSlot,
   previousWorkFormFromEvents,
   workChoicesForDay,
@@ -151,6 +153,12 @@ type LayoutMode = "calendar" | "schedule";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
 type ComposeChip = "work" | "leave" | "personal";
+type BulkWorkKind = "day" | "night";
+
+function bulkFormForDate(dateKey: string, kind: BulkWorkKind): WorkForm {
+  if (kind === "night") return "night_remote";
+  return isWeekendKst(dateKey) ? "day_remote" : "day_office";
+}
 
 const LEAVE_STEP_ORDER: Record<LeaveStep, number> = {
   root: 0,
@@ -228,6 +236,9 @@ export function CalendarPanel({ setError }: Props) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+  const [bulkKind, setBulkKind] = useState<BulkWorkKind>("day");
   const [compose, setCompose] = useState<CalendarEventCategory>("work");
   const [workMode, setWorkMode] = useState<WorkComposeMode>("work");
   const [workForm, setWorkForm] = useState<WorkForm>("day_office");
@@ -390,6 +401,77 @@ export function CalendarPanel({ setError }: Props) {
     setTitle("");
     setStartTime("");
     setFormOpen(false);
+  }
+
+  function exitBulkMode() {
+    setBulkMode(false);
+    setBulkSelected([]);
+    setBulkKind("day");
+  }
+
+  function toggleBulkMode() {
+    if (bulkMode) {
+      exitBulkMode();
+      return;
+    }
+    setBulkMode(true);
+    setBulkSelected([]);
+    setBulkKind("day");
+    setLayout("calendar");
+    setView("month");
+  }
+
+  function onDayPress(date: string) {
+    if (!bulkMode) {
+      openWeek(date);
+      return;
+    }
+    setBulkSelected((prev) =>
+      prev.includes(date)
+        ? prev.filter((d) => d !== date)
+        : [...prev, date].sort(),
+    );
+  }
+
+  async function onBulkRegister() {
+    if (!from || !to || bulkSelected.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created: CalendarEvent[] = [];
+      const skipped: string[] = [];
+      for (const date of bulkSelected) {
+        const form = bulkFormForDate(date, bulkKind);
+        const kind = workFormToEventKind(form);
+        const already = events.some((e) => e.date === date && e.kind === kind);
+        if (already) {
+          skipped.push(date);
+          continue;
+        }
+        const { event, followUps } = await createEvent({
+          date,
+          kind,
+          title: EVENT_KIND_LABEL[kind],
+        });
+        created.push(event, ...followUps);
+      }
+      if (created.length > 0) {
+        setEvents((prev) => [...prev, ...created]);
+        await reloadBalance(from, to);
+      }
+      if (created.length === 0 && skipped.length > 0) {
+        setError("선택한 날짜에 이미 같은 근무가 있어요.");
+      } else if (skipped.length > 0) {
+        setError(
+          `${created.filter((e, i, arr) => arr.findIndex((x) => x.id === e.id) === i).length}일 등록 · ${skipped.length}일은 이미 있어서 건너뜀`,
+        );
+      }
+      exitBulkMode();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "일괄 등록 실패");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function zoomOut() {
@@ -798,7 +880,10 @@ export function CalendarPanel({ setError }: Props) {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setLayout(tab.id)}
+                  onClick={() => {
+                    setLayout(tab.id);
+                    if (tab.id !== "calendar" && bulkMode) exitBulkMode();
+                  }}
                   aria-pressed={layout === tab.id}
                   className={cn(
                     "inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[12px] font-bold transition-colors",
@@ -867,6 +952,77 @@ export function CalendarPanel({ setError }: Props) {
         >
           {layout === "calendar" ? (
             <div className="shrink-0 px-4 pb-2">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={toggleBulkMode}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
+                    bulkMode
+                      ? "bg-[#3182F6] text-white"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                  )}
+                >
+                  <CheckSquare className="size-3.5" />
+                  일괄등록
+                </button>
+                {bulkMode ? (
+                  <p className="text-[11px] font-medium text-[#8B95A1]">
+                    날짜를 눌러 선택하세요
+                  </p>
+                ) : null}
+              </div>
+              {bulkMode ? (
+                <div className="mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2.5">
+                  <p className="text-[12px] font-bold text-[#191F28]">
+                    {bulkSelected.length}일 선택
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        { id: "day" as const, label: "일근" },
+                        { id: "night" as const, label: "야근" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBulkKind(opt.id)}
+                        className={cn(
+                          "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                          bulkKind === opt.id
+                            ? "bg-[#191F28] text-white"
+                            : "bg-white text-[#4E5968]",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-snug text-[#8B95A1]">
+                    주말 일근은 재택으로 들어가요. 일요일 야근이면 월요일 야출도
+                    자동 등록돼요.
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      type="button"
+                      disabled={busy}
+                      className="h-9 flex-1 rounded-xl bg-[#F2F4F6] text-[12px] font-semibold text-[#4E5968] hover:bg-[#E5E8EB]"
+                      onClick={exitBulkMode}
+                    >
+                      취소
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={busy || bulkSelected.length === 0}
+                      className="h-9 flex-1 rounded-xl bg-[#3182F6] text-[12px] font-semibold text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                      onClick={() => void onBulkRegister()}
+                    >
+                      {busy ? "등록 중…" : `${bulkSelected.length}일 등록`}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
                 {WEEKDAYS.map((day) => (
                   <div key={day} className="py-0.5">
@@ -896,6 +1052,7 @@ export function CalendarPanel({ setError }: Props) {
                   const isToday = date === today;
                   const inMonth =
                     Number(date.slice(5, 7)) === cursor.month + 1;
+                  const isBulkPick = bulkMode && bulkSelected.includes(date);
                   const cellTone = primary
                     ? KIND_TONE[primary]
                     : BUSY_STYLE[level];
@@ -903,11 +1060,12 @@ export function CalendarPanel({ setError }: Props) {
                     <button
                       key={date}
                       type="button"
-                      onClick={() => openWeek(date)}
+                      onClick={() => onDayPress(date)}
                       className={cn(
                         "relative flex aspect-square flex-col items-center justify-center gap-px rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
                         cellTone,
-                        isToday && "ring-2 ring-[#3182F6] ring-offset-1",
+                        isToday && !isBulkPick && "ring-2 ring-[#3182F6] ring-offset-1",
+                        isBulkPick && "ring-2 ring-[#191F28] ring-offset-1",
                         !inMonth && "opacity-40",
                       )}
                     >
