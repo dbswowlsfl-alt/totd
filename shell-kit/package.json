@@ -1,0 +1,26 @@
+{
+  "name": "totd",
+  "version": "0.1.0",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "bot.grok.totd",
+    "productName": "totd",
+    "directories": { "output": "release" },
+    "files": ["desktop/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "artifactName": "totd-${version}-portable.${ext}"
+    },
+    "portable": { "artifactName": "totd-${version}-portable.exe" },
+    "asar": true,
+    "npmRebuild": false
+  }
+}
