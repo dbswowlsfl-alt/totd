@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Minus, Plus, Trash2, X } from "lucide-react";
+import { InstallHint } from "@/components/install-hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -223,6 +224,8 @@ export function DailyPopup() {
               </div>
             </div>
           </div>
+
+          <InstallHint />
 
           <form
             className="flex gap-2 px-5 pb-4"

@@ -11,6 +11,22 @@ const notoSansKr = Noto_Sans_KR({
 export const metadata: Metadata = {
   title: "totd — Task of the Day",
   description: "오늘 할 일을 적고, 진행을 체크하는 데스크 팝업",
+  applicationName: "totd",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "totd",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
