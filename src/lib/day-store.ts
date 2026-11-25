@@ -1,9 +1,11 @@
 import { sql } from "@/lib/db";
+import { polishTip } from "@/lib/polish-tip";
 import { buildClockOutSummary } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
 import type {
   CalendarDay,
   DayLog,
+  Learning,
   LeaveSlot,
   Task,
   TaskStatus,
@@ -31,6 +33,13 @@ type TaskRow = {
   created_at: string | Date;
 };
 
+type LearningRow = {
+  id: string;
+  body: string;
+  tip: string;
+  created_at: string | Date;
+};
+
 function toIso(value: string | Date | null): string | null {
   if (!value) return null;
   if (value instanceof Date) return value.toISOString();
@@ -55,6 +64,18 @@ function mapTask(row: TaskRow): Task {
   };
 }
 
+function mapLearning(row: LearningRow): Learning {
+  return {
+    id: row.id,
+    body: row.body,
+    tip: row.tip || row.body,
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.getTime()
+        : new Date(row.created_at).getTime(),
+  };
+}
+
 async function ensureDay(ownerSub: string, stage: string, day: string) {
   await sql(
     `insert into day_logs (owner_sub, stage, day)
@@ -62,6 +83,52 @@ async function ensureDay(ownerSub: string, stage: string, day: string) {
      on conflict (owner_sub, stage, day) do nothing`,
     [ownerSub, stage, day],
   );
+}
+
+/** day_logs.learned 한 덩어리를 learnings로 한 번만 이전 */
+async function migrateLegacyLearned(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  legacy: string,
+) {
+  const trimmed = legacy.trim();
+  if (!trimmed) return;
+
+  const existing = await sql<{ n: number | string }>(
+    `select count(*)::int as n from learnings
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  if (Number(existing[0]?.n ?? 0) > 0) return;
+
+  const parts = trimmed
+    .split(/\r?\n+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (const part of parts) {
+    const tip = await polishTip(part);
+    await sql(
+      `insert into learnings (id, owner_sub, stage, day, body, tip)
+       values ($6::uuid, $1, $2, $3::date, $4, $5)`,
+      [ownerSub, stage, day, part, tip, crypto.randomUUID()],
+    );
+  }
+}
+
+async function listLearnings(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<Learning[]> {
+  const rows = await sql<LearningRow>(
+    `select id::text, body, tip, created_at
+     from learnings
+     where owner_sub = $1 and stage = $2 and day = $3::date
+     order by created_at asc`,
+    [ownerSub, stage, day],
+  );
+  return rows.map(mapLearning);
 }
 
 export async function getDayLog(
@@ -77,6 +144,9 @@ export async function getDayLog(
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
   );
+  const row = days[0];
+  await migrateLegacyLearned(ownerSub, stage, day, row?.learned ?? "");
+
   const tasks = await sql<TaskRow>(
     `select id::text, title, time, status, created_at
      from tasks
@@ -84,7 +154,7 @@ export async function getDayLog(
      order by created_at asc`,
     [ownerSub, stage, day],
   );
-  const row = days[0];
+  const learnings = await listLearnings(ownerSub, stage, day);
   const slot = row?.leave_slot;
   return {
     date: day,
@@ -95,7 +165,8 @@ export async function getDayLog(
     clockOutAt: toIso(row?.clock_out_at ?? null),
     clockOutMessage: row?.clock_out_message ?? null,
     clockOutSummary: row?.clock_out_summary ?? null,
-    learned: row?.learned ?? "",
+    learned: learnings.map((l) => l.body).join("\n"),
+    learnings,
     tasks: tasks.map(mapTask),
   };
 }
@@ -168,7 +239,7 @@ export async function clockOut(
   return getDayLog(ownerSub, stage, day);
 }
 
-/** Clear clock-in/out so user can pick work form again. Keeps tasks & learned. */
+/** Clear clock-in/out so user can pick work form again. Keeps tasks & learnings. */
 export async function resetClock(
   ownerSub: string,
   stage: string,
@@ -189,18 +260,54 @@ export async function resetClock(
   return getDayLog(ownerSub, stage, day);
 }
 
-export async function saveLearned(
+export async function addLearned(
   ownerSub: string,
   stage: string,
   day: string,
-  learned: string,
+  body: string,
 ): Promise<DayLog> {
+  const trimmed = body.trim();
+  if (!trimmed) throw new Error("배운 내용을 적어 주세요.");
   await ensureDay(ownerSub, stage, day);
+  const tip = await polishTip(trimmed);
+  await sql(
+    `insert into learnings (id, owner_sub, stage, day, body, tip)
+     values ($6::uuid, $1, $2, $3::date, $4, $5)`,
+    [ownerSub, stage, day, trimmed, tip, crypto.randomUUID()],
+  );
+  // 하위 호환: day_logs.learned에도 이어 붙임
+  await sql(
+    `update day_logs
+     set learned = case
+       when trim(learned) = '' then $4
+       else learned || E'\\n' || $4
+     end
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day, trimmed],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function deleteLearned(
+  ownerSub: string,
+  stage: string,
+  learningId: string,
+): Promise<DayLog | null> {
+  const rows = await sql<{ day: string }>(
+    `delete from learnings
+     where id = $3::uuid and owner_sub = $1 and stage = $2
+     returning day::text`,
+    [ownerSub, stage, learningId],
+  );
+  const day = rows[0]?.day;
+  if (!day) return null;
+
+  const remaining = await listLearnings(ownerSub, stage, day);
   await sql(
     `update day_logs
      set learned = $4
      where owner_sub = $1 and stage = $2 and day = $3::date`,
-    [ownerSub, stage, day, learned],
+    [ownerSub, stage, day, remaining.map((l) => l.body).join("\n")],
   );
   return getDayLog(ownerSub, stage, day);
 }
@@ -265,24 +372,37 @@ export async function listCalendar(
     day: string;
     task_count: number | string;
     done_count: number | string;
-    learned: string;
+    learning_count: number | string;
     clock_in_at: string | Date | null;
     clock_out_at: string | Date | null;
   }>(
     `select d.day::text as day,
-            coalesce(count(t.id), 0) as task_count,
-            coalesce(sum(case when t.status = 'done' then 1 else 0 end), 0) as done_count,
-            d.learned,
+            (
+              select count(*)::int from tasks t
+              where t.owner_sub = d.owner_sub
+                and t.stage = d.stage
+                and t.day = d.day
+            ) as task_count,
+            (
+              select count(*)::int from tasks t
+              where t.owner_sub = d.owner_sub
+                and t.stage = d.stage
+                and t.day = d.day
+                and t.status = 'done'
+            ) as done_count,
+            (
+              select count(*)::int from learnings l
+              where l.owner_sub = d.owner_sub
+                and l.stage = d.stage
+                and l.day = d.day
+            ) as learning_count,
             d.clock_in_at,
             d.clock_out_at
      from day_logs d
-     left join tasks t
-       on t.owner_sub = d.owner_sub and t.stage = d.stage and t.day = d.day
      where d.owner_sub = $1
        and d.stage = $2
        and d.day >= $3::date
        and d.day <= $4::date
-     group by d.day, d.learned, d.clock_in_at, d.clock_out_at
      order by d.day asc`,
     [ownerSub, stage, from, to],
   );
@@ -291,7 +411,7 @@ export async function listCalendar(
     date: toDateKey(row.day),
     taskCount: Number(row.task_count),
     doneCount: Number(row.done_count),
-    hasLearned: Boolean(row.learned?.trim()),
+    hasLearned: Number(row.learning_count) > 0,
     clockedIn: Boolean(row.clock_in_at),
     clockedOut: Boolean(row.clock_out_at),
   }));
@@ -301,17 +421,22 @@ export async function listTips(
   ownerSub: string,
   stage: string,
 ): Promise<Tip[]> {
-  const rows = await sql<{ day: string; learned: string }>(
-    `select day::text as day, learned
-     from day_logs
-     where owner_sub = $1
-       and stage = $2
-       and trim(learned) <> ''
-     order by day desc`,
+  const rows = await sql<{
+    id: string;
+    day: string;
+    tip: string;
+    body: string;
+  }>(
+    `select id::text, day::text as day, tip, body
+     from learnings
+     where owner_sub = $1 and stage = $2
+     order by day desc, created_at desc`,
     [ownerSub, stage],
   );
   return rows.map((row) => ({
+    id: row.id,
     date: toDateKey(row.day),
-    learned: row.learned,
+    tip: row.tip || row.body,
+    body: row.body,
   }));
 }

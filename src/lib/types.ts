@@ -22,6 +22,13 @@ export type WorkForm =
 
 export type LeaveSlot = "am" | "pm";
 
+export type Learning = {
+  id: string;
+  body: string;
+  tip: string;
+  createdAt: number;
+};
+
 export type DayLog = {
   date: string;
   workForm: WorkForm;
@@ -31,7 +38,9 @@ export type DayLog = {
   clockOutAt: string | null;
   clockOutMessage: string | null;
   clockOutSummary: string | null;
+  /** @deprecated 하위 호환용 — learnings 본문을 줄바꿈으로 이은 값 */
   learned: string;
+  learnings: Learning[];
   tasks: Task[];
 };
 
@@ -45,8 +54,10 @@ export type CalendarDay = {
 };
 
 export type Tip = {
+  id: string;
   date: string;
-  learned: string;
+  tip: string;
+  body: string;
 };
 
 export type SalarySettings = {

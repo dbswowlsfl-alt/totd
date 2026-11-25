@@ -746,7 +746,7 @@ export function CalendarPanel({ setError }: Props) {
               <div
                 className={cn(
                   "rounded-2xl px-3.5 py-3",
-                  activeCompose === "personal" ? "bg-[#FFF8F0]" : "bg-[#F2F8FF]",
+                  activeCompose === "personal" ? "bg-[#F2F4F6]" : "bg-[#F2F8FF]",
                 )}
               >
                 <p className="text-[11px] text-[#8B95A1]">
@@ -788,7 +788,7 @@ export function CalendarPanel({ setError }: Props) {
                     className={cn(
                       "mt-2 text-[12px] font-semibold",
                       activeCompose === "personal"
-                        ? "text-[#F59E0B]"
+                        ? "text-[#4E5968]"
                         : "text-[#3182F6]",
                     )}
                   >
@@ -894,7 +894,7 @@ export function CalendarPanel({ setError }: Props) {
                       <Button
                         type="button"
                         disabled={busy || !title.trim()}
-                        className="h-9 rounded-xl bg-[#F59E0B] px-3 text-[12px] text-white hover:bg-[#D97706] disabled:opacity-40"
+                        className="h-9 rounded-xl bg-[#4E5968] px-3 text-[12px] text-white hover:bg-[#333D4B] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
                         추가
@@ -918,7 +918,7 @@ export function CalendarPanel({ setError }: Props) {
                                 "mr-1.5 inline-block size-1.5 rounded-full align-middle",
                                 cat === "work"
                                   ? "bg-[#3182F6]"
-                                  : "bg-[#F59E0B]",
+                                  : "bg-[#8B95A1]",
                               )}
                             />
                             <span className="font-medium text-[#191F28]">
