@@ -297,6 +297,18 @@ export function CalendarPanel({ setError }: Props) {
     [selected],
   );
 
+  const monthAgenda = useMemo(() => {
+    if (!cursor) return [] as CalendarEvent[];
+    const monthPrefix = `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`;
+    return [...visibleEvents]
+      .filter((e) => e.date.startsWith(monthPrefix))
+      .sort((a, b) => {
+        const byDate = a.date.localeCompare(b.date);
+        if (byDate !== 0) return byDate;
+        return (a.startTime || "").localeCompare(b.startTime || "");
+      });
+  }, [visibleEvents, cursor]);
+
   function shiftMonth(delta: number) {
     if (!cursor) return;
     const date = new Date(Date.UTC(cursor.year, cursor.month + delta, 1));
@@ -541,16 +553,59 @@ export function CalendarPanel({ setError }: Props) {
                         <span className="size-1 rounded-full bg-[#3182F6]" />
                       ) : null}
                       {showPersonal ? (
-                        <span className="size-1 rounded-full bg-[#F59E0B]" />
+                        <span className="size-1 rounded-full bg-[#8B95A1]" />
                       ) : null}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <p className="mt-3 text-center text-[12px] text-[#8B95A1]">
-              날짜를 고르면 그 주로 확대돼요
-            </p>
+          </div>
+
+          <div className="mx-4 mb-3 mt-1 space-y-1">
+            {monthAgenda.length === 0 ? (
+              <p className="px-1 py-2 text-center text-[12px] text-[#8B95A1]">
+                {filter === "personal"
+                  ? "이번 달 개인 일정이 없어요."
+                  : filter === "work"
+                    ? "이번 달 근무 일정이 없어요."
+                    : "이번 달 일정이 없어요."}
+              </p>
+            ) : (
+              monthAgenda.map((event) => {
+                const cat = eventCategory(event.kind);
+                const label =
+                  event.title && event.title !== EVENT_KIND_LABEL[event.kind]
+                    ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
+                    : EVENT_KIND_LABEL[event.kind];
+                const md = `${Number(event.date.slice(5, 7))}.${event.date.slice(8)}`;
+                return (
+                  <button
+                    key={event.id}
+                    type="button"
+                    onClick={() => openWeek(event.date)}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
+                      cat === "work"
+                        ? "bg-[#E8F3FF] text-[#1B64DA]"
+                        : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    <span className="shrink-0 text-[11px] font-bold tabular-nums">
+                      {md}
+                    </span>
+                    {event.startTime ? (
+                      <span className="shrink-0 text-[11px] font-semibold tabular-nums opacity-80">
+                        {formatHm(event.startTime)}
+                      </span>
+                    ) : null}
+                    <span className="min-w-0 truncate text-[12px] font-medium">
+                      {label}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
 
           {showCarry && filter !== "personal" ? (
@@ -673,7 +728,7 @@ export function CalendarPanel({ setError }: Props) {
                         <span
                           className={cn(
                             "size-1 rounded-full",
-                            isSelected ? "bg-[#FBBF24]" : "bg-[#F59E0B]",
+                            isSelected ? "bg-white/70" : "bg-[#8B95A1]",
                           )}
                         />
                       ) : null}
