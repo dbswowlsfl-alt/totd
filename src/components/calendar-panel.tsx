@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,15 +9,27 @@ import {
   fetchCalendar,
   fetchDay,
   fetchEvents,
+  fetchLeaveBalance,
   removeEvent,
+  saveLeaveBalance,
 } from "@/lib/client-api";
-import { formatKoreanDate, formatKstClock, todayKeyKst } from "@/lib/time";
+import { formatSubBuckets } from "@/lib/leave-balance";
+import { WORK_FORM_LABEL } from "@/lib/schedule";
 import {
-  busyLevel,
+  formatHm,
+  formatKoreanDate,
+  formatKstClock,
+  todayKeyKst,
+} from "@/lib/time";
+import {
   EVENT_KIND_LABEL,
+  busyLevel,
+  eventCategory,
+  isSubstituteEventKind,
   type BusyLevel,
   type CalendarDay,
   type CalendarEvent,
+  type CalendarEventCategory,
   type CalendarEventKind,
   type DayLog,
 } from "@/lib/types";
@@ -32,11 +44,28 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
   busy: "bg-[#1B64DA] text-white",
 };
 
-const EVENT_KINDS: CalendarEventKind[] = [
+type FilterTab = "all" | "work" | "personal";
+
+const FILTERS: { id: FilterTab; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "work", label: "Work" },
+  { id: "personal", label: "Personal" },
+];
+
+const WORK_KINDS_SCHEDULE: CalendarEventKind[] = [
+  "work_day",
+  "work_night",
+  "work_night_out",
+];
+
+const WORK_KINDS_LEAVE: CalendarEventKind[] = [
   "holiday",
   "annual_leave",
   "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
   "half_day",
+  "quarter_day",
   "other",
 ];
 
@@ -54,9 +83,35 @@ export function CalendarPanel({ setError }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [loading, setLoading] = useState(true);
-  const [kind, setKind] = useState<CalendarEventKind>("annual_leave");
+  const [filter, setFilter] = useState<FilterTab>("all");
+  const [compose, setCompose] = useState<CalendarEventCategory>("work");
+  const [kind, setKind] = useState<CalendarEventKind>("work_day");
   const [title, setTitle] = useState("");
+  const [startTime, setStartTime] = useState("");
+  const [sourceDay, setSourceDay] = useState("");
   const [busy, setBusy] = useState(false);
+  const [annualStart, setAnnualStart] = useState("0");
+  const [subFull, setSubFull] = useState("0");
+  const [subHalf, setSubHalf] = useState("0");
+  const [subQuarter, setSubQuarter] = useState("0");
+  const [balance, setBalance] = useState<{
+    remaining: {
+      annual: number;
+      sub: { full: number; half: number; quarter: number };
+    };
+    earned: { full: number; half: number; quarter: number };
+    warnings: string[];
+  } | null>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
+
+  const activeCompose: CalendarEventCategory =
+    filter === "personal"
+      ? "personal"
+      : filter === "work"
+        ? "work"
+        : compose;
+
+  const needsSource = isSubstituteEventKind(kind);
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -65,6 +120,22 @@ export function CalendarPanel({ setError }: Props) {
     setSelected(key);
     setCursor({ year: y!, month: m! - 1 });
   }, []);
+
+  function selectFilter(next: FilterTab) {
+    setFilter(next);
+    if (next === "personal") {
+      setCompose("personal");
+      setKind("personal");
+    } else if (next === "work") {
+      setCompose("work");
+      setKind((prev) =>
+        eventCategory(prev) === "personal" ? "work_day" : prev,
+      );
+    }
+    requestAnimationFrame(() => {
+      detailRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
 
   const from = cursor
     ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}-01`
@@ -76,15 +147,41 @@ export function CalendarPanel({ setError }: Props) {
     ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
     : null;
 
+  async function reloadBalance(rangeFrom: string, rangeTo: string) {
+    const data = await fetchLeaveBalance(rangeFrom, rangeTo);
+    setAnnualStart(String(data.settings.annualBalance));
+    setSubFull(String(data.settings.sub.full));
+    setSubHalf(String(data.settings.sub.half));
+    setSubQuarter(String(data.settings.sub.quarter));
+    setBalance({
+      remaining: data.report.remaining,
+      earned: data.report.earned,
+      warnings: data.report.warnings,
+    });
+  }
+
   useEffect(() => {
     if (!from || !to) return;
     let cancelled = false;
     setLoading(true);
-    Promise.all([fetchCalendar(from, to), fetchEvents(from, to)])
-      .then(([dayRows, eventRows]) => {
+    Promise.all([
+      fetchCalendar(from, to),
+      fetchEvents(from, to),
+      fetchLeaveBalance(from, to),
+    ])
+      .then(([dayRows, eventRows, leave]) => {
         if (cancelled) return;
         setDays(dayRows);
         setEvents(eventRows);
+        setAnnualStart(String(leave.settings.annualBalance));
+        setSubFull(String(leave.settings.sub.full));
+        setSubHalf(String(leave.settings.sub.half));
+        setSubQuarter(String(leave.settings.sub.quarter));
+        setBalance({
+          remaining: leave.report.remaining,
+          earned: leave.report.earned,
+          warnings: leave.report.warnings,
+        });
       })
       .catch((error) => {
         if (!cancelled) {
@@ -128,7 +225,22 @@ export function CalendarPanel({ setError }: Props) {
     return map;
   }, [days]);
 
+  const visibleEvents = useMemo(() => {
+    if (filter === "all") return events;
+    return events.filter((e) => eventCategory(e.kind) === filter);
+  }, [events, filter]);
+
   const eventsByDate = useMemo(() => {
+    const map = new Map<string, CalendarEvent[]>();
+    for (const event of visibleEvents) {
+      const list = map.get(event.date) ?? [];
+      list.push(event);
+      map.set(event.date, list);
+    }
+    return map;
+  }, [visibleEvents]);
+
+  const allEventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
     for (const event of events) {
       const list = map.get(event.date) ?? [];
@@ -162,17 +274,34 @@ export function CalendarPanel({ setError }: Props) {
   }
 
   async function onAddEvent() {
-    if (!selected) return;
+    if (!selected || !from || !to) return;
+    if (activeCompose === "personal" && !title.trim()) {
+      setError("개인 일정 제목을 적어 주세요.");
+      return;
+    }
+    if (needsSource && !sourceDay) {
+      setError("어느 날 근무의 대체휴무인지 날짜를 골라 주세요.");
+      return;
+    }
+    const nextKind =
+      activeCompose === "personal" ? ("personal" as const) : kind;
     setBusy(true);
     setError(null);
     try {
       const event = await createEvent({
         date: selected,
-        kind,
-        title: title.trim() || EVENT_KIND_LABEL[kind],
+        kind: nextKind,
+        title:
+          title.trim() ||
+          (nextKind === "personal" ? "개인 일정" : EVENT_KIND_LABEL[nextKind]),
+        sourceDay: needsSource ? sourceDay : null,
+        startTime: activeCompose === "personal" ? startTime : "",
       });
       setEvents((prev) => [...prev, event]);
       setTitle("");
+      setStartTime("");
+      setSourceDay("");
+      await reloadBalance(from, to);
     } catch (error) {
       setError(error instanceof Error ? error.message : "일정 추가 실패");
     } finally {
@@ -181,13 +310,36 @@ export function CalendarPanel({ setError }: Props) {
   }
 
   async function onDeleteEvent(id: string) {
+    if (!from || !to) return;
     setBusy(true);
     setError(null);
     try {
       await removeEvent(id);
       setEvents((prev) => prev.filter((event) => event.id !== id));
+      await reloadBalance(from, to);
     } catch (error) {
       setError(error instanceof Error ? error.message : "일정 삭제 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveCarry() {
+    if (!from || !to) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await saveLeaveBalance({
+        annualBalance: Number(annualStart) || 0,
+        sub: {
+          full: Number(subFull) || 0,
+          half: Number(subHalf) || 0,
+          quarter: Number(subQuarter) || 0,
+        },
+      });
+      await reloadBalance(from, to);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "잔여 저장 실패");
     } finally {
       setBusy(false);
     }
@@ -232,20 +384,79 @@ export function CalendarPanel({ setError }: Props) {
         </Button>
       </div>
 
-      <div className="px-4 pb-2">
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-[#8B95A1]">
+      <div className="px-5 pb-2">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+          {FILTERS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => selectFilter(tab.id)}
+              aria-pressed={filter === tab.id}
+              className={cn(
+                "rounded-xl py-2 text-[12px] font-bold transition-colors",
+                filter === tab.id
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {filter !== "personal" && balance ? (
+        <div className="mx-5 mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2">
+          <p className="text-[12px] font-bold text-[#191F28]">
+            <span className="mr-1 text-[11px] font-semibold text-[#3182F6]">
+              잔여
+            </span>
+            연차 {balance.remaining.annual} · 대체{" "}
+            {formatSubBuckets(balance.remaining.sub)}
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+            발생{" "}
+            {formatSubBuckets(balance.earned) === "없음"
+              ? "없음"
+              : formatSubBuckets(balance.earned)}
+          </p>
+          {balance.warnings.length > 0 ? (
+            <ul className="mt-1 space-y-1">
+              {balance.warnings.slice(0, 2).map((w) => (
+                <li key={w} className="text-[11px] leading-4 text-[#F04452]">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="shrink-0 px-4 pb-2">
+        <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
           {WEEKDAYS.map((day) => (
-            <div key={day} className="py-1">
+            <div key={day} className="py-0.5">
               {day}
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5">
           {cells.map((date, index) => {
-            if (!date) return <div key={`blank-${index}`} className="aspect-square" />;
+            if (!date)
+              return <div key={`blank-${index}`} className="h-8" />;
             const meta = byDate.get(date);
             const level = busyLevel(meta?.taskCount ?? 0);
-            const hasEvent = (eventsByDate.get(date)?.length ?? 0) > 0;
+            const dayEvents = allEventsByDate.get(date) ?? [];
+            const hasWork = dayEvents.some(
+              (e) => eventCategory(e.kind) === "work",
+            );
+            const hasPersonal = dayEvents.some(
+              (e) => eventCategory(e.kind) === "personal",
+            );
+            const showWork =
+              (filter === "all" || filter === "work") && hasWork;
+            const showPersonal =
+              (filter === "all" || filter === "personal") && hasPersonal;
             const isSelected = date === selected;
             const isToday = date === today;
             return (
@@ -254,126 +465,320 @@ export function CalendarPanel({ setError }: Props) {
                 type="button"
                 onClick={() => setSelected(date)}
                 className={cn(
-                  "relative aspect-square rounded-xl text-[13px] font-semibold transition-transform active:scale-95",
+                  "relative flex h-8 items-center justify-center rounded-lg text-[12px] font-semibold transition-transform active:scale-95",
                   BUSY_STYLE[level],
                   isSelected && "ring-2 ring-[#191F28] ring-offset-1",
                   isToday && !isSelected && "outline outline-1 outline-[#3182F6]",
                 )}
               >
                 {Number(date.slice(8))}
-                {hasEvent ? (
-                  <span className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[#F04452]" />
-                ) : null}
+                <span className="absolute bottom-0.5 left-1/2 flex -translate-x-1/2 gap-0.5">
+                  {showWork ? (
+                    <span className="size-1 rounded-full bg-[#3182F6]" />
+                  ) : null}
+                  {showPersonal ? (
+                    <span className="size-1 rounded-full bg-[#F59E0B]" />
+                  ) : null}
+                </span>
               </button>
             );
           })}
         </div>
-        <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-[#8B95A1]">
-          <span>색 = 할 일 바쁨 · 빨간 점 = 휴무/연차</span>
+        <div className="mt-1.5 flex flex-wrap gap-3 text-[10px] text-[#8B95A1]">
+          <span className="inline-flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-[#3182F6]" /> Work
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="size-1.5 rounded-full bg-[#F59E0B]" /> Personal
+          </span>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-4">
+      <div
+        ref={detailRef}
+        className="min-h-0 flex-1 overflow-y-auto border-t border-[#F2F4F6] px-5 py-3"
+      >
         {loading && !detail ? (
           <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
         ) : (
           <div className="space-y-3">
-            <div>
-              <p className="text-[15px] font-bold text-[#191F28]">
+            <div
+              className={cn(
+                "rounded-2xl px-3.5 py-3",
+                activeCompose === "personal" ? "bg-[#FFF8F0]" : "bg-[#F2F8FF]",
+              )}
+            >
+              <p className="text-[13px] font-bold text-[#191F28]">
                 {formatKoreanDate(selected)}
               </p>
-              <p className="mt-1 text-[12px] text-[#8B95A1]">
-                할 일 {selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개 ·
-                완료{" "}
-                {selectedMeta?.doneCount ??
-                  detail?.tasks.filter((t) => t.status === "done").length ??
-                  0}
-                개
+              <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+                {detail?.clockInAt
+                  ? `${WORK_FORM_LABEL[detail.workForm] ?? "근무"} · 출근 ${formatKstClock(detail.clockInAt)}`
+                  : `할 일 ${selectedMeta?.taskCount ?? detail?.tasks.length ?? 0}개`}
               </p>
-            </div>
-
-            <div className="rounded-2xl bg-[#FFF8F0] px-3.5 py-3">
-              <p className="text-[12px] font-semibold text-[#F59E0B]">
-                휴무 · 연차 · 대체휴무
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {EVENT_KINDS.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setKind(item)}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                      kind === item
-                        ? "bg-[#191F28] text-white"
-                        : "bg-white text-[#8B95A1]",
-                    )}
-                  >
-                    {EVENT_KIND_LABEL[item]}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-2 flex gap-2">
-                <Input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="메모 (선택)"
-                  className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                />
-                <Button
-                  type="button"
-                  disabled={busy}
-                  className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA]"
-                  onClick={() => void onAddEvent()}
-                >
-                  추가
-                </Button>
-              </div>
-              {selectedEvents.length > 0 ? (
-                <ul className="mt-2 space-y-1.5">
-                  {selectedEvents.map((event) => (
-                    <li
-                      key={event.id}
-                      className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
+              {filter === "all" ? (
+                <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
+                  {(
+                    [
+                      { id: "work", label: "근무 일정" },
+                      { id: "personal", label: "개인 일정" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setCompose(tab.id);
+                        setKind(tab.id === "personal" ? "personal" : "work_day");
+                      }}
+                      className={cn(
+                        "rounded-lg py-1.5 text-[11px] font-bold",
+                        compose === tab.id
+                          ? "bg-[#191F28] text-white"
+                          : "text-[#8B95A1]",
+                      )}
                     >
-                      <span className="font-medium text-[#191F28]">
-                        {EVENT_KIND_LABEL[event.kind]}
-                        {event.title ? ` · ${event.title}` : ""}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="text-[#B0B8C1] hover:text-[#F04452]"
-                        onClick={() => void onDeleteEvent(event.id)}
-                        aria-label="일정 삭제"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </li>
+                      {tab.label}
+                    </button>
                   ))}
+                </div>
+              ) : (
+                <p
+                  className={cn(
+                    "mt-2 text-[12px] font-semibold",
+                    activeCompose === "personal"
+                      ? "text-[#F59E0B]"
+                      : "text-[#3182F6]",
+                  )}
+                >
+                  {activeCompose === "personal"
+                    ? "개인 일정 추가"
+                    : "근무 · 휴무 일정 추가"}
+                </p>
+              )}
+
+              {activeCompose === "work" ? (
+                <>
+                  <p className="mt-1 text-[11px] text-[#8B95A1]">근무형태</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {WORK_KINDS_SCHEDULE.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setKind(item);
+                          setSourceDay("");
+                        }}
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                          kind === item
+                            ? "bg-[#3182F6] text-white"
+                            : "bg-white text-[#8B95A1]",
+                        )}
+                      >
+                        {EVENT_KIND_LABEL[item]}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[11px] text-[#8B95A1]">휴무 · 연차</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {WORK_KINDS_LEAVE.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setKind(item);
+                          if (!isSubstituteEventKind(item)) setSourceDay("");
+                        }}
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                          kind === item
+                            ? "bg-[#191F28] text-white"
+                            : "bg-white text-[#8B95A1]",
+                        )}
+                      >
+                        {EVENT_KIND_LABEL[item]}
+                      </button>
+                    ))}
+                  </div>
+                  {needsSource ? (
+                    <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                      <p className="text-[11px] font-semibold text-[#4E5968]">
+                        어느 날 근무의 대체휴무인가요?
+                      </p>
+                      <Input
+                        type="date"
+                        value={sourceDay}
+                        onChange={(event) => setSourceDay(event.target.value)}
+                        className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="mt-2 flex gap-2">
+                    <Input
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="메모 (선택)"
+                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                    <Button
+                      type="button"
+                      disabled={busy || (needsSource && !sourceDay)}
+                      className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                      onClick={() => void onAddEvent()}
+                    >
+                      추가
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-[11px] text-[#8B95A1]">
+                    약속·개인 일정을 근무와 겹쳐 보세요
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <Input
+                      type="time"
+                      value={startTime}
+                      onChange={(event) => setStartTime(event.target.value)}
+                      className="h-9 w-[108px] shrink-0 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                      aria-label="시작 시간"
+                    />
+                    <Input
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="일정 제목"
+                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                    <Button
+                      type="button"
+                      disabled={busy || !title.trim()}
+                      className="h-9 rounded-xl bg-[#F59E0B] px-3 text-[12px] text-white hover:bg-[#D97706] disabled:opacity-40"
+                      onClick={() => void onAddEvent()}
+                    >
+                      추가
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {selectedEvents.length > 0 ? (
+                <ul className="mt-3 space-y-1.5">
+                  {selectedEvents.map((event) => {
+                    const cat = eventCategory(event.kind);
+                    return (
+                      <li
+                        key={event.id}
+                        className="flex items-center justify-between rounded-xl bg-white px-3 py-2 text-[13px]"
+                      >
+                        <span className="min-w-0">
+                          <span
+                            className={cn(
+                              "mr-1.5 inline-block size-1.5 rounded-full align-middle",
+                              cat === "work" ? "bg-[#3182F6]" : "bg-[#F59E0B]",
+                            )}
+                          />
+                          <span className="font-medium text-[#191F28]">
+                            {event.startTime
+                              ? `${formatHm(event.startTime)} `
+                              : ""}
+                            {EVENT_KIND_LABEL[event.kind]}
+                            {event.title &&
+                            event.title !== EVENT_KIND_LABEL[event.kind]
+                              ? ` · ${event.title}`
+                              : ""}
+                          </span>
+                          {event.sourceDay ? (
+                            <span className="mt-0.5 block pl-3 text-[11px] text-[#8B95A1]">
+                              {event.sourceDay} 근무 대체
+                            </span>
+                          ) : null}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
+                          onClick={() => void onDeleteEvent(event.id)}
+                          aria-label="일정 삭제"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
-                <p className="mt-2 text-[12px] text-[#8B95A1]">
-                  이 날 등록된 휴무/연차가 없어요.
+                <p className="mt-3 text-[12px] text-[#8B95A1]">
+                  {filter === "personal"
+                    ? "이 날 개인 일정이 없어요."
+                    : filter === "work"
+                      ? "이 날 근무·휴무 일정이 없어요."
+                      : "이 날 등록된 일정이 없어요."}
                 </p>
               )}
             </div>
 
-            {detail?.clockInAt ? (
-              <p className="text-[12px] text-[#8B95A1]">
-                출근 {formatKstClock(detail.clockInAt)}
-                {detail.clockOutAt
-                  ? ` · 퇴근 ${formatKstClock(detail.clockOutAt)}`
-                  : " · 아직 근무 중"}
-              </p>
-            ) : (
-              <p className="text-[12px] text-[#8B95A1]">출근 기록이 없어요.</p>
-            )}
-            {detail?.clockOutSummary ? (
-              <div className="rounded-2xl bg-[#F9FAFB] px-3.5 py-3 text-[13px] leading-5 text-[#4E5968]">
-                {detail.clockOutSummary}
+            {filter !== "personal" ? (
+              <div className="rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
+                <p className="text-[12px] font-semibold text-[#4E5968]">
+                  이월 잔여 (기초)
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+                  스케줄 넣기 전 가지고 있던 연차·대체를 적어 주세요
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <label className="text-[11px] text-[#8B95A1]">
+                    연차
+                    <Input
+                      type="number"
+                      step="0.25"
+                      value={annualStart}
+                      onChange={(e) => setAnnualStart(e.target.value)}
+                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                  </label>
+                  <label className="text-[11px] text-[#8B95A1]">
+                    대체휴무
+                    <Input
+                      type="number"
+                      step="1"
+                      value={subFull}
+                      onChange={(e) => setSubFull(e.target.value)}
+                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                  </label>
+                  <label className="text-[11px] text-[#8B95A1]">
+                    대체반차
+                    <Input
+                      type="number"
+                      step="1"
+                      value={subHalf}
+                      onChange={(e) => setSubHalf(e.target.value)}
+                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                  </label>
+                  <label className="text-[11px] text-[#8B95A1]">
+                    대체반반차
+                    <Input
+                      type="number"
+                      step="1"
+                      value={subQuarter}
+                      onChange={(e) => setSubQuarter(e.target.value)}
+                      className="mt-1 h-9 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    />
+                  </label>
+                </div>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  className="mt-2 h-9 w-full rounded-xl bg-[#191F28] text-[12px] text-white hover:bg-[#333D4B]"
+                  onClick={() => void onSaveCarry()}
+                >
+                  기초 잔여 저장
+                </Button>
               </div>
             ) : null}
+
             {detail?.learned.trim() ? (
               <div className="rounded-2xl bg-[#F2F8FF] px-3.5 py-3">
                 <p className="text-[12px] font-semibold text-[#3182F6]">배운 것</p>
@@ -382,23 +787,6 @@ export function CalendarPanel({ setError }: Props) {
                 </p>
               </div>
             ) : null}
-            <ul className="space-y-1.5">
-              {(detail?.tasks ?? []).map((task) => (
-                <li
-                  key={task.id}
-                  className="rounded-xl bg-[#F9FAFB] px-3 py-2 text-[13px] text-[#191F28]"
-                >
-                  <span className="font-medium">{task.title}</span>
-                  <span className="ml-2 text-[11px] text-[#8B95A1]">
-                    {task.status === "done"
-                      ? "완료"
-                      : task.status === "doing"
-                        ? "진행 중"
-                        : "할 일"}
-                  </span>
-                </li>
-              ))}
-            </ul>
           </div>
         )}
       </div>

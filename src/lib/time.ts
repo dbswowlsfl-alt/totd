@@ -45,6 +45,17 @@ export function formatKstClock(iso: string | null | undefined): string {
   }).format(new Date(iso));
 }
 
+/** HH:mm 문자열만 포맷 (타임존 변환 없음) */
+export function formatHm(hm: string | null | undefined): string {
+  if (!hm) return "";
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
+  if (!match) return hm;
+  const h = Number(match[1]);
+  const m = match[2];
+  if (!Number.isFinite(h) || h < 0 || h > 23) return hm;
+  return `${String(h).padStart(2, "0")}:${m}`;
+}
+
 export function monthRangeKeys(year: number, monthIndex: number): string[] {
   const days = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   return Array.from({ length: days }, (_, i) => {

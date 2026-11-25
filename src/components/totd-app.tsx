@@ -34,22 +34,27 @@ export function TotdApp() {
   const [error, setError] = useState<string | null>(null);
   const [tipsKey, setTipsKey] = useState(0);
   const [today, setToday] = useState<string | null>(null);
+  const [viewDate, setViewDate] = useState<string | null>(null);
+
+  const activeDate = viewDate ?? today;
 
   const reloadToday = useCallback(async () => {
-    if (!today) return;
-    const log = await fetchDay(today);
+    if (!activeDate) return;
+    const log = await fetchDay(activeDate);
     setDay(log);
-  }, [today]);
+  }, [activeDate]);
 
   useEffect(() => {
-    setToday(todayKeyKst());
+    const key = todayKeyKst();
+    setToday(key);
+    setViewDate(key);
     setStandalone(detectStandalone());
   }, []);
 
   useEffect(() => {
-    if (!today) return;
+    if (!activeDate) return;
     let cancelled = false;
-    fetchDay(today)
+    fetchDay(activeDate)
       .then((log) => {
         if (!cancelled) {
           setDay(log);
@@ -67,11 +72,16 @@ export function TotdApp() {
     return () => {
       cancelled = true;
     };
-  }, [today]);
+  }, [activeDate]);
 
   function handleDayChange(next: DayLog) {
     setDay(next);
     if (next.learned.trim()) setTipsKey((value) => value + 1);
+  }
+
+  function handleGoToDate(date: string) {
+    setViewDate(date);
+    setTab("today");
   }
 
   if (!mounted) {
@@ -158,7 +168,16 @@ export function TotdApp() {
                 </p>
               </div>
               <p className="mt-2 text-[13px] font-medium text-[#8B95A1]">
-                {today ? formatKoreanDate(today) : "…"}
+                {activeDate ? formatKoreanDate(activeDate) : "…"}
+                {today && activeDate && activeDate !== today ? (
+                  <button
+                    type="button"
+                    className="ml-2 text-[#3182F6]"
+                    onClick={() => setViewDate(today)}
+                  >
+                    오늘로
+                  </button>
+                ) : null}
               </p>
             </div>
             {!standalone ? (
@@ -210,6 +229,7 @@ export function TotdApp() {
               <TodayPanel
                 day={day}
                 onChange={handleDayChange}
+                onGoToDate={handleGoToDate}
                 busy={busy}
                 setBusy={setBusy}
                 setError={setError}

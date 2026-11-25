@@ -4,6 +4,7 @@ import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/message
 import type {
   CalendarDay,
   DayLog,
+  LeaveSlot,
   Task,
   TaskStatus,
   Tip,
@@ -13,6 +14,7 @@ import type {
 type DayRow = {
   day: string;
   work_form: string | null;
+  leave_slot: string | null;
   clock_in_at: string | Date | null;
   clock_in_message: string | null;
   clock_out_at: string | Date | null;
@@ -69,8 +71,8 @@ export async function getDayLog(
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
-    `select day::text, work_form, clock_in_at, clock_in_message, clock_out_at,
-            clock_out_message, clock_out_summary, learned
+    `select day::text, work_form, leave_slot, clock_in_at, clock_in_message,
+            clock_out_at, clock_out_message, clock_out_summary, learned
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
@@ -83,9 +85,11 @@ export async function getDayLog(
     [ownerSub, stage, day],
   );
   const row = days[0];
+  const slot = row?.leave_slot;
   return {
     date: day,
     workForm: (row?.work_form as WorkForm) || "day_office",
+    leaveSlot: slot === "am" || slot === "pm" ? slot : null,
     clockInAt: toIso(row?.clock_in_at ?? null),
     clockInMessage: row?.clock_in_message ?? null,
     clockOutAt: toIso(row?.clock_out_at ?? null),
@@ -117,6 +121,7 @@ export async function clockIn(
   stage: string,
   day: string,
   workForm?: WorkForm,
+  leaveSlot?: LeaveSlot | null,
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   if (workForm) {
@@ -128,10 +133,12 @@ export async function clockIn(
   const message = pickRandom(CLOCK_IN_MESSAGES);
   await sql(
     `update day_logs
-     set clock_in_at = now(), clock_in_message = $4
+     set clock_in_at = now(),
+         clock_in_message = $4,
+         leave_slot = $5
      where owner_sub = $1 and stage = $2 and day = $3::date
        and clock_in_at is null`,
-    [ownerSub, stage, day, message],
+    [ownerSub, stage, day, message, leaveSlot ?? null],
   );
   return getDayLog(ownerSub, stage, day);
 }
@@ -174,7 +181,8 @@ export async function resetClock(
          clock_in_message = null,
          clock_out_at = null,
          clock_out_message = null,
-         clock_out_summary = null
+         clock_out_summary = null,
+         leave_slot = null
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
   );

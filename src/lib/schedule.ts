@@ -21,6 +21,24 @@ export const LEAVE_FORM_OPTIONS = WORK_FORM_OPTIONS.filter(
   (o) => o.group === "leave",
 );
 
+/** 1단계: 연차 / 반차 / 반반차 / 대체 */
+export const LEAVE_ROOT_OPTIONS: {
+  id: "annual" | "half" | "quarter" | "sub";
+  label: string;
+}[] = [
+  { id: "annual", label: "연차" },
+  { id: "half", label: "반차" },
+  { id: "quarter", label: "반반차" },
+  { id: "sub", label: "대체" },
+];
+
+/** 대체 고르면 2단계 */
+export const SUB_LEAVE_OPTIONS: { id: WorkForm; label: string }[] = [
+  { id: "sub_full", label: "대체휴무" },
+  { id: "sub_half", label: "대체반차" },
+  { id: "sub_quarter", label: "대체반반차" },
+];
+
 export const WORK_FORM_LABEL: Record<WorkForm, string> = {
   day_office: "일근·출근",
   day_remote: "일근·재택",
@@ -33,6 +51,28 @@ export const WORK_FORM_LABEL: Record<WorkForm, string> = {
   sub_half: "대체반차",
   sub_quarter: "대체반반차",
 };
+
+/**
+ * 교육사업팀 근무시간표
+ * 평일 일근 08:30–17:30 / 야근(회사→이동→재택) / 야출 13:30–17:30
+ * 주말·공휴일 일근 09–17 재택 / 야근 17–25 재택 / 야출 12:00–17:30
+ */
+export const SCHEDULE_HOURS = {
+  weekday: {
+    day: { start: "08:30", end: "17:30", hours: 8 },
+    nightOffice: { start: "09:00", end: "15:00" },
+    nightMove: { start: "15:00", end: "18:00" },
+    nightRemote: { start: "18:00", end: "25:00" },
+    nightOut: { start: "13:30", end: "17:30", hours: 4 },
+    /** 금요일 야근 → 대체반차 1건 (4H) */
+    fridayNightSubHours: 4,
+  },
+  weekend: {
+    day: { start: "09:00", end: "17:00", hours: 8 },
+    night: { start: "17:00", end: "25:00", hours: 8 },
+    nightOut: { start: "12:00", end: "17:30", hours: 5.5 },
+  },
+} as const;
 
 const LEAVE_FRACTION: Partial<Record<WorkForm, number>> = {
   annual: 1,
@@ -51,6 +91,26 @@ export function leavePayFraction(form: WorkForm): number {
   return LEAVE_FRACTION[form] ?? 0;
 }
 
+/** 반차·반반차·대체반차·대체반반차는 오전/오후 필요 */
+export function needsLeaveSlot(form: WorkForm): boolean {
+  return (
+    form === "half" ||
+    form === "quarter" ||
+    form === "sub_half" ||
+    form === "sub_quarter"
+  );
+}
+
+/** 하루 통으로 쉼 → zzz 쉬는 화면 (연차·대체휴무) */
+export function isFullDayLeave(form: WorkForm): boolean {
+  return form === "annual" || form === "sub_full";
+}
+
+/** 반나절만 쉼 → 출근은 하되 늦게/일찍 (할 일 페이지) */
+export function isPartialLeave(form: WorkForm): boolean {
+  return needsLeaveSlot(form);
+}
+
 /** KST calendar weekday 0=Sun … 6=Sat */
 export function weekdayKst(dateKey: string): number {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -62,10 +122,21 @@ export function isWeekendKst(dateKey: string): boolean {
   return w === 0 || w === 6;
 }
 
+export function isFridayKst(dateKey: string): boolean {
+  return weekdayKst(dateKey) === 5;
+}
+
 export function previousDateKey(dateKey: string): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d!));
   dt.setUTCDate(dt.getUTCDate() - 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+export function nextDateKey(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  dt.setUTCDate(dt.getUTCDate() + 1);
   return dt.toISOString().slice(0, 10);
 }
 
@@ -82,7 +153,12 @@ export type WorkChoice = {
 export function workChoicesForDay(
   dateKey: string,
   previousWorkForm: WorkForm | null,
-): { choices: WorkChoice[]; locked: boolean; note: string; defaultForm: WorkForm } {
+): {
+  choices: WorkChoice[];
+  locked: boolean;
+  note: string;
+  defaultForm: WorkForm;
+} {
   const weekend = isWeekendKst(dateKey);
   const prevWeekend = previousWorkForm
     ? isWeekendKst(previousDateKey(dateKey))
@@ -94,7 +170,7 @@ export function workChoicesForDay(
     return {
       choices: [{ id: "night_out", label: "야출" }],
       locked: true,
-      note: "전날 평일 야근 → 오늘은 야출로 고정돼요",
+      note: "전날 평일 야근 → 오늘은 야출(13:30–17:30)로 고정돼요",
       defaultForm: "night_out",
     };
   }
@@ -106,7 +182,7 @@ export function workChoicesForDay(
         { id: "night_remote", label: "야근" },
       ],
       locked: false,
-      note: "주말·휴일 근무는 재택이에요. 일근 / 야근만 고르면 돼요",
+      note: "주말·공휴일 재택 · 일근 09–17(8H) / 야근 17–25(8H) → 대체휴무 1건",
       defaultForm: "day_remote",
     };
   }
@@ -117,20 +193,41 @@ export function workChoicesForDay(
       { id: "night_remote", label: "야근" },
     ],
     locked: false,
-    note: "평일 일근은 출근(08:30–17:30), 야근은 재택 야근 스케줄이에요",
+    note: isFridayKst(dateKey)
+      ? "평일 일근 08:30–17:30 · 금요일 야근은 대체반차 1건(4H)"
+      : "평일 일근 08:30–17:30 · 야근은 회사→이동→재택(18–25)",
     defaultForm: "day_office",
   };
 }
 
-export function formatScheduleHint(form: WorkForm): string {
+export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
+  const weekend = dateKey ? isWeekendKst(dateKey) : false;
   if (isLeaveForm(form)) {
     const f = leavePayFraction(form);
-    if (f === 1) return "유급 하루치로 대충 적립";
-    if (f === 0.5) return "유급 반나절(0.5)로 적립";
-    return "유급 반반차(0.25)로 적립";
+    if (form.startsWith("sub_")) {
+      if (f === 1) return "대체휴무 1건 사용 · 반차로 쪼개기 불가";
+      if (f === 0.5) return "대체반차 1건 사용";
+      return "대체반반차 1건 사용";
+    }
+    if (f === 1) return "연차 1일 사용";
+    if (f === 0.5) return "연차 반차(0.5) · 오전/오후";
+    return "연차 반반차(0.25)";
   }
-  if (form === "night_out") return "야출 · 출근~퇴근 시간으로 적립";
-  if (form === "night_remote") return "야근 · 출근~퇴근 시간으로 적립";
-  if (form === "day_remote") return "일근·재택";
-  return "일근·출근 · 08:30–17:30";
+  if (form === "night_out") {
+    return weekend
+      ? "야출 12:00–17:30 (일요일 야근 후)"
+      : "야출 13:30–17:30 · 이후 반차/대체반차 사용 불가";
+  }
+  if (form === "night_remote") {
+    if (weekend) return "주말 야근 17:00–25:00 재택 · 8H → 대체휴무 1건";
+    if (dateKey && isFridayKst(dateKey))
+      return "금요일 야근 · 4H 대체반차 1건 발생";
+    return "야근 · 09–15 회사 / 15–18 이동·식사 / 18–25 재택";
+  }
+  if (form === "day_remote") {
+    return weekend
+      ? "주말 일근 09:00–17:00 재택 · 8H → 대체휴무 1건"
+      : "일근·재택";
+  }
+  return "일근·출근 08:30–17:30";
 }

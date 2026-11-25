@@ -9,7 +9,7 @@ import {
   setWorkForm,
 } from "@/lib/day-store";
 import { todayKeyKst } from "@/lib/time";
-import type { WorkForm } from "@/lib/types";
+import type { LeaveSlot, WorkForm } from "@/lib/types";
 
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
     time?: string;
     learned?: string;
     workForm?: WorkForm;
+    leaveSlot?: LeaveSlot | null;
   };
   const day = body.date || todayKeyKst();
 
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
         viewer.stage,
         day,
         body.workForm,
+        body.leaveSlot ?? null,
       );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
