@@ -107,9 +107,12 @@
 
 @media (display-mode: borderless),
   (display-mode: window-controls-overlay),
-  (display-mode: standalone) {
+  (display-mode: standalone),
+  (display-mode: minimal-ui) {
   html,
   body {
-    background: #f2f4f6;
+    background: #ffffff;
+    margin: 0;
+    padding: 0;
   }
 }
