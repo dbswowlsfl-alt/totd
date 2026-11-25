@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Standalone 배포에 SQL 마이그레이션 포함 (Postgres 기동 시 적용)
+  outputFileTracingIncludes: {
+    "/*": ["./migrations/**/*"],
+    "/api/*": ["./migrations/**/*"],
+  },
   turbopack: {
     rules: {
       "*.css": {
