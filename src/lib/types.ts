@@ -91,6 +91,7 @@ export type CalendarEvent = {
   title: string;
   sourceDay: string | null;
   startTime: string;
+  leaveSlot: LeaveSlot | null;
 };
 
 export type BusyLevel = "empty" | "light" | "normal" | "busy";

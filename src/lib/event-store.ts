@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import type { CalendarEvent, CalendarEventKind } from "@/lib/types";
+import type { CalendarEvent, CalendarEventKind, LeaveSlot } from "@/lib/types";
 
 type Row = {
   id: string;
@@ -8,7 +8,12 @@ type Row = {
   title: string;
   source_day: string | Date | null;
   start_time: string | null;
+  leave_slot: string | null;
 };
+
+function mapSlot(value: string | null): LeaveSlot | null {
+  return value === "am" || value === "pm" ? value : null;
+}
 
 function mapRow(row: Row): CalendarEvent {
   return {
@@ -18,6 +23,7 @@ function mapRow(row: Row): CalendarEvent {
     title: row.title ?? "",
     sourceDay: row.source_day ? String(row.source_day).slice(0, 10) : null,
     startTime: row.start_time ?? "",
+    leaveSlot: mapSlot(row.leave_slot),
   };
 }
 
@@ -28,7 +34,7 @@ export async function listEvents(
   to: string,
 ): Promise<CalendarEvent[]> {
   const rows = await sql<Row>(
-    `select id::text, day::text, kind, title, source_day::text, start_time
+    `select id::text, day::text, kind, title, source_day::text, start_time, leave_slot
      from calendar_events
      where owner_sub = $1
        and stage = $2
@@ -51,16 +57,18 @@ export async function addEvent(
   title: string,
   sourceDay: string | null = null,
   startTime = "",
+  leaveSlot: LeaveSlot | null = null,
 ): Promise<CalendarEvent> {
   const id = crypto.randomUUID();
   const trimmedTime = startTime.trim();
   await sql(
     `insert into calendar_events
-       (id, owner_sub, stage, day, kind, title, source_day, start_time)
+       (id, owner_sub, stage, day, kind, title, source_day, start_time, leave_slot)
      values (
        $1::uuid, $2, $3, $4::date, $5, $6,
        case when $7::text is null or $7::text = '' then null else $7::date end,
-       $8
+       $8,
+       $9
      )`,
     [
       id,
@@ -71,6 +79,7 @@ export async function addEvent(
       title.trim(),
       sourceDay || null,
       trimmedTime,
+      leaveSlot,
     ],
   );
   return {
@@ -80,6 +89,7 @@ export async function addEvent(
     title: title.trim(),
     sourceDay: sourceDay || null,
     startTime: trimmedTime,
+    leaveSlot,
   };
 }
 

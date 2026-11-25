@@ -1,4 +1,4 @@
-import type { WorkForm } from "@/lib/types";
+import type { CalendarEvent, CalendarEventKind, WorkForm } from "@/lib/types";
 
 export const WORK_FORM_OPTIONS: {
   id: WorkForm;
@@ -198,6 +198,66 @@ export function workChoicesForDay(
       : "평일 일근 08:30–17:30 · 야근은 회사→이동→재택(18–25)",
     defaultForm: "day_office",
   };
+}
+
+export function workFormToEventKind(form: WorkForm): CalendarEventKind {
+  switch (form) {
+    case "day_office":
+    case "day_remote":
+      return "work_day";
+    case "night_remote":
+      return "work_night";
+    case "night_out":
+      return "work_night_out";
+    case "annual":
+      return "annual_leave";
+    case "half":
+      return "half_day";
+    case "quarter":
+      return "quarter_day";
+    case "sub_full":
+      return "substitute_holiday";
+    case "sub_half":
+      return "substitute_half";
+    case "sub_quarter":
+      return "substitute_quarter";
+    default:
+      return "other";
+  }
+}
+
+export function eventKindToWorkForm(
+  kind: CalendarEventKind,
+  dateKey: string,
+): WorkForm | null {
+  if (kind === "work_day") {
+    return isWeekendKst(dateKey) ? "day_remote" : "day_office";
+  }
+  if (kind === "work_night") return "night_remote";
+  if (kind === "work_night_out") return "night_out";
+  if (kind === "annual_leave") return "annual";
+  if (kind === "half_day") return "half";
+  if (kind === "quarter_day") return "quarter";
+  if (kind === "substitute_holiday") return "sub_full";
+  if (kind === "substitute_half") return "sub_half";
+  if (kind === "substitute_quarter") return "sub_quarter";
+  return null;
+}
+
+/** 전날 근무 일정으로 야출 강제 여부 판단 */
+export function previousWorkFormFromEvents(
+  events: CalendarEvent[],
+  dateKey: string,
+): WorkForm | null {
+  const prev = previousDateKey(dateKey);
+  const work = events.find(
+    (e) =>
+      e.date === prev &&
+      (e.kind === "work_day" ||
+        e.kind === "work_night" ||
+        e.kind === "work_night_out"),
+  );
+  return work ? eventKindToWorkForm(work.kind, prev) : null;
 }
 
 export function formatScheduleHint(form: WorkForm, dateKey?: string): string {

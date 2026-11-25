@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { CopyFormButton } from "@/components/copy-form-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -20,8 +21,23 @@ import {
   removeEvent,
   saveLeaveBalance,
 } from "@/lib/client-api";
+import {
+  guardLeaveRules,
+  personalConflictsWithWork,
+} from "@/lib/conflicts";
 import { formatSubBuckets } from "@/lib/leave-balance";
-import { WORK_FORM_LABEL } from "@/lib/schedule";
+import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
+import {
+  LEAVE_ROOT_OPTIONS,
+  SUB_LEAVE_OPTIONS,
+  WORK_FORM_LABEL,
+  formatScheduleHint,
+  isFullDayLeave,
+  needsLeaveSlot,
+  previousWorkFormFromEvents,
+  workChoicesForDay,
+  workFormToEventKind,
+} from "@/lib/schedule";
 import {
   formatHm,
   formatKoreanDate,
@@ -39,10 +55,13 @@ import {
   type CalendarEventCategory,
   type CalendarEventKind,
   type DayLog,
+  type LeaveSlot,
+  type WorkForm,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const SLOT_LABEL: Record<LeaveSlot, string> = { am: "오전", pm: "오후" };
 
 const BUSY_STYLE: Record<BusyLevel, string> = {
   empty: "bg-[#F2F4F6] text-[#B0B8C1]",
@@ -54,6 +73,8 @@ const BUSY_STYLE: Record<BusyLevel, string> = {
 type FilterTab = "all" | "work" | "personal";
 type ViewMode = "month" | "week";
 type LayoutMode = "calendar" | "schedule";
+type LeaveStep = "root" | "sub" | "slot";
+type WorkComposeMode = "work" | "leave";
 
 const FILTERS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "전체" },
@@ -67,22 +88,14 @@ const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
     { id: "schedule", label: "일정", icon: List },
   ];
 
-const WORK_KINDS_SCHEDULE: CalendarEventKind[] = [
-  "work_day",
-  "work_night",
-  "work_night_out",
-];
-
-const WORK_KINDS_LEAVE: CalendarEventKind[] = [
-  "holiday",
-  "annual_leave",
-  "substitute_holiday",
-  "substitute_half",
-  "substitute_quarter",
-  "half_day",
-  "quarter_day",
-  "other",
-];
+function eventLabel(event: CalendarEvent): string {
+  const base =
+    event.title && event.title !== EVENT_KIND_LABEL[event.kind]
+      ? `${EVENT_KIND_LABEL[event.kind]} · ${event.title}`
+      : EVENT_KIND_LABEL[event.kind];
+  if (event.leaveSlot) return `${base} · ${SLOT_LABEL[event.leaveSlot]}`;
+  return base;
+}
 
 function weekKeysFor(dateKey: string): string[] {
   const [y, m, d] = dateKey.split("-").map(Number);
@@ -114,10 +127,15 @@ export function CalendarPanel({ setError }: Props) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [compose, setCompose] = useState<CalendarEventCategory>("work");
-  const [kind, setKind] = useState<CalendarEventKind>("work_day");
+  const [workMode, setWorkMode] = useState<WorkComposeMode>("work");
+  const [workForm, setWorkForm] = useState<WorkForm>("day_office");
+  const [leaveStep, setLeaveStep] = useState<LeaveStep>("root");
+  const [leaveSlot, setLeaveSlot] = useState<LeaveSlot | null>(null);
   const [title, setTitle] = useState("");
   const [startTime, setStartTime] = useState("");
   const [sourceDay, setSourceDay] = useState("");
+  const [swapWith, setSwapWith] = useState("");
+  const [swapDate, setSwapDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [showCarry, setShowCarry] = useState(false);
   const [annualStart, setAnnualStart] = useState("0");
@@ -140,7 +158,47 @@ export function CalendarPanel({ setError }: Props) {
         ? "work"
         : compose;
 
-  const needsSource = isSubstituteEventKind(kind);
+  const prevForm = useMemo(
+    () =>
+      selected ? previousWorkFormFromEvents(events, selected) : null,
+    [events, selected],
+  );
+
+  const workPlan = useMemo(
+    () =>
+      selected
+        ? workChoicesForDay(selected, prevForm)
+        : workChoicesForDay(todayKeyKst(), null),
+    [selected, prevForm],
+  );
+
+  const activeKind: CalendarEventKind =
+    activeCompose === "personal"
+      ? "personal"
+      : workFormToEventKind(workForm);
+
+  const needsSource = isSubstituteEventKind(activeKind);
+
+  const canAddLeave =
+    workMode === "leave" &&
+    ((workForm === "annual" && leaveStep === "root") ||
+      (workForm === "sub_full" && leaveStep === "sub") ||
+      (needsLeaveSlot(workForm) && leaveSlot != null));
+
+  function resetLeavePicker() {
+    setLeaveStep("root");
+    setLeaveSlot(null);
+    setWorkForm("annual");
+    setSourceDay("");
+  }
+
+  function resetWorkPicker() {
+    setWorkMode("work");
+    setWorkForm(workPlan.defaultForm);
+    setLeaveStep("root");
+    setLeaveSlot(null);
+    setSourceDay("");
+  }
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -154,12 +212,9 @@ export function CalendarPanel({ setError }: Props) {
     setFilter(next);
     if (next === "personal") {
       setCompose("personal");
-      setKind("personal");
     } else if (next === "work") {
       setCompose("work");
-      setKind((prev) =>
-        eventCategory(prev) === "personal" ? "work_day" : prev,
-      );
+      resetWorkPicker();
     }
   }
 
@@ -168,6 +223,12 @@ export function CalendarPanel({ setError }: Props) {
     setView("week");
     const [y, m] = date.split("-").map(Number);
     setCursor({ year: y!, month: m! - 1 });
+    setWorkMode("work");
+    setLeaveStep("root");
+    setLeaveSlot(null);
+    setSourceDay("");
+    setTitle("");
+    setStartTime("");
   }
 
   function zoomOut() {
@@ -175,7 +236,20 @@ export function CalendarPanel({ setError }: Props) {
     setTitle("");
     setStartTime("");
     setSourceDay("");
+    resetLeavePicker();
   }
+
+  useEffect(() => {
+    if (!selected || view !== "week") return;
+    const plan = workChoicesForDay(
+      selected,
+      previousWorkFormFromEvents(events, selected),
+    );
+    setWorkForm(plan.defaultForm);
+    setWorkMode("work");
+    setLeaveStep("root");
+    setLeaveSlot(null);
+  }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
 
   const from = cursor
     ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}-01`
@@ -347,30 +421,72 @@ export function CalendarPanel({ setError }: Props) {
       setError("개인 일정 제목을 적어 주세요.");
       return;
     }
+    if (activeCompose === "personal") {
+      const conflict = personalConflictsWithWork(
+        selected,
+        startTime,
+        events.filter((e) => e.date === selected),
+      );
+      if (conflict) {
+        setError(conflict);
+        return;
+      }
+    }
+    if (activeCompose === "work" && workMode === "leave" && !canAddLeave) {
+      setError("휴무 종류를 끝까지 골라 주세요.");
+      return;
+    }
     if (needsSource && !sourceDay) {
       setError("어느 날 근무의 대체휴무인지 날짜를 골라 주세요.");
       return;
     }
     const nextKind =
-      activeCompose === "personal" ? ("personal" as const) : kind;
+      activeCompose === "personal" ? ("personal" as const) : activeKind;
+    const nextForm =
+      activeCompose === "work" && workMode === "work" && workPlan.locked
+        ? "night_out"
+        : workForm;
+    const kindToSave =
+      activeCompose === "personal"
+        ? nextKind
+        : workFormToEventKind(
+            activeCompose === "work" && workMode === "work"
+              ? nextForm
+              : workForm,
+          );
+    if (activeCompose === "work" && workMode === "leave") {
+      const rule = guardLeaveRules(selected, kindToSave, events);
+      if (rule) {
+        setError(rule);
+        return;
+      }
+    }
     setBusy(true);
     setError(null);
     try {
       const event = await createEvent({
         date: selected,
-        kind: nextKind,
+        kind: kindToSave,
         title:
           title.trim() ||
-          (nextKind === "personal" ? "개인 일정" : EVENT_KIND_LABEL[nextKind]),
+          (kindToSave === "personal"
+            ? "개인 일정"
+            : EVENT_KIND_LABEL[kindToSave]),
         sourceDay: needsSource ? sourceDay : null,
         startTime: activeCompose === "personal" ? startTime : "",
+        leaveSlot:
+          activeCompose === "work" &&
+          workMode === "leave" &&
+          needsLeaveSlot(workForm)
+            ? leaveSlot
+            : null,
       });
       setEvents((prev) => [...prev, event]);
       setTitle("");
       setStartTime("");
       setSourceDay("");
+      setLeaveSlot(null);
       await reloadBalance(from, to);
-      // 입력 완료 → 달력으로 줌아웃
       setView("month");
     } catch (error) {
       setError(error instanceof Error ? error.message : "일정 추가 실패");
@@ -916,9 +1032,7 @@ export function CalendarPanel({ setError }: Props) {
                         type="button"
                         onClick={() => {
                           setCompose(tab.id);
-                          setKind(
-                            tab.id === "personal" ? "personal" : "work_day",
-                          );
+                          if (tab.id === "work") resetWorkPicker();
                         }}
                         className={cn(
                           "rounded-lg py-1.5 text-[11px] font-bold",
@@ -948,61 +1062,260 @@ export function CalendarPanel({ setError }: Props) {
 
                 {activeCompose === "work" ? (
                   <>
-                    <p className="mt-2 text-[11px] text-[#8B95A1]">근무형태</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {WORK_KINDS_SCHEDULE.map((item) => (
+                    <div className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white/70 p-1">
+                      {(
+                        [
+                          { id: "work", label: "근무" },
+                          { id: "leave", label: "휴무" },
+                        ] as const
+                      ).map((tab) => (
                         <button
-                          key={item}
+                          key={tab.id}
                           type="button"
                           onClick={() => {
-                            setKind(item);
-                            setSourceDay("");
+                            setWorkMode(tab.id);
+                            if (tab.id === "work") {
+                              setWorkForm(workPlan.defaultForm);
+                              setLeaveStep("root");
+                              setLeaveSlot(null);
+                            } else {
+                              resetLeavePicker();
+                            }
                           }}
                           className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                            kind === item
+                            "rounded-lg py-1.5 text-[11px] font-bold",
+                            workMode === tab.id
                               ? "bg-[#3182F6] text-white"
-                              : "bg-white text-[#8B95A1]",
+                              : "text-[#8B95A1]",
                           )}
                         >
-                          {EVENT_KIND_LABEL[item]}
+                          {tab.label}
                         </button>
                       ))}
                     </div>
-                    <p className="mt-2 text-[11px] text-[#8B95A1]">휴무 · 연차</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {WORK_KINDS_LEAVE.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => {
-                            setKind(item);
-                            if (!isSubstituteEventKind(item)) setSourceDay("");
-                          }}
-                          className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-                            kind === item
-                              ? "bg-[#191F28] text-white"
-                              : "bg-white text-[#8B95A1]",
-                          )}
-                        >
-                          {EVENT_KIND_LABEL[item]}
-                        </button>
-                      ))}
-                    </div>
-                    {needsSource ? (
-                      <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
-                        <p className="text-[11px] font-semibold text-[#4E5968]">
-                          어느 날 근무의 대체휴무인가요?
+
+                    {workMode === "work" ? (
+                      <div className="mt-3">
+                        <p className="text-[12px] leading-5 text-[#8B95A1]">
+                          {workPlan.note}
                         </p>
-                        <Input
-                          type="date"
-                          value={sourceDay}
-                          onChange={(event) => setSourceDay(event.target.value)}
-                          className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
-                        />
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          {workPlan.choices.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={workPlan.locked}
+                              onClick={() => setWorkForm(opt.id)}
+                              className={cn(
+                                "h-11 rounded-2xl text-[14px] font-bold transition-colors",
+                                workForm === opt.id
+                                  ? "bg-[#3182F6] text-white"
+                                  : "bg-white text-[#4E5968]",
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-2 text-[11px] text-[#8B95A1]">
+                          {formatScheduleHint(
+                            workPlan.locked ? "night_out" : workForm,
+                            selected,
+                          )}
+                        </p>
+                        <div className="mt-3">
+                          <p className="mb-1.5 text-[11px] font-semibold text-[#4E5968]">
+                            근무 변경 신청 (댓글 복붙용)
+                          </p>
+                          <CopyFormButton
+                            kind="work_swap"
+                            applyDate={selected}
+                            swapWith={swapWith}
+                            onSwapWithChange={setSwapWith}
+                            swapDate={swapDate}
+                            onSwapDateChange={setSwapDate}
+                          />
+                        </div>
                       </div>
-                    ) : null}
+                    ) : (
+                      <div className="mt-3 overflow-hidden">
+                        <div
+                          className={cn(
+                            "transition-all duration-300 ease-out",
+                            leaveStep === "root"
+                              ? "max-h-48 translate-y-0 opacity-100"
+                              : "max-h-0 -translate-y-2 opacity-0",
+                          )}
+                        >
+                          <p className="text-[12px] text-[#8B95A1]">
+                            연차·반차는 바로, 대체는 한 번 더 고를게요
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {LEAVE_ROOT_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setLeaveSlot(null);
+                                  setSourceDay("");
+                                  if (opt.id === "sub") {
+                                    setLeaveStep("sub");
+                                    setWorkForm("sub_full");
+                                    return;
+                                  }
+                                  setWorkForm(opt.id);
+                                  if (opt.id === "half" || opt.id === "quarter") {
+                                    setLeaveStep("slot");
+                                  } else {
+                                    setLeaveStep("root");
+                                  }
+                                }}
+                                className={cn(
+                                  "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-all",
+                                  (opt.id === "annual" &&
+                                    workForm === "annual") ||
+                                    (opt.id === "half" && workForm === "half") ||
+                                    (opt.id === "quarter" &&
+                                      workForm === "quarter")
+                                    ? "bg-[#191F28] text-white"
+                                    : "bg-white text-[#4E5968]",
+                                )}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div
+                          className={cn(
+                            "transition-all duration-300 ease-out",
+                            leaveStep === "sub"
+                              ? "max-h-56 translate-y-0 opacity-100"
+                              : "pointer-events-none max-h-0 translate-y-3 opacity-0",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={resetLeavePicker}
+                            className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                          >
+                            ← 다른 휴무
+                          </button>
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {SUB_LEAVE_OPTIONS.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setWorkForm(opt.id);
+                                  setLeaveSlot(null);
+                                  setSourceDay("");
+                                  if (needsLeaveSlot(opt.id)) {
+                                    setLeaveStep("slot");
+                                  }
+                                }}
+                                className={cn(
+                                  "rounded-full px-3 py-1.5 text-[12px] font-semibold",
+                                  workForm === opt.id
+                                    ? "bg-[#191F28] text-white"
+                                    : "bg-white text-[#4E5968]",
+                                )}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div
+                          className={cn(
+                            "transition-all duration-300 ease-out",
+                            leaveStep === "slot"
+                              ? "max-h-56 translate-y-0 opacity-100"
+                              : "pointer-events-none max-h-0 translate-y-3 opacity-0",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLeaveSlot(null);
+                              if (
+                                workForm === "sub_half" ||
+                                workForm === "sub_quarter" ||
+                                workForm === "sub_full"
+                              ) {
+                                setLeaveStep("sub");
+                              } else {
+                                resetLeavePicker();
+                              }
+                            }}
+                            className="text-[11px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                          >
+                            ← 뒤로
+                          </button>
+                          <p className="mt-2 text-[12px] font-semibold text-[#191F28]">
+                            {WORK_FORM_LABEL[workForm]} · 오전 / 오후
+                          </p>
+                          <div className="mt-2 grid grid-cols-2 gap-2">
+                            {(["am", "pm"] as const).map((slot) => (
+                              <button
+                                key={slot}
+                                type="button"
+                                onClick={() => setLeaveSlot(slot)}
+                                className={cn(
+                                  "h-12 rounded-2xl text-[14px] font-bold",
+                                  leaveSlot === slot
+                                    ? "bg-[#3182F6] text-white"
+                                    : "bg-white text-[#4E5968]",
+                                )}
+                              >
+                                {SLOT_LABEL[slot]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {needsSource ? (
+                          <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                            <p className="text-[11px] font-semibold text-[#4E5968]">
+                              어느 날 근무의 대체인가요?
+                            </p>
+                            <Input
+                              type="date"
+                              value={sourceDay}
+                              onChange={(event) =>
+                                setSourceDay(event.target.value)
+                              }
+                              className="mt-2 h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+                            />
+                          </div>
+                        ) : null}
+                        {canAddLeave ||
+                        (workForm === "annual" && leaveStep === "root") ? (
+                          <p className="mt-2 text-[11px] text-[#8B95A1]">
+                            {formatScheduleHint(workForm, selected)}
+                            {isFullDayLeave(workForm)
+                              ? " · 하루 통으로 쉼"
+                              : ""}
+                          </p>
+                        ) : null}
+                        {leaveFormKindFromWorkForm(workForm) &&
+                        (canAddLeave ||
+                          (workForm === "annual" && leaveStep === "root") ||
+                          (workForm === "sub_full" && leaveStep === "sub")) ? (
+                          <div className="mt-3">
+                            <CopyFormButton
+                              kind={leaveFormKindFromWorkForm(workForm)!}
+                              applyDate={selected}
+                              sourceDate={sourceDay || null}
+                              leaveSlot={leaveSlot}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    )}
+
                     <div className="mt-2 flex gap-2">
                       <Input
                         value={title}
@@ -1012,18 +1325,24 @@ export function CalendarPanel({ setError }: Props) {
                       />
                       <Button
                         type="button"
-                        disabled={busy || (needsSource && !sourceDay)}
+                        disabled={
+                          busy ||
+                          (workMode === "leave" && !canAddLeave) ||
+                          (needsSource && !sourceDay)
+                        }
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
-                        추가
+                        {workMode === "leave" && !canAddLeave
+                          ? "선택 중"
+                          : "추가"}
                       </Button>
                     </div>
                   </>
                 ) : (
                   <>
                     <p className="mt-1 text-[11px] text-[#8B95A1]">
-                      약속·개인 일정을 근무와 겹쳐 보세요
+                      미리 넣은 근무·휴무와 겹치면 등록이 막혀요
                     </p>
                     <div className="mt-2 flex gap-2">
                       <Input
@@ -1073,11 +1392,7 @@ export function CalendarPanel({ setError }: Props) {
                               {event.startTime
                                 ? `${formatHm(event.startTime)} `
                                 : ""}
-                              {EVENT_KIND_LABEL[event.kind]}
-                              {event.title &&
-                              event.title !== EVENT_KIND_LABEL[event.kind]
-                                ? ` · ${event.title}`
-                                : ""}
+                              {eventLabel(event)}
                             </span>
                             {event.sourceDay ? (
                               <span className="mt-0.5 block pl-3 text-[11px] text-[#8B95A1]">
