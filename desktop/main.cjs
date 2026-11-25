@@ -1,5 +1,7 @@
 /**
- * totd desktop shell — Cursor 없이 로컬 Next + PGlite 를 띄우는 Electron 창
+ * totd desktop shell
+ * - 기본(패키지): 클라우드 웹(https://totd.apps.grok.bot) → 카카오 계정 데이터
+ * - 로컬 개발: TOTD_CLOUD_URL 없으면 로컬 Next + PGlite
  */
 const { app, BrowserWindow, shell } = require("electron");
 const { spawn } = require("node:child_process");
@@ -10,15 +12,23 @@ const fs = require("node:fs");
 const PORT = Number(process.env.TOTD_PORT || 3847);
 const WIDTH = 400;
 const HEIGHT = 760;
+const DEFAULT_CLOUD = "https://totd.apps.grok.bot";
 
 /** @type {import('node:child_process').ChildProcess | null} */
 let serverProc = null;
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
-let startingServer = false;
 
 function isDev() {
   return !app.isPackaged;
+}
+
+function cloudUrl() {
+  const fromEnv = process.env.TOTD_CLOUD_URL?.trim();
+  if (fromEnv) return fromEnv.replace(/\/$/, "");
+  // 패키지된 exe는 기본적으로 클라우드(계정 동기화)
+  if (app.isPackaged) return DEFAULT_CLOUD;
+  return "";
 }
 
 function appRoot() {
@@ -49,8 +59,7 @@ function waitForServer(url, tries = 80) {
 }
 
 function startLocalServer() {
-  if (serverProc || startingServer) return serverProc;
-  startingServer = true;
+  if (serverProc) return serverProc;
 
   const root = appRoot();
   const env = {
@@ -67,30 +76,22 @@ function startLocalServer() {
   fs.mkdirSync(dataDir(), { recursive: true });
 
   if (isDev()) {
-    // 개발: 이미 `next start`/`next dev`가 떠 있으면 재사용, 없으면 next start
-    serverProc = null;
-    startingServer = false;
     return null;
   }
 
   const serverJs = path.join(root, "server.js");
-  // Electron 바이너리를 Node처럼 써서 standalone server 실행 (별도 node 설치 불필요)
   serverProc = spawn(process.execPath, [serverJs], {
     cwd: root,
     env,
     stdio: "inherit",
   });
-  serverProc.on("exit", (code) => {
+  serverProc.on("exit", () => {
     serverProc = null;
-    if (code && code !== 0) {
-      console.error("totd server exited", code);
-    }
   });
-  startingServer = false;
   return serverProc;
 }
 
-function createWindow() {
+function createWindow(targetUrl) {
   mainWindow = new BrowserWindow({
     width: WIDTH,
     height: HEIGHT,
@@ -110,28 +111,42 @@ function createWindow() {
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    // 카카오 로그인 창은 같은 창에서 열리게(외부 브라우저 X)
+    if (
+      url.includes("kauth.kakao.com") ||
+      url.includes("accounts.kakao.com") ||
+      url.includes("/api/auth/kakao")
+    ) {
+      return { action: "allow" };
+    }
     shell.openExternal(url);
     return { action: "deny" };
   });
 
-  const url = `http://127.0.0.1:${PORT}/?desktop=1`;
-  mainWindow.loadURL(url);
+  const sep = targetUrl.includes("?") ? "&" : "?";
+  mainWindow.loadURL(`${targetUrl}${sep}desktop=1`);
 }
 
 async function boot() {
+  const cloud = cloudUrl();
+  if (cloud) {
+    createWindow(cloud);
+    return;
+  }
+
   startLocalServer();
-  const url = `http://127.0.0.1:${PORT}/`;
+  const local = `http://127.0.0.1:${PORT}`;
   try {
-    await waitForServer(url);
+    await waitForServer(`${local}/`);
   } catch (error) {
     if (isDev()) {
       console.error(
-        "개발 모드: 먼저 다른 터미널에서 `npm run desktop:server` 를 실행하세요.",
+        "개발 모드: `npm run desktop:dev` 후 `npm run desktop`, 또는 TOTD_CLOUD_URL 로 클라우드 접속",
       );
     }
     throw error;
   }
-  createWindow();
+  createWindow(local);
 }
 
 app.whenReady().then(() => {

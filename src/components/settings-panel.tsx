@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   ImagePlus,
+  LogOut,
   Moon,
   RotateCcw,
   Sun,
@@ -50,6 +51,7 @@ export function SettingsPanel({ setError }: Props) {
   const [pinNext, setPinNext] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const [accountName, setAccountName] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reloadCheers() {
@@ -69,6 +71,14 @@ export function SettingsPanel({ setError }: Props) {
     setReminders(isWorkRemindersEnabled());
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
+    void fetch("/api/auth/me")
+      .then((r) => r.json())
+      .then((data: { authenticated?: boolean; name?: string; provider?: string }) => {
+        if (data.authenticated && data.provider === "account") {
+          setAccountName(data.name ?? "계정");
+        }
+      })
+      .catch(() => undefined);
 
     let cancelled = false;
     void reloadCheers()
@@ -190,9 +200,39 @@ export function SettingsPanel({ setError }: Props) {
     }
   }
 
+  async function logout() {
+    setBusy(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      window.location.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">
-      <section className="mt-1">
+      {accountName ? (
+        <section className="mt-1">
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            계정
+          </h2>
+          <p className="mt-2 text-[13px] font-semibold text-[#191F28]">
+            {accountName}
+          </p>
+          <Button
+            type="button"
+            disabled={busy}
+            className="mt-2 h-10 w-full gap-2 rounded-xl bg-[#F2F4F6] text-[13px] font-semibold text-[#4E5968] hover:bg-[#E5E8EB]"
+            onClick={() => void logout()}
+          >
+            <LogOut className="size-3.5" />
+            로그아웃
+          </Button>
+        </section>
+      ) : null}
+
+      <section className={accountName ? "mt-6" : "mt-1"}>
         <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
           화면
         </h2>
@@ -429,8 +469,8 @@ export function SettingsPanel({ setError }: Props) {
       </section>
 
       <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
-        더 넣을 수 있는 것: 출근 기본 근무형태, D-day 배너 on/off,
-        데이터보내기. 필요하면 말해 주세요.
+        응원 사진 추가는 이 기기에만 저장돼요. 일정·할 일은 계정으로
+        동기화됩니다.
       </p>
     </div>
   );

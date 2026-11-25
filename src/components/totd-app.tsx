@@ -13,6 +13,7 @@ import {
 import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
+import { AuthGate } from "@/components/auth-gate";
 import { PinGate } from "@/components/pin-gate";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
@@ -152,6 +153,7 @@ export function TotdApp() {
   }
 
   return (
+    <AuthGate framed={framed}>
     <PinGate framed={framed}>
     <div
       className={cn(
@@ -358,5 +360,6 @@ export function TotdApp() {
       ) : null}
     </div>
     </PinGate>
+    </AuthGate>
   );
 }
