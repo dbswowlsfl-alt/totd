@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
@@ -89,16 +89,21 @@ const LEAVE_STEP_ORDER: Record<LeaveStep, number> = {
   slot: 2,
 };
 
+const LEAVE_MOTION =
+  "duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]";
+
 function leavePaneClass(step: LeaveStep, current: LeaveStep) {
   const active = step === current;
   const delta = LEAVE_STEP_ORDER[step] - LEAVE_STEP_ORDER[current];
   return cn(
-    "w-full transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]",
+    // Tailwind v4 animates `translate` separately from `transform`.
+    "absolute inset-x-0 top-0 w-full transition-[opacity,translate]",
+    LEAVE_MOTION,
     active
-      ? "relative z-[1] translate-x-0 opacity-100"
+      ? "z-[1] translate-x-0 opacity-100"
       : cn(
-          "pointer-events-none absolute inset-x-0 top-0 z-0 opacity-0",
-          delta < 0 ? "-translate-x-2.5" : "translate-x-2.5",
+          "pointer-events-none z-0 opacity-0",
+          delta < 0 ? "-translate-x-3" : "translate-x-3",
         ),
   );
 }
@@ -165,6 +170,9 @@ export function CalendarPanel({ setError }: Props) {
   const [swapDate, setSwapDate] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const leaveShellRef = useRef<HTMLDivElement>(null);
+  const leaveHeightReady = useRef(false);
+  const [leaveHeight, setLeaveHeight] = useState<number | null>(null);
   const [showCarry, setShowCarry] = useState(false);
   const [annualStart, setAnnualStart] = useState("0");
   const [subFull, setSubFull] = useState("0");
@@ -239,6 +247,8 @@ export function CalendarPanel({ setError }: Props) {
     setFormOpen(false);
     if (chip === "personal") {
       setCompose("personal");
+      leaveHeightReady.current = false;
+      setLeaveHeight(null);
       return;
     }
     setCompose("work");
@@ -248,11 +258,32 @@ export function CalendarPanel({ setError }: Props) {
       setLeaveStep("root");
       setLeaveSlot(null);
       setSourceDay("");
+      leaveHeightReady.current = false;
+      setLeaveHeight(null);
       return;
     }
     setWorkMode("leave");
     resetLeavePicker();
+    leaveHeightReady.current = false;
+    setLeaveHeight(null);
   }
+
+  useLayoutEffect(() => {
+    if (composeChip !== "leave") return;
+    const shell = leaveShellRef.current;
+    if (!shell) return;
+    const active = shell.querySelector<HTMLElement>(
+      '[data-leave-active="true"]',
+    );
+    if (!active) return;
+    const next = active.offsetHeight;
+    if (!leaveHeightReady.current) {
+      leaveHeightReady.current = true;
+      setLeaveHeight(next);
+      return;
+    }
+    setLeaveHeight(next);
+  }, [composeChip, leaveStep, workForm]);
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -1210,13 +1241,27 @@ export function CalendarPanel({ setError }: Props) {
 
                 {composeChip === "leave" ? (
                   <>
-                    <div className="relative mt-2 overflow-hidden">
-                      <div className={leavePaneClass("root", leaveStep)}>
+                    <div
+                      ref={leaveShellRef}
+                      className={cn(
+                        "relative mt-2 overflow-hidden transition-[height]",
+                        LEAVE_MOTION,
+                      )}
+                      style={
+                        leaveHeight != null ? { height: leaveHeight } : undefined
+                      }
+                    >
+                      <div
+                        data-leave-active={leaveStep === "root" ? "true" : "false"}
+                        aria-hidden={leaveStep !== "root"}
+                        className={leavePaneClass("root", leaveStep)}
+                      >
                         <div className="flex flex-wrap gap-1.5">
                           {LEAVE_ROOT_OPTIONS.map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
+                              tabIndex={leaveStep === "root" ? 0 : -1}
                               onClick={() => {
                                 setLeaveSlot(null);
                                 setSourceDay("");
@@ -1248,9 +1293,14 @@ export function CalendarPanel({ setError }: Props) {
                         </div>
                       </div>
 
-                      <div className={leavePaneClass("sub", leaveStep)}>
+                      <div
+                        data-leave-active={leaveStep === "sub" ? "true" : "false"}
+                        aria-hidden={leaveStep !== "sub"}
+                        className={leavePaneClass("sub", leaveStep)}
+                      >
                         <button
                           type="button"
+                          tabIndex={leaveStep === "sub" ? 0 : -1}
                           onClick={resetLeavePicker}
                           className="text-[11px] font-medium text-[#8B95A1] transition-colors hover:text-[#3182F6]"
                         >
@@ -1261,6 +1311,7 @@ export function CalendarPanel({ setError }: Props) {
                             <button
                               key={opt.id}
                               type="button"
+                              tabIndex={leaveStep === "sub" ? 0 : -1}
                               onClick={() => {
                                 setWorkForm(opt.id);
                                 setLeaveSlot(null);
@@ -1282,9 +1333,16 @@ export function CalendarPanel({ setError }: Props) {
                         </div>
                       </div>
 
-                      <div className={leavePaneClass("slot", leaveStep)}>
+                      <div
+                        data-leave-active={
+                          leaveStep === "slot" ? "true" : "false"
+                        }
+                        aria-hidden={leaveStep !== "slot"}
+                        className={leavePaneClass("slot", leaveStep)}
+                      >
                         <button
                           type="button"
+                          tabIndex={leaveStep === "slot" ? 0 : -1}
                           onClick={() => {
                             setLeaveSlot(null);
                             if (
@@ -1306,6 +1364,7 @@ export function CalendarPanel({ setError }: Props) {
                             <button
                               key={slot}
                               type="button"
+                              tabIndex={leaveStep === "slot" ? 0 : -1}
                               onClick={() => setLeaveSlot(slot)}
                               className={cn(
                                 "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
