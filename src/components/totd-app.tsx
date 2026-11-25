@@ -123,7 +123,7 @@ export function TotdApp() {
     <div
       className={cn(
         "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
-        framed ? "bg-white p-0" : "bg-[#F2F4F6] px-4 py-8",
+        framed ? "bg-white p-0" : "bg-[#F4F5F7] px-4 py-8",
       )}
     >
       {!framed ? (
@@ -131,7 +131,7 @@ export function TotdApp() {
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              "radial-gradient(ellipse at 50% 0%, rgba(49,130,246,0.08), transparent 55%)",
+              "radial-gradient(ellipse at 50% -10%, rgba(49,130,246,0.06), transparent 52%), linear-gradient(180deg, #F7F8FA 0%, #F4F5F7 100%)",
           }}
         />
       ) : null}
@@ -141,12 +141,12 @@ export function TotdApp() {
           type="button"
           onClick={() => setOpen(true)}
           className={cn(
-            "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_8px_30px_rgba(25,31,40,0.12)] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]",
+            "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03] transition-all duration-300 hover:scale-[1.015] active:scale-[0.985]",
             entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
           )}
           aria-label="totd 열기"
         >
-          <div className="grid size-10 place-items-center rounded-full bg-[#E8F3FF] text-[12px] font-bold text-[#3182F6]">
+          <div className="grid size-10 place-items-center rounded-full bg-[#EBF4FF] text-[12px] font-bold text-[#3182F6]">
             {progress}%
           </div>
           <div className="pr-1 text-left">
@@ -166,10 +166,10 @@ export function TotdApp() {
             "relative z-10 flex w-full flex-col overflow-hidden bg-white transition-all duration-400 ease-out",
             framed
               ? "h-dvh max-w-none rounded-none shadow-none"
-              : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_12px_40px_rgba(25,31,40,0.10)]",
+              : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03]",
             entered
               ? "translate-y-0 scale-100 opacity-100"
-              : "translate-y-6 scale-[0.98] opacity-0",
+              : "translate-y-6 scale-[0.985] opacity-0",
           )}
           aria-label="totd — Task of the Day"
         >
@@ -179,7 +179,7 @@ export function TotdApp() {
                 <p className="text-[26px] leading-none font-extrabold tracking-tight text-[#191F28]">
                   totd
                 </p>
-                <p className="text-[12px] font-medium text-[#B0B8C1]">
+                <p className="text-[12px] font-medium tracking-tight text-[#B0B8C1]">
                   Task of the Day
                 </p>
               </div>
@@ -261,7 +261,7 @@ export function TotdApp() {
             ) : null}
           </div>
 
-          <nav className="border-t border-[#F2F4F6] bg-white/95 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur">
+          <nav className="border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
             <div className="grid grid-cols-3">
               {(
                 [
@@ -281,7 +281,7 @@ export function TotdApp() {
                       if (item.id === "tips") setTipsKey((v) => v + 1);
                     }}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold transition-colors",
+                      "flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold tracking-tight transition-colors duration-150",
                       active ? "text-[#3182F6]" : "text-[#B0B8C1]",
                     )}
                   >

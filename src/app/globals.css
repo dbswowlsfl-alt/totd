@@ -49,7 +49,8 @@
 }
 
 :root {
-  --background: #f2f4f6;
+  /* Toss-leaning: slightly cooler gray, softer blue wash */
+  --background: #f4f5f7;
   --foreground: #191f28;
   --card: #ffffff;
   --card-foreground: #191f28;
@@ -57,12 +58,12 @@
   --popover-foreground: #191f28;
   --primary: #3182f6;
   --primary-foreground: #ffffff;
-  --secondary: #f2f4f6;
+  --secondary: #f4f5f7;
   --secondary-foreground: #191f28;
-  --muted: #f2f4f6;
+  --muted: #f4f5f7;
   --muted-foreground: #8b95a1;
-  --accent: #e8f3ff;
-  --accent-foreground: #3182f6;
+  --accent: #ebf4ff;
+  --accent-foreground: #1b64da;
   --destructive: #f04452;
   --border: #e5e8eb;
   --input: #e5e8eb;
@@ -77,21 +78,106 @@
   --sidebar-foreground: #191f28;
   --sidebar-primary: #3182f6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f2f4f6;
+  --sidebar-accent: #f4f5f7;
   --sidebar-accent-foreground: #191f28;
   --sidebar-border: #e5e8eb;
   --sidebar-ring: #3182f6;
+
+  --totd-blue: #3182f6;
+  --totd-blue-press: #1b64da;
+  --totd-blue-soft: #ebf4ff;
+  --totd-blue-wash: #f5f9ff;
+  --totd-ink: #191f28;
+  --totd-gray-700: #4e5968;
+  --totd-gray-500: #8b95a1;
+  --totd-gray-400: #b0b8c1;
+  --totd-gray-200: #e5e8eb;
+  --totd-gray-100: #f4f5f7;
+  --totd-gray-50: #f7f8fa;
+  --totd-shadow-sm: 0 1px 2px rgba(25, 31, 40, 0.04);
+  --totd-shadow-btn: 0 1px 2px rgba(25, 31, 40, 0.06),
+    0 2px 6px rgba(49, 130, 246, 0.22);
+  --totd-shadow-panel: 0 8px 28px rgba(25, 31, 40, 0.08),
+    0 1px 2px rgba(25, 31, 40, 0.04);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
   html {
     @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family:
+      "Pretendard Variable",
+      Pretendard,
+      var(--font-sans),
+      -apple-system,
+      BlinkMacSystemFont,
+      system-ui,
+      sans-serif;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--totd-blue) 18%, white);
+    color: var(--totd-ink);
+  }
+}
+
+@layer components {
+  /* Soft Toss-like fill for blue CTAs (hardcoded utility classes too) */
+  button.bg-\[\#3182F6\],
+  a.bg-\[\#3182F6\] {
+    box-shadow: var(--totd-shadow-btn);
+    transition:
+      background-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 120ms ease,
+      opacity 160ms ease;
+  }
+  button.bg-\[\#3182F6\]:hover,
+  a.bg-\[\#3182F6\]:hover {
+    background-color: var(--totd-blue-press) !important;
+    box-shadow: 0 1px 2px rgba(25, 31, 40, 0.05),
+      0 3px 10px rgba(49, 130, 246, 0.28);
+  }
+  button.bg-\[\#3182F6\]:active,
+  a.bg-\[\#3182F6\]:active {
+    transform: scale(0.985);
+    box-shadow: var(--totd-shadow-sm);
+  }
+
+  button.bg-\[\#191F28\] {
+    box-shadow: 0 1px 2px rgba(25, 31, 40, 0.12);
+    transition:
+      background-color 160ms ease,
+      box-shadow 160ms ease,
+      transform 120ms ease;
+  }
+  button.bg-\[\#191F28\]:hover {
+    background-color: #333d4b !important;
+  }
+  button.bg-\[\#191F28\]:active {
+    transform: scale(0.985);
+  }
+
+  /* Soft surfaces — less flat “AI card” */
+  .bg-\[\#F2F8FF\] {
+    background-color: var(--totd-blue-wash) !important;
+  }
+  .bg-\[\#E8F3FF\] {
+    background-color: var(--totd-blue-soft) !important;
+  }
+  .bg-\[\#F9FAFB\] {
+    background-color: var(--totd-gray-50) !important;
+  }
+  .bg-\[\#F2F4F6\] {
+    background-color: var(--totd-gray-100) !important;
   }
 }
 
@@ -108,7 +194,7 @@
 @keyframes totd-zoom {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.985);
   }
   to {
     opacity: 1;
@@ -116,7 +202,7 @@
   }
 }
 .totd-zoom {
-  animation: totd-zoom 0.2s ease-out;
+  animation: totd-zoom 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (display-mode: borderless),
