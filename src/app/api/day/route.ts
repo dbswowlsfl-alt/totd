@@ -10,7 +10,7 @@ import {
   setWorkForm,
 } from "@/lib/day-store";
 import { todayKeyKst } from "@/lib/time";
-import type { LeaveSlot, WorkForm } from "@/lib/types";
+import type { LeaveSlot, TaskCategory, WorkForm } from "@/lib/types";
 
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
@@ -33,6 +33,8 @@ export async function POST(request: Request) {
     date?: string;
     title?: string;
     time?: string;
+    category?: TaskCategory;
+    dueDate?: string;
     learned?: string;
     learningId?: string;
     workForm?: WorkForm;
@@ -90,6 +92,10 @@ export async function POST(request: Request) {
         day,
         title,
         body.time ?? "",
+        {
+          category: body.category,
+          dueDate: body.dueDate,
+        },
       );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },

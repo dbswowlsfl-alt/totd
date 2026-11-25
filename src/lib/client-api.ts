@@ -35,19 +35,25 @@ export async function postDay(body: Record<string, unknown>): Promise<DayLog> {
 export async function patchTask(
   id: string,
   status: TaskStatus,
+  viewDate?: string,
 ): Promise<DayLog> {
   return parse(
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, status }),
+      body: JSON.stringify({ id, status, viewDate }),
     }),
   );
 }
 
-export async function removeTask(id: string): Promise<DayLog> {
+export async function removeTask(
+  id: string,
+  viewDate?: string,
+): Promise<DayLog> {
+  const qs = new URLSearchParams({ id });
+  if (viewDate) qs.set("viewDate", viewDate);
   return parse(
-    await fetch(`/api/tasks?id=${encodeURIComponent(id)}`, {
+    await fetch(`/api/tasks?${qs.toString()}`, {
       method: "DELETE",
     }),
   );

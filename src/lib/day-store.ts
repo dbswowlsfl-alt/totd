@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
-import { buildClockOutSummary } from "@/lib/time";
+import { buildClockOutSummary, todayKeyKst } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
 import type {
   CalendarDay,
@@ -8,6 +8,7 @@ import type {
   Learning,
   LeaveSlot,
   Task,
+  TaskCategory,
   TaskStatus,
   Tip,
   WorkForm,
@@ -30,6 +31,9 @@ type TaskRow = {
   title: string;
   time: string;
   status: string;
+  category: string | null;
+  due_date: string | Date | null;
+  day: string | Date;
   created_at: string | Date;
 };
 
@@ -51,17 +55,39 @@ function toDateKey(value: string | Date): string {
   return value.toISOString().slice(0, 10);
 }
 
+function mapCategory(value: string | null | undefined): TaskCategory {
+  return value === "personal" ? "personal" : "work";
+}
+
 function mapTask(row: TaskRow): Task {
+  const dayKey = toDateKey(row.day);
+  const due =
+    row.due_date == null || row.due_date === ""
+      ? dayKey
+      : toDateKey(row.due_date);
   return {
     id: row.id,
     title: row.title,
     time: row.time ?? "",
     status: (row.status as TaskStatus) || "todo",
+    category: mapCategory(row.category),
+    dueDate: due,
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
         : new Date(row.created_at).getTime(),
   };
+}
+
+function mergeTasksById(primary: Task[], extra: Task[]): Task[] {
+  const seen = new Set(primary.map((t) => t.id));
+  const merged = [...primary];
+  for (const task of extra) {
+    if (seen.has(task.id)) continue;
+    seen.add(task.id);
+    merged.push(task);
+  }
+  return merged;
 }
 
 function mapLearning(row: LearningRow): Learning {
@@ -147,12 +173,44 @@ export async function getDayLog(
   const row = days[0];
   await migrateLegacyLearned(ownerSub, stage, day, row?.learned ?? "");
 
-  const tasks = await sql<TaskRow>(
-    `select id::text, title, time, status, created_at
+  const dayTasks = await sql<TaskRow>(
+    `select id::text, title, time, status, category, due_date, day, created_at
      from tasks
      where owner_sub = $1 and stage = $2 and day = $3::date
      order by created_at asc`,
     [ownerSub, stage, day],
+  );
+
+  // 다른 날에 만들었지만 오늘이 마감인 미완료
+  const dueToday = await sql<TaskRow>(
+    `select id::text, title, time, status, category, due_date, day, created_at
+     from tasks
+     where owner_sub = $1 and stage = $2
+       and due_date = $3::date
+       and day <> $3::date
+       and status <> 'done'
+     order by created_at asc`,
+    [ownerSub, stage, day],
+  );
+
+  let overdue: TaskRow[] = [];
+  // 실제 오늘 화면에서만 지난 미완료를 끌어옴 (과거/미래 날짜 열람 시 노이즈 방지)
+  if (day === todayKeyKst()) {
+    overdue = await sql<TaskRow>(
+      `select id::text, title, time, status, category, due_date, day, created_at
+       from tasks
+       where owner_sub = $1 and stage = $2
+         and due_date is not null
+         and due_date < $3::date
+         and status <> 'done'
+       order by due_date asc, created_at asc`,
+      [ownerSub, stage, day],
+    );
+  }
+
+  const tasks = mergeTasksById(
+    dayTasks.map(mapTask),
+    mergeTasksById(dueToday.map(mapTask), overdue.map(mapTask)),
   );
   const learnings = await listLearnings(ownerSub, stage, day);
   const slot = row?.leave_slot;
@@ -167,7 +225,7 @@ export async function getDayLog(
     clockOutSummary: row?.clock_out_summary ?? null,
     learned: learnings.map((l) => l.body).join("\n"),
     learnings,
-    tasks: tasks.map(mapTask),
+    tasks,
   };
 }
 
@@ -318,12 +376,29 @@ export async function addTask(
   day: string,
   title: string,
   time: string,
+  options?: {
+    category?: TaskCategory;
+    dueDate?: string | null;
+  },
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
+  const category: TaskCategory =
+    options?.category === "personal" ? "personal" : "work";
+  const dueRaw = options?.dueDate?.trim() || day;
+  const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : day;
   await sql(
-    `insert into tasks (id, owner_sub, stage, day, title, time, status)
-     values ($6::uuid, $1, $2, $3::date, $4, $5, 'todo')`,
-    [ownerSub, stage, day, title.trim(), time, crypto.randomUUID()],
+    `insert into tasks (id, owner_sub, stage, day, title, time, status, category, due_date)
+     values ($8::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date)`,
+    [
+      ownerSub,
+      stage,
+      day,
+      title.trim(),
+      time,
+      category,
+      dueDate,
+      crypto.randomUUID(),
+    ],
   );
   return getDayLog(ownerSub, stage, day);
 }
@@ -333,6 +408,7 @@ export async function updateTaskStatus(
   stage: string,
   taskId: string,
   status: TaskStatus,
+  viewDate?: string | null,
 ): Promise<DayLog | null> {
   const rows = await sql<{ day: string }>(
     `update tasks
@@ -343,13 +419,16 @@ export async function updateTaskStatus(
   );
   const day = rows[0]?.day;
   if (!day) return null;
-  return getDayLog(ownerSub, stage, day);
+  const target =
+    viewDate && /^\d{4}-\d{2}-\d{2}$/.test(viewDate) ? viewDate : day;
+  return getDayLog(ownerSub, stage, target);
 }
 
 export async function deleteTask(
   ownerSub: string,
   stage: string,
   taskId: string,
+  viewDate?: string | null,
 ): Promise<DayLog | null> {
   const rows = await sql<{ day: string }>(
     `delete from tasks
@@ -359,7 +438,9 @@ export async function deleteTask(
   );
   const day = rows[0]?.day;
   if (!day) return null;
-  return getDayLog(ownerSub, stage, day);
+  const target =
+    viewDate && /^\d{4}-\d{2}-\d{2}$/.test(viewDate) ? viewDate : day;
+  return getDayLog(ownerSub, stage, target);
 }
 
 export async function listCalendar(
@@ -372,6 +453,7 @@ export async function listCalendar(
     day: string;
     task_count: number | string;
     done_count: number | string;
+    due_open_count: number | string;
     learning_count: number | string;
     clock_in_at: string | Date | null;
     clock_out_at: string | Date | null;
@@ -391,6 +473,13 @@ export async function listCalendar(
                 and t.status = 'done'
             ) as done_count,
             (
+              select count(*)::int from tasks t
+              where t.owner_sub = d.owner_sub
+                and t.stage = d.stage
+                and coalesce(t.due_date, t.day) = d.day
+                and t.status <> 'done'
+            ) as due_open_count,
+            (
               select count(*)::int from learnings l
               where l.owner_sub = d.owner_sub
                 and l.stage = d.stage
@@ -407,14 +496,61 @@ export async function listCalendar(
     [ownerSub, stage, from, to],
   );
 
-  return rows.map((row) => ({
-    date: toDateKey(row.day),
-    taskCount: Number(row.task_count),
-    doneCount: Number(row.done_count),
-    hasLearned: Number(row.learning_count) > 0,
-    clockedIn: Boolean(row.clock_in_at),
-    clockedOut: Boolean(row.clock_out_at),
-  }));
+  // due_date만 있고 day_logs가 없는 날짜도 마감 점으로 보이게 보강
+  const dueOnly = await sql<{
+    due_date: string;
+    due_open_count: number | string;
+  }>(
+    `select coalesce(due_date, day)::text as due_date,
+            count(*)::int as due_open_count
+     from tasks
+     where owner_sub = $1
+       and stage = $2
+       and status <> 'done'
+       and coalesce(due_date, day) >= $3::date
+       and coalesce(due_date, day) <= $4::date
+     group by coalesce(due_date, day)`,
+    [ownerSub, stage, from, to],
+  );
+  const dueMap = new Map(
+    dueOnly.map((r) => [toDateKey(r.due_date), Number(r.due_open_count)]),
+  );
+
+  const byDay = new Map(
+    rows.map((row) => {
+      const date = toDateKey(row.day);
+      return [
+        date,
+        {
+          date,
+          taskCount: Number(row.task_count),
+          doneCount: Number(row.done_count),
+          dueOpenCount: Math.max(
+            Number(row.due_open_count),
+            dueMap.get(date) ?? 0,
+          ),
+          hasLearned: Number(row.learning_count) > 0,
+          clockedIn: Boolean(row.clock_in_at),
+          clockedOut: Boolean(row.clock_out_at),
+        } satisfies CalendarDay,
+      ];
+    }),
+  );
+
+  for (const [date, count] of dueMap) {
+    if (byDay.has(date)) continue;
+    byDay.set(date, {
+      date,
+      taskCount: 0,
+      doneCount: 0,
+      dueOpenCount: count,
+      hasLearned: false,
+      clockedIn: false,
+      clockedOut: false,
+    });
+  }
+
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function listTips(

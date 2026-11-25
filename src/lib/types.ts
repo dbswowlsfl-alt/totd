@@ -1,10 +1,17 @@
 export type TaskStatus = "todo" | "doing" | "done";
 
+/** 할 일 구분 — 업무 / 개인 */
+export type TaskCategory = "work" | "personal";
+
 export type Task = {
   id: string;
   title: string;
   time: string;
   status: TaskStatus;
+  /** 기본 work. FEATURE_TASK_WORK_DESK off여도 값은 유지 */
+  category: TaskCategory;
+  /** YYYY-MM-DD. 없으면 생성일(day)과 동일하게 취급 */
+  dueDate: string;
   createdAt: number;
 };
 
@@ -49,6 +56,8 @@ export type CalendarDay = {
   date: string;
   taskCount: number;
   doneCount: number;
+  /** 해당 날짜가 마감인 미완료 할 일 수 */
+  dueOpenCount: number;
   hasLearned: boolean;
   clockedIn: boolean;
   clockedOut: boolean;

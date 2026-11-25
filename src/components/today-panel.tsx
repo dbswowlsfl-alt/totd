@@ -27,12 +27,20 @@ import {
   WORK_FORM_LABEL,
   workChoicesForDay,
 } from "@/lib/schedule";
+import { FEATURE_TASK_WORK_DESK } from "@/lib/features";
 import {
   formatKoreanDate,
   formatKstClock,
   formatKstDateTime,
 } from "@/lib/time";
-import type { DayLog, LeaveSlot, TaskStatus, WorkForm } from "@/lib/types";
+import type {
+  DayLog,
+  LeaveSlot,
+  Task,
+  TaskCategory,
+  TaskStatus,
+  WorkForm,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const SLOT_LABEL: Record<LeaveSlot, string> = {
@@ -46,6 +54,35 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   doing: "진행 중",
   done: "완료",
 };
+
+const CATEGORY_LABEL: Record<TaskCategory, string> = {
+  work: "업무",
+  personal: "개인",
+};
+
+type TaskSectionId = "overdue" | "dueToday" | "later" | "done";
+
+const SECTION_LABEL: Record<TaskSectionId, string> = {
+  overdue: "지난 미완료",
+  dueToday: "오늘 마감",
+  later: "예정",
+  done: "완료",
+};
+
+function taskDue(task: Task, fallbackDay: string): string {
+  return task.dueDate || fallbackDay;
+}
+
+function sectionForTask(
+  task: Task,
+  viewDay: string,
+): TaskSectionId {
+  if (task.status === "done") return "done";
+  const due = taskDue(task, viewDay);
+  if (due < viewDay) return "overdue";
+  if (due === viewDay) return "dueToday";
+  return "later";
+}
 
 type LeaveStep = "root" | "sub" | "slot";
 
@@ -75,6 +112,8 @@ export function TodayPanel({
 }: Props) {
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
+  const [category, setCategory] = useState<TaskCategory>("work");
+  const [dueDate, setDueDate] = useState(day.date);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -115,6 +154,7 @@ export function TodayPanel({
 
   useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
+    setDueDate(day.date);
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
       setLeaveStep("root");
@@ -134,11 +174,44 @@ export function TodayPanel({
   const sortedTasks = useMemo(() => {
     const rank: Record<TaskStatus, number> = { doing: 0, todo: 1, done: 2 };
     return [...day.tasks].sort((a, b) => {
+      if (FEATURE_TASK_WORK_DESK) {
+        const dueA = taskDue(a, day.date);
+        const dueB = taskDue(b, day.date);
+        const secA = sectionForTask(a, day.date);
+        const secB = sectionForTask(b, day.date);
+        const sectionRank: Record<TaskSectionId, number> = {
+          overdue: 0,
+          dueToday: 1,
+          later: 2,
+          done: 3,
+        };
+        const bySection = sectionRank[secA] - sectionRank[secB];
+        if (bySection !== 0) return bySection;
+        if (dueA !== dueB) return dueA.localeCompare(dueB);
+      }
       const byStatus = rank[a.status] - rank[b.status];
       if (byStatus !== 0) return byStatus;
       return a.createdAt - b.createdAt;
     });
-  }, [day.tasks]);
+  }, [day.date, day.tasks]);
+
+  const taskSections = useMemo(() => {
+    if (!FEATURE_TASK_WORK_DESK) {
+      return [{ id: "dueToday" as const, tasks: sortedTasks }];
+    }
+    const buckets: Record<TaskSectionId, Task[]> = {
+      overdue: [],
+      dueToday: [],
+      later: [],
+      done: [],
+    };
+    for (const task of sortedTasks) {
+      buckets[sectionForTask(task, day.date)].push(task);
+    }
+    return (["overdue", "dueToday", "later", "done"] as const)
+      .map((id) => ({ id, tasks: buckets[id] }))
+      .filter((section) => section.tasks.length > 0);
+  }, [day.date, sortedTasks]);
 
   async function run(action: () => Promise<DayLog>) {
     setBusy(true);
@@ -492,7 +565,7 @@ export function TodayPanel({
 
       {!day.clockOutAt ? (
         <form
-          className="flex gap-2 px-5 pb-3"
+          className="space-y-2 px-5 pb-3"
           onSubmit={(event) => {
             event.preventDefault();
             const trimmed = title.trim();
@@ -503,36 +576,80 @@ export function TodayPanel({
                 date: day.date,
                 title: trimmed,
                 time,
+                ...(FEATURE_TASK_WORK_DESK
+                  ? {
+                      category,
+                      dueDate: dueDate || day.date,
+                    }
+                  : {}),
               });
               setTitle("");
               setTime("");
+              setDueDate(day.date);
+              setCategory("work");
               return next;
             });
           }}
         >
-          <Input
-            type="time"
-            value={time}
-            onChange={(event) => setTime(event.target.value)}
-            step={60}
-            className="h-11 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2.5 text-[15px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30 [&::-webkit-calendar-picker-indicator]:mr-0.5 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
-            aria-label="시간"
-          />
-          <Input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="할 일을 입력하세요"
-            className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
-          />
-          <Button
-            type="submit"
-            size="icon-lg"
-            disabled={busy}
-            className="size-11 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
-            aria-label="할 일 추가"
-          >
-            <Plus className="size-5" />
-          </Button>
+          {FEATURE_TASK_WORK_DESK ? (
+            <div className="flex items-center gap-2">
+              <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-[#F2F4F6] p-1">
+                {(["work", "personal"] as const).map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setCategory(id)}
+                    className={cn(
+                      "rounded-lg py-1.5 text-[12px] font-bold transition-colors",
+                      category === id
+                        ? "bg-white text-[#191F28] shadow-sm"
+                        : "text-[#8B95A1]",
+                    )}
+                  >
+                    {CATEGORY_LABEL[id]}
+                  </button>
+                ))}
+              </div>
+              <Input
+                type="date"
+                value={dueDate}
+                onChange={(event) => setDueDate(event.target.value)}
+                className="h-9 w-[9.5rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                aria-label="마감일"
+              />
+            </div>
+          ) : null}
+          <div className="flex gap-2">
+            <Input
+              type="time"
+              value={time}
+              onChange={(event) => setTime(event.target.value)}
+              step={60}
+              className="h-11 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-[#F2F4F6] px-2.5 text-[15px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30 [&::-webkit-calendar-picker-indicator]:mr-0.5 [&::-webkit-calendar-picker-indicator]:h-4 [&::-webkit-calendar-picker-indicator]:w-4 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
+              aria-label="시간"
+            />
+            <Input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder={
+                FEATURE_TASK_WORK_DESK
+                  ? category === "work"
+                    ? "업무 할 일을 입력하세요"
+                    : "개인 할 일을 입력하세요"
+                  : "할 일을 입력하세요"
+              }
+              className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+            />
+            <Button
+              type="submit"
+              size="icon-lg"
+              disabled={busy}
+              className="size-11 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
+              aria-label="할 일 추가"
+            >
+              <Plus className="size-5" />
+            </Button>
+          </div>
         </form>
       ) : null}
 
@@ -545,107 +662,179 @@ export function TodayPanel({
             <p className="mt-1 text-[12px] text-[#8B95A1]">
               {isPartialLeave(day.workForm)
                 ? "반차인 날도 짧게 할 일을 적어보세요."
-                : "일정에 맞춰 오늘 할 일을 적어보세요."}
+                : FEATURE_TASK_WORK_DESK
+                  ? "업무·개인 구분과 마감일을 넣어 보세요."
+                  : "일정에 맞춰 오늘 할 일을 적어보세요."}
             </p>
           </div>
         ) : (
-          <ul className="space-y-1.5">
-            {sortedTasks.map((task) => {
-              const checked = task.status === "done";
-              return (
-                <li
-                  key={task.id}
-                  className={cn(
-                    "group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors",
-                    task.status === "doing" && "bg-[#F2F8FF]",
-                    task.status === "done" && "bg-[#F9FAFB]",
-                    task.status === "todo" && "hover:bg-[#F9FAFB]",
-                  )}
-                >
-                  <Checkbox
-                    checked={checked}
-                    disabled={busy || Boolean(day.clockOutAt)}
-                    onCheckedChange={() =>
-                      void run(() =>
-                        patchTask(task.id, checked ? "todo" : "done"),
-                      )
-                    }
-                    className="mt-0.5 size-5 rounded-[6px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <button
-                        type="button"
-                        className="min-w-0 flex-1 text-left"
-                        disabled={busy || Boolean(day.clockOutAt)}
-                        onClick={() =>
-                          void run(() =>
-                            patchTask(task.id, nextStatus(task.status)),
-                          )
-                        }
+          <div className="space-y-3">
+            {taskSections.map((section) => (
+              <div key={section.id}>
+                {FEATURE_TASK_WORK_DESK && taskSections.length > 1 ? (
+                  <p
+                    className={cn(
+                      "mb-1 px-3 text-[11px] font-bold tracking-wide",
+                      section.id === "overdue"
+                        ? "text-[#F04452]"
+                        : "text-[#8B95A1]",
+                    )}
+                  >
+                    {SECTION_LABEL[section.id]}
+                    <span className="ml-1 font-semibold text-[#B0B8C1]">
+                      {section.tasks.length}
+                    </span>
+                  </p>
+                ) : null}
+                <ul className="space-y-1.5">
+                  {section.tasks.map((task) => {
+                    const checked = task.status === "done";
+                    const due = taskDue(task, day.date);
+                    const isOverdue =
+                      !checked && due < day.date;
+                    return (
+                      <li
+                        key={task.id}
+                        className={cn(
+                          "group flex items-start gap-3 rounded-2xl px-3 py-3 transition-colors",
+                          task.status === "doing" && "bg-[#F2F8FF]",
+                          task.status === "done" && "bg-[#F9FAFB]",
+                          task.status === "todo" && "hover:bg-[#F9FAFB]",
+                          isOverdue && "bg-[#FFF5F5]",
+                        )}
                       >
-                        <p
-                          className={cn(
-                            "text-[15px] leading-5 font-medium break-words text-[#191F28]",
-                            checked && "text-[#8B95A1] line-through",
-                          )}
-                        >
-                          {task.title}
-                        </p>
-                        {task.time ? (
-                          <p className="mt-1 text-[12px] tabular-nums text-[#8B95A1]">
-                            {task.time}
-                          </p>
-                        ) : null}
-                      </button>
-                      {!day.clockOutAt ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
-                          disabled={busy}
-                          onClick={() => void run(() => removeTask(task.id))}
-                          aria-label="삭제"
-                        >
-                          <Trash2 />
-                        </Button>
-                      ) : null}
-                    </div>
-                    <div className="mt-2 flex items-center gap-1.5">
-                      {STATUS_CYCLE.map((status) => (
-                        <button
-                          key={status}
-                          type="button"
+                        <Checkbox
+                          checked={checked}
                           disabled={busy || Boolean(day.clockOutAt)}
-                          onClick={() =>
-                            void run(() => patchTask(task.id, status))
+                          onCheckedChange={() =>
+                            void run(() =>
+                              patchTask(
+                                task.id,
+                                checked ? "todo" : "done",
+                                day.date,
+                              ),
+                            )
                           }
-                          className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
-                        >
-                          <Badge
-                            variant="secondary"
-                            className={cn(
-                              "h-6 rounded-full border-0 px-2.5 text-[11px] font-semibold",
-                              task.status === status
-                                ? status === "done"
-                                  ? "bg-[#E8F8F0] text-[#03B26C]"
-                                  : status === "doing"
-                                    ? "bg-[#E8F3FF] text-[#3182F6]"
-                                    : "bg-[#E8EBEE] text-[#4E5968]"
-                                : "bg-transparent text-[#B0B8C1] hover:bg-[#F2F4F6]",
-                            )}
-                          >
-                            {STATUS_LABEL[status]}
-                          </Badge>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                          className="mt-0.5 size-5 rounded-[6px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 text-left"
+                              disabled={busy || Boolean(day.clockOutAt)}
+                              onClick={() =>
+                                void run(() =>
+                                  patchTask(
+                                    task.id,
+                                    nextStatus(task.status),
+                                    day.date,
+                                  ),
+                                )
+                              }
+                            >
+                              <p
+                                className={cn(
+                                  "text-[15px] leading-5 font-medium break-words text-[#191F28]",
+                                  checked && "text-[#8B95A1] line-through",
+                                )}
+                              >
+                                {task.title}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-[#8B95A1]">
+                                {FEATURE_TASK_WORK_DESK ? (
+                                  <span
+                                    className={cn(
+                                      "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
+                                      (task.category ?? "work") === "work"
+                                        ? "bg-[#E8F3FF] text-[#3182F6]"
+                                        : "bg-[#F2F4F6] text-[#4E5968]",
+                                    )}
+                                  >
+                                    {
+                                      CATEGORY_LABEL[
+                                        task.category ?? "work"
+                                      ]
+                                    }
+                                  </span>
+                                ) : null}
+                                {FEATURE_TASK_WORK_DESK ? (
+                                  <span
+                                    className={cn(
+                                      "tabular-nums",
+                                      isOverdue &&
+                                        "font-semibold text-[#F04452]",
+                                    )}
+                                  >
+                                    {due === day.date
+                                      ? "오늘 마감"
+                                      : `${due.slice(5).replace("-", ".")} 마감`}
+                                  </span>
+                                ) : null}
+                                {task.time ? (
+                                  <span className="tabular-nums">
+                                    {task.time}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </button>
+                            {!day.clockOutAt ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(() =>
+                                    removeTask(task.id, day.date),
+                                  )
+                                }
+                                aria-label="삭제"
+                              >
+                                <Trash2 />
+                              </Button>
+                            ) : null}
+                          </div>
+                          <div className="mt-2 flex items-center gap-1.5">
+                            {STATUS_CYCLE.map((status) => (
+                              <button
+                                key={status}
+                                type="button"
+                                disabled={busy || Boolean(day.clockOutAt)}
+                                onClick={() =>
+                                  void run(() =>
+                                    patchTask(task.id, status, day.date),
+                                  )
+                                }
+                                className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
+                              >
+                                <Badge
+                                  variant="secondary"
+                                  className={cn(
+                                    "h-6 rounded-full border-0 px-2.5 text-[11px] font-semibold",
+                                    task.status === status
+                                      ? status === "done"
+                                        ? "bg-[#E8F8F0] text-[#03B26C]"
+                                        : status === "doing"
+                                          ? "bg-[#E8F3FF] text-[#3182F6]"
+                                          : "bg-[#E8EBEE] text-[#4E5968]"
+                                      : "bg-transparent text-[#B0B8C1] hover:bg-[#F2F4F6]",
+                                  )}
+                                >
+                                  {STATUS_LABEL[status]}
+                                </Badge>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         )}
       </div>
 

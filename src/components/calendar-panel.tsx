@@ -1085,6 +1085,13 @@ export function CalendarPanel({ setError }: Props) {
                           ))}
                         </span>
                       ) : null}
+                      {(meta?.dueOpenCount ?? 0) > 0 ? (
+                        <span
+                          className="mt-px size-1 rounded-full bg-[#3182F6]"
+                          title={`마감 할 일 ${meta?.dueOpenCount}개`}
+                          aria-hidden
+                        />
+                      ) : null}
                     </button>
                   );
                 })}
