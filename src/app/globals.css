@@ -94,3 +94,22 @@
     @apply font-sans;
   }
 }
+
+/* PWA borderless / window-controls-overlay: 헤더로 창 드래그 */
+.app-drag {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.app-no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+@media (display-mode: borderless),
+  (display-mode: window-controls-overlay),
+  (display-mode: standalone) {
+  html,
+  body {
+    background: #f2f4f6;
+  }
+}

@@ -19,6 +19,8 @@ function detectStandalone(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
     window.matchMedia("(display-mode: minimal-ui)").matches ||
+    window.matchMedia("(display-mode: borderless)").matches ||
+    window.matchMedia("(display-mode: window-controls-overlay)").matches ||
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
   );
 }
@@ -86,12 +88,7 @@ export function TotdApp() {
 
   if (!mounted) {
     return (
-      <div
-        className={cn(
-          "flex min-h-full flex-1 items-center justify-center",
-          standalone ? "bg-white" : "bg-[#F2F4F6]",
-        )}
-      >
+      <div className="flex min-h-full flex-1 items-center justify-center bg-[#F2F4F6]">
         <div className="h-9 w-9 animate-pulse rounded-full bg-[#E5E8EB]" />
       </div>
     );
@@ -101,26 +98,29 @@ export function TotdApp() {
     day?.tasks.filter((task) => task.status === "done").length ?? 0;
   const total = day?.tasks.length ?? 0;
   const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
-  const panelOpen = standalone || open;
+  const panelOpen = open;
+
+  function closePanel() {
+    if (standalone) {
+      window.close();
+      // 일부 환경에선 close가 막혀서 팝업만 접어둠
+      setOpen(false);
+      return;
+    }
+    setOpen(false);
+  }
 
   return (
-    <div
-      className={cn(
-        "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
-        standalone ? "bg-white p-0" : "bg-[#F2F4F6] px-4 py-8",
-      )}
-    >
-      {!standalone ? (
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            backgroundImage:
-              "radial-gradient(ellipse at 50% 0%, rgba(49,130,246,0.08), transparent 55%)",
-          }}
-        />
-      ) : null}
+    <div className="relative flex min-h-full flex-1 items-center justify-center overflow-hidden bg-[#F2F4F6] px-4 py-8">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(ellipse at 50% 0%, rgba(49,130,246,0.08), transparent 55%)",
+        }}
+      />
 
-      {!standalone && !panelOpen ? (
+      {!panelOpen ? (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -147,17 +147,14 @@ export function TotdApp() {
       {panelOpen ? (
         <section
           className={cn(
-            "relative z-10 flex w-full flex-col overflow-hidden bg-white transition-all duration-400 ease-out",
-            standalone
-              ? "h-dvh max-w-none rounded-none shadow-none"
-              : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_12px_40px_rgba(25,31,40,0.10)]",
+            "relative z-10 flex h-[min(760px,94vh)] w-full max-w-[400px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_12px_40px_rgba(25,31,40,0.10)] transition-all duration-400 ease-out",
             entered
               ? "translate-y-0 scale-100 opacity-100"
               : "translate-y-6 scale-[0.98] opacity-0",
           )}
           aria-label="totd — Task of the Day"
         >
-          <header className="flex items-center justify-between gap-3 px-5 pt-6 pb-3">
+          <header className="app-drag flex items-center justify-between gap-3 px-5 pt-6 pb-3">
             <div className="min-w-0">
               <div className="flex items-baseline gap-2">
                 <p className="text-[26px] leading-none font-extrabold tracking-tight text-[#191F28]">
@@ -172,7 +169,7 @@ export function TotdApp() {
                 {today && activeDate && activeDate !== today ? (
                   <button
                     type="button"
-                    className="ml-2 text-[#3182F6]"
+                    className="app-no-drag ml-2 text-[#3182F6]"
                     onClick={() => setViewDate(today)}
                   >
                     오늘로
@@ -180,8 +177,8 @@ export function TotdApp() {
                 ) : null}
               </p>
             </div>
-            {!standalone ? (
-              <div className="flex items-center gap-0.5">
+            <div className="app-no-drag flex items-center gap-0.5">
+              {!standalone ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -192,18 +189,18 @@ export function TotdApp() {
                 >
                   <Minus />
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                  onClick={() => setOpen(false)}
-                  aria-label="닫기"
-                >
-                  <X />
-                </Button>
-              </div>
-            ) : null}
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                onClick={closePanel}
+                aria-label="닫기"
+              >
+                <X />
+              </Button>
+            </div>
           </header>
 
           {error ? (
@@ -222,7 +219,7 @@ export function TotdApp() {
             </div>
           ) : null}
 
-          {tab === "today" && !standalone ? <InstallHint /> : null}
+          {tab === "today" ? <InstallHint /> : null}
 
           <div className="flex min-h-0 flex-1 flex-col">
             {tab === "today" && day ? (
