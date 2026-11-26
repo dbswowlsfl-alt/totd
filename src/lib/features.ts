@@ -17,3 +17,10 @@ export const FEATURE_TODAY_DUE_SHEET = true;
  * - 롤백: 이 플래그를 false로 끄거나 `git revert` / `git reset --hard 64fc7a2`
  */
 export const FEATURE_TOSS_CLOCKIN_FLOW = true;
+
+/**
+ * 미니 캘린더 `리스트`형 안 A(아젠다·타임라인형) + 빠른 필터(전체/일시/마감)
+ * - 평소 상단 날짜 칩 숨김(드래그 시 자동 표시), 오늘 날짜 자동 스크롤
+ * - 롤백: 이 플래그를 false로 끄면 기존 카드 중첩 리스트로 즉시 복귀
+ */
+export const FEATURE_AGENDA_MINI_LIST = true;

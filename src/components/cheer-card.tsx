@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { pickCheer, type Cheer } from "@/lib/cheers";
+import type { Cheer } from "@/lib/cheers";
 import {
   CHEER_LIBRARY_EVENT,
+  getCachedCheerPool,
   pickFromLibrary,
   refreshCheerPoolCache,
 } from "@/lib/cheer-library";
@@ -15,26 +16,54 @@ type Props = {
   /** 반차 등 보조 한 줄 (있으면 캡션 위에 작게) */
   note?: string | null;
   meta?: string | null;
+  /** 상단 새로고침 버튼이 눌릴 때만 증가 — 증가할 때만 다른 사진으로 변경 */
+  refreshKey?: number;
 };
 
-export function CheerCard({ className, note, meta }: Props) {
-  const [cheer, setCheer] = useState<Cheer>(() => pickCheer());
-  const [ready, setReady] = useState(false);
+/** 앱 실행 세션 동안 선택한 사진 유지 (탭 전환 시 자동 새로고침 방지) */
+let sessionCheer: Cheer | null = null;
+let lastHandledRefreshKey = 0;
+
+export function CheerCard({ className, note, meta, refreshKey = 0 }: Props) {
+  const [cheer, setCheer] = useState<Cheer | null>(() => sessionCheer);
+  const [ready, setReady] = useState(() => Boolean(sessionCheer));
 
   useEffect(() => {
     let cancelled = false;
     void refreshCheerPoolCache()
-      .then(() => {
+      .then((pool) => {
         if (cancelled) return;
-        setCheer(pickFromLibrary());
+        // 아직 세션 사진이 없거나, 삭제되어 풀에 없을 때만 최초 1회 랜덤 선택
+        if (
+          !sessionCheer ||
+          (pool.length > 0 && !pool.some((item) => item.id === sessionCheer!.id))
+        ) {
+          sessionCheer = pickFromLibrary(sessionCheer?.id);
+        }
+        setCheer(sessionCheer);
         setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setReady(true);
+        if (cancelled) return;
+        if (!sessionCheer) {
+          sessionCheer = pickFromLibrary();
+        }
+        setCheer(sessionCheer);
+        setReady(true);
       });
 
     function onLib() {
-      setCheer((prev) => pickFromLibrary(prev.id));
+      const pool = getCachedCheerPool();
+      // 현재 사진이 삭제되었을 때만 교체 (자동 새로고침 X)
+      if (
+        sessionCheer &&
+        pool &&
+        pool.length > 0 &&
+        !pool.some((item) => item.id === sessionCheer!.id)
+      ) {
+        sessionCheer = pickFromLibrary(sessionCheer.id);
+        setCheer(sessionCheer);
+      }
     }
     window.addEventListener(CHEER_LIBRARY_EVENT, onLib);
     return () => {
@@ -43,8 +72,19 @@ export function CheerCard({ className, note, meta }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    if (refreshKey > lastHandledRefreshKey) {
+      lastHandledRefreshKey = refreshKey;
+      sessionCheer = pickFromLibrary(sessionCheer?.id);
+      setCheer(sessionCheer);
+      setReady(true);
+    }
+  }, [refreshKey]);
+
   function reshuffle() {
-    setCheer((prev) => pickFromLibrary(prev.id));
+    sessionCheer = pickFromLibrary(sessionCheer?.id);
+    setCheer(sessionCheer);
+    setReady(true);
   }
 
   return (
@@ -53,14 +93,14 @@ export function CheerCard({ className, note, meta }: Props) {
       <div className="relative w-[112px] shrink-0 pb-3 pr-3">
         <div className="overflow-hidden rounded-2xl bg-[#EBF4FF]">
           <div className="relative aspect-square">
-            {cheer.src ? (
+            {cheer?.src ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={cheer.src}
                 alt=""
                 className={cn(
                   "size-full object-cover transition-opacity",
-                  ready ? "opacity-100" : "opacity-90",
+                  ready ? "opacity-100" : "opacity-0",
                 )}
               />
             ) : (
@@ -76,6 +116,7 @@ export function CheerCard({ className, note, meta }: Props) {
           onClick={reshuffle}
           className="absolute right-0 bottom-0 z-10 grid size-7 place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6]"
           aria-label="다른 사진"
+          title="다른 사진 보기"
         >
           <RefreshCw className="size-3.5" />
         </button>
@@ -85,7 +126,7 @@ export function CheerCard({ className, note, meta }: Props) {
           <p className="mb-0.5 text-[11px] font-semibold text-[#3182F6]">{note}</p>
         ) : null}
         <p className="text-[15px] leading-5 font-bold tracking-tight text-[#191F28]">
-          {cheer.caption}
+          {cheer?.caption ?? ""}
         </p>
         {meta ? (
           <p className="mt-1 text-[12px] leading-4 text-[#8B95A1]">{meta}</p>

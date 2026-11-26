@@ -4,6 +4,7 @@ import {
   addTask,
   clockIn,
   clockOut,
+  completeOpenTasks,
   deleteLearned,
   getDayLog,
   resetClock,
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
     clockInTime?: string;
     leaveSlot?: LeaveSlot | null;
     rollover?: boolean;
+    rolloverTo?: string;
+    completeOpen?: boolean;
   };
   const day = body.date || todayKeyKst();
 
@@ -81,13 +84,25 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "clock_out") {
-      if (body.rollover) {
-        await rolloverOpenTasks(
-          viewer.sub,
-          viewer.stage,
-          day,
-          nextDateKey(day),
+      const current = await getDayLog(viewer.sub, viewer.stage, day);
+      if (!current.clockInAt) {
+        return Response.json(
+          { error: "먼저 출근해주세요." },
+          { status: 400 },
         );
+      }
+      if (!current.clockOutAt) {
+        if (body.completeOpen) {
+          await completeOpenTasks(viewer.sub, viewer.stage, day);
+        } else if (body.rollover) {
+          const target =
+            body.rolloverTo &&
+            /^\d{4}-\d{2}-\d{2}$/.test(body.rolloverTo) &&
+            body.rolloverTo > day
+              ? body.rolloverTo
+              : nextDateKey(day);
+          await rolloverOpenTasks(viewer.sub, viewer.stage, day, target);
+        }
       }
       const log = await clockOut(viewer.sub, viewer.stage, day);
       return Response.json(log, {

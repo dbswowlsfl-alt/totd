@@ -777,6 +777,30 @@ export async function rolloverOpenTasks(
   return rows.length;
 }
 
+/** 퇴근 시 오늘 남은 미완료 업무 일괄 완료 처리 */
+export async function completeOpenTasks(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<number> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return 0;
+  const rows = await sql<{ id: string }>(
+    `update tasks
+     set status = 'done'
+     where owner_sub = $1
+       and stage = $2
+       and status <> 'done'
+       and (
+         day = $3::date
+         or due_date = $3::date
+         or scheduled_date = $3::date
+       )
+     returning id::text`,
+    [ownerSub, stage, day],
+  );
+  return rows.length;
+}
+
 /** 할 일 + Tips 통합 검색 */
 export async function searchWorkspace(
   ownerSub: string,

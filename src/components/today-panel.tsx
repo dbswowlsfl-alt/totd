@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
 import { ClockInFlow } from "@/components/clock-in-flow";
+import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodayDueSheet } from "@/components/today-due-sheet";
@@ -771,7 +772,7 @@ export function TodayPanel({
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="px-5 pt-1 pb-3">
         <CheerCard
-          key={cheerKey}
+          refreshKey={cheerKey}
           note={isPartialLeave(day.workForm) ? "반차 출근" : null}
           meta={`${
             day.workForm === "other" && day.workNote
@@ -1661,63 +1662,6 @@ export function TodayPanel({
                 : null}
             </p>
           </div>
-        ) : rolloverPromptOpen ? (
-          <div className="space-y-2.5 rounded-2xl bg-[#F7F8FA] p-3.5">
-            <p className="text-[13px] font-bold text-[#191F28]">
-              미완료 업무 {openForRolloverCount}건이 남아 있어요
-            </p>
-            <p className="text-[12px] text-[#4E5968]">
-              내일({nextDateKey(day.date).slice(5).replace("-", ".")})로 넘기고
-              퇴근할까요?
-            </p>
-            <div className="flex gap-1.5">
-              <Button
-                type="button"
-                disabled={busy}
-                className="h-9 flex-1 rounded-xl bg-[#3182F6] text-[12px] font-bold text-white hover:bg-[#1B64DA]"
-                onClick={() => {
-                  setRolloverPromptOpen(false);
-                  void run(() =>
-                    postDay({
-                      action: "clock_out",
-                      date: day.date,
-                      rollover: true,
-                    }),
-                  );
-                }}
-              >
-                내일로 넘기고 퇴근
-              </Button>
-              <Button
-                type="button"
-                disabled={busy}
-                variant="secondary"
-                className="h-9 rounded-xl bg-white px-3 text-[12px] font-semibold text-[#4E5968]"
-                onClick={() => {
-                  setRolloverPromptOpen(false);
-                  void run(() =>
-                    postDay({
-                      action: "clock_out",
-                      date: day.date,
-                      rollover: false,
-                    }),
-                  );
-                }}
-              >
-                그대로
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setRolloverPromptOpen(false)}
-                aria-label="취소"
-                className="h-9 w-9 text-[#8B95A1]"
-              >
-                <X className="size-4" />
-              </Button>
-            </div>
-          </div>
         ) : (
           <Button
             type="button"
@@ -1736,6 +1680,24 @@ export function TodayPanel({
         )}
       </div>
       </div>
+
+      <ClockOutSheet
+        open={rolloverPromptOpen}
+        dayDate={day.date}
+        openCount={openForRolloverCount}
+        busy={busy}
+        onClose={() => setRolloverPromptOpen(false)}
+        onClockOut={(opts) => {
+          setRolloverPromptOpen(false);
+          void run(() =>
+            postDay({
+              action: "clock_out",
+              date: day.date,
+              ...opts,
+            }),
+          );
+        }}
+      />
 
       {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
         <TodayDueSheet
