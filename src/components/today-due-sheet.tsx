@@ -697,7 +697,7 @@ export function TodayDueSheet({
         onClick={onClose}
       />
       <div
-        className="relative z-[1] flex max-h-[min(90%,660px)] min-h-0 w-full flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] mx-auto flex max-h-[min(88%,760px)] min-h-0 w-full max-w-[540px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
         role="dialog"
         aria-modal="true"
         aria-label="미니 캘린더"
@@ -968,7 +968,7 @@ export function TodayDueSheet({
                         return (
                           <div
                             key={`blank-${index}`}
-                            className="aspect-square"
+                            className="h-[clamp(36px,9.5vw,44px)]"
                           />
                         );
                       }
@@ -1005,7 +1005,7 @@ export function TodayDueSheet({
                             );
                           }}
                           className={cn(
-                            "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-all active:scale-95",
+                            "relative flex h-[clamp(36px,9.5vw,44px)] flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-all active:scale-95",
                             isDropHover
                               ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
                               : isPeek

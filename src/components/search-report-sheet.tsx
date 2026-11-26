@@ -181,7 +181,7 @@ export function SearchReportSheet({ open, onClose, onGoToDate }: Props) {
         onClick={onClose}
       />
       <div
-        className="relative z-[1] flex h-[min(88%,640px)] w-full flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] mx-auto flex h-[min(88%,740px)] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
         role="dialog"
         aria-modal="true"
         aria-label="검색 및 주간 리포트"

@@ -106,7 +106,7 @@ export function ClockOutSheet({
         role="dialog"
         aria-modal="true"
         aria-label="퇴근하기"
-        className="relative z-[1] w-full overflow-hidden rounded-t-[24px] bg-white px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] mx-auto w-full max-w-[540px] overflow-hidden rounded-t-[24px] bg-white px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
       >
         {step === "menu" ? (
           <div className="space-y-3">

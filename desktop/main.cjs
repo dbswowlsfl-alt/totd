@@ -185,6 +185,19 @@ function createWindow(targetUrl) {
   });
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.webContents.on("did-finish-load", () => {
+    mainWindow?.webContents.setZoomFactor(1);
+    mainWindow?.webContents.setVisualZoomLevelLimits(1, 1);
+  });
+  mainWindow.webContents.on("zoom-changed", () => {
+    mainWindow?.webContents.setZoomFactor(1);
+  });
+  mainWindow.on("resize", () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.webContents.getZoomFactor() !== 1) {
+      mainWindow.webContents.setZoomFactor(1);
+    }
+  });
   mainWindow.on("close", (event) => {
     if (!isQuitting && minimizeToTray) {
       event.preventDefault();

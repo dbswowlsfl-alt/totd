@@ -268,7 +268,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
       ) : null}
 
       {/* 토스 스타일 단계별 슬라이딩 컨테이너 */}
-      <div className="relative mt-5 flex-1 overflow-hidden">
+      <div className="relative mt-5 max-h-[560px] flex-1 overflow-hidden">
         {/* STEP 1: 일근 / 야근 / 기타 근무 등록 */}
         <div
           className={cn(

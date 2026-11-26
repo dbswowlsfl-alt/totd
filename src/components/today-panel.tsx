@@ -768,7 +768,7 @@ export function TodayPanel({
 
   // 근무 · 반차/반반차/대체반차 → 할 일 페이지
   return (
-    <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="px-5 pt-1 pb-3">
         <CheerCard

@@ -873,7 +873,7 @@ export function SettingsPanel({ setError }: Props) {
               사진 추가
             </Button>
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2">
               {cheers.map((item) => (
                 <div
                   key={item.id}

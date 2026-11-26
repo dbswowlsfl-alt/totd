@@ -228,7 +228,7 @@ export function TotdApp() {
         desktop ? (
           <div
             className={cn(
-              "fixed inset-x-2 top-2 z-50 flex items-center gap-2 rounded-[24px] bg-white px-3 py-2.5 shadow-[0_8px_28px_rgba(25,31,40,0.16),0_1px_2px_rgba(25,31,40,0.06)] ring-1 ring-black/[0.06] transition-all duration-200",
+              "fixed inset-x-2 top-2 z-50 mx-auto flex max-w-[560px] items-center gap-2 rounded-[24px] bg-white px-3 py-2.5 shadow-[0_8px_28px_rgba(25,31,40,0.16),0_1px_2px_rgba(25,31,40,0.06)] ring-1 ring-black/[0.06] transition-all duration-200",
               entered ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
             )}
           >
@@ -310,133 +310,137 @@ export function TotdApp() {
           )}
           aria-label="Totd — Task of the Day"
         >
-          <header className="app-drag flex items-center justify-between gap-3 px-5 pt-6 pb-3">
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-2">
-                <p className="text-[26px] leading-none font-extrabold tracking-tight text-[#191F28]">
-                  Totd
-                </p>
-                <p className="text-[12px] font-medium tracking-tight text-[#B0B8C1]">
-                  Task of the Day
-                </p>
-              </div>
-              <div className="mt-2 flex items-center gap-1.5">
-                <p className="text-[13px] font-medium text-[#8B95A1]">
-                  {activeDate ? formatKoreanDate(activeDate) : "…"}
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handleRefresh()}
-                  className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
-                  aria-label="새로고침"
-                  title={
-                    day?.clockInAt
-                      ? "다시 입력 · 사진 바꾸기"
-                      : "사진 바꾸기"
-                  }
-                >
-                  <RefreshCw
-                    className={cn("size-3.5", busy && "animate-spin")}
-                  />
-                </button>
-                {today && activeDate && activeDate !== today ? (
+          <header className="app-drag w-full shrink-0">
+            <div className="mx-auto flex w-full max-w-[560px] items-center justify-between gap-3 px-5 pt-6 pb-3">
+              <div className="min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <p className="text-[26px] leading-none font-extrabold tracking-tight text-[#191F28]">
+                    Totd
+                  </p>
+                  <p className="text-[12px] font-medium tracking-tight text-[#B0B8C1]">
+                    Task of the Day
+                  </p>
+                </div>
+                <div className="mt-2 flex items-center gap-1.5">
+                  <p className="text-[13px] font-medium text-[#8B95A1]">
+                    {activeDate ? formatKoreanDate(activeDate) : "…"}
+                  </p>
                   <button
                     type="button"
-                    className="app-no-drag text-[12px] font-medium text-[#3182F6]"
-                    onClick={() => setViewDate(today)}
+                    disabled={busy}
+                    onClick={() => void handleRefresh()}
+                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="새로고침"
+                    title={
+                      day?.clockInAt
+                        ? "다시 입력 · 사진 바꾸기"
+                        : "사진 바꾸기"
+                    }
                   >
-                    오늘로
+                    <RefreshCw
+                      className={cn("size-3.5", busy && "animate-spin")}
+                    />
                   </button>
-                ) : null}
+                  {today && activeDate && activeDate !== today ? (
+                    <button
+                      type="button"
+                      className="app-no-drag text-[12px] font-medium text-[#3182F6]"
+                      onClick={() => setViewDate(today)}
+                    >
+                      오늘로
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-            <div className="app-no-drag flex items-center gap-0.5">
-              <HeaderClock />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6]"
-                onClick={() => setSearchOpen(true)}
-                aria-label="검색 및 주간 리포트"
-                title="검색 · 주간 리포트"
-              >
-                <Search className="size-4" />
-              </Button>
-              {desktop ? (
+              <div className="app-no-drag flex items-center gap-0.5">
+                <HeaderClock />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className={cn(
-                    "hover:bg-[#F2F4F6]",
-                    alwaysOnTop
-                      ? "text-[#3182F6]"
-                      : "text-[#B0B8C1] hover:text-[#191F28]",
-                  )}
-                  onClick={() => {
-                    const next = !alwaysOnTop;
-                    setAlwaysOnTopEnabled(next);
-                    setAlwaysOnTopState(next);
-                    notifyDesktopAlwaysOnTop(next);
-                  }}
-                  aria-pressed={alwaysOnTop}
-                  aria-label="항상 위 고정"
-                  title={alwaysOnTop ? "항상 위 해제" : "항상 위 고정"}
+                  className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="검색 및 주간 리포트"
+                  title="검색 · 주간 리포트"
                 >
-                  <Pin className="size-4" />
+                  <Search className="size-4" />
                 </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                onClick={() => setPanelOpen(false)}
-                aria-label="접어두기"
-                title="접어두기"
-              >
-                <Minus />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                onClick={closePanel}
-                aria-label="닫기"
-                title="닫기"
-              >
-                <X />
-              </Button>
+                {desktop ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className={cn(
+                      "hover:bg-[#F2F4F6]",
+                      alwaysOnTop
+                        ? "text-[#3182F6]"
+                        : "text-[#B0B8C1] hover:text-[#191F28]",
+                    )}
+                    onClick={() => {
+                      const next = !alwaysOnTop;
+                      setAlwaysOnTopEnabled(next);
+                      setAlwaysOnTopState(next);
+                      notifyDesktopAlwaysOnTop(next);
+                    }}
+                    aria-pressed={alwaysOnTop}
+                    aria-label="항상 위 고정"
+                    title={alwaysOnTop ? "항상 위 해제" : "항상 위 고정"}
+                  >
+                    <Pin className="size-4" />
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                  onClick={() => setPanelOpen(false)}
+                  aria-label="접어두기"
+                  title="접어두기"
+                >
+                  <Minus />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                  onClick={closePanel}
+                  aria-label="닫기"
+                  title="닫기"
+                >
+                  <X />
+                </Button>
+              </div>
             </div>
           </header>
 
-          {error ? (
-            <div className="mx-5 mb-2 rounded-2xl bg-[#FFF1F1] px-3.5 py-2.5 text-[12px] text-[#F04452]">
-              {error}
-              <button
-                type="button"
-                className="ml-2 font-semibold underline"
-                onClick={() => {
-                  setError(null);
-                  void reloadToday().catch(() => undefined);
-                }}
-              >
-                다시 시도
-              </button>
-            </div>
-          ) : null}
+          <div className="mx-auto w-full max-w-[560px] shrink-0">
+            {error ? (
+              <div className="mx-5 mb-2 rounded-2xl bg-[#FFF1F1] px-3.5 py-2.5 text-[12px] text-[#F04452]">
+                {error}
+                <button
+                  type="button"
+                  className="ml-2 font-semibold underline"
+                  onClick={() => {
+                    setError(null);
+                    void reloadToday().catch(() => undefined);
+                  }}
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : null}
 
-          {/* 완전 앱(standalone)만 숨김. 임시 팝업(?popup=1)은 주소창 안내를 보여줌 */}
-          {tab === "today" ? <InstallHint /> : null}
-          {tab === "today" ? (
-            <DdayBanner onGoToDate={handleGoToDate} />
-          ) : null}
-          {tab === "today" ? <WorkReminders /> : null}
+            {/* 완전 앱(standalone)만 숨김. 임시 팝업(?popup=1)은 주소창 안내를 보여줌 */}
+            {tab === "today" ? <InstallHint /> : null}
+            {tab === "today" ? (
+              <DdayBanner onGoToDate={handleGoToDate} />
+            ) : null}
+            {tab === "today" ? <WorkReminders /> : null}
+          </div>
 
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="mx-auto flex min-h-0 w-full max-w-[560px] flex-1 flex-col">
             {tab === "today" && day ? (
               <TodayPanel
                 day={day}
@@ -457,8 +461,8 @@ export function TotdApp() {
             ) : null}
           </div>
 
-          <nav className="border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
-            <div className="grid grid-cols-4">
+          <nav className="shrink-0 border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+            <div className="mx-auto grid w-full max-w-[560px] grid-cols-4">
               {(
                 [
                   { id: "today", label: "오늘", icon: SunMedium },

@@ -1226,7 +1226,7 @@ export function CalendarPanel({ setError }: Props) {
                         return (
                           <div
                             key={`blank-${index}`}
-                            className="aspect-square"
+                            className="h-[clamp(44px,11.5vw,58px)]"
                           />
                         );
                       const meta = byDate.get(date);
@@ -1256,7 +1256,7 @@ export function CalendarPanel({ setError }: Props) {
                           type="button"
                           onClick={() => onDayPress(date)}
                           className={cn(
-                            "relative flex aspect-square flex-col items-center justify-center gap-px rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
+                            "relative flex h-[clamp(44px,11.5vw,58px)] flex-col items-center justify-center gap-px rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
                             cellTone,
                             isToday &&
                               !isBulkPick &&
