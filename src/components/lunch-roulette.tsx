@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dices, Plus, RotateCw, Sparkles, Star, Utensils, X } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Utensils,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,68 +20,62 @@ import {
 } from "@/lib/ledger-types";
 import { cn } from "@/lib/utils";
 
-const CUSTOM_KEY = "totd-roulette-custom-v1";
+const POOL_STORAGE_KEY = "totd-draw-pool-v2";
 
 type Candidate = {
   id: string;
   label: string;
   place?: string;
   menu?: string;
-  source: "place" | "default" | "custom";
+  source: "place" | "custom";
   summary?: RestaurantSummary;
 };
 
-type SourceMode = "all" | "places" | "default";
+type SourceMode = "all" | "places" | "custom";
 
-const SLICE_PALETTE = [
-  "#3182F6",
-  "#64A4FA",
-  "#96C2FC",
-  "#4A93F7",
-  "#7BB3FB",
-  "#B5D4FD",
-  "#2672E4",
-  "#579BF9",
+// 깔끔하고 세련된 파란·하늘·화이트 펄 오브 팔레트 (글자 없이 매끈하게)
+const ORB_GRADIENTS = [
+  "radial-gradient(circle at 30% 25%, #B8D8FF 0%, #3182F6 62%, #1B64DA 100%)",
+  "radial-gradient(circle at 30% 25%, #FFFFFF 0%, #CFE5FF 58%, #7DB6FC 100%)",
+  "radial-gradient(circle at 30% 25%, #E0F5FF 0%, #56B8F5 62%, #2088D8 100%)",
+  "radial-gradient(circle at 30% 25%, #D9EBFF 0%, #6FA8FA 62%, #3182F6 100%)",
+  "radial-gradient(circle at 30% 25%, #F5FAFF 0%, #BBD9FE 62%, #74AEFB 100%)",
+  "radial-gradient(circle at 30% 25%, #A5DBFF 0%, #3E97F8 64%, #1B64DA 100%)",
+  "radial-gradient(circle at 30% 25%, #EBF6FF 0%, #8AC3FD 64%, #458FF7 100%)",
 ];
 
-function loadCustomMenus(): string[] {
-  if (typeof window === "undefined") return [];
+const FLOATING_ORBS = [
+  { left: 22, top: 68, size: 34, anim: "totd-ball-mix-a", delay: "0ms" },
+  { left: 41, top: 73, size: 38, anim: "totd-ball-mix-b", delay: "60ms" },
+  { left: 61, top: 70, size: 35, anim: "totd-ball-mix-c", delay: "120ms" },
+  { left: 77, top: 62, size: 32, anim: "totd-ball-mix-a", delay: "40ms" },
+  { left: 31, top: 53, size: 36, anim: "totd-ball-mix-c", delay: "100ms" },
+  { left: 52, top: 55, size: 33, anim: "totd-ball-mix-a", delay: "150ms" },
+  { left: 69, top: 48, size: 34, anim: "totd-ball-mix-b", delay: "80ms" },
+];
+
+function loadEditablePool(): string[] {
+  if (typeof window === "undefined") return DEFAULT_ROULETTE_MENUS;
   try {
-    const raw = localStorage.getItem(CUSTOM_KEY);
-    if (!raw) return [];
+    const raw = localStorage.getItem(POOL_STORAGE_KEY);
+    if (!raw) return DEFAULT_ROULETTE_MENUS;
     const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return DEFAULT_ROULETTE_MENUS;
     return parsed
       .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-      .map((x) => x.trim().slice(0, 30))
-      .slice(0, 30);
+      .map((x) => x.trim().slice(0, 30));
   } catch {
-    return [];
+    return DEFAULT_ROULETTE_MENUS;
   }
 }
 
-function saveCustomMenus(items: string[]): void {
+function saveEditablePool(items: string[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(CUSTOM_KEY, JSON.stringify(items));
+    localStorage.setItem(POOL_STORAGE_KEY, JSON.stringify(items));
   } catch {
     /* ignore */
   }
-}
-
-function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  return {
-    x: cx + r * Math.cos(rad),
-    y: cy + r * Math.sin(rad),
-  };
-}
-
-function slicePath(cx: number, cy: number, r: number, startDeg: number, endDeg: number) {
-  const start = polarToCartesian(cx, cy, r, endDeg);
-  const end = polarToCartesian(cx, cy, r, startDeg);
-  const largeArc = endDeg - startDeg > 180 ? 1 : 0;
-  return `M ${cx} ${cy} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 0 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
 }
 
 type Props = {
@@ -85,18 +87,19 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
   const [sourceMode, setSourceMode] = useState<SourceMode>("all");
   const [excludeRecent, setExcludeRecent] = useState(true);
   const [minGoodRating, setMinGoodRating] = useState(false);
-  const [customMenus, setCustomMenus] = useState<string[]>([]);
-  const [customInput, setCustomInput] = useState("");
-  const [rotation, setRotation] = useState(0);
-  const [spinning, setSpinning] = useState(false);
+  const [poolMenus, setPoolMenus] = useState<string[]>(DEFAULT_ROULETTE_MENUS);
+  const [poolEditorOpen, setPoolEditorOpen] = useState(false);
+  const [newItemInput, setNewItemInput] = useState("");
+  const [phase, setPhase] = useState<"idle" | "mixing" | "revealed">("idle");
   const [winner, setWinner] = useState<Candidate | null>(null);
-  const [wheelItems, setWheelItems] = useState<Candidate[]>([]);
-  const spinTimerRef = useRef<number | null>(null);
+  const [winnerOrbIdx, setWinnerOrbIdx] = useState(0);
+  const [drawCount, setDrawCount] = useState(0);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    setCustomMenus(loadCustomMenus());
+    setPoolMenus(loadEditablePool());
     return () => {
-      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+      if (timerRef.current) window.clearTimeout(timerRef.current);
     };
   }, []);
 
@@ -132,336 +135,303 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
       }
     }
 
-    for (const cm of customMenus) {
-      if (excludeRecent && recentTitles.has(cm.toLowerCase())) continue;
-      pushUnique({
-        id: `custom:${cm}`,
-        label: cm,
-        menu: cm,
-        source: "custom",
-      });
-    }
-
-    if (sourceMode === "all" || sourceMode === "default") {
-      for (const m of DEFAULT_ROULETTE_MENUS) {
+    if (sourceMode === "all" || sourceMode === "custom") {
+      for (const m of poolMenus) {
         if (excludeRecent && recentTitles.has(m.toLowerCase())) continue;
         pushUnique({
-          id: `default:${m}`,
+          id: `custom:${m}`,
           label: m,
           menu: m,
-          source: "default",
+          source: "custom",
         });
       }
     }
 
     return list;
-  }, [placesData, sourceMode, excludeRecent, minGoodRating, customMenus]);
+  }, [placesData, sourceMode, excludeRecent, minGoodRating, poolMenus]);
 
-  const activeWheel = useMemo<Candidate[]>(() => {
-    if (wheelItems.length > 0 && spinning) return wheelItems;
-    if (candidates.length <= 10) return candidates;
-    return candidates.slice(0, 10);
-  }, [candidates, wheelItems, spinning]);
-
-  function handleSpin() {
-    if (spinning || candidates.length === 0) return;
-
-    // 후보가 많으면 랜덤으로 최대 10개를 뽑아 휠 구성
-    let pool = [...candidates];
-    if (pool.length > 10) {
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-      }
-      pool = pool.slice(0, 10);
-    }
-
-    const pickIdx = Math.floor(Math.random() * pool.length);
-    const picked = pool[pickIdx]!;
-    setWheelItems(pool);
+  function handleDraw() {
+    if (phase === "mixing" || candidates.length === 0) return;
+    if (timerRef.current) window.clearTimeout(timerRef.current);
+    const pickIdx = Math.floor(Math.random() * candidates.length);
+    const picked = candidates[pickIdx]!;
     setWinner(null);
-    setSpinning(true);
+    setWinnerOrbIdx(pickIdx % ORB_GRADIENTS.length);
+    setDrawCount((c) => c + 1);
+    setPhase("mixing");
 
-    const sliceAngle = 360 / pool.length;
-    const centerOfPick = pickIdx * sliceAngle + sliceAngle / 2;
-    const targetMod = (360 - centerOfPick + 360) % 360;
-    const currentMod = ((rotation % 360) + 360) % 360;
-    const delta = (targetMod - currentMod + 360) % 360;
-    const extraSpins = 5 * 360;
-    const jitter = (Math.random() - 0.5) * Math.min(12, sliceAngle * 0.45);
-    const nextRotation = rotation + extraSpins + delta + jitter;
-
-    setRotation(nextRotation);
-    if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
-    spinTimerRef.current = window.setTimeout(() => {
-      setSpinning(false);
+    timerRef.current = window.setTimeout(() => {
       setWinner(picked);
-    }, 2250);
+      setPhase("revealed");
+    }, 1350);
   }
 
-  function handleAddCustom(e: React.FormEvent) {
+  function handleAddMenu(e: React.FormEvent) {
     e.preventDefault();
-    const trimmed = customInput.trim().slice(0, 30);
+    const trimmed = newItemInput.trim().slice(0, 30);
     if (!trimmed) return;
-    if (!customMenus.includes(trimmed)) {
-      const next = [trimmed, ...customMenus].slice(0, 30);
-      setCustomMenus(next);
-      saveCustomMenus(next);
+    if (!poolMenus.includes(trimmed)) {
+      const next = [trimmed, ...poolMenus];
+      setPoolMenus(next);
+      saveEditablePool(next);
     }
-    setCustomInput("");
+    setNewItemInput("");
   }
 
-  function handleRemoveCustom(name: string) {
-    const next = customMenus.filter((x) => x !== name);
-    setCustomMenus(next);
-    saveCustomMenus(next);
+  function handleRemoveMenu(name: string) {
+    const next = poolMenus.filter((x) => x !== name);
+    setPoolMenus(next);
+    saveEditablePool(next);
   }
 
-  const sliceCount = activeWheel.length;
-  const sliceAngle = sliceCount > 0 ? 360 / sliceCount : 360;
+  function handleResetPool() {
+    setPoolMenus(DEFAULT_ROULETTE_MENUS);
+    saveEditablePool(DEFAULT_ROULETTE_MENUS);
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-3xl bg-[#F7F9FC] p-4 ring-1 ring-[#E8EFF8]">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { id: "all", label: "전체 추천" },
-              {
-                id: "places",
-                label: `내 맛집 (${placesData?.places.length ?? 0})`,
-              },
-              { id: "default", label: "기본 메뉴" },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => {
-                setSourceMode(opt.id);
-                setWinner(null);
-              }}
-              className={cn(
-                "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-                sourceMode === opt.id
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB] hover:bg-[#EDF5FF]",
-              )}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+    <div className="space-y-3.5">
+      {/* 소스 선택 & 옵션 */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {(
+          [
+            { id: "all", label: "전체" },
+            {
+              id: "places",
+              label: `내 맛집 (${placesData?.places.length ?? 0})`,
+            },
+            { id: "custom", label: `메뉴 목록 (${poolMenus.length})` },
+          ] as const
+        ).map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => {
+              setSourceMode(opt.id);
+              setWinner(null);
+              setPhase("idle");
+            }}
+            className={cn(
+              "rounded-full px-3 py-1 text-[11px] font-bold transition-all",
+              sourceMode === opt.id
+                ? "bg-[#3182F6] text-white"
+                : "bg-[#F2F5FA] text-[#5B7290] hover:bg-[#E7F0FD]",
+            )}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[12px] text-[#4E5968]">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
+      <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold text-[#6B7684]">
+        <label className="inline-flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            checked={excludeRecent}
+            onChange={(e) => setExcludeRecent(e.target.checked)}
+            className="size-3.5 accent-[#3182F6]"
+          />
+          최근 5일 제외
+        </label>
+        {sourceMode !== "custom" ? (
+          <label className="inline-flex cursor-pointer items-center gap-1.5">
             <input
               type="checkbox"
-              checked={excludeRecent}
-              onChange={(e) => setExcludeRecent(e.target.checked)}
+              checked={minGoodRating}
+              onChange={(e) => setMinGoodRating(e.target.checked)}
               className="size-3.5 accent-[#3182F6]"
             />
-            최근 5일 먹은 곳 제외
+            ★3.5 이상만
           </label>
-          {sourceMode !== "default" ? (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
-              <input
-                type="checkbox"
-                checked={minGoodRating}
-                onChange={(e) => setMinGoodRating(e.target.checked)}
-                className="size-3.5 accent-[#3182F6]"
-              />
-              ★3.5 이상만
-            </label>
-          ) : null}
-        </div>
+        ) : null}
+      </div>
 
-        <div className="mt-4 flex flex-col items-center">
-          {sliceCount === 0 ? (
-            <div className="flex h-48 w-full flex-col items-center justify-center rounded-2xl bg-white px-4 text-center">
-              <Utensils className="size-7 text-[#B0B8C1]" />
-              <p className="mt-2 text-[13px] font-semibold text-[#4E5968]">
-                돌릴 후보가 없어요
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-                식당 리뷰를 남기거나 아래에서 메뉴를 추가해 보세요.
-              </p>
-            </div>
-          ) : (
-            <div className="relative flex flex-col items-center">
-              {/* 상단 포인터 */}
-              <div
-                className="z-10 -mb-2.5 h-0 w-0 border-x-[9px] border-t-[14px] border-x-transparent border-t-[#191F28] drop-shadow-sm"
+      {/* 미니멀하고 깔끔한 추첨 공 스테이지 */}
+      <div className="flex flex-col items-center rounded-[28px] bg-gradient-to-b from-[#F4F9FF] to-[#EBF3FF]/70 px-4 py-5 ring-1 ring-[#DFECFF]">
+        {candidates.length === 0 ? (
+          <div className="flex h-40 flex-col items-center justify-center text-center">
+            <Utensils className="size-7 text-[#9BB8DF]" />
+            <p className="mt-2 text-[13px] font-bold text-[#4E5968]">
+              뽑을 후보가 비어 있어요
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+              아래 후보 편집에서 메뉴를 추가해 주세요.
+            </p>
+          </div>
+        ) : phase === "revealed" && winner ? (
+          <div
+            key={`${winner.id}-${drawCount}`}
+            className="totd-ball-pop flex w-full flex-col items-center py-1 text-center"
+          >
+            {/* 뿅 뽑힌 매끈한 단일 글로시 오브 */}
+            <div
+              className="relative grid size-[88px] place-items-center rounded-full shadow-[0_14px_28px_rgba(49,130,246,0.28)]"
+              style={{ background: ORB_GRADIENTS[winnerOrbIdx] }}
+            >
+              <span
+                className="pointer-events-none absolute top-2.5 left-4 h-4 w-7 -rotate-25 rounded-full bg-white/65 blur-[1px]"
                 aria-hidden
               />
-              <div className="relative size-[224px] overflow-hidden rounded-full bg-white p-1.5 shadow-[0_8px_24px_rgba(49,130,246,0.16)] ring-2 ring-[#DCEBFF]">
-                <svg
-                  viewBox="0 0 220 220"
-                  className="size-full"
-                  style={{
-                    transform: `rotate(${rotation}deg)`,
-                    transition: spinning
-                      ? "transform 2.2s cubic-bezier(0.15, 0.85, 0.25, 1)"
-                      : "none",
-                  }}
-                >
-                  {sliceCount === 1 ? (
-                    <circle cx="110" cy="110" r="106" fill="#3182F6" />
-                  ) : (
-                    activeWheel.map((item, idx) => {
-                      const start = idx * sliceAngle;
-                      const end = start + sliceAngle;
-                      const mid = start + sliceAngle / 2;
-                      const fill = SLICE_PALETTE[idx % SLICE_PALETTE.length]!;
-                      const textPos = polarToCartesian(110, 110, 68, mid);
-                      const shortLabel =
-                        item.label.length > 6
-                          ? `${item.label.slice(0, 5)}…`
-                          : item.label;
-                      return (
-                        <g key={item.id}>
-                          <path
-                            d={slicePath(110, 110, 106, start, end)}
-                            fill={fill}
-                            stroke="#FFFFFF"
-                            strokeWidth="1.5"
-                          />
-                          <text
-                            x={textPos.x}
-                            y={textPos.y}
-                            fill="#FFFFFF"
-                            fontSize={sliceCount > 8 ? "9.5" : "10.5"}
-                            fontWeight="700"
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            transform={`rotate(${mid}, ${textPos.x}, ${textPos.y})`}
-                          >
-                            {shortLabel}
-                          </text>
-                        </g>
-                      );
-                    })
-                  )}
-                  <circle
-                    cx="110"
-                    cy="110"
-                    r="20"
-                    fill="#FFFFFF"
-                    stroke="#DCEBFF"
-                    strokeWidth="2"
-                  />
-                </svg>
-                <button
-                  type="button"
-                  disabled={spinning}
-                  onClick={handleSpin}
-                  aria-label="룰렛 돌리기"
-                  className="absolute top-1/2 left-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-white text-[#3182F6] shadow-sm transition-transform hover:scale-105 active:scale-95 disabled:opacity-60"
-                >
-                  <Dices className="size-4" />
-                </button>
-              </div>
-
-              <Button
-                type="button"
-                disabled={spinning}
-                onClick={handleSpin}
-                className="mt-4 h-10 gap-1.5 rounded-full bg-[#3182F6] px-6 text-[13px] font-bold text-white shadow-[0_4px_12px_rgba(49,130,246,0.28)] hover:bg-[#1B64DA]"
-              >
-                <RotateCw
-                  className={cn("size-3.5", spinning && "animate-spin")}
-                />
-                {spinning
-                  ? "고르는 중..."
-                  : winner
-                    ? "다시 돌리기"
-                    : `오늘 뭐 먹지 돌리기 (${candidates.length})`}
-              </Button>
+              <Sparkles className="relative z-[1] size-7 text-white drop-shadow-sm" />
             </div>
-          )}
-        </div>
 
-        {winner && !spinning ? (
-          <div className="mt-4 rounded-2xl bg-white p-3.5 shadow-[0_4px_16px_rgba(49,130,246,0.12)] ring-1 ring-[#D4E7FF]">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="inline-flex items-center gap-1 text-[11px] font-bold text-[#3182F6]">
-                  <Sparkles className="size-3" />
-                  오늘의 추천 메뉴
-                </p>
-                <p className="mt-0.5 text-[18px] font-extrabold tracking-tight text-[#191F28]">
-                  {winner.label}
-                </p>
-                {winner.summary ? (
-                  <p className="mt-1 flex items-center gap-2 text-[12px] text-[#6B7684]">
-                    {winner.summary.avgRating !== null ? (
-                      <span className="inline-flex items-center gap-0.5 font-bold text-[#F59E0B]">
-                        <Star className="size-3 fill-current" />
-                        {winner.summary.avgRating.toFixed(1)}
-                      </span>
-                    ) : null}
-                    <span>{winner.summary.visitCount}회 방문</span>
-                    <span>평균 {formatKrw(winner.summary.avgPrice)}</span>
-                  </p>
+            <p className="mt-3.5 text-[11px] font-bold text-[#3182F6]">
+              오늘의 선택
+            </p>
+            <p className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#191F28]">
+              {winner.label}
+            </p>
+            {winner.summary ? (
+              <p className="mt-1 flex items-center justify-center gap-2 text-[12px] font-semibold text-[#6B7684]">
+                {winner.summary.avgRating !== null ? (
+                  <span className="inline-flex items-center gap-0.5 text-[#D97706]">
+                    <Star className="size-3 fill-[#F59E0B] text-[#F59E0B]" />
+                    {winner.summary.avgRating.toFixed(1)}
+                  </span>
                 ) : null}
-              </div>
+                <span>{winner.summary.visitCount}회 방문</span>
+                <span>평균 {formatKrw(winner.summary.avgPrice)}</span>
+              </p>
+            ) : null}
+
+            <div className="mt-4 flex w-full gap-2">
               <Button
                 type="button"
-                size="sm"
                 onClick={() =>
                   onRecordLunch({
                     place: winner.place ?? "",
                     title: winner.menu ?? winner.label,
                   })
                 }
-                className="h-9 shrink-0 rounded-xl bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
+                className="h-10 flex-1 rounded-full bg-[#3182F6] text-[13px] font-bold text-white hover:bg-[#1B64DA]"
               >
-                점심 기록하기
+                오늘 점심으로 기록
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleDraw}
+                className="h-10 rounded-full bg-white px-4 text-[12px] font-bold text-[#4E5968] ring-1 ring-[#DCE7F7] hover:bg-[#F7FAFF]"
+              >
+                다시 뽑기
               </Button>
             </div>
           </div>
-        ) : null}
+        ) : (
+          <>
+            {/* 깔끔한 반투명 원형 버블 스테이지 (내용물 글자 없이 순수 글로시 공만) */}
+            <div
+              className={cn(
+                "relative size-[176px] overflow-hidden rounded-full bg-white/80 shadow-[inset_0_8px_20px_rgba(49,130,246,0.1),0_10px_24px_rgba(49,130,246,0.12)] ring-1 ring-white",
+                phase === "mixing" && "totd-dome-wiggle",
+              )}
+            >
+              <div
+                className="pointer-events-none absolute top-3 left-5 z-20 h-9 w-20 -rotate-[24deg] rounded-full bg-white/75 blur-[2px]"
+                aria-hidden
+              />
+              {FLOATING_ORBS.map((orb, idx) => (
+                <span
+                  key={idx}
+                  className={cn(
+                    "absolute -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_4px_12px_rgba(49,130,246,0.2)]",
+                    phase === "mixing" && orb.anim,
+                  )}
+                  style={{
+                    left: `${orb.left}%`,
+                    top: `${orb.top}%`,
+                    width: orb.size,
+                    height: orb.size,
+                    background: ORB_GRADIENTS[idx % ORB_GRADIENTS.length],
+                    animationDelay: phase === "mixing" ? orb.delay : "0ms",
+                  }}
+                >
+                  <span className="pointer-events-none absolute top-1.5 left-2 h-2 w-3 -rotate-25 rounded-full bg-white/60" />
+                </span>
+              ))}
+            </div>
+
+            <Button
+              type="button"
+              disabled={phase === "mixing"}
+              onClick={handleDraw}
+              className="mt-4 h-10 rounded-full bg-[#3182F6] px-7 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(49,130,246,0.26)] hover:bg-[#1B64DA] disabled:opacity-75"
+            >
+              {phase === "mixing"
+                ? "추첨 중..."
+                : `공 뽑기 (${candidates.length}개 후보)`}
+            </Button>
+          </>
+        )}
       </div>
 
-      {/* 나만의 룰렛 후보 추가 */}
-      <div className="rounded-2xl bg-[#F7F8FA] p-3.5">
-        <p className="text-[12px] font-bold text-[#4E5968]">
-          내 룰렛 후보 직접 추가
-        </p>
-        <form className="mt-2 flex gap-1.5" onSubmit={handleAddCustom}>
-          <Input
-            value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
-            placeholder="식당 이름이나 메뉴 (예: 을지로 칼국수)"
-            className="h-9 flex-1 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none"
+      {/* 추첨 후보 편집 아코디언 */}
+      <div className="rounded-2xl bg-[#F7F9FC] p-3 ring-1 ring-[#E8EFF8]">
+        <button
+          type="button"
+          onClick={() => setPoolEditorOpen((v) => !v)}
+          aria-expanded={poolEditorOpen}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <span className="text-[12px] font-bold text-[#4E5968]">
+            추첨 후보 편집 ({poolMenus.length})
+          </span>
+          <ChevronDown
+            className={cn(
+              "size-4 text-[#8B95A1] transition-transform duration-200",
+              poolEditorOpen && "rotate-180",
+            )}
           />
-          <Button
-            type="submit"
-            size="sm"
-            className="h-9 gap-1 rounded-xl bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
-          >
-            <Plus className="size-3.5" />
-            추가
-          </Button>
-        </form>
-        {customMenus.length > 0 ? (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {customMenus.map((name) => (
-              <span
-                key={name}
-                className="inline-flex items-center gap-1 rounded-full border border-[#D4E7FF] bg-[#EDF5FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#1B64DA]"
+        </button>
+
+        {poolEditorOpen ? (
+          <div className="mt-2.5 space-y-2.5">
+            <form className="flex gap-1.5" onSubmit={handleAddMenu}>
+              <Input
+                value={newItemInput}
+                onChange={(e) => setNewItemInput(e.target.value)}
+                placeholder="후보 추가 (예: 마라탕, 칼국수)"
+                className="h-9 flex-1 rounded-full border-0 bg-white px-3.5 text-[12px] shadow-none ring-1 ring-[#E3EBF6]"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                className="h-9 gap-1 rounded-full bg-[#3182F6] px-3.5 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
               >
-                {name}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveCustom(name)}
-                  aria-label={`${name} 삭제`}
-                  className="text-[#3182F6]/70 hover:text-[#F04452]"
+                <Plus className="size-3.5" />
+                추가
+              </Button>
+            </form>
+
+            <div className="flex flex-wrap gap-1.5">
+              {poolMenus.map((name) => (
+                <span
+                  key={name}
+                  className="inline-flex h-6 items-center gap-1 rounded-full border border-[#D8E7FA] bg-white px-2.5 text-[11px] font-semibold text-[#191F28]"
                 >
-                  <X className="size-3" />
-                </button>
-              </span>
-            ))}
+                  {name}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMenu(name)}
+                    aria-label={`${name} 제거`}
+                    className="text-[#8B95A1] hover:text-[#F04452]"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleResetPool}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[#3182F6]"
+              >
+                <RotateCcw className="size-3" />
+                기본 후보 복원
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
