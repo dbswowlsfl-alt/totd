@@ -18,6 +18,7 @@ import type {
 type DayRow = {
   day: string;
   work_form: string | null;
+  work_note: string | null;
   leave_slot: string | null;
   clock_in_at: string | Date | null;
   clock_in_message: string | null;
@@ -253,7 +254,7 @@ export async function getDayLog(
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
-    `select day::text, work_form, leave_slot, clock_in_at, clock_in_message,
+    `select day::text, work_form, work_note, leave_slot, clock_in_at, clock_in_message,
             clock_out_at, clock_out_message, clock_out_summary, learned
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
@@ -307,6 +308,7 @@ export async function getDayLog(
   return {
     date: day,
     workForm: (row?.work_form as WorkForm) || "day_office",
+    workNote: row?.work_note?.trim() || "",
     leaveSlot: slot === "am" || slot === "pm" ? slot : null,
     clockInAt: toIso(row?.clock_in_at ?? null),
     clockInMessage: row?.clock_in_message ?? null,
@@ -335,12 +337,23 @@ export async function setWorkForm(
   return getDayLog(ownerSub, stage, day);
 }
 
+function parseKstClockInIso(day: string, clockInTime?: string | null): string | null {
+  if (!clockInTime) return null;
+  const m = /^(\d{2}):(\d{2})$/.exec(clockInTime.trim());
+  if (!m) return null;
+  const hh = Number(m[1]);
+  const mm = Number(m[2]);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return `${day}T${m[1]}:${m[2]}:00+09:00`;
+}
+
 export async function clockIn(
   ownerSub: string,
   stage: string,
   day: string,
   workForm?: WorkForm,
   leaveSlot?: LeaveSlot | null,
+  opts?: { workNote?: string; clockInTime?: string },
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   if (workForm) {
@@ -350,15 +363,31 @@ export async function clockIn(
   if (existing.clockInAt) return existing;
 
   const message = pickRandom(CLOCK_IN_MESSAGES);
-  await sql(
-    `update day_logs
-     set clock_in_at = now(),
-         clock_in_message = $4,
-         leave_slot = $5
-     where owner_sub = $1 and stage = $2 and day = $3::date
-       and clock_in_at is null`,
-    [ownerSub, stage, day, message, leaveSlot ?? null],
-  );
+  const workNote = (opts?.workNote ?? "").trim().slice(0, 80);
+  const customIso = parseKstClockInIso(day, opts?.clockInTime);
+  if (customIso) {
+    await sql(
+      `update day_logs
+       set clock_in_at = $6::timestamptz,
+           clock_in_message = $4,
+           leave_slot = $5,
+           work_note = $7
+       where owner_sub = $1 and stage = $2 and day = $3::date
+         and clock_in_at is null`,
+      [ownerSub, stage, day, message, leaveSlot ?? null, customIso, workNote],
+    );
+  } else {
+    await sql(
+      `update day_logs
+       set clock_in_at = now(),
+           clock_in_message = $4,
+           leave_slot = $5,
+           work_note = $6
+       where owner_sub = $1 and stage = $2 and day = $3::date
+         and clock_in_at is null`,
+      [ownerSub, stage, day, message, leaveSlot ?? null, workNote],
+    );
+  }
   return getDayLog(ownerSub, stage, day);
 }
 
@@ -401,7 +430,8 @@ export async function resetClock(
          clock_out_at = null,
          clock_out_message = null,
          clock_out_summary = null,
-         leave_slot = null
+         leave_slot = null,
+         work_note = ''
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
   );

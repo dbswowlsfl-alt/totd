@@ -42,6 +42,8 @@ export async function POST(request: Request) {
     learned?: string;
     learningId?: string;
     workForm?: WorkForm;
+    workNote?: string;
+    clockInTime?: string;
     leaveSlot?: LeaveSlot | null;
     rollover?: boolean;
   };
@@ -69,6 +71,10 @@ export async function POST(request: Request) {
         day,
         body.workForm,
         body.leaveSlot ?? null,
+        {
+          workNote: body.workNote,
+          clockInTime: body.clockInTime,
+        },
       );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },

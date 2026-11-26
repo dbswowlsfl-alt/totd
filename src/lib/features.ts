@@ -9,3 +9,11 @@ export const FEATURE_TASK_WORK_DESK = true;
 
 /** 오늘 탭 마감 시트(달력 피크). false면 시트/마감 버튼만 숨김 */
 export const FEATURE_TODAY_DUE_SHEET = true;
+
+/**
+ * 첫 페이지(출근 전 화면) 토스 스타일 단계별 슬라이딩 플로우
+ * - 휴무 탭 제거 (캘린더 휴무 자동 반영) · 일근 / 야근 / 기타 근무 등록(→)
+ * - 평일/주말 근무시간 자동 반영 + 늦은 출근 시각 보정
+ * - 롤백: 이 플래그를 false로 끄거나 `git revert` / `git reset --hard 64fc7a2`
+ */
+export const FEATURE_TOSS_CLOCKIN_FLOW = true;

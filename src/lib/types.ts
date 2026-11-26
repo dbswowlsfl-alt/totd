@@ -55,6 +55,8 @@ export type Learning = {
 export type DayLog = {
   date: string;
   workForm: WorkForm;
+  /** 기타 근무 선택 시 직접 입력한 근무형태 메모 */
+  workNote?: string;
   leaveSlot: LeaveSlot | null;
   clockInAt: string | null;
   clockInMessage: string | null;

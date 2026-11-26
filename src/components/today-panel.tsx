@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
+import { ClockInFlow } from "@/components/clock-in-flow";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodayDueSheet } from "@/components/today-due-sheet";
@@ -53,6 +54,7 @@ import {
 import {
   FEATURE_TASK_WORK_DESK,
   FEATURE_TODAY_DUE_SHEET,
+  FEATURE_TOSS_CLOCKIN_FLOW,
 } from "@/lib/features";
 import {
   formatKoreanDate,
@@ -449,6 +451,27 @@ export function TodayPanel({
       (needsLeaveSlot(workForm) && leaveSlot != null));
 
   if (!day.clockInAt) {
+    if (FEATURE_TOSS_CLOCKIN_FLOW) {
+      return (
+        <ClockInFlow
+          date={day.date}
+          prevWorkForm={prevForm}
+          busy={busy}
+          onClockIn={({ workForm: chosenForm, workNote, clockInTime }) =>
+            void run(() =>
+              postDay({
+                action: "clock_in",
+                date: day.date,
+                workForm: chosenForm,
+                workNote,
+                clockInTime,
+              }),
+            )
+          }
+        />
+      );
+    }
+
     return (
       <div className="flex flex-1 flex-col px-5 py-6">
         <div className="text-center">
@@ -750,7 +773,11 @@ export function TodayPanel({
         <CheerCard
           key={cheerKey}
           note={isPartialLeave(day.workForm) ? "반차 출근" : null}
-          meta={`${WORK_FORM_LABEL[day.workForm] ?? "일근"}${
+          meta={`${
+            day.workForm === "other" && day.workNote
+              ? `기타 · ${day.workNote}`
+              : (WORK_FORM_LABEL[day.workForm] ?? "일근")
+          }${
             day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
           } · ${formatKstDateTime(day.clockInAt)}`}
         />
@@ -779,10 +806,11 @@ export function TodayPanel({
               setPeekDate(day.date);
               setDueSheetOpen(true);
             }}
-            className="inline-flex shrink-0 flex-col items-center gap-1 rounded-2xl bg-[#E8F3FF] px-2.5 py-2 text-[#1B64DA] transition-colors hover:bg-[#D6E8FF]"
+            aria-label="미니 달력 열기"
+            title="미니 달력"
+            className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#E8F3FF] text-[#1B64DA] transition-colors hover:bg-[#D6E8FF] active:scale-95"
           >
-            <CalendarDays className="size-4" />
-            <span className="text-[10px] font-bold">미니달력</span>
+            <CalendarDays className="size-5" />
           </button>
         ) : null}
       </div>
