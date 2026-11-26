@@ -720,8 +720,8 @@ export function TodayDueSheet({
             <div className="inline-flex rounded-xl bg-[#F2F4F6] p-0.5">
               {(
                 [
-                  { id: "calendar", label: "달력", icon: CalendarDays },
-                  { id: "list", label: "리스트", icon: List },
+                  { id: "calendar", label: "달력형", icon: CalendarDays },
+                  { id: "list", label: "리스트형", icon: List },
                 ] as const
               ).map((tab) => {
                 const Icon = tab.icon;
@@ -731,15 +731,17 @@ export function TodayDueSheet({
                     key={tab.id}
                     type="button"
                     onClick={() => setSheetMode(tab.id)}
+                    aria-label={tab.label}
+                    aria-pressed={active}
+                    title={tab.label}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-[10px] px-2.5 py-1 text-[11px] font-bold transition-colors",
+                      "grid size-7 place-items-center rounded-[9px] transition-colors",
                       active
                         ? "bg-white text-[#191F28] shadow-xs"
                         : "text-[#8B95A1] hover:text-[#4E5968]",
                     )}
                   >
-                    <Icon className="size-3" />
-                    {tab.label}
+                    <Icon className="size-3.5" />
                   </button>
                 );
               })}
@@ -1381,14 +1383,10 @@ export function TodayDueSheet({
                   const isToday = row.date === today;
                   const isAnchor = row.date === agendaScrollAnchorDate;
                   const dayNum = Number(row.date.slice(8));
-                  const monthNum = Number(row.date.slice(5, 7));
                   const wLabel = weekdayOf(row.date);
                   const isSun = wLabel === "일";
                   const isSat = wLabel === "토";
                   const hasAny = row.tasks.length > 0 || row.events.length > 0;
-                  const showMonthTag =
-                    isWeekScope &&
-                    (dayNum === 1 || row.date === listGroups.diaryRows[0]?.date);
 
                   return (
                     <div
@@ -1408,13 +1406,13 @@ export function TodayDueSheet({
                         }}
                         title="달력에서 이날 보기"
                         className={cn(
-                          "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-1.5 transition-colors hover:bg-[#F7F8FA]",
+                          "flex w-[50px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-1.5 transition-colors hover:bg-[#F7F8FA]",
                           isToday && "border-r-[#DCEBFF]",
                         )}
                       >
                         <span
                           className={cn(
-                            "grid min-w-[20px] place-items-center rounded-full px-1 py-0.5 text-[11.5px] leading-none font-bold tabular-nums",
+                            "grid size-[20px] place-items-center rounded-full text-[11.5px] leading-none font-bold tabular-nums",
                             isToday
                               ? "bg-[#3182F6] text-white"
                               : !hasAny
@@ -1430,7 +1428,7 @@ export function TodayDueSheet({
                                     : "text-[#191F28]",
                           )}
                         >
-                          {showMonthTag ? `${monthNum}/${dayNum}` : dayNum}
+                          {dayNum}
                         </span>
                         <span
                           className={cn(
