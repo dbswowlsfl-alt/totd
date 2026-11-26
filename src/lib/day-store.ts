@@ -26,6 +26,7 @@ type DayRow = {
   clock_out_message: string | null;
   clock_out_summary: string | null;
   learned: string;
+  routine_checks: Record<string, unknown> | null;
 };
 
 type TaskRow = {
@@ -255,7 +256,7 @@ export async function getDayLog(
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
     `select day::text, work_form, work_note, leave_slot, clock_in_at, clock_in_message,
-            clock_out_at, clock_out_message, clock_out_summary, learned
+            clock_out_at, clock_out_message, clock_out_summary, learned, routine_checks
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
@@ -323,7 +324,35 @@ export async function getDayLog(
     learned: learnings.map((l) => l.body).join("\n"),
     learnings,
     tasks,
+    routineChecks: normalizeRoutineChecks(row?.routine_checks),
   };
+}
+
+function normalizeRoutineChecks(
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, boolean> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "boolean") out[k] = v;
+  }
+  return out;
+}
+
+export async function setRoutineChecks(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  updates: Record<string, boolean>,
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  await sql(
+    `update day_logs
+     set routine_checks = coalesce(routine_checks, '{}'::jsonb) || $4::jsonb
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day, JSON.stringify(updates)],
+  );
+  return getDayLog(ownerSub, stage, day);
 }
 
 export async function setWorkForm(

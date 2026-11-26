@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
+  Check,
   Clock,
   Flag,
   GripVertical,
@@ -17,6 +18,7 @@ import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { ProgressRing } from "@/components/progress-ring";
+import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
 import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -39,6 +41,18 @@ import {
   type InputShortcut,
 } from "@/lib/shortcuts";
 import {
+  CLOCK_IN_REMINDER_DELAY_MS,
+  DEFAULT_ROUTINES,
+  formatIncompleteRoutineMessage,
+  hasClockInReminded,
+  loadRoutines,
+  markClockInReminded,
+  ROUTINES_EVENT,
+  sendRoutinePushNotification,
+  type DailyRoutine,
+  type RoutinePhase,
+} from "@/lib/routines";
+import {
   formatScheduleHint,
   isFullDayLeave,
   isLeaveForm,
@@ -60,6 +74,7 @@ import {
   formatKoreanDate,
   formatKstClock,
   formatKstDateTime,
+  todayKeyKst,
 } from "@/lib/time";
 import type {
   DayLog,
@@ -180,6 +195,11 @@ export function TodayPanel({
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [peekDate, setPeekDate] = useState(day.date);
   const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
+  const [routines, setRoutines] = useState<DailyRoutine[]>(DEFAULT_ROUTINES);
+  const [routineAlert, setRoutineAlert] = useState<{
+    phase: RoutinePhase;
+    items: DailyRoutine[];
+  } | null>(null);
   const [dismissedShortcutKey, setDismissedShortcutKey] = useState<string | null>(
     null,
   );
@@ -244,6 +264,67 @@ export function TodayPanel({
   }, []);
 
   useEffect(() => {
+    setRoutines(loadRoutines());
+    const sync = () => setRoutines(loadRoutines());
+    window.addEventListener(ROUTINES_EVENT, sync);
+    return () => window.removeEventListener(ROUTINES_EVENT, sync);
+  }, []);
+
+  const routineChecks = useMemo(
+    () => day.routineChecks ?? {},
+    [day.routineChecks],
+  );
+  const routineStateRef = useRef({
+    routines,
+    checks: routineChecks,
+  });
+  routineStateRef.current = { routines, checks: routineChecks };
+
+  useEffect(() => {
+    if (!day.clockInAt || day.clockOutAt) return;
+    if (day.date !== todayKeyKst()) return;
+    const clockInMs = Date.parse(day.clockInAt);
+    if (!Number.isFinite(clockInMs)) return;
+    if (hasClockInReminded(day.date, day.clockInAt)) return;
+
+    const clockInAt = day.clockInAt;
+    const fire = () => {
+      if (hasClockInReminded(day.date, clockInAt)) return;
+      const { routines: currentRoutines, checks: currentChecks } =
+        routineStateRef.current;
+      const pending = currentRoutines.filter(
+        (item) => item.phase === "clock_in" && !currentChecks[item.id],
+      );
+      if (pending.length === 0) return;
+      markClockInReminded(day.date, clockInAt);
+      const msg = formatIncompleteRoutineMessage(pending.map((r) => r.label));
+      void sendRoutinePushNotification(
+        "출근 루틴 확인",
+        msg,
+        `totd-routine-in-${day.date}`,
+      );
+      setRoutineAlert({ phase: "clock_in", items: pending });
+    };
+
+    const fireAt = clockInMs + CLOCK_IN_REMINDER_DELAY_MS;
+    const checkNow = () => {
+      if (Date.now() >= fireAt) fire();
+    };
+    const delay = Math.max(0, fireAt - Date.now());
+    const timer = window.setTimeout(fire, delay);
+    const onResume = () => {
+      if (document.visibilityState === "visible") checkNow();
+    };
+    window.addEventListener("focus", checkNow);
+    document.addEventListener("visibilitychange", onResume);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", checkNow);
+      document.removeEventListener("visibilitychange", onResume);
+    };
+  }, [day.date, day.clockInAt, day.clockOutAt]);
+
+  useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
     setShowScheduledPicker(false);
     setScheduledDate("");
@@ -253,6 +334,7 @@ export function TodayPanel({
     setDueTime("");
     setEditingTaskId(null);
     setRolloverPromptOpen(false);
+    setRoutineAlert(null);
     setScheduledNotice(null);
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
@@ -826,6 +908,56 @@ export function TodayPanel({
           </button>
         ) : null}
       </div>
+
+      {routines.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5 px-5 pb-2.5"
+          aria-label="출퇴근 반복 루틴"
+        >
+          {routines.map((item) => {
+            const done = Boolean(routineChecks[item.id]);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  void run(() =>
+                    postDay({
+                      action: "set_routine_checks",
+                      date: day.date,
+                      checks: { [item.id]: !done },
+                    }),
+                  );
+                }}
+                title={`${item.phase === "clock_in" ? "출근 루틴 · 출근 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-semibold transition-all active:scale-[0.97] disabled:opacity-50",
+                  done
+                    ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#CBEAD9] line-through decoration-[#1D8560]/50 dark:bg-[#193329] dark:text-[#7CE0B5] dark:ring-[#275140]"
+                    : item.phase === "clock_in"
+                      ? "bg-[#F2F6FC] text-[#4E5968] ring-1 ring-[#E2EBF8] hover:bg-[#E7F0FD] hover:text-[#1B64DA] dark:bg-[#232A36] dark:text-[#C5CDD7] dark:ring-[#313B4B]"
+                      : "bg-[#F5F3FC] text-[#4E5968] ring-1 ring-[#E8E3F8] hover:bg-[#ECE7FC] hover:text-[#5B35E5] dark:bg-[#282538] dark:text-[#C5CDD7] dark:ring-[#3B3652]",
+                )}
+              >
+                {done ? (
+                  <Check className="size-3 shrink-0 stroke-[2.5]" />
+                ) : (
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      item.phase === "clock_in"
+                        ? "bg-[#3182F6]/65"
+                        : "bg-[#6E44FF]/65",
+                    )}
+                  />
+                )}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {!day.clockOutAt ? (
         <form
@@ -1720,6 +1852,22 @@ export function TodayPanel({
             disabled={busy}
             className="h-11 w-full rounded-xl bg-[#191F28] text-[15px] font-semibold text-white hover:bg-[#333D4B]"
             onClick={() => {
+              const pendingOut = routines.filter(
+                (item) =>
+                  item.phase === "clock_out" && !routineChecks[item.id],
+              );
+              if (pendingOut.length > 0) {
+                const msg = formatIncompleteRoutineMessage(
+                  pendingOut.map((r) => r.label),
+                );
+                void sendRoutinePushNotification(
+                  "퇴근 루틴 확인",
+                  msg,
+                  `totd-routine-out-${day.date}`,
+                );
+                setRoutineAlert({ phase: "clock_out", items: pendingOut });
+                return;
+              }
               if (openForRolloverCount > 0) {
                 setRolloverPromptOpen(true);
                 return;
@@ -1732,6 +1880,71 @@ export function TodayPanel({
         )}
       </div>
       </div>
+
+      <RoutineReminderDialog
+        open={routineAlert !== null}
+        phase={routineAlert?.phase ?? "clock_in"}
+        items={routineAlert?.items ?? []}
+        checks={routineChecks}
+        busy={busy}
+        onToggleItem={(id, nextChecked) => {
+          void run(() =>
+            postDay({
+              action: "set_routine_checks",
+              date: day.date,
+              checks: { [id]: nextChecked },
+            }),
+          );
+        }}
+        onCompleteAll={(ids) => {
+          const phase = routineAlert?.phase;
+          setRoutineAlert(null);
+          if (phase === "clock_out") {
+            void run(async () => {
+              let latest = day;
+              if (ids.length > 0) {
+                const checks = Object.fromEntries(ids.map((id) => [id, true]));
+                latest = await postDay({
+                  action: "set_routine_checks",
+                  date: day.date,
+                  checks,
+                });
+              }
+              if (openForRolloverCount > 0) {
+                setRolloverPromptOpen(true);
+                return latest;
+              }
+              return postDay({ action: "clock_out", date: day.date });
+            });
+            return;
+          }
+          if (ids.length > 0) {
+            const checks = Object.fromEntries(ids.map((id) => [id, true]));
+            void run(() =>
+              postDay({
+                action: "set_routine_checks",
+                date: day.date,
+                checks,
+              }),
+            );
+          }
+        }}
+        onProceedWithoutCompleting={
+          routineAlert?.phase === "clock_out"
+            ? () => {
+                setRoutineAlert(null);
+                if (openForRolloverCount > 0) {
+                  setRolloverPromptOpen(true);
+                  return;
+                }
+                void run(() =>
+                  postDay({ action: "clock_out", date: day.date }),
+                );
+              }
+            : undefined
+        }
+        onClose={() => setRoutineAlert(null)}
+      />
 
       <ClockOutSheet
         open={rolloverPromptOpen}

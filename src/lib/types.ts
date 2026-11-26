@@ -67,6 +67,7 @@ export type DayLog = {
   learned: string;
   learnings: Learning[];
   tasks: Task[];
+  routineChecks?: Record<string, boolean>;
 };
 
 export type CalendarDay = {

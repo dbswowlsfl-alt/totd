@@ -10,6 +10,7 @@ import {
   getDayLog,
   resetClock,
   rolloverOpenTasks,
+  setRoutineChecks,
   setWorkForm,
 } from "@/lib/day-store";
 import { nextDateKey } from "@/lib/schedule";
@@ -50,10 +51,40 @@ export async function POST(request: Request) {
     rollover?: boolean;
     rolloverTo?: string;
     completeOpen?: boolean;
+    checks?: Record<string, unknown>;
   };
   const day = body.date || todayKeyKst();
 
   try {
+    if (body.action === "set_routine_checks") {
+      if (
+        !body.checks ||
+        typeof body.checks !== "object" ||
+        Array.isArray(body.checks)
+      ) {
+        return Response.json({ error: "checks_required" }, { status: 400 });
+      }
+      const entries = Object.entries(body.checks);
+      if (entries.length === 0 || entries.length > 30) {
+        return Response.json({ error: "invalid_checks" }, { status: 400 });
+      }
+      const clean: Record<string, boolean> = {};
+      for (const [key, value] of entries) {
+        if (
+          typeof key !== "string" ||
+          key.length === 0 ||
+          key.length > 64 ||
+          typeof value !== "boolean"
+        ) {
+          return Response.json({ error: "invalid_checks" }, { status: 400 });
+        }
+        clean[key] = value;
+      }
+      const log = await setRoutineChecks(viewer.sub, viewer.stage, day, clean);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
     if (body.action === "set_work_form") {
       if (!body.workForm) {
         return Response.json({ error: "work_form_required" }, { status: 400 });

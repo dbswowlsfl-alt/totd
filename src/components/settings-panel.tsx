@@ -8,6 +8,7 @@ import {
   Download,
   ImagePlus,
   Keyboard,
+  ListChecks,
   LogOut,
   Moon,
   Pin,
@@ -39,6 +40,15 @@ import {
   SHORTCUTS_EVENT,
   type InputShortcut,
 } from "@/lib/shortcuts";
+import {
+  addRoutine,
+  loadRoutines,
+  removeRoutine,
+  resetDefaultRoutines,
+  ROUTINES_EVENT,
+  type DailyRoutine,
+  type RoutinePhase,
+} from "@/lib/routines";
 import { todayKeyKst } from "@/lib/time";
 import {
   addCheerToLibrary,
@@ -81,11 +91,15 @@ export function SettingsPanel({ setError }: Props) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [routinesOpen, setRoutinesOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
+  const [routines, setRoutines] = useState<DailyRoutine[]>([]);
+  const [routineLabel, setRoutineLabel] = useState("");
+  const [routinePhase, setRoutinePhase] = useState<RoutinePhase>("clock_in");
   const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
   const [scTrigger, setScTrigger] = useState("");
   const [scReplacement, setScReplacement] = useState("");
@@ -116,6 +130,7 @@ export function SettingsPanel({ setError }: Props) {
   useEffect(() => {
     setThemeState(getTheme());
     setReminders(isWorkRemindersEnabled());
+    setRoutines(loadRoutines());
     setShortcuts(loadShortcuts());
     setAlwaysOnTopState(isAlwaysOnTopEnabled());
     setMinimizeToTrayState(isMinimizeToTrayEnabled());
@@ -127,7 +142,9 @@ export function SettingsPanel({ setError }: Props) {
       });
     }
     const onSc = () => setShortcuts(loadShortcuts());
+    const onRt = () => setRoutines(loadRoutines());
     window.addEventListener(SHORTCUTS_EVENT, onSc);
+    window.addEventListener(ROUTINES_EVENT, onRt);
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
     void fetch("/api/auth/me")
@@ -192,6 +209,7 @@ export function SettingsPanel({ setError }: Props) {
       cancelled = true;
       window.removeEventListener(CHEER_LIBRARY_EVENT, onLib);
       window.removeEventListener(SHORTCUTS_EVENT, onSc);
+      window.removeEventListener(ROUTINES_EVENT, onRt);
     };
   }, []);
 
@@ -363,6 +381,139 @@ export function SettingsPanel({ setError }: Props) {
             나이트
           </button>
         </div>
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => setRoutinesOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={routinesOpen}
+        >
+          <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            <ListChecks className="size-3.5" />
+            출퇴근 반복 루틴
+            <span className="text-[11px] font-semibold text-[#B0B8C1]">
+              {routines.length}
+            </span>
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              routinesOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {routinesOpen ? (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              매일 오늘 탭 상단에 표시돼요.{" "}
+              <strong className="font-semibold text-[#3182F6]">출근</strong>{" "}
+              루틴은 출근 5분 후 미완료 시 푸시·팝업 알림이 뜨고,{" "}
+              <strong className="font-semibold text-[#6E44FF]">퇴근</strong>{" "}
+              루틴은 퇴근 버튼 클릭 시 미완료 항목을 알려줘요.
+            </p>
+            <form
+              className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-2.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!routineLabel.trim()) return;
+                setRoutines(
+                  addRoutine({
+                    label: routineLabel.trim(),
+                    phase: routinePhase,
+                  }),
+                );
+                setRoutineLabel("");
+              }}
+            >
+              <Input
+                value={routineLabel}
+                onChange={(e) => setRoutineLabel(e.target.value)}
+                placeholder="루틴 이름 (예: 메일 확인)"
+                className="h-9 rounded-xl border-0 bg-white px-2.5 text-[12px] shadow-none"
+              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRoutinePhase("clock_in")}
+                  className={cn(
+                    "h-8 rounded-lg px-2.5 text-[11px] font-bold transition-colors",
+                    routinePhase === "clock_in"
+                      ? "bg-[#EBF4FF] text-[#3182F6]"
+                      : "bg-white text-[#8B95A1]",
+                  )}
+                >
+                  출근 (5분 후)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRoutinePhase("clock_out")}
+                  className={cn(
+                    "h-8 rounded-lg px-2.5 text-[11px] font-bold transition-colors",
+                    routinePhase === "clock_out"
+                      ? "bg-[#F3EEFF] text-[#6E44FF]"
+                      : "bg-white text-[#8B95A1]",
+                  )}
+                >
+                  퇴근 시
+                </button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="ml-auto h-8 gap-1 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                >
+                  <Plus className="size-3.5" />
+                  추가
+                </Button>
+              </div>
+            </form>
+
+            <ul className="space-y-1.5">
+              {routines.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 text-[12px]"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span
+                      className={cn(
+                        "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold",
+                        item.phase === "clock_in"
+                          ? "bg-[#EBF4FF] text-[#3182F6]"
+                          : "bg-[#F3EEFF] text-[#6E44FF]",
+                      )}
+                    >
+                      {item.phase === "clock_in" ? "출근 · 5분" : "퇴근"}
+                    </span>
+                    <span className="truncate font-semibold text-[#191F28]">
+                      {item.label}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setRoutines(removeRoutine(item.id))}
+                    className="grid size-6 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-white hover:text-[#F04452]"
+                    aria-label={`${item.label} 삭제`}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setRoutines(resetDefaultRoutines())}
+                className="flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[#3182F6]"
+              >
+                <RotateCcw className="size-3" />
+                기본 루틴 복원
+              </button>
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className="mt-6">
