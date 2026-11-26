@@ -142,6 +142,26 @@ export function nextDateKey(dateKey: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
+export function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  dt.setUTCDate(dt.getUTCDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+/** 일~토 7일 날짜 키 반환 */
+export function weekKeysFor(dateKey: string): string[] {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const utc = new Date(Date.UTC(y!, m! - 1, d!));
+  const start = new Date(utc);
+  start.setUTCDate(utc.getUTCDate() - utc.getUTCDay());
+  return Array.from({ length: 7 }, (_, i) => {
+    const x = new Date(start);
+    x.setUTCDate(start.getUTCDate() + i);
+    return x.toISOString().slice(0, 10);
+  });
+}
+
 /** 일요일 야근 → 다음날(월요일) 야출 자동 등록 대상 */
 export function sundayNightFollowUp(
   dateKey: string,

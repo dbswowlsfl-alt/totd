@@ -24,3 +24,17 @@ export const FEATURE_TOSS_CLOCKIN_FLOW = true;
  * - 롤백: 이 플래그를 false로 끄면 기존 카드 중첩 리스트로 즉시 복귀
  */
 export const FEATURE_AGENDA_MINI_LIST = true;
+
+/**
+ * 미니 캘린더 `리스트`형 다이어리 스타일 (날짜 이동 드래그 제거)
+ * - 왼편에 날짜를 쭉 나열하고 오른편에 할 일/일정을 블럭식으로 배치
+ * - 달력 탭에서만 드래그 날짜 이동 지원
+ * - 롤백: 이 플래그를 false로 끄면 직전 아젠다 리스트로 즉시 복귀
+ */
+export const FEATURE_DIARY_MINI_LIST = true;
+
+/**
+ * 미니 캘린더 & 일반 캘린더 `월` / `주` 뷰 전환
+ * - 롤백: 이 플래그를 false로 끄면 기존 월간 전용 뷰로 즉시 복귀
+ */
+export const FEATURE_CALENDAR_WEEK_VIEW = true;

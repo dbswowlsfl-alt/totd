@@ -26,7 +26,12 @@ import {
   reorderDayTasks,
 } from "@/lib/client-api";
 import { taskScheduleConflict } from "@/lib/conflicts";
-import { FEATURE_AGENDA_MINI_LIST } from "@/lib/features";
+import {
+  FEATURE_AGENDA_MINI_LIST,
+  FEATURE_CALENDAR_WEEK_VIEW,
+  FEATURE_DIARY_MINI_LIST,
+} from "@/lib/features";
+import { shiftDateKey, weekKeysFor } from "@/lib/schedule";
 import {
   loadShortcuts,
   matchShortcut,
@@ -45,6 +50,14 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 
 type SheetMode = "calendar" | "list";
+type CalScope = "month" | "week";
+
+function weekRangeLabel(weekDates: string[]): string {
+  const first = weekDates[0];
+  const last = weekDates[weekDates.length - 1];
+  if (!first || !last) return "";
+  return `${shortDate(first)} ~ ${shortDate(last)}`;
+}
 
 type Props = {
   open: boolean;
@@ -124,6 +137,7 @@ export function TodayDueSheet({
 }: Props) {
   const [today] = useState(() => todayKeyKst());
   const [sheetMode, setSheetMode] = useState<SheetMode>("calendar");
+  const [calScope, setCalScope] = useState<CalScope>("month");
   const [openOnly, setOpenOnly] = useState(false);
   const [listFilter, setListFilter] = useState<"all" | "scheduled" | "due">(
     "all",
@@ -242,18 +256,54 @@ export function TodayDueSheet({
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const from = useMemo(() => {
+  const weekDates = useMemo(() => weekKeysFor(peekDate), [peekDate]);
+
+  const monthFrom = useMemo(() => {
     const m = String(cursor.month + 1).padStart(2, "0");
     return `${cursor.year}-${m}-01`;
   }, [cursor]);
 
-  const to = useMemo(() => {
+  const monthTo = useMemo(() => {
     const last = new Date(
       Date.UTC(cursor.year, cursor.month + 1, 0),
     ).getUTCDate();
     const m = String(cursor.month + 1).padStart(2, "0");
     return `${cursor.year}-${m}-${String(last).padStart(2, "0")}`;
   }, [cursor]);
+
+  const isWeekScope = FEATURE_CALENDAR_WEEK_VIEW && calScope === "week";
+
+  const from = useMemo(() => {
+    if (isWeekScope && weekDates[0] && weekDates[0] < monthFrom) {
+      return weekDates[0];
+    }
+    return monthFrom;
+  }, [isWeekScope, weekDates, monthFrom]);
+
+  const to = useMemo(() => {
+    const lastW = weekDates[weekDates.length - 1];
+    if (isWeekScope && lastW && lastW > monthTo) {
+      return lastW;
+    }
+    return monthTo;
+  }, [isWeekScope, weekDates, monthTo]);
+
+  function shiftPeriod(delta: number) {
+    if (isWeekScope) {
+      const next = shiftDateKey(peekDate, delta * 7);
+      onPeekDateChange(next);
+      const [y, m] = next.split("-").map(Number);
+      if (y && m) setCursor({ year: y, month: m - 1 });
+      return;
+    }
+    setCursor((c) => shiftCursor(c, delta));
+  }
+
+  function jumpToToday() {
+    onPeekDateChange(today);
+    const [y, m] = today.split("-").map(Number);
+    if (y && m) setCursor({ year: y, month: m - 1 });
+  }
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -290,6 +340,10 @@ export function TodayDueSheet({
       (_, i) => `${cursor.year}-${m}-${String(i + 1).padStart(2, "0")}`,
     );
   }, [cursor]);
+
+  const activeScopeDates = isWeekScope ? weekDates : monthDates;
+  const scopeFrom = activeScopeDates[0] ?? from;
+  const scopeTo = activeScopeDates[activeScopeDates.length - 1] ?? to;
 
   const cells = useMemo(() => {
     const firstWeekday = new Date(
@@ -352,9 +406,10 @@ export function TodayDueSheet({
   }, [events, peekDate]);
 
   const listGroups = useMemo(() => {
+    const useFilters = FEATURE_DIARY_MINI_LIST || FEATURE_AGENDA_MINI_LIST;
     const filteredTasks = tasks.filter((t) => {
       if (openOnly && t.status === "done") return false;
-      if (FEATURE_AGENDA_MINI_LIST) {
+      if (useFilters) {
         if (listFilter === "scheduled" && !t.scheduledDate) return false;
         if (listFilter === "due" && !t.dueDate) return false;
       }
@@ -365,9 +420,10 @@ export function TodayDueSheet({
     const tasksByDate = new Map<string, Task[]>();
     const eventsByDate = new Map<string, CalendarEvent[]>();
 
-    const showEvents = !FEATURE_AGENDA_MINI_LIST || listFilter === "all";
+    const showEvents = !useFilters || listFilter === "all";
     if (showEvents) {
       for (const ev of events) {
+        if (ev.date < scopeFrom || ev.date > scopeTo) continue;
         const list = eventsByDate.get(ev.date) ?? [];
         list.push(ev);
         eventsByDate.set(ev.date, list);
@@ -375,19 +431,17 @@ export function TodayDueSheet({
     }
 
     for (const task of filteredTasks) {
-      if (task.status !== "done" && task.dueDate && task.dueDate < from) {
+      if (task.status !== "done" && task.dueDate && task.dueDate < scopeFrom) {
         overdue.push(task);
         continue;
       }
       const primary =
-        FEATURE_AGENDA_MINI_LIST && listFilter === "due" && task.dueDate
+        useFilters && listFilter === "due" && task.dueDate
           ? task.dueDate
-          : FEATURE_AGENDA_MINI_LIST &&
-              listFilter === "scheduled" &&
-              task.scheduledDate
+          : useFilters && listFilter === "scheduled" && task.scheduledDate
             ? task.scheduledDate
-            : taskPrimaryDate(task, from);
-      if (primary < from || primary > to) continue;
+            : taskPrimaryDate(task, scopeFrom);
+      if (primary < scopeFrom || primary > scopeTo) continue;
       const list = tasksByDate.get(primary) ?? [];
       list.push(task);
       tasksByDate.set(primary, list);
@@ -406,23 +460,35 @@ export function TodayDueSheet({
       }))
       .filter((g) => g.tasks.length > 0 || g.events.length > 0);
 
+    const diaryRows = activeScopeDates.map((date) => ({
+      date,
+      tasks: (tasksByDate.get(date) ?? []).sort(taskSortCompare),
+      events: eventsByDate.get(date) ?? [],
+    }));
+
     return {
       overdue: overdue.sort((a, b) =>
         (a.dueDate ?? "").localeCompare(b.dueDate ?? ""),
       ),
       grouped,
+      diaryRows,
     };
-  }, [tasks, events, from, to, openOnly, listFilter]);
+  }, [tasks, events, scopeFrom, scopeTo, activeScopeDates, openOnly, listFilter]);
 
   const agendaScrollAnchorDate = useMemo(() => {
+    if (FEATURE_DIARY_MINI_LIST) {
+      if (activeScopeDates.includes(today)) return today;
+      if (activeScopeDates.includes(peekDate)) return peekDate;
+      return activeScopeDates[0] ?? null;
+    }
     if (listGroups.grouped.length === 0) return null;
     const found = listGroups.grouped.find((g) => g.date >= today);
     return found?.date ?? listGroups.grouped[listGroups.grouped.length - 1]?.date ?? null;
-  }, [listGroups.grouped, today]);
+  }, [activeScopeDates, listGroups.grouped, today, peekDate]);
 
   useEffect(() => {
     if (
-      !FEATURE_AGENDA_MINI_LIST ||
+      (!FEATURE_DIARY_MINI_LIST && !FEATURE_AGENDA_MINI_LIST) ||
       !open ||
       sheetMode !== "list" ||
       loading ||
@@ -437,7 +503,7 @@ export function TodayDueSheet({
       });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [open, sheetMode, loading, agendaScrollAnchorDate]);
+  }, [open, sheetMode, loading, agendaScrollAnchorDate, calScope]);
 
   async function handleMoveToDate(taskId: string, fromDate: string, targetDate: string) {
     if (saving) return;
@@ -640,7 +706,9 @@ export function TodayDueSheet({
           <div className="min-w-0">
             <p className="text-[15px] font-bold text-[#191F28]">미니 캘린더</p>
             <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-              할 일을 드래그해 날짜·순서를 옮겨 보세요
+              {sheetMode === "list" && FEATURE_DIARY_MINI_LIST
+                ? "다이어리처럼 날짜별 할 일을 한눈에 봐요"
+                : "할 일을 드래그해 날짜·순서를 옮겨 보세요"}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -690,113 +758,157 @@ export function TodayDueSheet({
           </div>
         ) : null}
 
-        <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-            onClick={() => setCursor((c) => shiftCursor(c, -1))}
-            aria-label="이전 달"
-          >
-            <ChevronLeft />
-          </Button>
-          <p className="text-[13px] font-bold text-[#191F28]">
-            {monthLabel(cursor.year, cursor.month)}
-            {loading ? (
-              <span className="ml-1.5 text-[11px] font-medium text-[#B0B8C1]">
-                불러오는 중
-              </span>
+        <div className="flex shrink-0 items-center justify-between gap-1.5 px-4 pb-2">
+          <div className="flex items-center gap-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 text-[#8B95A1] hover:bg-[#F2F4F6]"
+              onClick={() => shiftPeriod(-1)}
+              aria-label={isWeekScope ? "이전 주" : "이전 달"}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <p className="px-1 text-[13px] font-bold tabular-nums text-[#191F28]">
+              {isWeekScope
+                ? weekRangeLabel(weekDates)
+                : monthLabel(cursor.year, cursor.month)}
+              {loading ? (
+                <span className="ml-1.5 text-[11px] font-medium text-[#B0B8C1]">
+                  불러오는 중
+                </span>
+              ) : null}
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-7 text-[#8B95A1] hover:bg-[#F2F4F6]"
+              onClick={() => shiftPeriod(1)}
+              aria-label={isWeekScope ? "다음 주" : "다음 달"}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {!activeScopeDates.includes(today) ? (
+              <button
+                type="button"
+                onClick={jumpToToday}
+                className="rounded-lg bg-[#E8F3FF] px-2 py-1 text-[11px] font-bold text-[#1B64DA] hover:bg-[#D7E9FF]"
+              >
+                오늘
+              </button>
             ) : null}
-          </p>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
-            onClick={() => setCursor((c) => shiftCursor(c, 1))}
-            aria-label="다음 달"
-          >
-            <ChevronRight />
-          </Button>
+            {FEATURE_CALENDAR_WEEK_VIEW ? (
+              <div className="inline-flex rounded-xl bg-[#F2F4F6] p-0.5">
+                {(
+                  [
+                    { id: "month", label: "월" },
+                    { id: "week", label: "주" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setCalScope(opt.id)}
+                    aria-pressed={calScope === opt.id}
+                    className={cn(
+                      "rounded-[9px] px-2.5 py-0.5 text-[11px] font-bold transition-colors",
+                      calScope === opt.id
+                        ? "bg-white text-[#191F28] shadow-xs"
+                        : "text-[#8B95A1] hover:text-[#4E5968]",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
           {sheetMode === "calendar" ? (
             <>
-              <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-                {WEEKDAYS.map((day) => (
-                  <div key={day} className="py-0.5">
-                    {day}
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-7 gap-1">
-                {cells.map((date, index) => {
-                  if (!date) {
+              {isWeekScope ? (
+                <div className="grid grid-cols-7 gap-1">
+                  {weekDates.map((date, idx) => {
+                    const stat = cellStats.get(date);
+                    const hasSched = (stat?.sched ?? 0) > 0;
+                    const hasDue = (stat?.due ?? 0) > 0;
+                    const hasPlain = (stat?.plain ?? 0) > 0;
+                    const totalOpen =
+                      (stat?.sched ?? 0) + (stat?.due ?? 0) + (stat?.plain ?? 0);
+                    const hasMark = totalOpen > 0;
+                    const isPeek = date === peekDate;
+                    const isToday = date === today;
+                    const isDropHover =
+                      dropDateHover === date && dragTask != null;
+                    const isSun = idx === 0;
+                    const isSat = idx === 6;
                     return (
-                      <div key={`blank-${index}`} className="aspect-square" />
-                    );
-                  }
-                  const stat = cellStats.get(date);
-                  const hasSched = (stat?.sched ?? 0) > 0;
-                  const hasDue = (stat?.due ?? 0) > 0;
-                  const hasPlain = (stat?.plain ?? 0) > 0;
-                  const hasMark = hasSched || hasDue || hasPlain;
-                  const isPeek = date === peekDate;
-                  const isToday = date === today;
-                  const isDropHover = dropDateHover === date && dragTask != null;
-                  return (
-                    <button
-                      key={date}
-                      type="button"
-                      onClick={() => onPeekDateChange(date)}
-                      onDragOver={(e) => {
-                        if (!dragTask) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = "move";
-                        if (dropDateHover !== date) setDropDateHover(date);
-                      }}
-                      onDragLeave={() => {
-                        if (dropDateHover === date) setDropDateHover(null);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        if (!dragTask) return;
-                        void handleMoveToDate(
-                          dragTask.id,
-                          dragTask.fromDate,
-                          date,
-                        );
-                      }}
-                      className={cn(
-                        "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-all active:scale-95",
-                        isDropHover
-                          ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
-                          : isPeek
-                            ? "bg-[#3182F6] text-white"
-                            : hasMark
-                              ? "bg-[#E8F3FF] text-[#1B64DA]"
-                              : "bg-[#F7F8FA] text-[#4E5968]",
-                        isToday &&
-                          !isPeek &&
-                          !isDropHover &&
-                          "ring-1 ring-[#3182F6]",
-                      )}
-                    >
-                      <span className="leading-none">
-                        {Number(date.slice(8))}
-                      </span>
-                      {hasMark ? (
+                      <button
+                        key={`wk-${date}`}
+                        type="button"
+                        onClick={() => onPeekDateChange(date)}
+                        onDragOver={(e) => {
+                          if (!dragTask) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dropDateHover !== date) setDropDateHover(date);
+                        }}
+                        onDragLeave={() => {
+                          if (dropDateHover === date) setDropDateHover(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (!dragTask) return;
+                          void handleMoveToDate(
+                            dragTask.id,
+                            dragTask.fromDate,
+                            date,
+                          );
+                        }}
+                        className={cn(
+                          "flex flex-col items-center rounded-2xl px-0.5 py-2 transition-all active:scale-95",
+                          isDropHover
+                            ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
+                            : isPeek
+                              ? "bg-[#3182F6] text-white"
+                              : hasMark
+                                ? "bg-[#E8F3FF] text-[#1B64DA]"
+                                : "bg-[#F7F8FA] text-[#4E5968]",
+                          isToday &&
+                            !isPeek &&
+                            !isDropHover &&
+                            "ring-1.5 ring-[#3182F6]",
+                        )}
+                      >
                         <span
-                          className="mt-1 flex items-center gap-0.5"
-                          aria-hidden
+                          className={cn(
+                            "text-[10px] font-semibold",
+                            isPeek || isDropHover
+                              ? "text-white/80"
+                              : isSun
+                                ? "text-[#F04452]"
+                                : isSat
+                                  ? "text-[#3182F6]"
+                                  : "text-[#8B95A1]",
+                          )}
                         >
+                          {WEEKDAYS[idx]}
+                        </span>
+                        <span className="mt-1 text-[14px] font-extrabold leading-none tabular-nums">
+                          {Number(date.slice(8))}
+                        </span>
+                        <span className="mt-1.5 flex h-2 items-center gap-0.5">
                           {hasSched ? (
                             <span
                               className={cn(
-                                "size-1 rounded-full",
+                                "size-1.5 rounded-full",
                                 isPeek || isDropHover
                                   ? "bg-white"
                                   : "bg-[#6E44FF]",
@@ -806,7 +918,7 @@ export function TodayDueSheet({
                           {hasDue ? (
                             <span
                               className={cn(
-                                "size-1 rounded-full",
+                                "size-1.5 rounded-full",
                                 isPeek || isDropHover
                                   ? "bg-white"
                                   : "bg-[#3182F6]",
@@ -816,7 +928,7 @@ export function TodayDueSheet({
                           {!hasSched && !hasDue && hasPlain ? (
                             <span
                               className={cn(
-                                "size-1 rounded-full",
+                                "size-1.5 rounded-full",
                                 isPeek || isDropHover
                                   ? "bg-white"
                                   : "bg-[#8B95A1]",
@@ -824,11 +936,135 @@ export function TodayDueSheet({
                             />
                           ) : null}
                         </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          className={cn(
+                            "mt-0.5 text-[9px] font-bold tabular-nums",
+                            isPeek || isDropHover
+                              ? "text-white/85"
+                              : hasMark
+                                ? "text-[#1B64DA]"
+                                : "text-transparent",
+                          )}
+                        >
+                          {hasMark ? `${totalOpen}건` : "0"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
+                    {WEEKDAYS.map((day) => (
+                      <div key={day} className="py-0.5">
+                        {day}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {cells.map((date, index) => {
+                      if (!date) {
+                        return (
+                          <div
+                            key={`blank-${index}`}
+                            className="aspect-square"
+                          />
+                        );
+                      }
+                      const stat = cellStats.get(date);
+                      const hasSched = (stat?.sched ?? 0) > 0;
+                      const hasDue = (stat?.due ?? 0) > 0;
+                      const hasPlain = (stat?.plain ?? 0) > 0;
+                      const hasMark = hasSched || hasDue || hasPlain;
+                      const isPeek = date === peekDate;
+                      const isToday = date === today;
+                      const isDropHover =
+                        dropDateHover === date && dragTask != null;
+                      return (
+                        <button
+                          key={date}
+                          type="button"
+                          onClick={() => onPeekDateChange(date)}
+                          onDragOver={(e) => {
+                            if (!dragTask) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = "move";
+                            if (dropDateHover !== date) setDropDateHover(date);
+                          }}
+                          onDragLeave={() => {
+                            if (dropDateHover === date) setDropDateHover(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (!dragTask) return;
+                            void handleMoveToDate(
+                              dragTask.id,
+                              dragTask.fromDate,
+                              date,
+                            );
+                          }}
+                          className={cn(
+                            "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-all active:scale-95",
+                            isDropHover
+                              ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
+                              : isPeek
+                                ? "bg-[#3182F6] text-white"
+                                : hasMark
+                                  ? "bg-[#E8F3FF] text-[#1B64DA]"
+                                  : "bg-[#F7F8FA] text-[#4E5968]",
+                            isToday &&
+                              !isPeek &&
+                              !isDropHover &&
+                              "ring-1 ring-[#3182F6]",
+                          )}
+                        >
+                          <span className="leading-none">
+                            {Number(date.slice(8))}
+                          </span>
+                          {hasMark ? (
+                            <span
+                              className="mt-1 flex items-center gap-0.5"
+                              aria-hidden
+                            >
+                              {hasSched ? (
+                                <span
+                                  className={cn(
+                                    "size-1 rounded-full",
+                                    isPeek || isDropHover
+                                      ? "bg-white"
+                                      : "bg-[#6E44FF]",
+                                  )}
+                                />
+                              ) : null}
+                              {hasDue ? (
+                                <span
+                                  className={cn(
+                                    "size-1 rounded-full",
+                                    isPeek || isDropHover
+                                      ? "bg-white"
+                                      : "bg-[#3182F6]",
+                                  )}
+                                />
+                              ) : null}
+                              {!hasSched && !hasDue && hasPlain ? (
+                                <span
+                                  className={cn(
+                                    "size-1 rounded-full",
+                                    isPeek || isDropHover
+                                      ? "bg-white"
+                                      : "bg-[#8B95A1]",
+                                  )}
+                                />
+                              ) : null}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
 
               <div className="mt-2 flex items-center justify-end gap-2.5 text-[10px] text-[#8B95A1]">
                 <span className="inline-flex items-center gap-1">
@@ -1047,6 +1283,298 @@ export function TodayDueSheet({
                 </div>
               </div>
             </>
+          ) : FEATURE_DIARY_MINI_LIST ? (
+            /* 다이어리 스타일 리스트: 왼쪽 날짜 쭉 나열 + 오른쪽 할 일·일정 블럭 (드래그 이동 제거) */
+            <div className="space-y-2.5">
+              {/* 1줄 빠른 필터 바 */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex rounded-xl bg-[#F2F4F6] p-0.5">
+                  {(
+                    [
+                      { id: "all", label: "전체" },
+                      { id: "scheduled", label: "일시" },
+                      { id: "due", label: "마감" },
+                    ] as const
+                  ).map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => setListFilter(chip.id)}
+                      className={cn(
+                        "rounded-[9px] px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        listFilter === chip.id
+                          ? "bg-white text-[#191F28] shadow-xs"
+                          : "text-[#8B95A1] hover:text-[#4E5968]",
+                      )}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenOnly((v) => !v)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    openOnly
+                      ? "bg-[#E8F3FF] text-[#1B64DA]"
+                      : "bg-[#F2F4F6] text-[#6B7684]",
+                  )}
+                >
+                  {openOnly ? "미완료만" : "완료 포함"}
+                </button>
+              </div>
+
+              {/* 지난 마감 1줄 접이식 배너 (드래그 없음) */}
+              {listGroups.overdue.length > 0 ? (
+                <div className="rounded-xl bg-[#FFF5F5] px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setOverdueExpanded((v) => !v)}
+                    className="flex w-full items-center justify-between text-left"
+                  >
+                    <span className="text-[11px] font-bold text-[#F04452]">
+                      지난 미완료 마감 {listGroups.overdue.length}건
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 text-[#F04452] transition-transform",
+                        overdueExpanded && "rotate-180",
+                      )}
+                    />
+                  </button>
+                  {overdueExpanded ? (
+                    <div className="mt-2 space-y-1.5">
+                      {listGroups.overdue.map((task) => {
+                        const checked = task.status === "done";
+                        return (
+                          <div
+                            key={`ov-${task.id}`}
+                            className="flex items-center gap-2 rounded-xl border border-[#FFD9DD] bg-white px-2.5 py-2"
+                          >
+                            <Checkbox
+                              checked={checked}
+                              disabled={saving}
+                              onCheckedChange={() =>
+                                void handleToggleDone(task)
+                              }
+                              className="size-4 shrink-0 rounded-[5px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                            />
+                            <span
+                              className={cn(
+                                "min-w-0 flex-1 truncate text-[12.5px] font-medium text-[#191F28]",
+                                checked && "text-[#8B95A1] line-through",
+                              )}
+                            >
+                              {task.title}
+                            </span>
+                            {task.dueDate ? (
+                              <span className="shrink-0 rounded-md bg-[#FFF1F1] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#F04452]">
+                                {shortDate(task.dueDate)} 마감
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* 다이어리 본문: 왼편 날짜 쭉 나열 + 오른편 할 일 블럭 */}
+              <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[#F2F4F6]">
+                {listGroups.diaryRows.map((row) => {
+                  const isToday = row.date === today;
+                  const isAnchor = row.date === agendaScrollAnchorDate;
+                  const dayNum = Number(row.date.slice(8));
+                  const monthNum = Number(row.date.slice(5, 7));
+                  const wLabel = weekdayOf(row.date);
+                  const isSun = wLabel === "일";
+                  const isSat = wLabel === "토";
+                  const hasAny = row.tasks.length > 0 || row.events.length > 0;
+                  const showMonthTag =
+                    isWeekScope &&
+                    (dayNum === 1 || row.date === listGroups.diaryRows[0]?.date);
+
+                  return (
+                    <div
+                      key={`diary-${row.date}`}
+                      ref={isAnchor ? todayAnchorRef : undefined}
+                      className={cn(
+                        "flex items-stretch transition-colors",
+                        isToday && "bg-[#F7FAFF]",
+                      )}
+                    >
+                      {/* 왼편 날짜 레일 */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPeekDateChange(row.date);
+                          setSheetMode("calendar");
+                        }}
+                        title="달력에서 이날 보기"
+                        className={cn(
+                          "flex w-12 shrink-0 flex-col items-center justify-start border-r border-[#F2F4F6] py-2 text-center transition-colors hover:bg-[#F7F8FA]",
+                          isToday && "border-r-[#DCEBFF]",
+                        )}
+                      >
+                        {showMonthTag ? (
+                          <span className="mb-0.5 text-[9px] font-bold text-[#8B95A1]">
+                            {monthNum}월
+                          </span>
+                        ) : null}
+                        <span
+                          className={cn(
+                            "grid size-6 place-items-center rounded-full text-[12px] font-extrabold tabular-nums",
+                            isToday
+                              ? "bg-[#3182F6] text-white"
+                              : !hasAny
+                                ? isSun
+                                  ? "text-[#F04452]/65"
+                                  : isSat
+                                    ? "text-[#3182F6]/65"
+                                    : "text-[#8B95A1]"
+                                : isSun
+                                  ? "text-[#F04452]"
+                                  : isSat
+                                    ? "text-[#3182F6]"
+                                    : "text-[#191F28]",
+                          )}
+                        >
+                          {dayNum}
+                        </span>
+                        <span
+                          className={cn(
+                            "mt-0.5 text-[9.5px] font-semibold",
+                            isToday
+                              ? "text-[#3182F6]"
+                              : isSun
+                                ? "text-[#F04452]/70"
+                                : isSat
+                                  ? "text-[#3182F6]/70"
+                                  : "text-[#B0B8C1]",
+                          )}
+                        >
+                          {isToday ? "오늘" : wLabel}
+                        </span>
+                      </button>
+
+                      {/* 오른편 할 일·일정 블럭 영역 */}
+                      <div className="min-w-0 flex-1 px-2.5 py-2">
+                        {!hasAny ? (
+                          <div className="flex min-h-[28px] items-center justify-between gap-2">
+                            <div className="h-px flex-1 border-b border-dashed border-[#EEF0F3]" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onPeekDateChange(row.date);
+                                setSheetMode("calendar");
+                                setQuickAddOpen(true);
+                              }}
+                              aria-label={`${shortDate(row.date)} 할 일 추가`}
+                              className="grid size-5 shrink-0 place-items-center rounded-md text-[#C4CAD2] transition-colors hover:bg-[#F2F4F6] hover:text-[#4E5968]"
+                            >
+                              <Plus className="size-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            {row.tasks.map((task) => {
+                              const checked = task.status === "done";
+                              const overdue = Boolean(
+                                !checked && task.dueDate && task.dueDate < today,
+                              );
+                              const schedAtDate =
+                                task.scheduledDate === row.date;
+                              const dueAtDate = task.dueDate === row.date;
+                              const blockTone = checked
+                                ? "border-[#EFEFF2] bg-[#FAFAFB] opacity-65"
+                                : overdue
+                                  ? "border-[#FFD9DD] bg-[#FFF5F5]"
+                                  : schedAtDate
+                                    ? "border-[#E6DCFF] bg-[#F7F4FF]"
+                                    : dueAtDate
+                                      ? "border-[#D6E8FF] bg-[#F2F8FF]"
+                                      : "border-[#ECEFF3] bg-[#F7F8FA]";
+                              return (
+                                <div
+                                  key={`diary-t-${row.date}-${task.id}`}
+                                  className={cn(
+                                    "flex items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors",
+                                    blockTone,
+                                  )}
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    disabled={saving}
+                                    onCheckedChange={() =>
+                                      void handleToggleDone(task)
+                                    }
+                                    className="mt-0.5 size-4 shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <p
+                                      className={cn(
+                                        "break-words text-[12.5px] font-medium leading-snug text-[#191F28]",
+                                        checked &&
+                                          "text-[#8B95A1] line-through",
+                                      )}
+                                    >
+                                      {task.title}
+                                    </p>
+                                    {schedAtDate || dueAtDate ? (
+                                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                                        {schedAtDate ? (
+                                          <span className="inline-flex items-center gap-0.5 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                                            <Clock className="size-2.5" />
+                                            {task.scheduledTime || "일시"}
+                                          </span>
+                                        ) : null}
+                                        {dueAtDate ? (
+                                          <span
+                                            className={cn(
+                                              "rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                                              overdue
+                                                ? "text-[#F04452]"
+                                                : "text-[#1B64DA]",
+                                            )}
+                                          >
+                                            {task.time
+                                              ? `~${task.time} 마감`
+                                              : "마감"}
+                                          </span>
+                                        ) : null}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              );
+                            })}
+
+                            {row.events.map((ev) => (
+                              <div
+                                key={`diary-ev-${ev.id}`}
+                                className="flex items-center gap-1.5 rounded-lg bg-[#EFF2F6] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#4E5968]"
+                              >
+                                <span className="size-1.5 shrink-0 rounded-full bg-[#3182F6]" />
+                                {ev.startTime ? (
+                                  <span className="shrink-0 tabular-nums text-[#8B95A1]">
+                                    {formatHm(ev.startTime)}
+                                  </span>
+                                ) : null}
+                                <span className="truncate">
+                                  {eventLabel(ev)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : FEATURE_AGENDA_MINI_LIST ? (
             /* 안 A: 아젠다·타임라인형 + 빠른 필터(전체/일시/마감) */
             <div className="space-y-2.5">
