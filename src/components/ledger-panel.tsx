@@ -516,8 +516,8 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-1.5 pb-6">
-        {/* 통합 1줄 헤더: 월 이동 + 가계부|통계 스위치 + 다운로드 아이콘 */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
+        {/* 통합 1줄 헤더: 월 이동 + 가계부|통계 스위치 + 검색 + 다운로드 */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center">
             <button
@@ -649,13 +649,13 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
 
         {/* === VIEW 1: 가계부 홈 === */}
         {view === "home" ? (
-          <div key="home" className="totd-fade-in mt-2.5 space-y-2.5">
+          <div key="home" className="mt-3.5">
             <div
               className={cn(
-                "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                "grid transition-[grid-template-rows,opacity,margin] duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
                 searchOpen
-                  ? "grid-rows-[1fr] opacity-100"
-                  : "pointer-events-none -mb-2.5 grid-rows-[0fr] opacity-0",
+                  ? "mb-2.5 grid-rows-[1fr] opacity-100"
+                  : "pointer-events-none mb-0 grid-rows-[0fr] opacity-0",
               )}
             >
               <div className="overflow-hidden">
@@ -683,18 +683,18 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               </div>
             </div>
 
-            {/* 슬림 월간 요약 카드 + 4개 아이콘 바 */}
-            <div className="rounded-[24px] bg-white p-3.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
-              <div className="flex items-end justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-semibold text-[#8B95A1]">
-                    이번 달 지출
-                  </p>
-                  <p className="mt-0.5 text-[24px] leading-tight font-extrabold tracking-tight text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
-                    {formatKrw(summary?.totalExpense ?? 0)}
-                  </p>
-                </div>
-                <div className="text-right">
+            <div className="space-y-2.5">
+              {/* 슬림 월간 요약 카드 + 4개 컴팩트 아이콘 바 */}
+              <div className="rounded-[20px] bg-white px-3.5 py-2.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="shrink-0 text-[11px] font-semibold text-[#8B95A1]">
+                      이번 달 지출
+                    </span>
+                    <span className="truncate text-[17px] leading-tight font-extrabold tracking-tight text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
+                      {formatKrw(summary?.totalExpense ?? 0)}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
@@ -705,151 +705,150 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                       );
                       setEditingBudget((v) => !v);
                     }}
-                    className="rounded-full bg-[#F4F5F7] px-2.5 py-1 text-[10.5px] font-bold text-[#4E5968] transition-colors hover:bg-[#EBF4FF] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:hover:bg-[#1A2740] dark:hover:text-[#60A5FA]"
+                    className="shrink-0 rounded-full bg-[#F4F5F7] px-2 py-0.5 text-[10px] font-bold text-[#4E5968] transition-colors hover:bg-[#EBF4FF] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:hover:bg-[#1A2740] dark:hover:text-[#60A5FA]"
                   >
                     {summary && summary.monthlyLimit > 0
                       ? `예산 ${budgetRatio}%`
                       : "+ 예산"}
                   </button>
                 </div>
-              </div>
 
-              <div className="mt-2 flex items-center gap-3 text-[11.5px] text-[#8B95A1]">
-                <span>
-                  오늘{" "}
-                  <strong className="font-bold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
-                    {formatKrw(summary?.todayExpense ?? 0)}
-                  </strong>
-                </span>
-                {(summary?.totalIncome ?? 0) > 0 ? (
+                <div className="mt-1 flex items-center gap-2.5 text-[11px] text-[#8B95A1]">
                   <span>
-                    수입{" "}
-                    <strong className="font-bold text-[#3182F6] tabular-nums dark:text-[#60A5FA]">
-                      +{formatKrw(summary?.totalIncome ?? 0)}
+                    오늘{" "}
+                    <strong className="font-bold text-[#4E5968] tabular-nums dark:text-[#C9CDD2]">
+                      {formatKrw(summary?.todayExpense ?? 0)}
                     </strong>
                   </span>
-                ) : null}
-              </div>
-
-              <div
-                className={cn(
-                  "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
-                  editingBudget
-                    ? "mt-2.5 grid-rows-[1fr] opacity-100"
-                    : "pointer-events-none grid-rows-[0fr] opacity-0",
-                )}
-              >
-                <div className="overflow-hidden">
-                  <form
-                    onSubmit={handleSaveBudget}
-                    className="flex items-center gap-1.5"
-                  >
-                    <Input
-                      inputMode="numeric"
-                      value={budgetInput}
-                      onChange={(e) =>
-                        setBudgetInput(formatAmountInput(e.target.value))
-                      }
-                      placeholder="월 예산 금액 (예: 800,000)"
-                      tabIndex={editingBudget ? 0 : -1}
-                      className="h-8 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] tabular-nums shadow-none dark:bg-[#1C212B]"
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={busy}
-                      tabIndex={editingBudget ? 0 : -1}
-                      className="h-8 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
-                    >
-                      저장
-                    </Button>
-                    <button
-                      type="button"
-                      tabIndex={editingBudget ? 0 : -1}
-                      onClick={() => setEditingBudget(false)}
-                      className="grid size-8 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
-                      aria-label="예산 편집 닫기"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </form>
+                  {(summary?.totalIncome ?? 0) > 0 ? (
+                    <span>
+                      수입{" "}
+                      <strong className="font-bold text-[#3182F6] tabular-nums dark:text-[#60A5FA]">
+                        +{formatKrw(summary?.totalIncome ?? 0)}
+                      </strong>
+                    </span>
+                  ) : null}
                 </div>
-              </div>
 
-              {summary && summary.monthlyLimit > 0 && budgetRatio !== null ? (
-                <div className="mt-2.5">
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[#F0F2F5] dark:bg-[#232936]">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all duration-300",
-                        budgetRatio > 100
-                          ? "bg-[#F04452]"
-                          : budgetRatio >= 80
-                            ? "bg-[#F59E0B]"
-                            : "bg-[#3182F6] dark:bg-[#4B8FFF]",
-                      )}
-                      style={{ width: `${Math.min(100, budgetRatio)}%` }}
-                    />
+                <div
+                  className={cn(
+                    "grid transition-[grid-template-rows,opacity,margin] duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                    editingBudget
+                      ? "mt-2 grid-rows-[1fr] opacity-100"
+                      : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0",
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <form
+                      onSubmit={handleSaveBudget}
+                      className="flex items-center gap-1.5"
+                    >
+                      <Input
+                        inputMode="numeric"
+                        value={budgetInput}
+                        onChange={(e) =>
+                          setBudgetInput(formatAmountInput(e.target.value))
+                        }
+                        placeholder="월 예산 금액 (예: 800,000)"
+                        tabIndex={editingBudget ? 0 : -1}
+                        className="h-8 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] tabular-nums shadow-none dark:bg-[#1C212B]"
+                      />
+                      <Button
+                        type="submit"
+                        size="sm"
+                        disabled={busy}
+                        tabIndex={editingBudget ? 0 : -1}
+                        className="h-8 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                      >
+                        저장
+                      </Button>
+                      <button
+                        type="button"
+                        tabIndex={editingBudget ? 0 : -1}
+                        onClick={() => setEditingBudget(false)}
+                        className="grid size-8 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
+                        aria-label="예산 편집 닫기"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </form>
                   </div>
                 </div>
-              ) : null}
 
-              {/* 역할이 명확한 4개 아이콘 전용 퀵 액션 */}
-              <div className="mt-3 grid grid-cols-4 gap-2 border-t border-[#F2F4F6] pt-3 dark:border-[#232936]">
-                {[
-                  {
-                    label: "기록 추가",
-                    icon: Plus,
-                    primary: true,
-                    onClick: () => openNewForm("lunch"),
-                  },
-                  {
-                    label: "오늘 뭐 먹지",
-                    icon: Dices,
-                    onClick: () => setDrawModalOpen(true),
-                  },
-                  {
-                    label: "먹짱일기 앨범",
-                    icon: Images,
-                    badge: photos.length > 0 ? photos.length : undefined,
-                    onClick: () => openAlbum(null),
-                  },
-                  {
-                    label: "내 맛집 리뷰",
-                    icon: Star,
-                    badge:
-                      (placesData?.places.length ?? 0) > 0
-                        ? placesData?.places.length
-                        : undefined,
-                    onClick: () => setPlacesModalOpen(true),
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={item.onClick}
-                      aria-label={item.label}
-                      title={item.label}
-                      className={cn(
-                        "relative grid h-11 place-items-center rounded-2xl transition-all active:scale-95",
-                        item.primary
-                          ? "bg-[#3182F6] text-white hover:bg-[#1B64DA] dark:bg-[#4B8FFF]"
-                          : "bg-[#F4F5F7] text-[#333D4B] hover:bg-[#EBF4FF] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:hover:bg-[#1A2740] dark:hover:text-[#60A5FA]",
-                      )}
-                    >
-                      <Icon className="size-[18px]" />
-                      {item.badge ? (
-                        <span className="absolute top-1.5 right-2 rounded-full bg-[#3182F6] px-1.5 text-[9px] leading-[15px] font-bold text-white tabular-nums dark:bg-[#4B8FFF]">
-                          {item.badge > 99 ? "99+" : item.badge}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
+                {summary && summary.monthlyLimit > 0 && budgetRatio !== null ? (
+                  <div className="mt-2">
+                    <div className="h-1 overflow-hidden rounded-full bg-[#F0F2F5] dark:bg-[#232936]">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-300",
+                          budgetRatio > 100
+                            ? "bg-[#F04452]"
+                            : budgetRatio >= 80
+                              ? "bg-[#F59E0B]"
+                              : "bg-[#3182F6] dark:bg-[#4B8FFF]",
+                        )}
+                        style={{ width: `${Math.min(100, budgetRatio)}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+
+                {/* 역할이 명확한 4개 컴팩트 아이콘 퀵 액션 */}
+                <div className="mt-2.5 grid grid-cols-4 gap-1.5 border-t border-[#F2F4F6] pt-2.5 dark:border-[#232936]">
+                  {[
+                    {
+                      label: "기록 추가",
+                      icon: Plus,
+                      primary: true,
+                      onClick: () => openNewForm("lunch"),
+                    },
+                    {
+                      label: "오늘 뭐 먹지",
+                      icon: Dices,
+                      onClick: () => setDrawModalOpen(true),
+                    },
+                    {
+                      label: "먹짱일기 앨범",
+                      icon: Images,
+                      badge: photos.length > 0 ? photos.length : undefined,
+                      onClick: () => openAlbum(null),
+                    },
+                    {
+                      label: "내 맛집 리뷰",
+                      icon: Star,
+                      badge:
+                        (placesData?.places.length ?? 0) > 0
+                          ? placesData?.places.length
+                          : undefined,
+                      onClick: () => setPlacesModalOpen(true),
+                    },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={item.onClick}
+                        aria-label={item.label}
+                        title={item.label}
+                        className={cn(
+                          "relative grid h-9 place-items-center rounded-xl transition-all active:scale-95",
+                          item.primary
+                            ? "bg-[#3182F6] text-white hover:bg-[#1B64DA] dark:bg-[#4B8FFF]"
+                            : "bg-[#F4F5F7] text-[#333D4B] hover:bg-[#EBF4FF] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:hover:bg-[#1A2740] dark:hover:text-[#60A5FA]",
+                        )}
+                      >
+                        <Icon className="size-4" />
+                        {item.badge ? (
+                          <span className="absolute top-1 right-1.5 rounded-full bg-[#3182F6] px-1 text-[8.5px] leading-[13px] font-bold text-white tabular-nums dark:bg-[#4B8FFF]">
+                            {item.badge > 99 ? "99+" : item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
 
             {/* 일별 지출 미니 캘린더 */}
             <LedgerMiniCalendar
@@ -1132,10 +1131,11 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                 ))}
               </div>
             )}
+            </div>
           </div>
         ) : (
           /* === VIEW 2: 통계 탭 === */
-          <div key="stats" className="totd-fade-in mt-2.5">
+          <div key="stats" className="totd-fade-in mt-3.5">
             <LedgerStats
               monthKey={monthKey}
               entries={data?.entries ?? []}

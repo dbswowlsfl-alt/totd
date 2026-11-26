@@ -119,8 +119,15 @@ export function LedgerMiniCalendar({
         />
       </button>
 
-      {open ? (
-        <div className="mt-2">
+      <div
+        className={cn(
+          "grid transition-[grid-template-rows,opacity,margin] duration-220 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+          open
+            ? "mt-2 grid-rows-[1fr] opacity-100"
+            : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0",
+        )}
+      >
+        <div className="overflow-hidden">
           <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold text-[#8B95A1]">
             {WEEKDAYS.map((w, idx) => (
               <span
@@ -225,7 +232,7 @@ export function LedgerMiniCalendar({
             })}
           </div>
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }
