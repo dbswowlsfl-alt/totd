@@ -918,9 +918,9 @@ export function TodayDueSheet({
                           className={cn(
                             "text-[10px] font-semibold leading-none",
                             isSun
-                              ? "text-[#F04452]"
+                              ? "text-[#F04452] dark:text-[#FF6B78]"
                               : isSat
-                                ? "text-[#3182F6]"
+                                ? "text-[#3182F6] dark:text-[#60A5FA]"
                                 : "text-[#8B95A1]",
                           )}
                         >
@@ -937,17 +937,17 @@ export function TodayDueSheet({
                                   ? cn(
                                       "font-bold",
                                       isSun
-                                        ? "text-[#F04452]"
+                                        ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6]"
+                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
                                           : "text-[#191F28]",
                                     )
                                   : cn(
                                       "font-medium",
                                       isSun
-                                        ? "text-[#F04452]/75"
+                                        ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6]/75"
+                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
                                           : "text-[#4E5968]",
                                     ),
                           )}
@@ -980,9 +980,9 @@ export function TodayDueSheet({
                         key={day}
                         className={cn(
                           idx === 0
-                            ? "text-[#F04452]"
+                            ? "text-[#F04452] dark:text-[#FF6B78]"
                             : idx === 6
-                              ? "text-[#3182F6]"
+                              ? "text-[#3182F6] dark:text-[#60A5FA]"
                               : "text-[#8B95A1]",
                         )}
                       >
@@ -1054,17 +1054,17 @@ export function TodayDueSheet({
                                     ? cn(
                                         "font-bold",
                                         isSun
-                                          ? "text-[#F04452]"
+                                          ? "text-[#F04452] dark:text-[#FF6B78]"
                                           : isSat
-                                            ? "text-[#3182F6]"
+                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
                                             : "text-[#191F28]",
                                       )
                                     : cn(
                                         "font-medium",
                                         isSun
-                                          ? "text-[#F04452]/75"
+                                          ? "text-[#F04452] dark:text-[#FF6B78]"
                                           : isSat
-                                            ? "text-[#3182F6]/75"
+                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
                                             : "text-[#4E5968]",
                                       ),
                             )}
@@ -1446,14 +1446,14 @@ export function TodayDueSheet({
                               ? "bg-[#3182F6] text-white"
                               : !hasAny
                                 ? isSun
-                                  ? "text-[#F04452]/70"
+                                  ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                   : isSat
-                                    ? "text-[#3182F6]/70"
+                                    ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
                                     : "text-[#8B95A1]"
                                 : isSun
-                                  ? "text-[#F04452]"
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
                                   : isSat
-                                    ? "text-[#3182F6]"
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
                                     : "text-[#191F28]",
                           )}
                         >
@@ -1465,9 +1465,9 @@ export function TodayDueSheet({
                             isToday
                               ? "text-[#3182F6]"
                               : isSun
-                                ? "text-[#F04452]/75"
+                                ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                 : isSat
-                                  ? "text-[#3182F6]/75"
+                                  ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
                                   : "text-[#B0B8C1]",
                           )}
                         >
@@ -1626,6 +1626,9 @@ export function TodayDueSheet({
                   <div className="flex gap-1 overflow-x-auto pb-0.5">
                     {monthDates.map((date) => {
                       const isHover = dropDateHover === date;
+                      const wLabel = weekdayOf(date);
+                      const isSun = wLabel === "일";
+                      const isSat = wLabel === "토";
                       return (
                         <div
                           key={`drop-${date}`}
@@ -1652,10 +1655,31 @@ export function TodayDueSheet({
                               : "bg-white text-[#4E5968]",
                           )}
                         >
-                          <span className="text-[9px] opacity-70">
-                            {weekdayOf(date)}
+                          <span
+                            className={cn(
+                              "text-[9px]",
+                              isHover
+                                ? "opacity-75"
+                                : isSun
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  : isSat
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    : "opacity-70",
+                            )}
+                          >
+                            {wLabel}
                           </span>
-                          <span className="tabular-nums">
+                          <span
+                            className={cn(
+                              "tabular-nums",
+                              !isHover &&
+                                (isSun
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  : isSat
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    : undefined),
+                            )}
+                          >
                             {Number(date.slice(8))}
                           </span>
                         </div>
@@ -1765,9 +1789,9 @@ export function TodayDueSheet({
                               isToday
                                 ? "bg-[#3182F6] text-white"
                                 : isSun
-                                  ? "text-[#F04452]"
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
                                   : isSat
-                                    ? "text-[#3182F6]"
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
                                     : "text-[#191F28]",
                             )}
                           >
@@ -1952,6 +1976,9 @@ export function TodayDueSheet({
                         (stat?.due ?? 0) +
                         (stat?.plain ?? 0) >
                       0;
+                    const wLabel = weekdayOf(date);
+                    const isSun = wLabel === "일";
+                    const isSat = wLabel === "토";
                     return (
                       <button
                         key={`strip-${date}`}
@@ -1986,10 +2013,32 @@ export function TodayDueSheet({
                                 : "bg-[#F9FAFB] text-[#8B95A1]",
                         )}
                       >
-                        <span className="text-[9px] opacity-75">
-                          {weekdayOf(date)}
+                        <span
+                          className={cn(
+                            "text-[9px]",
+                            isHover || isToday
+                              ? "opacity-75"
+                              : isSun
+                                ? "text-[#F04452] dark:text-[#FF6B78]"
+                                : isSat
+                                  ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                  : "opacity-75",
+                          )}
+                        >
+                          {wLabel}
                         </span>
-                        <span className="tabular-nums">
+                        <span
+                          className={cn(
+                            "tabular-nums",
+                            !isHover &&
+                              !isToday &&
+                              (isSun
+                                ? "text-[#F04452] dark:text-[#FF6B78]"
+                                : isSat
+                                  ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                  : undefined),
+                          )}
+                        >
                           {Number(date.slice(8))}
                         </span>
                       </button>
@@ -2030,6 +2079,9 @@ export function TodayDueSheet({
                     const isHover =
                       dropDateHover === group.date && dragTask != null;
                     const isToday = group.date === today;
+                    const wLabel = weekdayOf(group.date);
+                    const isSun = wLabel === "일";
+                    const isSat = wLabel === "토";
                     return (
                       <div
                         key={`grp-${group.date}`}
@@ -2064,10 +2116,16 @@ export function TodayDueSheet({
                           <span
                             className={cn(
                               "text-[12px] font-bold tabular-nums",
-                              isToday ? "text-[#3182F6]" : "text-[#191F28]",
+                              isToday
+                                ? "text-[#3182F6]"
+                                : isSun
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  : isSat
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    : "text-[#191F28]",
                             )}
                           >
-                            {shortDate(group.date)} ({weekdayOf(group.date)})
+                            {shortDate(group.date)} ({wLabel})
                             {isToday ? " · 오늘" : ""}
                           </span>
                           <span className="text-[10px] font-medium text-[#8B95A1]">

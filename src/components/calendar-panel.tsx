@@ -1184,9 +1184,9 @@ export function CalendarPanel({ setError }: Props) {
                           className={cn(
                             "text-[10.5px] font-semibold leading-none",
                             isSun
-                              ? "text-[#F04452]"
+                              ? "text-[#F04452] dark:text-[#FF6B78]"
                               : isSat
-                                ? "text-[#3182F6]"
+                                ? "text-[#3182F6] dark:text-[#60A5FA]"
                                 : "text-[#8B95A1]",
                           )}
                         >
@@ -1203,17 +1203,17 @@ export function CalendarPanel({ setError }: Props) {
                                   ? cn(
                                       "font-bold",
                                       isSun
-                                        ? "text-[#F04452]"
+                                        ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6]"
+                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
                                           : "text-[#191F28]",
                                     )
                                   : cn(
                                       "font-medium",
                                       isSun
-                                        ? "text-[#F04452]/75"
+                                        ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6]/75"
+                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
                                           : "text-[#4E5968]",
                                     ),
                           )}
@@ -1269,9 +1269,9 @@ export function CalendarPanel({ setError }: Props) {
                         className={cn(
                           "py-0.5",
                           idx === 0
-                            ? "text-[#F04452]"
+                            ? "text-[#F04452] dark:text-[#FF6B78]"
                             : idx === 6
-                              ? "text-[#3182F6]"
+                              ? "text-[#3182F6] dark:text-[#60A5FA]"
                               : "text-[#8B95A1]",
                         )}
                       >
@@ -1335,17 +1335,17 @@ export function CalendarPanel({ setError }: Props) {
                                     ? cn(
                                         "font-bold",
                                         isSun
-                                          ? "text-[#F04452]"
+                                          ? "text-[#F04452] dark:text-[#FF6B78]"
                                           : isSat
-                                            ? "text-[#3182F6]"
+                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
                                             : "text-[#191F28]",
                                       )
                                     : cn(
                                         "font-medium",
                                         isSun
-                                          ? "text-[#F04452]/75"
+                                          ? "text-[#F04452] dark:text-[#FF6B78]"
                                           : isSat
-                                            ? "text-[#3182F6]/75"
+                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
                                             : "text-[#4E5968]",
                                       ),
                             )}
@@ -1424,15 +1424,16 @@ export function CalendarPanel({ setError }: Props) {
               ) : (
                 <div className="space-y-4">
                   {agendaByDate.map(([date, dayEvents]) => {
-                    const weekday = WEEKDAYS[
-                      new Date(
-                        Date.UTC(
-                          Number(date.slice(0, 4)),
-                          Number(date.slice(5, 7)) - 1,
-                          Number(date.slice(8)),
-                        ),
-                      ).getUTCDay()
-                    ]!;
+                    const dow = new Date(
+                      Date.UTC(
+                        Number(date.slice(0, 4)),
+                        Number(date.slice(5, 7)) - 1,
+                        Number(date.slice(8)),
+                      ),
+                    ).getUTCDay();
+                    const weekday = WEEKDAYS[dow]!;
+                    const isSun = dow === 0;
+                    const isSat = dow === 6;
                     return (
                       <section key={date}>
                         <button
@@ -1445,12 +1446,25 @@ export function CalendarPanel({ setError }: Props) {
                               "text-[14px] font-bold",
                               date === today
                                 ? "text-[#3182F6]"
-                                : "text-[#191F28]",
+                                : isSun
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  : isSat
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    : "text-[#191F28]",
                             )}
                           >
                             {Number(date.slice(5, 7))}.{date.slice(8)}
                           </span>
-                          <span className="text-[12px] font-medium text-[#8B95A1]">
+                          <span
+                            className={cn(
+                              "text-[12px] font-medium",
+                              isSun
+                                ? "text-[#F04452]/80 dark:text-[#FF6B78]/80"
+                                : isSat
+                                  ? "text-[#3182F6]/80 dark:text-[#60A5FA]/80"
+                                  : "text-[#8B95A1]",
+                            )}
+                          >
                             {weekday}
                           </span>
                           <span className="ml-auto text-[11px] font-semibold text-[#3182F6]">
@@ -1522,9 +1536,9 @@ export function CalendarPanel({ setError }: Props) {
                             isToday
                               ? "bg-[#3182F6] text-white"
                               : isSun
-                                ? "text-[#F04452]"
+                                ? "text-[#F04452] dark:text-[#FF6B78]"
                                 : isSat
-                                  ? "text-[#3182F6]"
+                                  ? "text-[#3182F6] dark:text-[#60A5FA]"
                                   : "text-[#191F28]",
                           )}
                         >
@@ -1536,9 +1550,9 @@ export function CalendarPanel({ setError }: Props) {
                             isToday
                               ? "text-[#3182F6]"
                               : isSun
-                                ? "text-[#F04452]/75"
+                                ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                 : isSat
-                                  ? "text-[#3182F6]/75"
+                                  ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
                                   : "text-[#8B95A1]",
                           )}
                         >
@@ -1686,9 +1700,9 @@ export function CalendarPanel({ setError }: Props) {
                       className={cn(
                         "text-[10.5px] font-semibold leading-none",
                         isSun
-                          ? "text-[#F04452]"
+                          ? "text-[#F04452] dark:text-[#FF6B78]"
                           : isSat
-                            ? "text-[#3182F6]"
+                            ? "text-[#3182F6] dark:text-[#60A5FA]"
                             : "text-[#8B95A1]",
                       )}
                     >
@@ -1702,9 +1716,9 @@ export function CalendarPanel({ setError }: Props) {
                           : isToday
                             ? "bg-[#E8F3FF] font-extrabold text-[#1B64DA]"
                             : isSun
-                              ? "font-semibold text-[#F04452]"
+                              ? "font-semibold text-[#F04452] dark:text-[#FF6B78]"
                               : isSat
-                                ? "font-semibold text-[#3182F6]"
+                                ? "font-semibold text-[#3182F6] dark:text-[#60A5FA]"
                                 : "font-semibold text-[#191F28]",
                       )}
                     >

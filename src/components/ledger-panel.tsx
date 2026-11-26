@@ -311,12 +311,14 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
       titleInputRef.current?.focus();
       return;
     }
+    amountInputRef.current?.blur();
+    titleInputRef.current?.blur();
     setError(null);
     setFormStep(2);
   }
 
-  async function handleSubmitForm(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitForm() {
+    if (busy) return;
     if (!editingId && formStep === 1) {
       advanceToStep2();
       return;
@@ -1166,7 +1168,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         maxWidthClass="max-w-[388px]"
       >
         <form
-          onSubmit={handleSubmitForm}
+          onSubmit={(e) => e.preventDefault()}
           className="flex max-h-[84vh] flex-col overflow-hidden"
         >
           <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
@@ -1279,9 +1281,16 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                               setAmountRaw(formatAmountInput(e.target.value))
                             }
                             onKeyDown={(e) => {
-                              if (e.key === "Enter" && !title.trim()) {
+                              if (
+                                e.key === "Enter" &&
+                                !e.nativeEvent.isComposing
+                              ) {
                                 e.preventDefault();
-                                titleInputRef.current?.focus();
+                                if (!title.trim()) {
+                                  titleInputRef.current?.focus();
+                                } else {
+                                  advanceToStep2();
+                                }
                               }
                             }}
                             placeholder="0"
@@ -1306,6 +1315,15 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                           value={title}
                           tabIndex={formStep === 1 ? 0 : -1}
                           onChange={(e) => setTitle(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (
+                              e.key === "Enter" &&
+                              !e.nativeEvent.isComposing
+                            ) {
+                              e.preventDefault();
+                              advanceToStep2();
+                            }
+                          }}
                           placeholder={
                             preset === "lunch"
                               ? "예: 김치찌개, 돈까스"
@@ -1568,8 +1586,12 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
           <div className="border-t border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
             {!editingId && formStep === 1 ? (
               <Button
+                key="ledger-step-next"
                 type="button"
-                onClick={advanceToStep2}
+                onClick={(e) => {
+                  e.preventDefault();
+                  advanceToStep2();
+                }}
                 disabled={parseAmountInput(amountRaw) <= 0 || !title.trim()}
                 className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-45"
               >
@@ -1577,8 +1599,10 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               </Button>
             ) : (
               <Button
-                type="submit"
+                key="ledger-step-submit"
+                type="button"
                 disabled={busy}
+                onClick={() => void submitForm()}
                 className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA]"
               >
                 {editingId ? "수정 저장" : "저장"}

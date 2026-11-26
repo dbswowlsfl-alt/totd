@@ -94,26 +94,26 @@ export function LedgerMiniCalendar({
   }, [monthKey, entries]);
 
   return (
-    <div className="rounded-[22px] bg-white px-3 py-2.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+    <div className="rounded-[22px] bg-white px-3.5 py-3.5 ring-1 ring-black/[0.05] sm:px-4 sm:py-4 dark:bg-[#171A21] dark:ring-white/[0.07]">
       <button
         type="button"
         onClick={onToggleOpen}
         aria-expanded={open}
         className="flex w-full items-center justify-between gap-2 px-0.5 text-left"
       >
-        <div className="flex items-center gap-1.5">
-          <span className="text-[12px] font-bold text-[#191F28] dark:text-[#F2F4F6]">
+        <div className="flex items-center gap-2">
+          <span className="text-[14px] font-bold text-[#191F28] dark:text-[#F2F4F6]">
             일별 지출
           </span>
           {spendDays > 0 ? (
-            <span className="rounded-full bg-[#EBF4FF] px-2 py-0.5 text-[10px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]">
+            <span className="rounded-full bg-[#EBF4FF] px-2.5 py-0.5 text-[11px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]">
               {spendDays}일
             </span>
           ) : null}
         </div>
         <ChevronDown
           className={cn(
-            "size-4 text-[#8B95A1] transition-transform duration-200",
+            "size-[18px] text-[#8B95A1] transition-transform duration-200",
             open && "rotate-180",
           )}
         />
@@ -123,18 +123,18 @@ export function LedgerMiniCalendar({
         className={cn(
           "grid transition-[grid-template-rows,opacity,margin] duration-220 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
           open
-            ? "mt-2 grid-rows-[1fr] opacity-100"
+            ? "mt-3 grid-rows-[1fr] opacity-100"
             : "pointer-events-none mt-0 grid-rows-[0fr] opacity-0",
         )}
       >
         <div className="overflow-hidden">
-          <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold text-[#8B95A1]">
+          <div className="grid grid-cols-7 gap-1 pb-1.5 text-center text-[12px] font-semibold text-[#8B95A1]">
             {WEEKDAYS.map((w, idx) => (
               <span
                 key={w}
                 className={cn(
-                  idx === 0 && "text-[#F04452]/75",
-                  idx === 6 && "text-[#3182F6]/80 dark:text-[#60A5FA]/80",
+                  idx === 0 && "text-[#F04452] dark:text-[#FF6B78]",
+                  idx === 6 && "text-[#3182F6] dark:text-[#60A5FA]",
                 )}
               >
                 {w}
@@ -142,10 +142,15 @@ export function LedgerMiniCalendar({
             ))}
           </div>
 
-          <div className="mt-1 grid grid-cols-7 gap-0.5">
+          <div className="mt-1 grid grid-cols-7 gap-1">
             {cells.map((dateKey, idx) => {
               if (!dateKey) {
-                return <div key={`empty-${idx}`} className="h-[40px]" />;
+                return (
+                  <div
+                    key={`empty-${idx}`}
+                    className="h-[58px] sm:h-[64px]"
+                  />
+                );
               }
               const dayNum = Number(dateKey.slice(8, 10));
               const stat = dailyTotals.get(dateKey);
@@ -154,6 +159,9 @@ export function LedgerMiniCalendar({
               const hasPhoto = stat?.hasPhoto ?? false;
               const isToday = dateKey === today;
               const isSelected = dateKey === selectedDate;
+              const col = idx % 7;
+              const isSun = col === 0;
+              const isSat = col === 6;
               const intensity =
                 maxExpense > 0 && expense > 0 ? expense / maxExpense : 0;
 
@@ -173,20 +181,24 @@ export function LedgerMiniCalendar({
                   type="button"
                   onClick={() => onSelectDate(isSelected ? null : dateKey)}
                   className={cn(
-                    "relative flex h-[40px] flex-col items-center justify-start rounded-xl px-0.5 pt-1 transition-all active:scale-95",
+                    "relative flex h-[58px] flex-col items-center justify-start rounded-2xl px-0.5 pt-1.5 pb-1 transition-all active:scale-95 sm:h-[64px]",
                     heatBg,
                   )}
                 >
                   <span
                     className={cn(
-                      "grid size-[17px] place-items-center rounded-full text-[10px] leading-none font-bold tabular-nums",
+                      "grid size-[26px] place-items-center rounded-full text-[13px] leading-none font-bold tabular-nums sm:size-[28px] sm:text-[13.5px]",
                       isSelected
                         ? isToday
-                          ? "bg-white text-[#3182F6]"
+                          ? "bg-white text-[#3182F6] dark:bg-white dark:text-[#1B64DA]"
                           : "text-white"
                         : isToday
                           ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
-                          : "text-[#4E5968] dark:text-[#C9CDD2]",
+                          : isSun
+                            ? "text-[#F04452] dark:text-[#FF6B78]"
+                            : isSat
+                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                              : "text-[#4E5968] dark:text-[#C9CDD2]",
                     )}
                   >
                     {dayNum}
@@ -196,17 +208,19 @@ export function LedgerMiniCalendar({
                     <span
                       aria-hidden
                       className={cn(
-                        "absolute top-1.5 right-1.5 size-1 rounded-full",
-                        isSelected ? "bg-white/90" : "bg-[#3182F6] dark:bg-[#60A5FA]",
+                        "absolute top-1.5 right-1.5 size-1.5 rounded-full",
+                        isSelected
+                          ? "bg-white/90"
+                          : "bg-[#3182F6] dark:bg-[#60A5FA]",
                       )}
                     />
                   ) : null}
 
-                  <div className="mt-0.5 flex flex-col items-center leading-none">
+                  <div className="mt-1 flex max-w-full flex-col items-center leading-none">
                     {expense > 0 ? (
                       <span
                         className={cn(
-                          "max-w-full truncate text-[9px] font-bold tracking-tight tabular-nums",
+                          "max-w-full truncate text-[10.5px] font-bold tracking-tight tabular-nums sm:text-[11px]",
                           isSelected
                             ? "text-white"
                             : "text-[#191F28] dark:text-[#E5ECF6]",
@@ -217,7 +231,7 @@ export function LedgerMiniCalendar({
                     ) : income > 0 ? (
                       <span
                         className={cn(
-                          "max-w-full truncate text-[9px] font-bold tracking-tight tabular-nums",
+                          "max-w-full truncate text-[10.5px] font-bold tracking-tight tabular-nums sm:text-[11px]",
                           isSelected
                             ? "text-white"
                             : "text-[#3182F6] dark:text-[#60A5FA]",

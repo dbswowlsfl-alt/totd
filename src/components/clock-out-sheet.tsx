@@ -244,8 +244,15 @@ export function ClockOutSheet({
               </div>
 
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-                {WEEKDAYS.map((w) => (
-                  <div key={w} className="py-0.5">
+                {WEEKDAYS.map((w, idx) => (
+                  <div
+                    key={w}
+                    className={cn(
+                      "py-0.5",
+                      idx === 0 && "text-[#F04452] dark:text-[#FF6B78]",
+                      idx === 6 && "text-[#3182F6] dark:text-[#60A5FA]",
+                    )}
+                  >
                     {w}
                   </div>
                 ))}
@@ -259,6 +266,9 @@ export function ClockOutSheet({
                   const disabled = date <= dayDate;
                   const isSelected = date === pickedDate;
                   const isToday = date === dayDate;
+                  const col = idx % 7;
+                  const isSun = col === 0;
+                  const isSat = col === 6;
                   return (
                     <button
                       key={date}
@@ -271,9 +281,27 @@ export function ClockOutSheet({
                           ? "bg-[#3182F6] font-bold text-white"
                           : disabled
                             ? isToday
-                              ? "bg-white/70 text-[#B0B8C1] ring-1 ring-[#D1D6DB]"
-                              : "text-[#D1D6DB]"
-                            : "bg-white text-[#191F28] hover:bg-[#EBF4FF] hover:text-[#3182F6]",
+                              ? cn(
+                                  "bg-white/70 ring-1 ring-[#D1D6DB]",
+                                  isSun
+                                    ? "text-[#F04452]/50 dark:text-[#FF6B78]/50"
+                                    : isSat
+                                      ? "text-[#3182F6]/50 dark:text-[#60A5FA]/50"
+                                      : "text-[#B0B8C1]",
+                                )
+                              : isSun
+                                ? "text-[#F04452]/35 dark:text-[#FF6B78]/35"
+                                : isSat
+                                  ? "text-[#3182F6]/35 dark:text-[#60A5FA]/35"
+                                  : "text-[#D1D6DB]"
+                            : cn(
+                                "bg-white hover:bg-[#EBF4FF]",
+                                isSun
+                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  : isSat
+                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    : "text-[#191F28] hover:text-[#3182F6]",
+                              ),
                       )}
                     >
                       {Number(date.slice(8))}
