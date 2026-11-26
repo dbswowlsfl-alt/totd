@@ -911,7 +911,7 @@ export function TodayPanel({
 
       {routines.length > 0 ? (
         <div
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto px-5 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
           aria-label="출퇴근 반복 루틴"
         >
           {routines.map((item) => {
@@ -932,12 +932,12 @@ export function TodayPanel({
                 }}
                 title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
+                  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
                   done
-                    ? "bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:bg-[#3182F6] dark:text-white"
+                    ? "border-[#3182F6] bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[#3182F6] dark:bg-[#3182F6] dark:text-white"
                     : item.phase === "clock_in"
-                      ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#D4E7FF] hover:bg-[#E1EEFF] dark:bg-[#1E2C40] dark:text-[#7BB4FF] dark:ring-[#2B4160]"
-                      : "bg-[#F3F7FC] text-[#5B7DA8] ring-1 ring-[#DCE7F5] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:bg-[#222B38] dark:text-[#98B4D4] dark:ring-[#303E52]",
+                      ? "border-[#D4E7FF] bg-[#EDF5FF] text-[#3182F6] hover:bg-[#E1EEFF] dark:border-[#2B4160] dark:bg-[#1E2C40] dark:text-[#7BB4FF]"
+                      : "border-[#DCE7F5] bg-[#F3F7FC] text-[#5B7DA8] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:border-[#303E52] dark:bg-[#222B38] dark:text-[#98B4D4]",
                 )}
               >
                 {done ? (
