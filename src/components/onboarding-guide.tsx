@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ImagePlus,
-  Lightbulb,
   Moon,
   SunMedium,
   Settings,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,12 @@ const STORAGE_KEY = "totd-onboarding-done";
 const PAGES = [
   {
     title: "하단 탭으로 이동해요",
-    body: "앱 아래 네 탭으로 하루·일정·배움·설정을 오가요.",
+    body: "앱 아래 네 탭으로 하루·일정·가계부·설정을 오가요.",
     items: [
       {
         icon: SunMedium,
         label: "오늘",
-        desc: "출근·근무형태 선택, 할 일 체크, 오늘 배운 것 기록",
+        desc: "출근·근무형태 선택, 루틴·할 일 체크",
       },
       {
         icon: CalendarDays,
@@ -30,9 +30,9 @@ const PAGES = [
         desc: "근무·휴무·개인 일정 관리, 근무표 사진으로 일정 넣기",
       },
       {
-        icon: Lightbulb,
-        label: "Tips",
-        desc: "최근 배운 것들을 모아보고 짧은 응원·팁 확인",
+        icon: Wallet,
+        label: "가계부",
+        desc: "지출·수입·점심 리뷰 기록, 뭐 먹지 룰렛, 엑셀 저장",
       },
     ],
   },

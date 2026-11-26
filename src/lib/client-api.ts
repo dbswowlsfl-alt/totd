@@ -9,6 +9,10 @@ import type {
   TaskStatus,
   Tip,
 } from "@/lib/types";
+import type {
+  LedgerMonthResponse,
+  PlacesResponse,
+} from "@/lib/ledger-types";
 
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -285,6 +289,30 @@ export async function saveLeaveBalance(body: {
   return parse(
     await fetch("/api/leave", {
       method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+export async function fetchLedgerMonth(
+  month: string,
+): Promise<LedgerMonthResponse> {
+  return parse(
+    await fetch(`/api/ledger?month=${encodeURIComponent(month)}`),
+  );
+}
+
+export async function fetchLedgerPlaces(): Promise<PlacesResponse> {
+  return parse(await fetch("/api/ledger?view=places"));
+}
+
+export async function postLedger(
+  body: Record<string, unknown>,
+): Promise<LedgerMonthResponse> {
+  return parse(
+    await fetch("/api/ledger", {
+      method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),

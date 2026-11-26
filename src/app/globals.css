@@ -234,6 +234,19 @@
   .bg-\[\#EBF4FF\] {
     background-color: var(--totd-blue-soft) !important;
   }
+  .bg-\[\#EDF5FF\],
+  .bg-\[\#E7F2FF\] {
+    background-color: var(--totd-blue-soft) !important;
+  }
+  .bg-\[\#F7F9FC\],
+  .bg-\[\#F7FAFF\],
+  .bg-\[\#F9FBFF\] {
+    background-color: var(--totd-gray-50) !important;
+  }
+  .bg-\[\#F2F5FA\],
+  .bg-\[\#F4F7FC\] {
+    background-color: var(--totd-gray-100) !important;
+  }
   .bg-\[\#FFF8F0\] {
     background-color: color-mix(in srgb, #ff9f43 12%, var(--totd-gray-50)) !important;
   }
