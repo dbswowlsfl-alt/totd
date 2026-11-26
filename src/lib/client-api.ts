@@ -67,6 +67,38 @@ export async function fetchUpcomingDueTasks(): Promise<Task[]> {
   return data.tasks;
 }
 
+export async function fetchTasksInRange(
+  from: string,
+  to: string,
+): Promise<Task[]> {
+  const data = await parse<{ tasks: Task[] }>(
+    await fetch(
+      `/api/tasks?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
+  );
+  return data.tasks;
+}
+
+export async function moveTaskDate(
+  id: string,
+  targetDate: string,
+  options?: { fromDate?: string | null; viewDate?: string },
+): Promise<DayLog> {
+  return parse(
+    await fetch("/api/tasks", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "move_date",
+        id,
+        targetDate,
+        fromDate: options?.fromDate ?? null,
+        viewDate: options?.viewDate,
+      }),
+    }),
+  );
+}
+
 export async function reorderDayTasks(
   date: string,
   orderedIds: string[],

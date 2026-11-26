@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, X } from "lucide-react";
-import { fetchEvents } from "@/lib/client-api";
+import { fetchEvents, fetchTasksInRange } from "@/lib/client-api";
 import {
+  buildTaskReminders,
   buildWorkReminders,
   loadFiredReminderIds,
   markReminderFired,
@@ -99,9 +100,16 @@ export function WorkReminders() {
           return;
         }
         const { from, to } = reminderRangeKeys();
-        const events = await fetchEvents(from, to);
+        const [events, tasks] = await Promise.all([
+          fetchEvents(from, to),
+          fetchTasksInRange(from, to).catch(() => []),
+        ]);
         if (cancelled) return;
-        arm(buildWorkReminders(events));
+        const combined = [
+          ...buildWorkReminders(events),
+          ...buildTaskReminders(tasks),
+        ].sort((a, b) => a.fireAt - b.fireAt);
+        arm(combined);
       } catch {
         // ignore network blips; next tick retries
       }

@@ -2,6 +2,8 @@ import { requireViewer } from "@/lib/api-auth";
 import {
   deleteTask,
   listOpenDueTasks,
+  listTasksInRange,
+  moveTaskDate,
   reorderTasks,
   updateTaskStatus,
 } from "@/lib/day-store";
@@ -9,6 +11,7 @@ import { todayKeyKst } from "@/lib/time";
 import type { TaskStatus } from "@/lib/types";
 
 const STATUSES: TaskStatus[] = ["todo", "doing", "done"];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
@@ -17,7 +20,16 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const upcoming = url.searchParams.get("upcoming");
   if (upcoming === "1" || upcoming === "true") {
-    const tasks = await listOpenDueTasks(viewer.sub, viewer.stage, 30);
+    const tasks = await listOpenDueTasks(viewer.sub, viewer.stage, 40);
+    return Response.json(
+      { tasks },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if (from && to && DATE_RE.test(from) && DATE_RE.test(to)) {
+    const tasks = await listTasksInRange(viewer.sub, viewer.stage, from, to);
     return Response.json(
       { tasks },
       { headers: { "cache-control": "private, no-store" } },
@@ -37,6 +49,8 @@ export async function PATCH(request: Request) {
     viewDate?: string;
     orderedIds?: string[];
     date?: string;
+    targetDate?: string;
+    fromDate?: string | null;
   };
 
   if (body.action === "reorder") {
@@ -48,6 +62,23 @@ export async function PATCH(request: Request) {
       return Response.json({ error: "ordered_ids_required" }, { status: 400 });
     }
     const log = await reorderTasks(viewer.sub, viewer.stage, day, ids);
+    return Response.json(log, {
+      headers: { "cache-control": "private, no-store" },
+    });
+  }
+
+  if (body.action === "move_date") {
+    if (!body.id || !body.targetDate || !DATE_RE.test(body.targetDate)) {
+      return Response.json({ error: "invalid_move_date" }, { status: 400 });
+    }
+    const log = await moveTaskDate(
+      viewer.sub,
+      viewer.stage,
+      body.id,
+      body.targetDate,
+      { fromDate: body.fromDate ?? null, viewDate: body.viewDate ?? null },
+    );
+    if (!log) return Response.json({ error: "not_found" }, { status: 404 });
     return Response.json(log, {
       headers: { "cache-control": "private, no-store" },
     });

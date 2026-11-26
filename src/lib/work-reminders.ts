@@ -5,6 +5,7 @@ import {
   EVENT_KIND_LABEL,
   eventCategory,
   type CalendarEvent,
+  type Task,
 } from "@/lib/types";
 
 /** 시작 N분 전에 알림 */
@@ -116,6 +117,34 @@ export function buildWorkReminders(
         fireAt,
         title: `업무 ${offsetMin}분 전`,
         body: `${startHm} · ${label}`,
+      });
+    }
+  }
+  return out.sort((a, b) => a.fireAt - b.fireAt);
+}
+
+export function buildTaskReminders(
+  tasks: Task[],
+  nowMs = Date.now(),
+): WorkReminder[] {
+  const out: WorkReminder[] = [];
+  for (const task of tasks) {
+    if (task.status === "done") continue;
+    if (!task.scheduledDate || !task.scheduledTime) continue;
+    const startMs = kstWallToMs(task.scheduledDate, task.scheduledTime);
+    if (startMs == null) continue;
+    for (const offsetMin of WORK_REMINDER_OFFSETS_MIN) {
+      const fireAt = startMs - offsetMin * 60_000;
+      if (fireAt <= nowMs) continue;
+      out.push({
+        id: `task:${task.id}:${offsetMin}`,
+        eventId: task.id,
+        date: task.scheduledDate,
+        startHm: task.scheduledTime,
+        offsetMin,
+        fireAt,
+        title: `일정 ${offsetMin}분 전`,
+        body: `${task.scheduledTime} · ${task.title}`,
       });
     }
   }

@@ -13,6 +13,10 @@ export type Task = {
   category: TaskCategory;
   /** YYYY-MM-DD. 없으면 마감 없음 */
   dueDate: string | null;
+  /** 특정 일시에 진행하는 일정(회의·교육 등) YYYY-MM-DD. 마감일과 별개 */
+  scheduledDate: string | null;
+  /** 진행 시각 HH:mm (일시 등록 시) */
+  scheduledTime: string;
   /** 할 일이 속한 day_logs 날짜 (생성일) */
   day?: string;
   sortOrder: number;
@@ -62,6 +66,8 @@ export type CalendarDay = {
   doneCount: number;
   /** 해당 날짜가 마감인 미완료 할 일 수 */
   dueOpenCount: number;
+  /** 해당 날짜에 진행 일시(회의·교육 등)가 잡힌 미완료 할 일 수 */
+  scheduledOpenCount?: number;
   hasLearned: boolean;
   clockedIn: boolean;
   clockedOut: boolean;

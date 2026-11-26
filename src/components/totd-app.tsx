@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
+  ChevronDown,
+  GripHorizontal,
   Lightbulb,
   Minus,
   RefreshCw,
@@ -25,7 +27,11 @@ import { TodayPanel } from "@/components/today-panel";
 import { WorkReminders } from "@/components/work-reminders";
 import { Button } from "@/components/ui/button";
 import { fetchDay, postDay } from "@/lib/client-api";
-import { isTotdDesktop, isTotdPopupMode } from "@/lib/popup";
+import {
+  isTotdDesktop,
+  isTotdPopupMode,
+  notifyDesktopCollapsed,
+} from "@/lib/popup";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -147,15 +153,20 @@ export function TotdApp() {
     day?.tasks.filter((task) => task.status === "done").length ?? 0;
   const total = day?.tasks.length ?? 0;
   const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
-  // 팝업/설치 앱은 흰 패널이 창 전체를 채움 (여백 없음)
-  const panelOpen = framed || open;
+  const desktop = isTotdDesktop();
+  const panelOpen = open;
+
+  function setPanelOpen(nextOpen: boolean) {
+    setOpen(nextOpen);
+    notifyDesktopCollapsed(!nextOpen);
+  }
 
   function closePanel() {
     if (framed) {
       window.close();
       return;
     }
-    setOpen(false);
+    setPanelOpen(false);
   }
 
   return (
@@ -167,7 +178,7 @@ export function TotdApp() {
     <div
       className={cn(
         "relative flex min-h-full flex-1 items-center justify-center overflow-hidden",
-        isTotdDesktop()
+        desktop
           ? "bg-transparent p-0"
           : framed
             ? "bg-white p-0"
@@ -184,28 +195,74 @@ export function TotdApp() {
         />
       ) : null}
 
-      {!framed && !panelOpen ? (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className={cn(
-            "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03] transition-all duration-300 hover:scale-[1.015] active:scale-[0.985]",
-            entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
-          )}
-          aria-label="totd 열기"
-        >
-          <div className="grid size-10 place-items-center rounded-full bg-[#EBF4FF] text-[12px] font-bold text-[#3182F6]">
-            {progress}%
+      {!panelOpen ? (
+        desktop ? (
+          <div
+            className={cn(
+              "fixed inset-x-2 top-2 z-50 flex items-center gap-2 rounded-[24px] bg-white px-3 py-2.5 shadow-[0_8px_28px_rgba(25,31,40,0.16),0_1px_2px_rgba(25,31,40,0.06)] ring-1 ring-black/[0.06] transition-all duration-200",
+              entered ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0",
+            )}
+          >
+            <span
+              className="app-drag flex shrink-0 cursor-move items-center px-1 text-[#B0B8C1]"
+              title="드래그해 창 이동"
+              aria-hidden
+            >
+              <GripHorizontal className="size-4" />
+            </span>
+            <button
+              type="button"
+              onClick={() => setPanelOpen(true)}
+              className="app-no-drag flex min-w-0 flex-1 items-center gap-2.5 text-left"
+              aria-label="totd 펼치기"
+            >
+              <div className="grid size-9 shrink-0 place-items-center rounded-full bg-[#EBF4FF] text-[11px] font-bold text-[#3182F6]">
+                {progress}%
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-bold tracking-tight text-[#191F28]">
+                  Totd
+                </p>
+                <p className="text-[11px] text-[#8B95A1]">
+                  {doneCount}/{total} 완료 · 눌러서 펼치기
+                </p>
+              </div>
+              <ChevronDown className="size-4 shrink-0 text-[#8B95A1]" />
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="app-no-drag shrink-0 text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+              onClick={closePanel}
+              aria-label="닫기"
+            >
+              <X className="size-4" />
+            </Button>
           </div>
-          <div className="pr-1 text-left">
-            <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
-              totd
-            </p>
-            <p className="text-[12px] text-[#8B95A1]">
-              {doneCount}/{total} 완료
-            </p>
-          </div>
-        </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setPanelOpen(true)}
+            className={cn(
+              "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03] transition-all duration-300 hover:scale-[1.015] active:scale-[0.985]",
+              entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
+            )}
+            aria-label="totd 열기"
+          >
+            <div className="grid size-10 place-items-center rounded-full bg-[#EBF4FF] text-[12px] font-bold text-[#3182F6]">
+              {progress}%
+            </div>
+            <div className="pr-1 text-left">
+              <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
+                totd
+              </p>
+              <p className="text-[12px] text-[#8B95A1]">
+                {doneCount}/{total} 완료
+              </p>
+            </div>
+          </button>
+        )
       ) : null}
 
       {panelOpen ? (
@@ -267,18 +324,17 @@ export function TotdApp() {
             </div>
             <div className="app-no-drag flex items-center gap-0.5">
               <HeaderClock />
-              {!framed ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
-                  onClick={() => setOpen(false)}
-                  aria-label="최소화"
-                >
-                  <Minus />
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
+                onClick={() => setPanelOpen(false)}
+                aria-label="접어두기"
+                title="접어두기"
+              >
+                <Minus />
+              </Button>
               <Button
                 type="button"
                 variant="ghost"
@@ -286,6 +342,7 @@ export function TotdApp() {
                 className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
                 onClick={closePanel}
                 aria-label="닫기"
+                title="닫기"
               >
                 <X />
               </Button>

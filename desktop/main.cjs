@@ -3,7 +3,7 @@
  * - 기본(패키지): 클라우드 웹(https://totd.apps.grok.bot) → 카카오 계정 데이터
  * - 로컬 개발: TOTD_CLOUD_URL 없으면 로컬 Next + PGlite
  */
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
@@ -12,12 +12,14 @@ const fs = require("node:fs");
 const PORT = Number(process.env.TOTD_PORT || 3847);
 const WIDTH = 400;
 const HEIGHT = 760;
+const COLLAPSED_HEIGHT = 76;
 const DEFAULT_CLOUD = "https://totd.apps.grok.bot";
 
 /** @type {import('node:child_process').ChildProcess | null} */
 let serverProc = null;
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+let expandedHeight = HEIGHT;
 
 function isDev() {
   return !app.isPackaged;
@@ -155,6 +157,19 @@ async function boot() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.on("totd:set-collapsed", (_event, collapsed) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const [w, h] = mainWindow.getSize();
+    if (collapsed) {
+      if (h > COLLAPSED_HEIGHT + 40) expandedHeight = h;
+      mainWindow.setMinimumSize(320, COLLAPSED_HEIGHT);
+      mainWindow.setSize(w, COLLAPSED_HEIGHT, true);
+    } else {
+      mainWindow.setMinimumSize(360, 560);
+      mainWindow.setSize(w, Math.max(560, expandedHeight), true);
+    }
+  });
+
   boot().catch((error) => {
     console.error(error);
     app.quit();

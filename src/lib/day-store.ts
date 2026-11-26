@@ -33,6 +33,8 @@ type TaskRow = {
   status: string;
   category: string | null;
   due_date: string | Date | null;
+  scheduled_date: string | Date | null;
+  scheduled_time: string | null;
   day: string | Date;
   sort_order: number | string | null;
   created_at: string | Date;
@@ -60,11 +62,25 @@ function mapCategory(value: string | null | undefined): TaskCategory {
   return value === "personal" ? "personal" : "work";
 }
 
+function normalizeHm(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  const match = /^(\d{1,2}):(\d{2})$/.exec(trimmed);
+  if (!match) return "";
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return "";
+  return `${String(h).padStart(2, "0")}:${match[2]}`;
+}
+
 function mapTask(row: TaskRow): Task {
   const due =
     row.due_date == null || row.due_date === ""
       ? null
       : toDateKey(row.due_date);
+  const scheduled =
+    row.scheduled_date == null || row.scheduled_date === ""
+      ? null
+      : toDateKey(row.scheduled_date);
   return {
     id: row.id,
     title: row.title,
@@ -72,6 +88,8 @@ function mapTask(row: TaskRow): Task {
     status: (row.status as TaskStatus) || "todo",
     category: mapCategory(row.category),
     dueDate: due,
+    scheduledDate: scheduled,
+    scheduledTime: scheduled ? row.scheduled_time ?? "" : "",
     day: toDateKey(row.day),
     sortOrder: Number(row.sort_order ?? 0),
     createdAt:
@@ -82,13 +100,13 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, day, sort_order, created_at";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, day, sort_order, created_at";
 
-/** 마감일 있는 미완료 업무 — 임박순(날짜 → 시각) */
+/** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
   ownerSub: string,
   stage: string,
-  limit = 20,
+  limit = 30,
 ): Promise<Task[]> {
   const rows = await sql<TaskRow>(
     `select ${TASK_SELECT}
@@ -96,13 +114,46 @@ export async function listOpenDueTasks(
      where owner_sub = $1
        and stage = $2
        and status <> 'done'
-       and due_date is not null
+       and (due_date is not null or scheduled_date is not null)
        and coalesce(category, 'work') = 'work'
-     order by due_date asc,
-              case when time = '' or time is null then '99:99' else time end asc,
+     order by least(
+                coalesce(due_date, date '9999-12-31'),
+                coalesce(scheduled_date, date '9999-12-31')
+              ) asc,
+              case
+                when scheduled_date is not null
+                     and (due_date is null or scheduled_date <= due_date)
+                  then case when scheduled_time = '' or scheduled_time is null then '99:99' else scheduled_time end
+                else case when time = '' or time is null then '99:99' else time end
+              end asc,
               created_at asc
      limit $3`,
     [ownerSub, stage, limit],
+  );
+  return rows.map(mapTask);
+}
+
+/** 기간 내 업무(생성일·마감일·진행일시 + 기간 이전 미완료 마감) */
+export async function listTasksInRange(
+  ownerSub: string,
+  stage: string,
+  from: string,
+  to: string,
+): Promise<Task[]> {
+  const rows = await sql<TaskRow>(
+    `select ${TASK_SELECT}
+     from tasks
+     where owner_sub = $1
+       and stage = $2
+       and coalesce(category, 'work') = 'work'
+       and (
+         (day >= $3::date and day <= $4::date)
+         or (due_date >= $3::date and due_date <= $4::date)
+         or (scheduled_date >= $3::date and scheduled_date <= $4::date)
+         or (status <> 'done' and due_date is not null and due_date < $3::date)
+       )
+     order by sort_order asc, created_at asc`,
+    [ownerSub, stage, from, to],
   );
   return rows.map(mapTask);
 }
@@ -209,14 +260,13 @@ export async function getDayLog(
     [ownerSub, stage, day],
   );
 
-  // 다른 날에 만들었지만 오늘이 마감인 미완료
-  const dueToday = await sql<TaskRow>(
+  // 다른 날에 만들었지만 오늘이 마감 또는 진행 일시인 업무
+  const dueOrScheduledToday = await sql<TaskRow>(
     `select ${TASK_SELECT}
      from tasks
      where owner_sub = $1 and stage = $2
-       and due_date = $3::date
+       and (due_date = $3::date or scheduled_date = $3::date)
        and day <> $3::date
-       and status <> 'done'
      order by sort_order asc, created_at asc`,
     [ownerSub, stage, day],
   );
@@ -240,7 +290,7 @@ export async function getDayLog(
 
   const tasks = mergeTasksById(
     dayTasks.map(mapTask),
-    mergeTasksById(dueToday.map(mapTask), overdue.map(mapTask)),
+    mergeTasksById(dueOrScheduledToday.map(mapTask), overdue.map(mapTask)),
   );
   const learnings = await listLearnings(ownerSub, stage, day);
   const slot = row?.leave_slot;
@@ -409,6 +459,8 @@ export async function addTask(
   options?: {
     category?: TaskCategory;
     dueDate?: string | null;
+    scheduledDate?: string | null;
+    scheduledTime?: string | null;
   },
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
@@ -418,9 +470,13 @@ export async function addTask(
   const dueDate =
     dueRaw && /^\d{4}-\d{2}-\d{2}$/.test(dueRaw) ? dueRaw : null;
   // 마감 시각은 마감일이 있을 때만 저장
-  const dueTimeRaw = time.trim();
-  const dueTime =
-    dueDate && /^\d{1,2}:\d{2}$/.test(dueTimeRaw) ? dueTimeRaw : "";
+  const dueTime = dueDate ? normalizeHm(time) : "";
+
+  const schedRaw = options?.scheduledDate?.trim() ?? "";
+  const scheduledDate =
+    schedRaw && /^\d{4}-\d{2}-\d{2}$/.test(schedRaw) ? schedRaw : null;
+  const scheduledTime = scheduledDate ? normalizeHm(options?.scheduledTime) : "";
+
   const maxRows = await sql<{ n: number | string }>(
     `select coalesce(max(sort_order), 0)::int as n
      from tasks
@@ -429,8 +485,11 @@ export async function addTask(
   );
   const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
   await sql(
-    `insert into tasks (id, owner_sub, stage, day, title, time, status, category, due_date, sort_order)
-     values ($9::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date, $8)`,
+    `insert into tasks (
+       id, owner_sub, stage, day, title, time, status, category,
+       due_date, scheduled_date, scheduled_time, sort_order
+     )
+     values ($11::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date, $8::date, $9, $10)`,
     [
       ownerSub,
       stage,
@@ -439,6 +498,8 @@ export async function addTask(
       dueTime,
       category,
       dueDate,
+      scheduledDate,
+      scheduledTime,
       nextOrder,
       crypto.randomUUID(),
     ],
@@ -462,13 +523,90 @@ export async function reorderTasks(
        set sort_order = $4
        where id = $3::uuid
          and owner_sub = $1
-         and stage = $2
-         and day = $5::date`,
-      [ownerSub, stage, id, order, day],
+         and stage = $2`,
+      [ownerSub, stage, id, order],
     );
     order += 1;
   }
   return getDayLog(ownerSub, stage, day);
+}
+
+/** 미니캘린더 드래그로 할 일 날짜 이동 (마감/일시/소속일 자연스럽게 갱신) */
+export async function moveTaskDate(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  targetDate: string,
+  options?: { fromDate?: string | null; viewDate?: string | null },
+): Promise<DayLog | null> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+    throw new Error("invalid_target_date");
+  }
+  const rows = await sql<{
+    day: string | Date;
+    due_date: string | Date | null;
+    scheduled_date: string | Date | null;
+  }>(
+    `select day, due_date, scheduled_date
+     from tasks
+     where id = $3::uuid and owner_sub = $1 and stage = $2`,
+    [ownerSub, stage, taskId],
+  );
+  const current = rows[0];
+  if (!current) return null;
+
+  const oldDay = toDateKey(current.day);
+  const oldDue = current.due_date ? toDateKey(current.due_date) : null;
+  const oldSched = current.scheduled_date
+    ? toDateKey(current.scheduled_date)
+    : null;
+  const fromDate = options?.fromDate ?? null;
+
+  let nextDay = oldDay;
+  let nextDue = oldDue;
+  let nextSched = oldSched;
+
+  if (oldSched && oldDue) {
+    if (fromDate && fromDate === oldDue && fromDate !== oldSched) {
+      nextDue = targetDate;
+    } else {
+      nextSched = targetDate;
+      if (oldDue === oldSched || (nextDue && nextDue < targetDate)) {
+        nextDue = targetDate;
+      }
+    }
+    if (oldDay === oldSched || oldDay === oldDue || (fromDate && oldDay === fromDate)) {
+      nextDay = targetDate;
+    }
+  } else if (oldSched) {
+    nextSched = targetDate;
+    if (oldDay === oldSched || (fromDate && oldDay === fromDate)) {
+      nextDay = targetDate;
+    }
+  } else if (oldDue) {
+    nextDue = targetDate;
+    if (oldDay === oldDue || (fromDate && oldDay === fromDate)) {
+      nextDay = targetDate;
+    }
+  } else {
+    nextDay = targetDate;
+  }
+
+  await ensureDay(ownerSub, stage, nextDay);
+  await sql(
+    `update tasks
+     set day = $4::date,
+         due_date = $5::date,
+         scheduled_date = $6::date
+     where id = $3::uuid and owner_sub = $1 and stage = $2`,
+    [ownerSub, stage, taskId, nextDay, nextDue, nextSched],
+  );
+
+  const viewDate =
+    options?.viewDate && /^\d{4}-\d{2}-\d{2}$/.test(options.viewDate)
+      ? options.viewDate
+      : targetDate;
+  return getDayLog(ownerSub, stage, viewDate);
 }
 
 export async function updateTaskStatus(
@@ -585,6 +723,29 @@ export async function listCalendar(
     dueOnly.map((r) => [toDateKey(r.due_date), Number(r.due_open_count)]),
   );
 
+  const schedOnly = await sql<{
+    scheduled_date: string;
+    scheduled_open_count: number | string;
+  }>(
+    `select scheduled_date::text as scheduled_date,
+            count(*)::int as scheduled_open_count
+     from tasks
+     where owner_sub = $1
+       and stage = $2
+       and status <> 'done'
+       and scheduled_date is not null
+       and scheduled_date >= $3::date
+       and scheduled_date <= $4::date
+     group by scheduled_date`,
+    [ownerSub, stage, from, to],
+  );
+  const schedMap = new Map(
+    schedOnly.map((r) => [
+      toDateKey(r.scheduled_date),
+      Number(r.scheduled_open_count),
+    ]),
+  );
+
   const byDay = new Map(
     rows.map((row) => {
       const date = toDateKey(row.day);
@@ -598,6 +759,7 @@ export async function listCalendar(
             Number(row.due_open_count),
             dueMap.get(date) ?? 0,
           ),
+          scheduledOpenCount: schedMap.get(date) ?? 0,
           hasLearned: Number(row.learning_count) > 0,
           clockedIn: Boolean(row.clock_in_at),
           clockedOut: Boolean(row.clock_out_at),
@@ -613,6 +775,28 @@ export async function listCalendar(
       taskCount: 0,
       doneCount: 0,
       dueOpenCount: count,
+      scheduledOpenCount: schedMap.get(date) ?? 0,
+      hasLearned: false,
+      clockedIn: false,
+      clockedOut: false,
+    });
+  }
+
+  for (const [date, count] of schedMap) {
+    const existing = byDay.get(date);
+    if (existing) {
+      existing.scheduledOpenCount = Math.max(
+        existing.scheduledOpenCount ?? 0,
+        count,
+      );
+      continue;
+    }
+    byDay.set(date, {
+      date,
+      taskCount: 0,
+      doneCount: 0,
+      dueOpenCount: 0,
+      scheduledOpenCount: count,
       hasLearned: false,
       clockedIn: false,
       clockedOut: false,

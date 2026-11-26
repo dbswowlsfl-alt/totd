@@ -25,6 +25,11 @@ export function isTotdPopupMode(): boolean {
   return new URLSearchParams(window.location.search).get("popup") === "1";
 }
 
+type TotdDesktopBridge = {
+  isDesktop?: boolean;
+  setCollapsed?: (collapsed: boolean) => void;
+};
+
 /** Electron 데스크톱 셸 (?desktop=1 또는 preload 플래그) */
 export function isTotdDesktop(): boolean {
   if (typeof window === "undefined") return false;
@@ -32,7 +37,15 @@ export function isTotdDesktop(): boolean {
     return true;
   }
   return Boolean(
-    (window as Window & { totdDesktop?: { isDesktop?: boolean } }).totdDesktop
+    (window as Window & { totdDesktop?: TotdDesktopBridge }).totdDesktop
       ?.isDesktop,
   );
+}
+
+/** Electron 셸이 지원하면 창 높이를 접힘/펼침에 맞춰 조절 */
+export function notifyDesktopCollapsed(collapsed: boolean): void {
+  if (typeof window === "undefined") return;
+  const bridge = (window as Window & { totdDesktop?: TotdDesktopBridge })
+    .totdDesktop;
+  bridge?.setCollapsed?.(collapsed);
 }

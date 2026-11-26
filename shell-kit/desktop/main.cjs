@@ -1,12 +1,14 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, shell } = require("electron");
 const path = require("node:path");
 
 const WIDTH = 400;
 const HEIGHT = 760;
+const COLLAPSED_HEIGHT = 76;
 const CLOUD = "https://totd.apps.grok.bot";
 
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+let expandedHeight = HEIGHT;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -25,6 +27,7 @@ function createWindow() {
     backgroundColor: "#00000000",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -40,6 +43,18 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.on("totd:set-collapsed", (_event, collapsed) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    const [w, h] = mainWindow.getSize();
+    if (collapsed) {
+      if (h > COLLAPSED_HEIGHT + 40) expandedHeight = h;
+      mainWindow.setMinimumSize(320, COLLAPSED_HEIGHT);
+      mainWindow.setSize(w, COLLAPSED_HEIGHT, true);
+    } else {
+      mainWindow.setMinimumSize(360, 560);
+      mainWindow.setSize(w, Math.max(560, expandedHeight), true);
+    }
+  });
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

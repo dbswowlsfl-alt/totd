@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, GripVertical, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarDays,
+  Clock,
+  Flag,
+  GripVertical,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodayDueSheet } from "@/components/today-due-sheet";
@@ -84,6 +92,15 @@ function formatDueLabel(task: Task, viewDay: string): string | null {
   return task.time ? `${datePart} ${task.time}` : datePart;
 }
 
+function formatScheduledLabel(task: Task, viewDay: string): string | null {
+  if (!task.scheduledDate) return null;
+  const datePart =
+    task.scheduledDate === viewDay
+      ? "오늘"
+      : task.scheduledDate.slice(5).replace("-", ".");
+  return task.scheduledTime ? `${datePart} ${task.scheduledTime}` : `${datePart} 일시`;
+}
+
 type LeaveStep = "root" | "sub" | "slot";
 
 function nextStatus(status: TaskStatus): TaskStatus {
@@ -111,6 +128,10 @@ export function TodayPanel({
   setError,
 }: Props) {
   const [title, setTitle] = useState("");
+  const [showScheduledPicker, setShowScheduledPicker] = useState(false);
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("");
+  const [showDuePicker, setShowDuePicker] = useState(false);
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
   const [upcoming, setUpcoming] = useState<Task[]>([]);
@@ -157,6 +178,10 @@ export function TodayPanel({
 
   useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
+    setShowScheduledPicker(false);
+    setScheduledDate("");
+    setScheduledTime("");
+    setShowDuePicker(false);
     setDueDate("");
     setDueTime("");
     if (!day.clockInAt) {
@@ -621,7 +646,7 @@ export function TodayPanel({
             className="inline-flex shrink-0 flex-col items-center gap-1 rounded-2xl bg-[#E8F3FF] px-2.5 py-2 text-[#1B64DA] transition-colors hover:bg-[#D6E8FF]"
           >
             <CalendarDays className="size-4" />
-            <span className="text-[10px] font-bold">마감</span>
+            <span className="text-[10px] font-bold">미니달력</span>
           </button>
         ) : null}
       </div>
@@ -643,66 +668,29 @@ export function TodayPanel({
                   ? {
                       category: "work" as const,
                       dueDate: dueDate || null,
+                      scheduledDate: scheduledDate || null,
+                      scheduledTime: scheduledDate ? scheduledTime : "",
                     }
                   : {}),
               });
               setTitle("");
+              setScheduledDate("");
+              setScheduledTime("");
+              setShowScheduledPicker(false);
               setDueDate("");
               setDueTime("");
+              setShowDuePicker(false);
               return next;
             });
           }}
         >
-          {FEATURE_TASK_WORK_DESK ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                value={dueDate}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setDueDate(next);
-                  if (!next) setDueTime("");
-                }}
-                className="h-9 w-[9.5rem] rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
-                aria-label="마감일 (선택)"
-                title="마감일 (없으면 비워 두세요)"
-              />
-              {dueDate ? (
-                <>
-                  <Input
-                    type="time"
-                    value={dueTime}
-                    onChange={(event) => setDueTime(event.target.value)}
-                    step={60}
-                    className="h-9 w-[7.5rem] rounded-xl border-0 bg-[#F2F4F6] px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
-                    aria-label="마감 시각 (선택)"
-                    title="마감 시각"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDueDate("");
-                      setDueTime("");
-                    }}
-                    className="h-9 shrink-0 rounded-xl px-2 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#4E5968]"
-                  >
-                    지우기
-                  </button>
-                </>
-              ) : (
-                <span className="text-[11px] font-medium text-[#B0B8C1]">
-                  마감일 · 시각 (선택)
-                </span>
-              )}
-            </div>
-          ) : null}
           <div className="flex gap-2">
             <Input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder={
                 FEATURE_TASK_WORK_DESK
-                  ? "업무를 입력하세요"
+                  ? "업무·회의·교육을 입력하세요"
                   : "할 일을 입력하세요"
               }
               className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
@@ -717,6 +705,134 @@ export function TodayPanel({
               <Plus className="size-5" />
             </Button>
           </div>
+          {FEATURE_TASK_WORK_DESK ? (
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showScheduledPicker) {
+                      setShowScheduledPicker(false);
+                    } else {
+                      if (!scheduledDate) setScheduledDate(day.date);
+                      setShowScheduledPicker(true);
+                    }
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    scheduledDate || showScheduledPicker
+                      ? "bg-[#F3EEFF] text-[#6E44FF]"
+                      : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                  )}
+                >
+                  <Clock className="size-3" />
+                  {scheduledDate
+                    ? `일시 ${scheduledDate === day.date ? "오늘" : scheduledDate.slice(5).replace("-", ".")}${scheduledTime ? ` ${scheduledTime}` : ""}`
+                    : "+ 일시 (회의·교육)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showDuePicker) {
+                      setShowDuePicker(false);
+                    } else {
+                      if (!dueDate) setDueDate(day.date);
+                      setShowDuePicker(true);
+                    }
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    dueDate || showDuePicker
+                      ? "bg-[#E8F3FF] text-[#1B64DA]"
+                      : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                  )}
+                >
+                  <Flag className="size-3" />
+                  {dueDate
+                    ? `마감 ${dueDate === day.date ? "오늘" : dueDate.slice(5).replace("-", ".")}${dueTime ? ` ${dueTime}` : ""}`
+                    : "+ 마감일"}
+                </button>
+              </div>
+
+              {showScheduledPicker ? (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F8F5FF] px-2.5 py-2">
+                  <span className="shrink-0 text-[11px] font-bold text-[#6E44FF]">
+                    일시
+                  </span>
+                  <Input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setScheduledDate(next);
+                      if (!next) setScheduledTime("");
+                    }}
+                    className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                    aria-label="일정 일자"
+                  />
+                  <Input
+                    type="time"
+                    value={scheduledTime}
+                    onChange={(event) => setScheduledTime(event.target.value)}
+                    step={60}
+                    className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                    aria-label="일정 시각"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScheduledDate("");
+                      setScheduledTime("");
+                      setShowScheduledPicker(false);
+                    }}
+                    className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
+                    aria-label="일시 지우기"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
+              {showDuePicker ? (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F2F8FF] px-2.5 py-2">
+                  <span className="shrink-0 text-[11px] font-bold text-[#1B64DA]">
+                    마감
+                  </span>
+                  <Input
+                    type="date"
+                    value={dueDate}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      setDueDate(next);
+                      if (!next) setDueTime("");
+                    }}
+                    className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                    aria-label="마감일"
+                  />
+                  <Input
+                    type="time"
+                    value={dueTime}
+                    onChange={(event) => setDueTime(event.target.value)}
+                    step={60}
+                    className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                    aria-label="마감 시각"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDueDate("");
+                      setDueTime("");
+                      setShowDuePicker(false);
+                    }}
+                    className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
+                    aria-label="마감 지우기"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </form>
       ) : null}
 
@@ -757,6 +873,7 @@ export function TodayPanel({
                   {section.tasks.map((task) => {
                     const checked = task.status === "done";
                     const dueLabel = formatDueLabel(task, day.date);
+                    const scheduledLabel = formatScheduledLabel(task, day.date);
                     const isOverdue = section.id === "overdue";
                     const canDrag =
                       !day.clockOutAt &&
@@ -841,6 +958,12 @@ export function TodayPanel({
                                     업무
                                   </span>
                                 ) : null}
+                                {scheduledLabel ? (
+                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#6E44FF]">
+                                    <Clock className="size-2.5" />
+                                    {scheduledLabel}
+                                  </span>
+                                ) : null}
                                 {dueLabel ? (
                                   <span
                                     className={cn(
@@ -917,7 +1040,7 @@ export function TodayPanel({
           <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-[11px] font-bold tracking-wide text-[#8B95A1]">
-                마감 임박
+                다가오는 일시 · 마감
               </p>
               {FEATURE_TODAY_DUE_SHEET ? (
                 <button
@@ -928,40 +1051,60 @@ export function TodayPanel({
                   }}
                   className="text-[11px] font-bold text-[#3182F6]"
                 >
-                  달력으로 보기
+                  미니달력 열기
                 </button>
               ) : null}
             </div>
             {upcomingBlocks.length === 0 ? (
               <p className="rounded-xl bg-[#F9FAFB] px-3 py-2.5 text-[12px] text-[#B0B8C1]">
-                마감 잡힌 업무가 없어요
+                예정된 일시나 마감 업무가 없어요
               </p>
             ) : (
               upcomingBlocks.map((task) => {
-                const label = formatDueLabel(task, day.date) ?? "마감";
+                const schedLabel = formatScheduledLabel(task, day.date);
+                const dueLabel = formatDueLabel(task, day.date);
+                const showSchedPrimary =
+                  Boolean(schedLabel) &&
+                  (!task.dueDate ||
+                    (task.scheduledDate != null &&
+                      task.scheduledDate <= task.dueDate));
                 const overdue = Boolean(
-                  task.dueDate && task.dueDate < day.date,
+                  !showSchedPrimary && task.dueDate && task.dueDate < day.date,
                 );
+                const targetPeek =
+                  (showSchedPrimary ? task.scheduledDate : task.dueDate) ||
+                  task.day ||
+                  day.date;
                 return (
                   <button
                     key={`up-${task.id}`}
                     type="button"
                     onClick={() => {
-                      setPeekDate(task.dueDate || task.day || day.date);
+                      setPeekDate(targetPeek);
                       setDueSheetOpen(true);
                     }}
                     className={cn(
                       "flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6]",
-                      overdue ? "bg-[#FFF5F5]" : "bg-[#F9FAFB]",
+                      overdue
+                        ? "bg-[#FFF5F5]"
+                        : showSchedPrimary
+                          ? "bg-[#F8F5FF]"
+                          : "bg-[#F9FAFB]",
                     )}
                   >
                     <span
                       className={cn(
                         "shrink-0 text-[11px] font-bold tabular-nums",
-                        overdue ? "text-[#F04452]" : "text-[#3182F6]",
+                        overdue
+                          ? "text-[#F04452]"
+                          : showSchedPrimary
+                            ? "text-[#6E44FF]"
+                            : "text-[#3182F6]",
                       )}
                     >
-                      {label}
+                      {showSchedPrimary
+                        ? schedLabel
+                        : dueLabel ?? "마감"}
                     </span>
                     <span className="min-w-0 truncate text-[13px] font-medium text-[#191F28]">
                       {task.title}
@@ -1007,7 +1150,15 @@ export function TodayPanel({
           open={dueSheetOpen}
           onClose={() => setDueSheetOpen(false)}
           peekDate={peekDate}
+          viewDate={day.date}
           onPeekDateChange={setPeekDate}
+          onTasksMutated={(nextDay) => {
+            if (nextDay && nextDay.date === day.date) {
+              onChange(nextDay);
+            } else {
+              void fetchDay(day.date).then(onChange).catch(() => undefined);
+            }
+          }}
           setError={setError}
         />
       ) : null}

@@ -35,6 +35,8 @@ export async function POST(request: Request) {
     time?: string;
     category?: TaskCategory;
     dueDate?: string;
+    scheduledDate?: string | null;
+    scheduledTime?: string;
     learned?: string;
     learningId?: string;
     workForm?: WorkForm;
@@ -95,6 +97,8 @@ export async function POST(request: Request) {
         {
           category: body.category,
           dueDate: body.dueDate,
+          scheduledDate: body.scheduledDate,
+          scheduledTime: body.scheduledTime,
         },
       );
       return Response.json(log, {

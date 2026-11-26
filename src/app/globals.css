@@ -240,6 +240,15 @@
   .bg-\[\#FFF1F1\] {
     background-color: color-mix(in srgb, #f04452 14%, var(--totd-gray-50)) !important;
   }
+  .bg-\[\#FFF5F5\] {
+    background-color: color-mix(in srgb, #f04452 10%, var(--totd-gray-50)) !important;
+  }
+  .bg-\[\#F3EEFF\] {
+    background-color: color-mix(in srgb, #6e44ff 14%, var(--totd-gray-50)) !important;
+  }
+  .bg-\[\#F8F5FF\] {
+    background-color: color-mix(in srgb, #6e44ff 8%, var(--totd-gray-50)) !important;
+  }
 
   .dark .bg-white,
   .dark .bg-white\/90 {
