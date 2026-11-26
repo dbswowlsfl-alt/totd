@@ -808,7 +808,7 @@ export function TodayPanel({
             }}
             aria-label="미니 달력 열기"
             title="미니 달력"
-            className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#E8F3FF] text-[#1B64DA] transition-colors hover:bg-[#D6E8FF] active:scale-95"
+            className="grid size-8 shrink-0 place-items-center text-[#3182F6] transition-all hover:text-[#1B64DA] active:scale-95"
           >
             <CalendarDays className="size-5" />
           </button>
@@ -1346,13 +1346,13 @@ export function TodayPanel({
                         className={cn(
                           "group flex items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors",
                           task.status === "doing"
-                            ? "border-[#DCEBFF] bg-[#F5F9FF]"
+                            ? "border-[#E3EEFE] bg-[#F8FBFF]"
                             : task.status === "done"
                               ? "border-transparent bg-[#F9FAFB]"
                               : isOverdue
-                                ? "border-[#CFE2FF] bg-[#F2F8FF]"
+                                ? "border-[#E3EEFE] bg-[#F7FAFF]"
                                 : task.pinned
-                                  ? "border-[#CFE2FF] bg-[#F5F9FF]"
+                                  ? "border-[#DCEBFF] bg-[#F7FAFF]"
                                   : "border-[#F2F4F6] bg-white hover:border-[#E5E8EB] hover:bg-[#FAFBFD]",
                           dragId === task.id && "opacity-60",
                         )}
@@ -1414,10 +1414,10 @@ export function TodayPanel({
                               {dueLabel ? (
                                 <span
                                   className={cn(
-                                    "inline-flex h-[20px] items-center rounded-md px-1.5 text-[10px] leading-none font-bold tabular-nums",
+                                    "inline-flex h-[20px] items-center rounded-[5px] px-1.5 text-[10px] leading-none tabular-nums",
                                     isOverdue
-                                      ? "bg-[#3182F6] text-white"
-                                      : "bg-[#E8F3FF] text-[#1B64DA]",
+                                      ? "bg-[#3182F6]/[0.11] font-semibold text-[#3B7CE0] dark:bg-[#4B8FFF]/18 dark:text-[#93BCFF]"
+                                      : "bg-[#3182F6]/[0.06] font-medium text-[#5A8AD6] dark:bg-[#4B8FFF]/10 dark:text-[#82ADEE]",
                                   )}
                                 >
                                   {dueLabel}
@@ -1502,7 +1502,7 @@ export function TodayPanel({
                             </div>
                           </div>
                           <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-0.5 rounded-[8px] bg-black/[0.045] p-[2px] dark:bg-white/[0.08]">
+                            <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px] dark:bg-white/[0.06]">
                               {STATUS_CYCLE.map((status) => {
                                 const active = task.status === status;
                                 return (
@@ -1516,14 +1516,14 @@ export function TodayPanel({
                                       )
                                     }
                                     className={cn(
-                                      "inline-flex h-[20px] items-center justify-center rounded-[6px] px-2 text-[10.5px] leading-none font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40",
+                                      "inline-flex h-[20px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/35",
                                       active
                                         ? status === "done"
-                                          ? "bg-white text-[#03B26C] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
+                                          ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#1D8560]/12 dark:bg-[#1D8560]/22 dark:text-[#6FD4AE] dark:ring-[#6FD4AE]/20"
                                           : status === "doing"
-                                            ? "bg-white text-[#3182F6] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
-                                            : "bg-white text-[#191F28] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
-                                        : "text-[#8B95A1] hover:text-[#4E5968]",
+                                            ? "bg-[#E9F2FF] text-[#2A6FE0] ring-1 ring-[#3182F6]/14 dark:bg-[#3182F6]/22 dark:text-[#8BB8FF] dark:ring-[#4B8FFF]/25"
+                                            : "bg-white text-[#333D4B] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.04] dark:bg-[#252B36] dark:text-[#E8ECF2] dark:ring-white/[0.06]"
+                                        : "text-[#9AA3AE] hover:text-[#55606E] dark:text-[#6E7785] dark:hover:text-[#B8C0CC]",
                                     )}
                                   >
                                     {STATUS_LABEL[status]}
@@ -1549,12 +1549,12 @@ export function TodayPanel({
                                   )
                                 }
                                 className={cn(
-                                  "inline-flex h-[22px] items-center justify-center rounded-md px-2 text-[10.5px] leading-none font-semibold transition-colors",
+                                  "inline-flex h-[22px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold transition-colors",
                                   task.priority === "urgent"
-                                    ? "bg-[#1B64DA] text-white"
+                                    ? "bg-[#3182F6]/[0.14] text-[#2463CC] dark:bg-[#4B8FFF]/24 dark:text-[#98C1FF]"
                                     : task.priority === "high"
-                                      ? "bg-[#E8F3FF] text-[#1B64DA]"
-                                      : "text-[#9AA3AE] hover:bg-black/[0.04] hover:text-[#4E5968] dark:hover:bg-white/[0.08]",
+                                      ? "bg-[#3182F6]/[0.07] text-[#4E82D6] dark:bg-[#4B8FFF]/12 dark:text-[#84AFF0]"
+                                      : "text-[#A3ACB7] hover:bg-black/[0.04] hover:text-[#4E5968] dark:hover:bg-white/[0.08]",
                                 )}
                                 title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
                               >

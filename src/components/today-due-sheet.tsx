@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   fetchEvents,
@@ -593,6 +592,26 @@ export function TodayDueSheet({
     const overdue = Boolean(
       !checked && task.dueDate && task.dueDate < today,
     );
+    const hasSched = Boolean(task.scheduledDate);
+    const hasDue = Boolean(task.dueDate);
+    const rowTone = checked
+      ? "bg-[#F3F4F6]/85 text-[#9AA3AE] hover:bg-[#EAEDF1] dark:bg-white/[0.04]"
+      : overdue
+        ? "bg-[#EAF2FF] hover:bg-[#DFECFF] ring-1 ring-[#3182F6]/15 dark:bg-[#3182F6]/18"
+        : hasSched
+          ? "bg-[#F4F0FF] hover:bg-[#ECE5FF] dark:bg-[#6E44FF]/16"
+          : hasDue
+            ? "bg-[#EEF5FF] hover:bg-[#E4F0FF] dark:bg-[#3182F6]/14"
+            : "bg-[#ECF9F3] hover:bg-[#E0F4EB] dark:bg-[#10B981]/14";
+    const accentDot = checked
+      ? "bg-[#C4CAD2]"
+      : overdue
+        ? "bg-[#3B7CE0]"
+        : hasSched
+          ? "bg-[#6E44FF]/80"
+          : hasDue
+            ? "bg-[#4B8BF4]"
+            : "bg-[#22956C]";
     return (
       <li
         key={`${contextDate}-${task.id}`}
@@ -632,61 +651,72 @@ export function TodayDueSheet({
           setDropTaskHover(null);
         }}
         className={cn(
-          "flex items-center gap-1.5 rounded-lg bg-white px-2 py-1.5 transition-all",
+          "flex items-center gap-1.5 rounded-[6px] px-2 py-1.5 transition-all",
+          rowTone,
           isDragging && "opacity-45",
           isDropTarget && "ring-2 ring-[#3182F6]",
-          overdue && "bg-[#F2F8FF] ring-1 ring-[#CFE2FF]",
         )}
       >
         <span
-          className="shrink-0 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
+          className="shrink-0 cursor-grab text-[#B0B8C1] active:cursor-grabbing"
           title="드래그해서 다른 날짜로 이동하거나 순서 변경"
           aria-hidden
         >
           <GripVertical className="size-3" />
         </span>
-        <Checkbox
-          checked={checked}
+        <button
+          type="button"
           disabled={saving}
-          onCheckedChange={() => void handleToggleDone(task)}
-          className="size-3.5 shrink-0 rounded-[4px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-        />
-        <p
-          className={cn(
-            "min-w-0 flex-1 truncate text-[12px] font-medium leading-tight text-[#191F28]",
-            checked && "text-[#8B95A1] line-through",
-          )}
+          onClick={() => void handleToggleDone(task)}
+          aria-pressed={checked}
+          title={checked ? "클릭해서 미완료로 변경" : "클릭해서 완료 처리"}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
         >
-          {task.title}
-        </p>
-        {task.scheduledDate || task.dueDate ? (
-          <div className="flex shrink-0 items-center gap-1 text-[9.5px]">
-            {task.scheduledDate ? (
-              <span className="inline-flex items-center gap-0.5 rounded bg-[#F3EEFF] px-1.5 py-0.5 font-semibold tabular-nums text-[#6E44FF]">
-                <Clock className="size-2.5" />
-                {task.scheduledDate === contextDate
-                  ? task.scheduledTime || "일시"
-                  : `${shortDate(task.scheduledDate)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`}
-              </span>
-            ) : null}
-            {task.dueDate ? (
-              <span
-                className={cn(
-                  "rounded px-1.5 py-0.5 font-semibold tabular-nums",
-                  overdue
-                    ? "bg-[#3182F6] text-white"
-                    : "bg-[#E8F3FF] text-[#1B64DA]",
-                )}
-              >
-                {task.dueDate === contextDate && !overdue
-                  ? task.time
-                    ? `~${task.time}`
-                    : "마감"
-                  : `${shortDate(task.dueDate)} 마감${task.time ? ` ${task.time}` : ""}`}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+          <span
+            className={cn("h-3 w-[3px] shrink-0 rounded-full", accentDot)}
+            aria-hidden
+          />
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-[12px] font-medium leading-tight",
+              checked
+                ? "text-[#9AA3AE] line-through decoration-[#B8C0CC]"
+                : "text-[#191F28]",
+            )}
+          >
+            {task.title}
+          </span>
+          {task.scheduledDate || task.dueDate ? (
+            <span className="flex shrink-0 items-center gap-1 text-[9.5px]">
+              {task.scheduledDate ? (
+                <span className="inline-flex items-center gap-0.5 rounded-[4px] bg-white/75 px-1.5 py-0.5 font-semibold tabular-nums text-[#6E44FF] dark:bg-black/20">
+                  <Clock className="size-2.5" />
+                  {task.scheduledDate === contextDate
+                    ? task.scheduledTime || "일시"
+                    : `${shortDate(task.scheduledDate)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`}
+                </span>
+              ) : null}
+              {task.dueDate ? (
+                <span
+                  className={cn(
+                    "rounded-[4px] px-1.5 py-0.5 tabular-nums",
+                    checked
+                      ? "bg-black/[0.04] font-medium text-[#9AA3AE]"
+                      : overdue
+                        ? "bg-[#3182F6]/[0.12] font-semibold text-[#3B7CE0] dark:bg-[#4B8FFF]/20 dark:text-[#93BCFF]"
+                        : "bg-white/80 font-medium text-[#5585D4] dark:bg-black/20 dark:text-[#86B2F2]",
+                  )}
+                >
+                  {task.dueDate === contextDate && !overdue
+                    ? task.time
+                      ? `~${task.time}`
+                      : "마감"
+                    : `${shortDate(task.dueDate)} 마감${task.time ? ` ${task.time}` : ""}`}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </button>
       </li>
     );
   }
@@ -712,8 +742,8 @@ export function TodayDueSheet({
             <p className="text-[15px] font-bold text-[#191F28]">미니 캘린더</p>
             <p className="mt-0.5 text-[11px] text-[#8B95A1]">
               {sheetMode === "list" && FEATURE_DIARY_MINI_LIST
-                ? "다이어리처럼 날짜별 할 일을 한눈에 봐요"
-                : "할 일을 드래그해 날짜·순서를 옮겨 보세요"}
+                ? "할 일을 클릭하면 바로 완료 처리돼요"
+                : "클릭으로 완료 · 드래그로 날짜·순서를 옮겨요"}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
@@ -1340,36 +1370,35 @@ export function TodayDueSheet({
                     />
                   </button>
                   {overdueExpanded ? (
-                    <div className="mt-1.5 space-y-1">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
                       {listGroups.overdue.map((task) => {
                         const checked = task.status === "done";
                         return (
-                          <div
+                          <button
                             key={`ov-${task.id}`}
-                            className="flex items-center gap-1.5 rounded-lg border border-[#CFE2FF] bg-white px-2 py-1"
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void handleToggleDone(task)}
+                            aria-pressed={checked}
+                            title={
+                              checked
+                                ? "클릭해서 미완료로 변경"
+                                : "클릭해서 완료 처리"
+                            }
+                            className={cn(
+                              "inline-flex max-w-full items-center gap-1 rounded-[5px] px-2 py-[3px] text-left text-[11.5px] leading-[16px] font-medium transition-colors active:scale-[0.98]",
+                              checked
+                                ? "bg-[#F3F4F6] text-[#9AA3AE] line-through decoration-[#B8C0CC] hover:bg-[#EAEDF1] dark:bg-white/[0.05] dark:text-[#66707E]"
+                                : "bg-[#E2EEFF] text-[#2864C8] hover:bg-[#D5E6FF] dark:bg-[#3182F6]/22 dark:text-[#93BCFF]",
+                            )}
                           >
-                            <Checkbox
-                              checked={checked}
-                              disabled={saving}
-                              onCheckedChange={() =>
-                                void handleToggleDone(task)
-                              }
-                              className="size-3.5 shrink-0 rounded-[4px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-                            />
-                            <span
-                              className={cn(
-                                "min-w-0 flex-1 truncate text-[12px] font-medium text-[#191F28]",
-                                checked && "text-[#8B95A1] line-through",
-                              )}
-                            >
-                              {task.title}
-                            </span>
+                            <span className="truncate">{task.title}</span>
                             {task.dueDate ? (
-                              <span className="shrink-0 rounded bg-[#3182F6] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-white">
+                              <span className="shrink-0 text-[9.5px] leading-none font-semibold tabular-nums opacity-75">
                                 {shortDate(task.dueDate)} 마감
                               </span>
                             ) : null}
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -1465,7 +1494,7 @@ export function TodayDueSheet({
                             </button>
                           </div>
                         ) : (
-                          <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1">
                             {row.tasks.map((task) => {
                               const checked = task.status === "done";
                               const overdue = Boolean(
@@ -1474,83 +1503,69 @@ export function TodayDueSheet({
                               const schedAtDate =
                                 task.scheduledDate === row.date;
                               const dueAtDate = task.dueDate === row.date;
-                              const blockTone = checked
-                                ? "border-[#EFEFF2] bg-[#FAFAFB] opacity-65"
+                              const chipTone = checked
+                                ? "bg-[#F2F4F6] text-[#9AA3AE] line-through decoration-[#B8C0CC] hover:bg-[#E8ECF0] dark:bg-white/[0.05] dark:text-[#66707E]"
                                 : overdue
-                                  ? "border-[#BFD9FF] bg-[#EDF5FF]"
+                                  ? "bg-[#DFECFF] text-[#225EC4] hover:bg-[#D2E4FF] dark:bg-[#3182F6]/24 dark:text-[#96C0FF]"
                                   : schedAtDate
-                                    ? "border-[#E6DCFF] bg-[#F7F4FF]"
+                                    ? "bg-[#EFEAFF] text-[#5534CF] hover:bg-[#E5DCFF] dark:bg-[#6E44FF]/22 dark:text-[#C5B2FF]"
                                     : dueAtDate
-                                      ? "border-[#D6E8FF] bg-[#F2F8FF]"
-                                      : "border-[#ECEFF3] bg-[#F7F8FA]";
+                                      ? "bg-[#E8F2FF] text-[#2C6AD0] hover:bg-[#DCEBFF] dark:bg-[#3182F6]/18 dark:text-[#8CB8FF]"
+                                      : "bg-[#E6F7F0] text-[#1D7E5B] hover:bg-[#D8F1E7] dark:bg-[#10B981]/18 dark:text-[#6EE7B7]";
+                              const metaText = schedAtDate
+                                ? task.scheduledTime || "일시"
+                                : dueAtDate
+                                  ? task.time
+                                    ? `~${task.time}`
+                                    : "마감"
+                                  : null;
                               return (
-                                <div
+                                <button
                                   key={`diary-t-${row.date}-${task.id}`}
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() => void handleToggleDone(task)}
+                                  aria-pressed={checked}
+                                  title={
+                                    checked
+                                      ? "클릭해서 미완료로 변경"
+                                      : "클릭해서 완료 처리"
+                                  }
                                   className={cn(
-                                    "flex items-center gap-1.5 rounded-lg border px-2 py-1 transition-colors",
-                                    blockTone,
+                                    "inline-flex max-w-full items-center gap-1 rounded-[5px] px-2 py-[3px] text-left text-[11.5px] leading-[16px] font-medium transition-colors active:scale-[0.98]",
+                                    chipTone,
                                   )}
                                 >
-                                  <Checkbox
-                                    checked={checked}
-                                    disabled={saving}
-                                    onCheckedChange={() =>
-                                      void handleToggleDone(task)
-                                    }
-                                    className="size-3.5 shrink-0 rounded-[4px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-                                  />
-                                  <p
-                                    className={cn(
-                                      "min-w-0 flex-1 break-words text-[12px] font-medium leading-snug text-[#191F28]",
-                                      checked &&
-                                        "text-[#8B95A1] line-through",
-                                    )}
-                                  >
-                                    {task.title}
-                                  </p>
-                                  {schedAtDate || dueAtDate ? (
-                                    <div className="flex shrink-0 items-center gap-1">
-                                      {schedAtDate ? (
-                                        <span className="inline-flex items-center gap-0.5 rounded bg-white/90 px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#6E44FF]">
-                                          <Clock className="size-2.5" />
-                                          {task.scheduledTime || "일시"}
-                                        </span>
-                                      ) : null}
-                                      {dueAtDate ? (
-                                        <span
-                                          className={cn(
-                                            "rounded px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums",
-                                            overdue
-                                              ? "bg-[#3182F6] text-white"
-                                              : "bg-white/90 text-[#1B64DA]",
-                                          )}
-                                        >
-                                          {task.time
-                                            ? `~${task.time}`
-                                            : "마감"}
-                                        </span>
-                                      ) : null}
-                                    </div>
+                                  <span className="truncate">{task.title}</span>
+                                  {metaText ? (
+                                    <span
+                                      className={cn(
+                                        "shrink-0 text-[9.5px] leading-none font-semibold tabular-nums",
+                                        checked ? "opacity-55" : "opacity-75",
+                                      )}
+                                    >
+                                      {metaText}
+                                    </span>
                                   ) : null}
-                                </div>
+                                </button>
                               );
                             })}
 
                             {row.events.map((ev) => (
-                              <div
+                              <span
                                 key={`diary-ev-${ev.id}`}
-                                className="flex items-center gap-1.5 rounded-md bg-[#EFF2F6] px-2 py-1 text-[11px] font-semibold text-[#4E5968]"
+                                className="inline-flex max-w-full items-center gap-1 rounded-[5px] bg-[#F2F4F7] px-2 py-[3px] text-[11px] leading-[16px] font-medium text-[#525D6B] dark:bg-white/[0.07] dark:text-[#B8C0CC]"
                               >
-                                <span className="size-1.5 shrink-0 rounded-full bg-[#3182F6]" />
+                                <span className="size-1.5 shrink-0 rounded-full bg-[#3182F6]/80" />
                                 {ev.startTime ? (
-                                  <span className="shrink-0 tabular-nums text-[#8B95A1]">
+                                  <span className="shrink-0 text-[9.5px] tabular-nums opacity-75">
                                     {formatHm(ev.startTime)}
                                   </span>
                                 ) : null}
                                 <span className="truncate">
                                   {eventLabel(ev)}
                                 </span>
-                              </div>
+                              </span>
                             ))}
                           </div>
                         )}
@@ -1843,22 +1858,22 @@ export function TodayDueSheet({
                                 >
                                   <GripVertical className="size-3" />
                                 </span>
-                                <Checkbox
-                                  checked={checked}
+                                <button
+                                  type="button"
                                   disabled={saving}
-                                  onCheckedChange={() =>
-                                    void handleToggleDone(task)
-                                  }
-                                  className="size-4 shrink-0 rounded-[5px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-                                />
-                                <span
-                                  className={cn(
-                                    "min-w-0 flex-1 truncate text-[13px] font-medium text-[#191F28]",
-                                    checked && "text-[#8B95A1] line-through",
-                                  )}
+                                  onClick={() => void handleToggleDone(task)}
+                                  aria-pressed={checked}
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                                 >
-                                  {task.title}
-                                </span>
+                                  <span
+                                    className={cn(
+                                      "min-w-0 flex-1 truncate text-[13px] font-medium text-[#191F28]",
+                                      checked && "text-[#8B95A1] line-through",
+                                    )}
+                                  >
+                                    {task.title}
+                                  </span>
+                                </button>
                                 <div className="flex shrink-0 items-center gap-1">
                                   {schedAtThisDate ? (
                                     <span className="rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
