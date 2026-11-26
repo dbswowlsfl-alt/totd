@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { PieChart } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, PieChart } from "lucide-react";
 import {
   CATEGORY_LABEL,
   formatKrw,
@@ -12,14 +12,14 @@ import {
 } from "@/lib/ledger-types";
 import { cn } from "@/lib/utils";
 
+// 깔끔하고 구분감이 좋은 핀테크 쿨톤 팔레트
 const CHART_PALETTE = [
   "#3182F6",
-  "#60A5FA",
-  "#38BDF8",
-  "#22A7D0",
-  "#8BB8F9",
-  "#547AA5",
-  "#A9CCF9",
+  "#5E72E4",
+  "#0EA5E9",
+  "#14B8A6",
+  "#8B5CF6",
+  "#64748B",
   "#94A3B8",
   "#CBD5E1",
 ];
@@ -29,6 +29,7 @@ type Props = {
   entries: LedgerEntry[];
   totalExpense: number;
   totalIncome: number;
+  prevMonthExpense: number;
   onSelectCategory: (category: LedgerCategory) => void;
 };
 
@@ -37,6 +38,7 @@ export function LedgerStats({
   entries,
   totalExpense,
   totalIncome,
+  prevMonthExpense,
   onSelectCategory,
 }: Props) {
   const stats = useMemo(() => {
@@ -106,9 +108,8 @@ export function LedgerStats({
     };
   }, [entries, totalExpense]);
 
-  // SVG 도넛 차트 계산
   const donutSegments = useMemo(() => {
-    const r = 56;
+    const r = 54;
     const c = 2 * Math.PI * r;
     let offset = 0;
     return stats.categories.map((item, idx) => {
@@ -117,7 +118,7 @@ export function LedgerStats({
       const seg = {
         ...item,
         color: CHART_PALETTE[idx % CHART_PALETTE.length]!,
-        dashArray: `${Math.max(0, len - 2)} ${c}`,
+        dashArray: `${Math.max(0, len - 2.5)} ${c}`,
         dashOffset: -offset,
       };
       offset += len;
@@ -125,44 +126,101 @@ export function LedgerStats({
     });
   }, [stats.categories, totalExpense]);
 
+  const momDiff = totalExpense - prevMonthExpense;
+  const momPct =
+    prevMonthExpense > 0
+      ? Math.round((Math.abs(momDiff) / prevMonthExpense) * 100)
+      : null;
+
   if (stats.expenseCount === 0 && totalIncome === 0) {
     return (
-      <div className="rounded-[26px] bg-[#F7F9FC] px-5 py-12 text-center ring-1 ring-[#E8EFF8]">
-        <PieChart className="mx-auto size-8 text-[#9BB8DF]" />
-        <p className="mt-2.5 text-[14px] font-bold text-[#4E5968]">
-          {monthKey.slice(5)}월 지출 내역이 아직 없어요
+      <div className="rounded-[24px] bg-white px-5 py-12 text-center ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+        <PieChart className="mx-auto size-7 text-[#8B95A1]" />
+        <p className="mt-2.5 text-[14px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
+          {Number(monthKey.slice(5))}월 소비 내역이 아직 없어요
         </p>
         <p className="mt-1 text-[12px] text-[#8B95A1]">
-          가계부에 기록을 남기면 카테고리별 통계가 자동으로 분석돼요.
+          가계부에 기록이 쌓이면 항목별 비중과 전월 비교가 나타나요.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3.5">
-      {/* 도넛 차트 + 핵심 요약 카드 */}
-      <div className="rounded-[26px] bg-white p-4 ring-1 ring-[#E8EEF6]">
+    <div className="space-y-3">
+      {/* 전월 대비 + 도넛 요약 카드 */}
+      <div className="rounded-[24px] bg-white p-4 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+        {/* 전월 대비 인사이트 한 줄 */}
+        <div className="mb-3.5 flex items-center justify-between gap-2 rounded-2xl bg-[#F4F5F7] px-3 py-2 dark:bg-[#1C212B]">
+          {prevMonthExpense > 0 ? (
+            <>
+              <div className="flex min-w-0 items-center gap-1.5 text-[12px]">
+                {momDiff <= 0 ? (
+                  <ArrowDownRight className="size-4 shrink-0 text-[#3182F6] dark:text-[#60A5FA]" />
+                ) : (
+                  <ArrowUpRight className="size-4 shrink-0 text-[#F04452]" />
+                )}
+                <span className="truncate font-semibold text-[#4E5968] dark:text-[#C9CDD2]">
+                  {momDiff === 0 ? (
+                    "지난달과 지출이 같아요"
+                  ) : (
+                    <>
+                      지난달보다{" "}
+                      <strong
+                        className={cn(
+                          "font-extrabold tabular-nums",
+                          momDiff < 0
+                            ? "text-[#3182F6] dark:text-[#60A5FA]"
+                            : "text-[#F04452]",
+                        )}
+                      >
+                        {formatKrw(Math.abs(momDiff))}
+                      </strong>{" "}
+                      {momDiff < 0 ? "덜 썼어요" : "더 썼어요"}
+                    </>
+                  )}
+                </span>
+              </div>
+              {momPct !== null && momDiff !== 0 ? (
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold tabular-nums",
+                    momDiff < 0
+                      ? "bg-[#EBF4FF] text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]"
+                      : "bg-[#FFF1F1] text-[#F04452] dark:bg-[#3A1E24] dark:text-[#FF7A85]",
+                  )}
+                >
+                  {momDiff < 0 ? `-${momPct}%` : `+${momPct}%`}
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-[12px] font-semibold text-[#8B95A1]">
+              지난달 지출 기록이 없어 이번 달 기준으로 분석 중이에요
+            </span>
+          )}
+        </div>
+
         <div className="flex items-center gap-4">
-          <div className="relative size-[138px] shrink-0">
-            <svg viewBox="0 0 140 140" className="size-full -rotate-90">
+          <div className="relative size-[130px] shrink-0">
+            <svg viewBox="0 0 136 136" className="size-full -rotate-90">
               <circle
-                cx="70"
-                cy="70"
-                r="56"
+                cx="68"
+                cy="68"
+                r="54"
                 fill="none"
-                stroke="#EEF3FA"
-                strokeWidth="16"
+                className="stroke-[#F0F2F5] dark:stroke-[#232936]"
+                strokeWidth="15"
               />
               {donutSegments.map((seg) => (
                 <circle
                   key={seg.category}
-                  cx="70"
-                  cy="70"
-                  r="56"
+                  cx="68"
+                  cy="68"
+                  r="54"
                   fill="none"
                   stroke={seg.color}
-                  strokeWidth="16"
+                  strokeWidth="15"
                   strokeLinecap="butt"
                   strokeDasharray={seg.dashArray}
                   strokeDashoffset={seg.dashOffset}
@@ -174,37 +232,37 @@ export function LedgerStats({
               <span className="text-[10px] font-semibold text-[#8B95A1]">
                 총 지출
               </span>
-              <span className="mt-0.5 text-[13px] font-extrabold tracking-tight text-[#191F28] tabular-nums">
+              <span className="mt-0.5 text-[12.5px] font-extrabold tracking-tight text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
                 {formatKrw(totalExpense)}
               </span>
             </div>
           </div>
 
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="rounded-2xl bg-[#F7F9FC] px-3 py-2">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="rounded-2xl bg-[#F7F8FA] px-3 py-2 dark:bg-[#1C212B]">
               <p className="text-[10px] font-semibold text-[#8B95A1]">
-                가장 많이 쓴 항목
+                가장 큰 지출
               </p>
-              <p className="mt-0.5 truncate text-[13px] font-extrabold text-[#191F28]">
+              <p className="mt-0.5 truncate text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
                 {stats.categories[0]
                   ? `${CATEGORY_LABEL[stats.categories[0].category]} · ${stats.categories[0].pct}%`
                   : "-"}
               </p>
             </div>
             <div className="grid grid-cols-2 gap-1.5">
-              <div className="rounded-2xl bg-[#F7F9FC] px-2.5 py-2">
+              <div className="rounded-2xl bg-[#F7F8FA] px-2.5 py-2 dark:bg-[#1C212B]">
                 <p className="text-[10px] font-semibold text-[#8B95A1]">
                   소비일 평균
                 </p>
-                <p className="mt-0.5 truncate text-[12px] font-extrabold text-[#3182F6] tabular-nums">
+                <p className="mt-0.5 truncate text-[12px] font-extrabold text-[#3182F6] tabular-nums dark:text-[#60A5FA]">
                   {formatKrw(stats.avgPerSpendDay)}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#F7F9FC] px-2.5 py-2">
+              <div className="rounded-2xl bg-[#F7F8FA] px-2.5 py-2 dark:bg-[#1C212B]">
                 <p className="text-[10px] font-semibold text-[#8B95A1]">
                   지출 건수
                 </p>
-                <p className="mt-0.5 text-[12px] font-extrabold text-[#191F28] tabular-nums">
+                <p className="mt-0.5 text-[12px] font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
                   {stats.expenseCount}건
                 </p>
               </div>
@@ -214,13 +272,13 @@ export function LedgerStats({
       </div>
 
       {/* 카테고리별 지출 순위 */}
-      <div className="rounded-[26px] bg-white p-4 ring-1 ring-[#E8EEF6]">
+      <div className="rounded-[24px] bg-white p-4 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
         <div className="flex items-center justify-between">
-          <h3 className="text-[13px] font-extrabold text-[#191F28]">
-            카테고리별 지출
+          <h3 className="text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+            항목별 지출
           </h3>
           <span className="text-[11px] font-medium text-[#8B95A1]">
-            누르면 내역 보기
+            누르면 내역 필터
           </span>
         </div>
 
@@ -238,18 +296,18 @@ export function LedgerStats({
                       className="size-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: item.color }}
                     />
-                    <span className="truncate font-bold text-[#191F28] group-hover:text-[#3182F6]">
+                    <span className="truncate font-bold text-[#191F28] group-hover:text-[#3182F6] dark:text-[#F2F4F6] dark:group-hover:text-[#60A5FA]">
                       {CATEGORY_LABEL[item.category]}
                     </span>
                     <span className="text-[11px] text-[#8B95A1]">
                       {item.count}건 · {item.pct}%
                     </span>
                   </div>
-                  <span className="shrink-0 font-extrabold text-[#191F28] tabular-nums">
+                  <span className="shrink-0 font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
                     {formatKrw(item.amount)}
                   </span>
                 </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#F1F5FA]">
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F2F4F6] dark:bg-[#232936]">
                   <div
                     className="h-full rounded-full transition-all duration-500"
                     style={{
@@ -264,38 +322,40 @@ export function LedgerStats({
         </ul>
       </div>
 
-      {/* 주차별 지출 막대 그래프 */}
-      <div className="rounded-[26px] bg-white p-4 ring-1 ring-[#E8EEF6]">
-        <h3 className="text-[13px] font-extrabold text-[#191F28]">
-          주차별 지출 추이
+      {/* 주차별 지출 추이 */}
+      <div className="rounded-[24px] bg-white p-4 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+        <h3 className="text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+          주차별 지출
         </h3>
-        <div className="mt-3 grid grid-cols-5 items-end gap-2 pt-2">
+        <div className="mt-3 grid grid-cols-5 items-end gap-2 pt-1">
           {stats.weeks.map((amount, idx) => {
             const pct = Math.round((amount / stats.maxWeek) * 100);
             const isPeak = amount > 0 && amount === stats.maxWeek;
             return (
               <div key={idx} className="flex flex-col items-center gap-1.5">
-                <span className="text-[10px] font-bold text-[#6B7684] tabular-nums">
+                <span className="text-[10px] font-bold text-[#8B95A1] tabular-nums">
                   {amount > 0
                     ? amount >= 10_000
                       ? `${(amount / 10_000).toFixed(1).replace(/\.0$/, "")}만`
                       : `${Math.round(amount / 1000)}천`
                     : "-"}
                 </span>
-                <div className="flex h-20 w-full items-end justify-center rounded-xl bg-[#F4F7FC] p-1">
+                <div className="flex h-16 w-full items-end justify-center rounded-xl bg-[#F4F5F7] p-1 dark:bg-[#1C212B]">
                   <div
                     className={cn(
                       "w-full rounded-lg transition-all duration-500",
                       isPeak
-                        ? "bg-[#3182F6]"
+                        ? "bg-[#3182F6] dark:bg-[#4B8FFF]"
                         : amount > 0
-                          ? "bg-[#93C0FD]"
+                          ? "bg-[#A8CCFD] dark:bg-[#29497D]"
                           : "bg-transparent",
                     )}
-                    style={{ height: amount > 0 ? `${Math.max(12, pct)}%` : "0%" }}
+                    style={{
+                      height: amount > 0 ? `${Math.max(14, pct)}%` : "0%",
+                    }}
                   />
                 </div>
-                <span className="text-[11px] font-bold text-[#6B7684]">
+                <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#8B95A1]">
                   {idx + 1}주
                 </span>
               </div>
@@ -304,25 +364,27 @@ export function LedgerStats({
         </div>
       </div>
 
-      {/* 결제수단별 비중 */}
+      {/* 결제수단별 */}
       {stats.payments.length > 0 ? (
-        <div className="rounded-[26px] bg-white p-4 ring-1 ring-[#E8EEF6]">
-          <h3 className="text-[13px] font-extrabold text-[#191F28]">
-            결제수단별 지출
+        <div className="rounded-[24px] bg-white p-4 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
+          <h3 className="text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+            결제수단
           </h3>
           <div className="mt-2.5 grid grid-cols-2 gap-2">
             {stats.payments.map((p) => (
               <div
                 key={p.payment}
-                className="rounded-2xl bg-[#F7F9FC] px-3 py-2.5"
+                className="rounded-2xl bg-[#F7F8FA] px-3 py-2.5 dark:bg-[#1C212B]"
               >
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="font-bold text-[#4E5968]">
+                  <span className="font-semibold text-[#4E5968] dark:text-[#C9CDD2]">
                     {PAYMENT_LABEL[p.payment]}
                   </span>
-                  <span className="font-bold text-[#3182F6]">{p.pct}%</span>
+                  <span className="font-bold text-[#3182F6] dark:text-[#60A5FA]">
+                    {p.pct}%
+                  </span>
                 </div>
-                <p className="mt-1 text-[13px] font-extrabold text-[#191F28] tabular-nums">
+                <p className="mt-1 text-[13px] font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
                   {formatKrw(p.amount)}
                 </p>
               </div>

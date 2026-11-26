@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import type { LedgerEntry } from "@/lib/ledger-types";
 import { todayKeyKst } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -51,11 +51,19 @@ export function LedgerMiniCalendar({
     const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
     const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
 
-    const totals = new Map<string, { expense: number; income: number }>();
+    const totals = new Map<
+      string,
+      { expense: number; income: number; hasPhoto: boolean }
+    >();
     for (const e of entries) {
-      const cur = totals.get(e.entryDate) ?? { expense: 0, income: 0 };
+      const cur = totals.get(e.entryDate) ?? {
+        expense: 0,
+        income: 0,
+        hasPhoto: false,
+      };
       if (e.kind === "income") cur.income += e.amount;
       else cur.expense += e.amount;
+      if (e.photoUrl) cur.hasPhoto = true;
       totals.set(e.entryDate, cur);
     }
 
@@ -86,21 +94,20 @@ export function LedgerMiniCalendar({
   }, [monthKey, entries]);
 
   return (
-    <div className="rounded-[24px] bg-white p-3.5 ring-1 ring-[#E8EEF6]">
+    <div className="rounded-[22px] bg-white px-3 py-2.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
       <button
         type="button"
         onClick={onToggleOpen}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 text-left"
+        className="flex w-full items-center justify-between gap-2 px-0.5 text-left"
       >
         <div className="flex items-center gap-1.5">
-          <CalendarDays className="size-3.5 text-[#3182F6]" />
-          <span className="text-[12px] font-bold text-[#191F28]">
-            일별 지출 캘린더
+          <span className="text-[12px] font-bold text-[#191F28] dark:text-[#F2F4F6]">
+            일별 지출
           </span>
           {spendDays > 0 ? (
-            <span className="rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[10px] font-bold text-[#3182F6]">
-              {spendDays}일 소비
+            <span className="rounded-full bg-[#EBF4FF] px-2 py-0.5 text-[10px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]">
+              {spendDays}일
             </span>
           ) : null}
         </div>
@@ -113,14 +120,14 @@ export function LedgerMiniCalendar({
       </button>
 
       {open ? (
-        <div className="mt-2.5">
-          <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#8B95A1]">
+        <div className="mt-2">
+          <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-semibold text-[#8B95A1]">
             {WEEKDAYS.map((w, idx) => (
               <span
                 key={w}
                 className={cn(
-                  idx === 0 && "text-[#F04452]/80",
-                  idx === 6 && "text-[#3182F6]/80",
+                  idx === 0 && "text-[#F04452]/75",
+                  idx === 6 && "text-[#3182F6]/80 dark:text-[#60A5FA]/80",
                 )}
               >
                 {w}
@@ -128,29 +135,30 @@ export function LedgerMiniCalendar({
             ))}
           </div>
 
-          <div className="mt-1 grid grid-cols-7 gap-1">
+          <div className="mt-1 grid grid-cols-7 gap-0.5">
             {cells.map((dateKey, idx) => {
               if (!dateKey) {
-                return <div key={`empty-${idx}`} className="h-[46px]" />;
+                return <div key={`empty-${idx}`} className="h-[40px]" />;
               }
               const dayNum = Number(dateKey.slice(8, 10));
               const stat = dailyTotals.get(dateKey);
               const expense = stat?.expense ?? 0;
               const income = stat?.income ?? 0;
+              const hasPhoto = stat?.hasPhoto ?? false;
               const isToday = dateKey === today;
               const isSelected = dateKey === selectedDate;
               const intensity =
                 maxExpense > 0 && expense > 0 ? expense / maxExpense : 0;
 
               const heatBg = isSelected
-                ? "bg-[#3182F6] text-white ring-2 ring-[#3182F6]/30"
+                ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
                 : intensity >= 0.7
-                  ? "bg-[#D5E7FF] text-[#14479C]"
+                  ? "bg-[#DCEBFF] dark:bg-[#1E3357]"
                   : intensity >= 0.35
-                    ? "bg-[#E7F2FF] text-[#1B64DA]"
+                    ? "bg-[#EBF4FF] dark:bg-[#192844]"
                     : intensity > 0
-                      ? "bg-[#F3F8FF] text-[#3B6FB8]"
-                      : "bg-transparent text-[#4E5968] hover:bg-[#F7F9FC]";
+                      ? "bg-[#F5F9FF] dark:bg-[#152035]"
+                      : "bg-transparent hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]";
 
               return (
                 <button
@@ -158,35 +166,54 @@ export function LedgerMiniCalendar({
                   type="button"
                   onClick={() => onSelectDate(isSelected ? null : dateKey)}
                   className={cn(
-                    "flex h-[46px] flex-col items-center justify-start rounded-xl px-0.5 pt-1 transition-all active:scale-95",
+                    "relative flex h-[40px] flex-col items-center justify-start rounded-xl px-0.5 pt-1 transition-all active:scale-95",
                     heatBg,
                   )}
                 >
                   <span
                     className={cn(
-                      "grid size-[18px] place-items-center rounded-full text-[10px] leading-none font-bold tabular-nums",
-                      isToday && !isSelected && "bg-[#3182F6] text-white",
-                      isToday && isSelected && "bg-white text-[#3182F6]",
+                      "grid size-[17px] place-items-center rounded-full text-[10px] leading-none font-bold tabular-nums",
+                      isSelected
+                        ? isToday
+                          ? "bg-white text-[#3182F6]"
+                          : "text-white"
+                        : isToday
+                          ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
+                          : "text-[#4E5968] dark:text-[#C9CDD2]",
                     )}
                   >
                     {dayNum}
                   </span>
+
+                  {hasPhoto ? (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute top-1.5 right-1.5 size-1 rounded-full",
+                        isSelected ? "bg-white/90" : "bg-[#3182F6] dark:bg-[#60A5FA]",
+                      )}
+                    />
+                  ) : null}
+
                   <div className="mt-0.5 flex flex-col items-center leading-none">
                     {expense > 0 ? (
                       <span
                         className={cn(
-                          "max-w-full truncate text-[9px] font-extrabold tracking-tight tabular-nums",
-                          isSelected ? "text-white" : "text-[#191F28]",
+                          "max-w-full truncate text-[9px] font-bold tracking-tight tabular-nums",
+                          isSelected
+                            ? "text-white"
+                            : "text-[#191F28] dark:text-[#E5ECF6]",
                         )}
                       >
-                        -{formatCompactAmount(expense)}
+                        {formatCompactAmount(expense)}
                       </span>
-                    ) : null}
-                    {income > 0 ? (
+                    ) : income > 0 ? (
                       <span
                         className={cn(
-                          "max-w-full truncate text-[8.5px] font-bold tracking-tight tabular-nums",
-                          isSelected ? "text-white/90" : "text-[#3182F6]",
+                          "max-w-full truncate text-[9px] font-bold tracking-tight tabular-nums",
+                          isSelected
+                            ? "text-white"
+                            : "text-[#3182F6] dark:text-[#60A5FA]",
                         )}
                       >
                         +{formatCompactAmount(income)}

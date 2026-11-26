@@ -36,6 +36,8 @@ export type LedgerMonthSummary = {
   monthKey: string; // YYYY-MM
   totalExpense: number;
   totalIncome: number;
+  prevMonthExpense: number;
+  prevMonthIncome: number;
   net: number;
   todayExpense: number;
   todayIncome: number;

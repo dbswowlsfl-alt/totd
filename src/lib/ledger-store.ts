@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import {
+  shiftMonthKey,
   VALID_EXPENSE_CATEGORIES,
   VALID_INCOME_CATEGORIES,
   VALID_PAYMENTS,
@@ -103,9 +104,10 @@ export async function listLedgerMonth(
 ): Promise<LedgerMonthResponse> {
   const { from, nextFrom } = monthBounds(monthKey);
   const safeMonthKey = from.slice(0, 7);
+  const prevBounds = monthBounds(shiftMonthKey(safeMonthKey, -1));
   const today = todayKeyKst();
 
-  const [rows, budgetRows, todayRows] = await Promise.all([
+  const [rows, budgetRows, todayRows, prevRows] = await Promise.all([
     sql<LedgerRow>(
       `select id, entry_date::text, kind, category, payment, amount,
               title, place, rating, review, photo_url, created_at
@@ -128,6 +130,14 @@ export async function listLedgerMonth(
        where owner_sub = $1 and stage = $2 and entry_date = $3::date
        group by kind`,
       [ownerSub, stage, today],
+    ),
+    sql<{ kind: string; total: number | string }>(
+      `select kind, coalesce(sum(amount), 0)::bigint as total
+       from ledger_entries
+       where owner_sub = $1 and stage = $2
+         and entry_date >= $3::date and entry_date < $4::date
+       group by kind`,
+      [ownerSub, stage, prevBounds.from, prevBounds.nextFrom],
     ),
   ]);
 
@@ -152,6 +162,13 @@ export async function listLedgerMonth(
     else todayExpense = Number(row.total) || 0;
   }
 
+  let prevMonthExpense = 0;
+  let prevMonthIncome = 0;
+  for (const row of prevRows) {
+    if (row.kind === "income") prevMonthIncome = Number(row.total) || 0;
+    else prevMonthExpense = Number(row.total) || 0;
+  }
+
   const exactBudget = budgetRows.find((b) => b.month_key === safeMonthKey);
   const defaultBudget = budgetRows.find((b) => b.month_key === "default");
   const monthlyLimit = Number(
@@ -164,6 +181,8 @@ export async function listLedgerMonth(
       monthKey: safeMonthKey,
       totalExpense,
       totalIncome,
+      prevMonthExpense,
+      prevMonthIncome,
       net: totalIncome - totalExpense,
       todayExpense,
       todayIncome,

@@ -33,15 +33,14 @@ type Candidate = {
 
 type SourceMode = "all" | "places" | "custom";
 
-// 깔끔하고 세련된 파란·하늘·화이트 펄 오브 팔레트 (글자 없이 매끈하게)
 const ORB_GRADIENTS = [
   "radial-gradient(circle at 30% 25%, #B8D8FF 0%, #3182F6 62%, #1B64DA 100%)",
-  "radial-gradient(circle at 30% 25%, #FFFFFF 0%, #CFE5FF 58%, #7DB6FC 100%)",
-  "radial-gradient(circle at 30% 25%, #E0F5FF 0%, #56B8F5 62%, #2088D8 100%)",
-  "radial-gradient(circle at 30% 25%, #D9EBFF 0%, #6FA8FA 62%, #3182F6 100%)",
-  "radial-gradient(circle at 30% 25%, #F5FAFF 0%, #BBD9FE 62%, #74AEFB 100%)",
-  "radial-gradient(circle at 30% 25%, #A5DBFF 0%, #3E97F8 64%, #1B64DA 100%)",
-  "radial-gradient(circle at 30% 25%, #EBF6FF 0%, #8AC3FD 64%, #458FF7 100%)",
+  "radial-gradient(circle at 30% 25%, #FFFFFF 0%, #D2E7FF 58%, #7DB6FC 100%)",
+  "radial-gradient(circle at 30% 25%, #E0F4FF 0%, #58B7F5 62%, #2384D5 100%)",
+  "radial-gradient(circle at 30% 25%, #DCEBFF 0%, #6FA8FA 62%, #3182F6 100%)",
+  "radial-gradient(circle at 30% 25%, #F5FAFF 0%, #C2DDFF 62%, #74AEFB 100%)",
+  "radial-gradient(circle at 30% 25%, #A9DCFF 0%, #3F97F8 64%, #1B64DA 100%)",
+  "radial-gradient(circle at 30% 25%, #ECF6FF 0%, #8AC3FD 64%, #458FF7 100%)",
 ];
 
 const FLOATING_ORBS = [
@@ -163,7 +162,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
     timerRef.current = window.setTimeout(() => {
       setWinner(picked);
       setPhase("revealed");
-    }, 1350);
+    }, 1300);
   }
 
   function handleAddMenu(e: React.FormEvent) {
@@ -190,68 +189,13 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
   }
 
   return (
-    <div className="space-y-3.5">
-      {/* 소스 선택 & 옵션 */}
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
-        {(
-          [
-            { id: "all", label: "전체" },
-            {
-              id: "places",
-              label: `내 맛집 (${placesData?.places.length ?? 0})`,
-            },
-            { id: "custom", label: `메뉴 목록 (${poolMenus.length})` },
-          ] as const
-        ).map((opt) => (
-          <button
-            key={opt.id}
-            type="button"
-            onClick={() => {
-              setSourceMode(opt.id);
-              setWinner(null);
-              setPhase("idle");
-            }}
-            className={cn(
-              "rounded-full px-3 py-1 text-[11px] font-bold transition-all",
-              sourceMode === opt.id
-                ? "bg-[#3182F6] text-white"
-                : "bg-[#F2F5FA] text-[#5B7290] hover:bg-[#E7F0FD]",
-            )}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] font-semibold text-[#6B7684]">
-        <label className="inline-flex cursor-pointer items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={excludeRecent}
-            onChange={(e) => setExcludeRecent(e.target.checked)}
-            className="size-3.5 accent-[#3182F6]"
-          />
-          최근 5일 제외
-        </label>
-        {sourceMode !== "custom" ? (
-          <label className="inline-flex cursor-pointer items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={minGoodRating}
-              onChange={(e) => setMinGoodRating(e.target.checked)}
-              className="size-3.5 accent-[#3182F6]"
-            />
-            ★3.5 이상만
-          </label>
-        ) : null}
-      </div>
-
-      {/* 미니멀하고 깔끔한 추첨 공 스테이지 */}
-      <div className="flex flex-col items-center rounded-[28px] bg-gradient-to-b from-[#F4F9FF] to-[#EBF3FF]/70 px-4 py-5 ring-1 ring-[#DFECFF]">
+    <div className="space-y-3">
+      {/* 군더더기 없는 순수 추첨 스테이지 */}
+      <div className="flex flex-col items-center rounded-[26px] bg-gradient-to-b from-[#F5F9FF] to-[#EBF4FF]/70 px-4 py-6 ring-1 ring-black/[0.04] dark:from-[#162033] dark:to-[#111826] dark:ring-white/[0.06]">
         {candidates.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center text-center">
-            <Utensils className="size-7 text-[#9BB8DF]" />
-            <p className="mt-2 text-[13px] font-bold text-[#4E5968]">
+            <Utensils className="size-7 text-[#8B95A1]" />
+            <p className="mt-2 text-[13px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
               뽑을 후보가 비어 있어요
             </p>
             <p className="mt-0.5 text-[11px] text-[#8B95A1]">
@@ -263,38 +207,34 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
             key={`${winner.id}-${drawCount}`}
             className="totd-ball-pop flex w-full flex-col items-center py-1 text-center"
           >
-            {/* 뿅 뽑힌 매끈한 단일 글로시 오브 */}
             <div
-              className="relative grid size-[88px] place-items-center rounded-full shadow-[0_14px_28px_rgba(49,130,246,0.28)]"
+              className="relative grid size-[84px] place-items-center rounded-full shadow-[0_14px_28px_rgba(49,130,246,0.28)]"
               style={{ background: ORB_GRADIENTS[winnerOrbIdx] }}
             >
               <span
-                className="pointer-events-none absolute top-2.5 left-4 h-4 w-7 -rotate-25 rounded-full bg-white/65 blur-[1px]"
+                className="pointer-events-none absolute top-2.5 left-4 h-3.5 w-6 -rotate-25 rounded-full bg-white/65 blur-[1px]"
                 aria-hidden
               />
               <Sparkles className="relative z-[1] size-7 text-white drop-shadow-sm" />
             </div>
 
-            <p className="mt-3.5 text-[11px] font-bold text-[#3182F6]">
-              오늘의 선택
-            </p>
-            <p className="mt-0.5 text-[22px] font-extrabold tracking-tight text-[#191F28]">
+            <p className="mt-4 text-[22px] font-extrabold tracking-tight text-[#191F28] dark:text-[#F2F4F6]">
               {winner.label}
             </p>
             {winner.summary ? (
-              <p className="mt-1 flex items-center justify-center gap-2 text-[12px] font-semibold text-[#6B7684]">
+              <p className="mt-1 flex items-center justify-center gap-2 text-[12px] font-semibold text-[#6B7684] dark:text-[#8B95A1]">
                 {winner.summary.avgRating !== null ? (
-                  <span className="inline-flex items-center gap-0.5 text-[#D97706]">
-                    <Star className="size-3 fill-[#F59E0B] text-[#F59E0B]" />
+                  <span className="inline-flex items-center gap-0.5 text-[#F59E0B]">
+                    <Star className="size-3 fill-current" />
                     {winner.summary.avgRating.toFixed(1)}
                   </span>
                 ) : null}
-                <span>{winner.summary.visitCount}회 방문</span>
+                <span>{winner.summary.visitCount}회</span>
                 <span>평균 {formatKrw(winner.summary.avgPrice)}</span>
               </p>
             ) : null}
 
-            <div className="mt-4 flex w-full gap-2">
+            <div className="mt-5 flex w-full gap-2">
               <Button
                 type="button"
                 onClick={() =>
@@ -305,29 +245,28 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
                 }
                 className="h-10 flex-1 rounded-full bg-[#3182F6] text-[13px] font-bold text-white hover:bg-[#1B64DA]"
               >
-                오늘 점심으로 기록
+                오늘 점심 기록
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={handleDraw}
-                className="h-10 rounded-full bg-white px-4 text-[12px] font-bold text-[#4E5968] ring-1 ring-[#DCE7F7] hover:bg-[#F7FAFF]"
+                className="h-10 rounded-full bg-white px-4 text-[12px] font-bold text-[#4E5968] ring-1 ring-black/[0.06] hover:bg-[#F7F8FA] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
               >
-                다시 뽑기
+                다시
               </Button>
             </div>
           </div>
         ) : (
           <>
-            {/* 깔끔한 반투명 원형 버블 스테이지 (내용물 글자 없이 순수 글로시 공만) */}
             <div
               className={cn(
-                "relative size-[176px] overflow-hidden rounded-full bg-white/80 shadow-[inset_0_8px_20px_rgba(49,130,246,0.1),0_10px_24px_rgba(49,130,246,0.12)] ring-1 ring-white",
+                "relative size-[172px] overflow-hidden rounded-full bg-white/85 shadow-[inset_0_8px_20px_rgba(49,130,246,0.09),0_10px_24px_rgba(49,130,246,0.12)] ring-1 ring-white dark:bg-[#0F1729]/80 dark:ring-white/[0.1]",
                 phase === "mixing" && "totd-dome-wiggle",
               )}
             >
               <div
-                className="pointer-events-none absolute top-3 left-5 z-20 h-9 w-20 -rotate-[24deg] rounded-full bg-white/75 blur-[2px]"
+                className="pointer-events-none absolute top-3 left-5 z-20 h-9 w-20 -rotate-[24deg] rounded-full bg-white/75 blur-[2px] dark:bg-white/20"
                 aria-hidden
               />
               {FLOATING_ORBS.map((orb, idx) => (
@@ -355,26 +294,26 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
               type="button"
               disabled={phase === "mixing"}
               onClick={handleDraw}
-              className="mt-4 h-10 rounded-full bg-[#3182F6] px-7 text-[13px] font-bold text-white shadow-[0_6px_16px_rgba(49,130,246,0.26)] hover:bg-[#1B64DA] disabled:opacity-75"
+              className="mt-5 h-10 rounded-full bg-[#3182F6] px-7 text-[13px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-75"
             >
               {phase === "mixing"
                 ? "추첨 중..."
-                : `공 뽑기 (${candidates.length}개 후보)`}
+                : `뽑기 · ${candidates.length}`}
             </Button>
           </>
         )}
       </div>
 
-      {/* 추첨 후보 편집 아코디언 */}
-      <div className="rounded-2xl bg-[#F7F9FC] p-3 ring-1 ring-[#E8EFF8]">
+      {/* 후보 · 필터 편집 아코디언 */}
+      <div className="rounded-2xl bg-[#F4F5F7] p-3 dark:bg-[#1C212B]">
         <button
           type="button"
           onClick={() => setPoolEditorOpen((v) => !v)}
           aria-expanded={poolEditorOpen}
           className="flex w-full items-center justify-between gap-2 text-left"
         >
-          <span className="text-[12px] font-bold text-[#4E5968]">
-            추첨 후보 편집 ({poolMenus.length})
+          <span className="text-[12px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
+            후보 · 필터 편집 ({candidates.length})
           </span>
           <ChevronDown
             className={cn(
@@ -385,13 +324,68 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
         </button>
 
         {poolEditorOpen ? (
-          <div className="mt-2.5 space-y-2.5">
+          <div className="mt-3 space-y-2.5">
+            {/* 소스 필터 */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "all", label: "전체" },
+                  {
+                    id: "places",
+                    label: `내 맛집 (${placesData?.places.length ?? 0})`,
+                  },
+                  { id: "custom", label: `메뉴 (${poolMenus.length})` },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setSourceMode(opt.id);
+                    setWinner(null);
+                    setPhase("idle");
+                  }}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                    sourceMode === opt.id
+                      ? "bg-[#3182F6] text-white"
+                      : "bg-white text-[#6B7684] dark:bg-[#151820] dark:text-[#8B95A1]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-[#6B7684] dark:text-[#8B95A1]">
+              <label className="inline-flex cursor-pointer items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={excludeRecent}
+                  onChange={(e) => setExcludeRecent(e.target.checked)}
+                  className="size-3.5 accent-[#3182F6]"
+                />
+                최근 5일 제외
+              </label>
+              {sourceMode !== "custom" ? (
+                <label className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={minGoodRating}
+                    onChange={(e) => setMinGoodRating(e.target.checked)}
+                    className="size-3.5 accent-[#3182F6]"
+                  />
+                  ★3.5 이상만
+                </label>
+              ) : null}
+            </div>
+
             <form className="flex gap-1.5" onSubmit={handleAddMenu}>
               <Input
                 value={newItemInput}
                 onChange={(e) => setNewItemInput(e.target.value)}
                 placeholder="후보 추가 (예: 마라탕, 칼국수)"
-                className="h-9 flex-1 rounded-full border-0 bg-white px-3.5 text-[12px] shadow-none ring-1 ring-[#E3EBF6]"
+                className="h-9 flex-1 rounded-full border-0 bg-white px-3.5 text-[12px] shadow-none dark:bg-[#151820]"
               />
               <Button
                 type="submit"
@@ -407,7 +401,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
               {poolMenus.map((name) => (
                 <span
                   key={name}
-                  className="inline-flex h-6 items-center gap-1 rounded-full border border-[#D8E7FA] bg-white px-2.5 text-[11px] font-semibold text-[#191F28]"
+                  className="inline-flex h-6 items-center gap-1 rounded-full bg-white px-2.5 text-[11px] font-semibold text-[#191F28] ring-1 ring-black/[0.05] dark:bg-[#151820] dark:text-[#F2F4F6] dark:ring-white/[0.08]"
                 >
                   {name}
                   <button
