@@ -2,10 +2,14 @@ import { createAccount } from "@/lib/account-store";
 import { clientKey, consumeRateLimit } from "@/lib/auth-rate-limit";
 
 export async function POST(request: Request) {
-  const limited = consumeRateLimit(`register:${clientKey(request)}`, 5, 60_000);
+  const limited = await consumeRateLimit(
+    `register:${clientKey(request)}`,
+    3,
+    60 * 60_000,
+  );
   if (!limited.ok) {
     return Response.json(
-      { error: `가입 요청이 너무 많아요. ${limited.retryAfterSec}초 뒤에 다시 해 주세요.` },
+      { error: `가입 요청이 너무 많아요. ${Math.ceil(limited.retryAfterSec / 60)}분 뒤에 다시 해 주세요.` },
       {
         status: 429,
         headers: {

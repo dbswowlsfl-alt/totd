@@ -1,31 +1,48 @@
-/** 간단한 인메모리 rate limit (프로세스 단위) */
-type Bucket = { count: number; resetAt: number };
+import { sql } from "@/lib/db";
 
-const buckets = new Map<string, Bucket>();
-
+/**
+ * 클라이언트 IP. x-forwarded-for는 맨 앞 값이 요청자가 임의로 넣을 수 있으므로
+ * 엣지 프록시가 덧붙인 맨 뒤 값을 쓴다.
+ */
 export function clientKey(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]!.trim();
+  if (forwarded) {
+    const parts = forwarded
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const last = parts[parts.length - 1];
+    if (last) return last;
+  }
   return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-export function consumeRateLimit(
+export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number };
+
+/** DB 기반 고정 윈도우 제한. 재배포·여러 인스턴스에서도 같은 카운터를 본다. */
+export async function consumeRateLimit(
   key: string,
   limit: number,
   windowMs: number,
-): { ok: true } | { ok: false; retryAfterSec: number } {
-  const now = Date.now();
-  const bucket = buckets.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs });
-    return { ok: true };
+): Promise<RateLimitResult> {
+  if (Math.random() < 0.01) {
+    await sql(`delete from auth_rate_limits where reset_at < now() - interval '1 day'`);
   }
-  if (bucket.count >= limit) {
-    return {
-      ok: false,
-      retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
-    };
-  }
-  bucket.count += 1;
-  return { ok: true };
+
+  const rows = await sql<{ hits: number; retry_after: number }>(
+    `insert into auth_rate_limits (key, hits, reset_at)
+     values ($1, 1, now() + make_interval(secs => $2::double precision / 1000))
+     on conflict (key) do update set
+       hits = case when auth_rate_limits.reset_at <= now()
+                   then 1 else auth_rate_limits.hits + 1 end,
+       reset_at = case when auth_rate_limits.reset_at <= now()
+                       then excluded.reset_at else auth_rate_limits.reset_at end
+     returning hits,
+       greatest(1, ceil(extract(epoch from (reset_at - now()))))::int as retry_after`,
+    [key, windowMs],
+  );
+
+  const row = rows[0];
+  if (!row || row.hits <= limit) return { ok: true };
+  return { ok: false, retryAfterSec: row.retry_after };
 }

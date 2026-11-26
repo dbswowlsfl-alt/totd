@@ -4,7 +4,11 @@ import { sql } from "@/lib/db";
 
 const scrypt = promisify(scryptCb);
 
-export const LOGIN_FAIL_LIMIT = 3;
+export const LOGIN_FAIL_LIMIT = 5;
+/** 자동 잠금은 시간제 — 공개 상태에서 누군가 일부러 잠가도 곧 풀린다 */
+export const LOGIN_LOCK_MINUTES = 15;
+/** 승인 대기 계정이 이 수를 넘으면 새 가입 신청을 받지 않는다 */
+export const PENDING_SIGNUP_CAP = 50;
 
 /** 유일한 관리자 로그인 아이디 — 닉네임(표시이름)이 아님 */
 export const ADMIN_USERNAME = "dkisdokkgi";
@@ -98,6 +102,13 @@ export async function createAccount(
     throw new Error("이 아이디는 사용할 수 없어요.");
   }
 
+  const pendingRows = await sql<{ n: string }>(
+    `select count(*)::text as n from accounts where coalesce(approved, false) = false`,
+  );
+  if (Number(pendingRows[0]?.n ?? 0) >= PENDING_SIGNUP_CAP) {
+    throw new Error("지금은 가입 신청이 많아요. 잠시 뒤에 다시 해 주세요.");
+  }
+
   const salt = randomBytes(16).toString("hex");
   const passwordHash = await hashPassword(password, salt);
   const id = crypto.randomUUID();
@@ -113,7 +124,7 @@ export async function createAccount(
   } catch (error) {
     const msg = error instanceof Error ? error.message : "";
     if (msg.includes("unique") || msg.includes("duplicate")) {
-      throw new Error("이미 있는 아이디예요.");
+      throw new Error("사용할 수 없는 아이디예요. 다른 아이디를 써 주세요.");
     }
     throw error;
   }
@@ -192,7 +203,7 @@ export async function recordLoginFailure(usernameRaw: string): Promise<{
     return {
       locked: true,
       remaining: 0,
-      message: "계정이 잠겼어요. 관리자에게 잠금 해제를 요청하세요.",
+      message: "잠시 뒤에 다시 로그인해 주세요.",
     };
   }
 
@@ -200,19 +211,20 @@ export async function recordLoginFailure(usernameRaw: string): Promise<{
   if (next >= LOGIN_FAIL_LIMIT) {
     await sql(
       `update accounts
-       set failed_attempts = $2, locked_until = now() + interval '100 years'
+       set failed_attempts = 0,
+           locked_until = now() + interval '${LOGIN_LOCK_MINUTES} minutes'
        where id = $1::uuid`,
-      [row.id, next],
+      [row.id],
     );
     await pushAdminAlert(
       "login_lock",
-      `${row.username} 계정이 비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 잠겼어요.`,
+      `${row.username} 계정이 비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 ${LOGIN_LOCK_MINUTES}분 잠겼어요.`,
       { accountId: row.id, username: row.username },
     );
     return {
       locked: true,
       remaining: 0,
-      message: `비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 잠겼어요. 관리자에게 알림이 갔어요.`,
+      message: `비밀번호를 여러 번 틀려서 ${LOGIN_LOCK_MINUTES}분 동안 잠겼어요. 잠시 뒤에 다시 해 주세요.`,
     };
   }
 
@@ -223,7 +235,7 @@ export async function recordLoginFailure(usernameRaw: string): Promise<{
   return {
     locked: false,
     remaining: LOGIN_FAIL_LIMIT - next,
-    message: `아이디 또는 비밀번호가 달라요. (${LOGIN_FAIL_LIMIT - next}회 남음)`,
+    message: "아이디 또는 비밀번호가 달라요.",
   };
 }
 
@@ -263,7 +275,7 @@ export async function verifyAccount(
     return {
       ok: false,
       locked: true,
-      message: "계정이 잠겼어요. 관리자에게 잠금 해제를 요청하세요.",
+      message: "잠시 뒤에 다시 로그인해 주세요.",
     };
   }
 
