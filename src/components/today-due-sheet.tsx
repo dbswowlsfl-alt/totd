@@ -834,15 +834,13 @@ export function TodayDueSheet({
           {sheetMode === "calendar" ? (
             <>
               {isWeekScope ? (
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 border-b border-[#E5E8EB]/70 pb-1.5">
                   {weekDates.map((date, idx) => {
                     const stat = cellStats.get(date);
                     const hasSched = (stat?.sched ?? 0) > 0;
                     const hasDue = (stat?.due ?? 0) > 0;
                     const hasPlain = (stat?.plain ?? 0) > 0;
-                    const totalOpen =
-                      (stat?.sched ?? 0) + (stat?.due ?? 0) + (stat?.plain ?? 0);
-                    const hasMark = totalOpen > 0;
+                    const hasMark = hasSched || hasDue || hasPlain;
                     const isPeek = date === peekDate;
                     const isToday = date === today;
                     const isDropHover =
@@ -873,102 +871,96 @@ export function TodayDueSheet({
                           );
                         }}
                         className={cn(
-                          "flex flex-col items-center rounded-2xl px-0.5 py-2 transition-all active:scale-95",
+                          "group flex flex-col items-center rounded-xl py-1 transition-colors active:scale-95",
                           isDropHover
-                            ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
-                            : isPeek
-                              ? "bg-[#3182F6] text-white"
-                              : hasMark
-                                ? "bg-[#E8F3FF] text-[#1B64DA]"
-                                : "bg-[#F7F8FA] text-[#4E5968]",
-                          isToday &&
-                            !isPeek &&
-                            !isDropHover &&
-                            "ring-1.5 ring-[#3182F6]",
+                            ? "bg-[#E8F3FF] ring-1 ring-[#3182F6]"
+                            : "hover:bg-[#F7F8FA]",
                         )}
                       >
                         <span
                           className={cn(
-                            "text-[10px] font-semibold",
-                            isPeek || isDropHover
-                              ? "text-white/80"
-                              : isSun
-                                ? "text-[#F04452]"
-                                : isSat
-                                  ? "text-[#3182F6]"
-                                  : "text-[#8B95A1]",
+                            "text-[10px] font-semibold leading-none",
+                            isSun
+                              ? "text-[#F04452]"
+                              : isSat
+                                ? "text-[#3182F6]"
+                                : "text-[#8B95A1]",
                           )}
                         >
                           {WEEKDAYS[idx]}
                         </span>
-                        <span className="mt-1 text-[14px] font-extrabold leading-none tabular-nums">
-                          {Number(date.slice(8))}
-                        </span>
-                        <span className="mt-1.5 flex h-2 items-center gap-0.5">
-                          {hasSched ? (
-                            <span
-                              className={cn(
-                                "size-1.5 rounded-full",
-                                isPeek || isDropHover
-                                  ? "bg-white"
-                                  : "bg-[#6E44FF]",
-                              )}
-                            />
-                          ) : null}
-                          {hasDue ? (
-                            <span
-                              className={cn(
-                                "size-1.5 rounded-full",
-                                isPeek || isDropHover
-                                  ? "bg-white"
-                                  : "bg-[#3182F6]",
-                              )}
-                            />
-                          ) : null}
-                          {!hasSched && !hasDue && hasPlain ? (
-                            <span
-                              className={cn(
-                                "size-1.5 rounded-full",
-                                isPeek || isDropHover
-                                  ? "bg-white"
-                                  : "bg-[#8B95A1]",
-                              )}
-                            />
-                          ) : null}
-                        </span>
                         <span
                           className={cn(
-                            "mt-0.5 text-[9px] font-bold tabular-nums",
-                            isPeek || isDropHover
-                              ? "text-white/85"
-                              : hasMark
-                                ? "text-[#1B64DA]"
-                                : "text-transparent",
+                            "mt-1 grid size-[26px] place-items-center rounded-full text-[12.5px] leading-none tabular-nums transition-colors",
+                            isDropHover || isPeek
+                              ? "bg-[#3182F6] font-bold text-white"
+                              : isToday
+                                ? "bg-[#E8F3FF] font-extrabold text-[#1B64DA]"
+                                : hasMark
+                                  ? cn(
+                                      "font-bold",
+                                      isSun
+                                        ? "text-[#F04452]"
+                                        : isSat
+                                          ? "text-[#3182F6]"
+                                          : "text-[#191F28]",
+                                    )
+                                  : cn(
+                                      "font-medium",
+                                      isSun
+                                        ? "text-[#F04452]/75"
+                                        : isSat
+                                          ? "text-[#3182F6]/75"
+                                          : "text-[#4E5968]",
+                                    ),
                           )}
                         >
-                          {hasMark ? `${totalOpen}건` : "0"}
+                          {Number(date.slice(8))}
+                        </span>
+                        <span
+                          className="mt-1 flex h-[4px] items-center justify-center gap-0.5"
+                          aria-hidden
+                        >
+                          {hasSched ? (
+                            <span className="size-[3.5px] rounded-full bg-[#6E44FF]" />
+                          ) : null}
+                          {hasDue ? (
+                            <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
+                          ) : null}
+                          {!hasSched && !hasDue && hasPlain ? (
+                            <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
+                          ) : null}
                         </span>
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-                    {WEEKDAYS.map((day) => (
-                      <div key={day} className="py-0.5">
+                <div className="border-b border-[#E5E8EB]/70 pb-1.5">
+                  <div className="grid grid-cols-7 pb-1 text-center text-[10px] font-semibold">
+                    {WEEKDAYS.map((day, idx) => (
+                      <div
+                        key={day}
+                        className={cn(
+                          idx === 0
+                            ? "text-[#F04452]"
+                            : idx === 6
+                              ? "text-[#3182F6]"
+                              : "text-[#8B95A1]",
+                        )}
+                      >
                         {day}
                       </div>
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1">
+                  <div className="grid grid-cols-7 gap-y-0.5">
                     {cells.map((date, index) => {
                       if (!date) {
                         return (
                           <div
                             key={`blank-${index}`}
-                            className="h-[clamp(36px,9.5vw,44px)]"
+                            className="h-[30px]"
                           />
                         );
                       }
@@ -981,6 +973,9 @@ export function TodayDueSheet({
                       const isToday = date === today;
                       const isDropHover =
                         dropDateHover === date && dragTask != null;
+                      const col = index % 7;
+                      const isSun = col === 0;
+                      const isSat = col === 6;
                       return (
                         <button
                           key={date}
@@ -1005,68 +1000,62 @@ export function TodayDueSheet({
                             );
                           }}
                           className={cn(
-                            "relative flex h-[clamp(36px,9.5vw,44px)] flex-col items-center justify-center rounded-xl text-[12px] font-semibold transition-all active:scale-95",
+                            "relative flex h-[30px] flex-col items-center justify-center rounded-lg transition-colors active:scale-95",
                             isDropHover
-                              ? "scale-105 bg-[#3182F6] text-white ring-2 ring-[#3182F6]/40"
-                              : isPeek
-                                ? "bg-[#3182F6] text-white"
-                                : hasMark
-                                  ? "bg-[#E8F3FF] text-[#1B64DA]"
-                                  : "bg-[#F7F8FA] text-[#4E5968]",
-                            isToday &&
-                              !isPeek &&
-                              !isDropHover &&
-                              "ring-1 ring-[#3182F6]",
+                              ? "bg-[#E8F3FF] ring-1 ring-[#3182F6]"
+                              : "hover:bg-[#F7F8FA]",
                           )}
                         >
-                          <span className="leading-none">
+                          <span
+                            className={cn(
+                              "grid size-[22px] place-items-center rounded-full text-[12px] leading-none tabular-nums transition-colors",
+                              isDropHover || isPeek
+                                ? "bg-[#3182F6] font-bold text-white"
+                                : isToday
+                                  ? "bg-[#E8F3FF] font-extrabold text-[#1B64DA]"
+                                  : hasMark
+                                    ? cn(
+                                        "font-bold",
+                                        isSun
+                                          ? "text-[#F04452]"
+                                          : isSat
+                                            ? "text-[#3182F6]"
+                                            : "text-[#191F28]",
+                                      )
+                                    : cn(
+                                        "font-medium",
+                                        isSun
+                                          ? "text-[#F04452]/75"
+                                          : isSat
+                                            ? "text-[#3182F6]/75"
+                                            : "text-[#4E5968]",
+                                      ),
+                            )}
+                          >
                             {Number(date.slice(8))}
                           </span>
-                          {hasMark ? (
-                            <span
-                              className="mt-1 flex items-center gap-0.5"
-                              aria-hidden
-                            >
-                              {hasSched ? (
-                                <span
-                                  className={cn(
-                                    "size-1 rounded-full",
-                                    isPeek || isDropHover
-                                      ? "bg-white"
-                                      : "bg-[#6E44FF]",
-                                  )}
-                                />
-                              ) : null}
-                              {hasDue ? (
-                                <span
-                                  className={cn(
-                                    "size-1 rounded-full",
-                                    isPeek || isDropHover
-                                      ? "bg-white"
-                                      : "bg-[#3182F6]",
-                                  )}
-                                />
-                              ) : null}
-                              {!hasSched && !hasDue && hasPlain ? (
-                                <span
-                                  className={cn(
-                                    "size-1 rounded-full",
-                                    isPeek || isDropHover
-                                      ? "bg-white"
-                                      : "bg-[#8B95A1]",
-                                  )}
-                                />
-                              ) : null}
-                            </span>
-                          ) : null}
+                          <span
+                            className="mt-0.5 flex h-[4px] items-center justify-center gap-0.5"
+                            aria-hidden
+                          >
+                            {hasSched ? (
+                              <span className="size-[3.5px] rounded-full bg-[#6E44FF]" />
+                            ) : null}
+                            {hasDue ? (
+                              <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
+                            ) : null}
+                            {!hasSched && !hasDue && hasPlain ? (
+                              <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
+                            ) : null}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
-                </>
+                </div>
               )}
 
-              <div className="mt-2 flex items-center justify-end gap-2.5 text-[10px] text-[#8B95A1]">
+              <div className="mt-1.5 flex items-center justify-end gap-2.5 text-[10px] text-[#8B95A1]">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-[#6E44FF]" /> 일시
                 </span>
