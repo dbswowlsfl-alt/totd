@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   Dices,
   Download,
+  Images,
   Pencil,
   PieChart,
   Plus,
@@ -16,6 +18,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { FoodDiaryAlbum } from "@/components/food-diary-album";
 import { LedgerMiniCalendar } from "@/components/ledger-mini-calendar";
 import { LedgerStats } from "@/components/ledger-stats";
 import { LunchRoulette } from "@/components/lunch-roulette";
@@ -23,9 +26,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   fetchLedgerMonth,
+  fetchLedgerPhotos,
   fetchLedgerPlaces,
   postLedger,
 } from "@/lib/client-api";
+import { compressFoodPhoto } from "@/lib/image-compress";
 import {
   CATEGORY_LABEL,
   EXPENSE_CATEGORIES,
@@ -69,6 +74,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [view, setView] = useState<MainView>("home");
   const [data, setData] = useState<LedgerMonthResponse | null>(null);
   const [placesData, setPlacesData] = useState<PlacesResponse | null>(null);
+  const [photos, setPhotos] = useState<LedgerEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -85,8 +91,10 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [showAllPlaces, setShowAllPlaces] = useState(false);
   const placesSectionRef = useRef<HTMLDivElement>(null);
 
-  // 오늘 뭐 먹지 추첨 모달
+  // 오늘 뭐 먹지 추첨 모달 & 먹짱일기 앨범 모달
   const [drawModalOpen, setDrawModalOpen] = useState(false);
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const [albumInitialId, setAlbumInitialId] = useState<string | null>(null);
 
   // 예산 편집 & 엑셀 메뉴
   const [editingBudget, setEditingBudget] = useState(false);
@@ -105,7 +113,10 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [place, setPlace] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [review, setReview] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [showPlaceFields, setShowPlaceFields] = useState(true);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const loadMonth = useCallback(
     async (targetMonth: string) => {
@@ -132,6 +143,15 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     }
   }, []);
 
+  const loadPhotos = useCallback(async () => {
+    try {
+      const res = await fetchLedgerPhotos();
+      setPhotos(res.photos);
+    } catch {
+      /* non-fatal */
+    }
+  }, []);
+
   useEffect(() => {
     setLoading(true);
     void loadMonth(monthKey);
@@ -139,7 +159,13 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
 
   useEffect(() => {
     void loadPlaces();
-  }, [refreshKey, loadPlaces]);
+    void loadPhotos();
+  }, [refreshKey, loadPlaces, loadPhotos]);
+
+  function openAlbum(initialId: string | null = null) {
+    setAlbumInitialId(initialId);
+    setAlbumOpen(true);
+  }
 
   function openNewForm(
     nextPreset: FormPreset,
@@ -164,6 +190,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     setPlace(prefill?.place ?? "");
     setRating(null);
     setReview("");
+    setPhotoUrl("");
     setFormOpen(true);
     setView("home");
   }
@@ -185,12 +212,33 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     setPlace(entry.place);
     setRating(entry.rating);
     setReview(entry.review);
+    setPhotoUrl(entry.photoUrl ?? "");
     setShowPlaceFields(
       nextPreset === "lunch" ||
-        Boolean(entry.place || entry.rating || entry.review),
+        Boolean(entry.place || entry.rating || entry.review || entry.photoUrl),
     );
     setFormOpen(true);
     setView("home");
+  }
+
+  async function handlePhotoFileChange(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoBusy(true);
+    setError(null);
+    try {
+      const compressed = await compressFoodPhoto(file);
+      setPhotoUrl(compressed);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "사진을 처리하지 못했어요.",
+      );
+    } finally {
+      setPhotoBusy(false);
+    }
   }
 
   async function handleSubmitForm(e: React.FormEvent) {
@@ -223,6 +271,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         place: kind === "expense" ? place.trim() : "",
         rating: kind === "expense" ? rating : null,
         review: review.trim(),
+        photoUrl: kind === "expense" ? photoUrl : "",
       });
       if (targetMonth !== monthKey) {
         setMonthKey(targetMonth);
@@ -231,7 +280,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
       }
       setFormOpen(false);
       setEditingId(null);
+      setPhotoUrl("");
       void loadPlaces();
+      void loadPhotos();
     } catch (err) {
       setError(err instanceof Error ? err.message : "저장에 실패했어요.");
     } finally {
@@ -251,6 +302,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
       setData(res);
       if (expandedId === id) setExpandedId(null);
       void loadPlaces();
+      void loadPhotos();
     } catch (err) {
       setError(err instanceof Error ? err.message : "삭제에 실패했어요.");
     } finally {
@@ -415,10 +467,11 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
             <button
               type="button"
               onClick={() => setExportMenuOpen((v) => !v)}
-              className="inline-flex h-8 items-center gap-1 rounded-full border border-[#D4E7FF] bg-[#EDF5FF] px-3 text-[11px] font-bold text-[#1B64DA] transition-colors hover:bg-[#E0EEFF]"
+              aria-label="엑셀 내보내기"
+              title="엑셀(.xlsx) 내보내기"
+              className="grid size-8 place-items-center rounded-full border border-[#D4E7FF] bg-[#EDF5FF] text-[#1B64DA] transition-colors hover:bg-[#E0EEFF]"
             >
-              <Download className="size-3.5" />
-              엑셀
+              <Download className="size-4" />
             </button>
             {exportMenuOpen ? (
               <>
@@ -602,8 +655,8 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               ) : null}
             </div>
 
-            {/* 뱅크샐러드/토스 스타일 상단 픽토그램 퀵 액션 바 */}
-            <div className="grid grid-cols-4 gap-2">
+            {/* 아이콘 전용 픽토그램 퀵 액션 바 */}
+            <div className="grid grid-cols-5 gap-2">
               {[
                 {
                   label: "점심 기록",
@@ -624,9 +677,16 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                   onClick: () => setDrawModalOpen(true),
                 },
                 {
+                  label: "먹짱일기 앨범",
+                  icon: Images,
+                  tint: "bg-[#EEF4FF] text-[#2563EB]",
+                  onClick: () => openAlbum(null),
+                  badge: photos.length > 0 ? photos.length : undefined,
+                },
+                {
                   label: "맛집 리뷰",
                   icon: Star,
-                  tint: "bg-[#EEF5FF] text-[#3B7CE8]",
+                  tint: "bg-[#EFF6FF] text-[#3B7CE8]",
                   onClick: () => {
                     placesSectionRef.current?.scrollIntoView({
                       behavior: "smooth",
@@ -641,19 +701,23 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                     key={item.label}
                     type="button"
                     onClick={item.onClick}
-                    className="flex flex-col items-center gap-1.5 rounded-2xl bg-white py-2.5 ring-1 ring-[#E8EEF6] transition-all hover:bg-[#F7FAFF] active:scale-95"
+                    aria-label={item.label}
+                    title={item.label}
+                    className="relative grid h-12 place-items-center rounded-2xl bg-white ring-1 ring-[#E8EEF6] transition-all hover:bg-[#F7FAFF] active:scale-95"
                   >
                     <span
                       className={cn(
-                        "grid size-10 place-items-center rounded-2xl",
+                        "grid size-9 place-items-center rounded-xl",
                         item.tint,
                       )}
                     >
                       <Icon className="size-[18px]" />
                     </span>
-                    <span className="text-[11px] font-bold text-[#333D4B]">
-                      {item.label}
-                    </span>
+                    {item.badge ? (
+                      <span className="absolute top-1 right-1.5 rounded-full bg-[#3182F6] px-1.5 py-0.2 text-[9px] font-extrabold text-white tabular-nums">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -883,6 +947,59 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                         placeholder="한 줄 리뷰 또는 메모 (예: 양 많고 회전 빠름)"
                         className="h-9 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none"
                       />
+
+                      {/* 먹짱일기 사진 첨부 */}
+                      <div>
+                        <input
+                          ref={photoInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handlePhotoFileChange}
+                          className="hidden"
+                        />
+                        {photoUrl ? (
+                          <div className="flex items-center gap-2.5 rounded-xl bg-white p-2 ring-1 ring-[#E2EEFF]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={photoUrl}
+                              alt="첨부한 음식 사진"
+                              className="size-14 shrink-0 rounded-lg object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[11px] font-bold text-[#191F28]">
+                                먹짱일기 사진 첨부됨
+                              </p>
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={photoBusy}
+                                  onClick={() => photoInputRef.current?.click()}
+                                  className="rounded-full bg-[#EDF5FF] px-2.5 py-0.5 text-[10px] font-bold text-[#3182F6] hover:bg-[#DFECFF]"
+                                >
+                                  사진 변경
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPhotoUrl("")}
+                                  className="rounded-full bg-[#F2F4F6] px-2.5 py-0.5 text-[10px] font-semibold text-[#6B7684] hover:bg-[#E5E8EB]"
+                                >
+                                  삭제
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={photoBusy}
+                            onClick={() => photoInputRef.current?.click()}
+                            className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#BCD6FA] bg-white/80 text-[12px] font-bold text-[#3182F6] transition-colors hover:bg-[#EDF5FF] disabled:opacity-60"
+                          >
+                            <Camera className="size-4" />
+                            {photoBusy ? "사진 정리 중…" : "음식 사진 첨부 (먹짱일기)"}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
@@ -897,7 +1014,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                         onClick={() => setShowPlaceFields(true)}
                         className="shrink-0 rounded-full bg-[#EDF5FF] px-2.5 py-1.5 text-[11px] font-bold text-[#3182F6]"
                       >
-                        + 식당·별점
+                        + 사진·리뷰
                       </button>
                     </div>
                   )
@@ -1021,62 +1138,93 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                         const expanded = expandedId === entry.id;
                         return (
                           <li key={entry.id}>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedId(expanded ? null : entry.id)
-                              }
-                              className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-[#F9FBFF]"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={cn(
-                                      "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
-                                      entry.kind === "income"
-                                        ? "bg-[#E7F2FF] text-[#1B64DA]"
-                                        : entry.category === "lunch"
-                                          ? "bg-[#EDF5FF] text-[#3182F6]"
-                                          : "bg-[#F2F4F6] text-[#4E5968]",
-                                    )}
-                                  >
-                                    {CATEGORY_LABEL[entry.category]}
-                                  </span>
-                                  <span className="truncate text-[13px] font-bold text-[#191F28]">
-                                    {entry.title}
-                                  </span>
-                                  {entry.rating !== null ? (
-                                    <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-[#F59E0B]">
-                                      <Star className="size-3 fill-current" />
-                                      {entry.rating}
-                                    </span>
-                                  ) : null}
-                                </div>
-                                <p className="mt-0.5 truncate text-[11px] text-[#8B95A1]">
-                                  {[
-                                    entry.place,
-                                    PAYMENT_LABEL[entry.payment],
-                                    entry.review,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </p>
-                              </div>
-                              <span
-                                className={cn(
-                                  "shrink-0 text-[13px] font-extrabold tabular-nums",
-                                  entry.kind === "income"
-                                    ? "text-[#3182F6]"
-                                    : "text-[#191F28]",
-                                )}
+                            <div className="flex w-full items-center justify-between gap-2.5 px-3.5 py-2.5 transition-colors hover:bg-[#F9FBFF]">
+                              {entry.photoUrl ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openAlbum(entry.id)}
+                                  aria-label={`${entry.title} 사진 크게 보기`}
+                                  className="size-10 shrink-0 overflow-hidden rounded-xl bg-[#EEF2F7] ring-1 ring-black/[0.05] transition-transform hover:scale-105"
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={entry.photoUrl}
+                                    alt={entry.place || entry.title}
+                                    className="size-full object-cover"
+                                  />
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedId(expanded ? null : entry.id)
+                                }
+                                className="flex min-w-0 flex-1 items-center justify-between gap-2.5 text-left"
                               >
-                                {entry.kind === "income" ? "+" : "-"}
-                                {formatKrw(entry.amount)}
-                              </span>
-                            </button>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span
+                                      className={cn(
+                                        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
+                                        entry.kind === "income"
+                                          ? "bg-[#E7F2FF] text-[#1B64DA]"
+                                          : entry.category === "lunch"
+                                            ? "bg-[#EDF5FF] text-[#3182F6]"
+                                            : "bg-[#F2F4F6] text-[#4E5968]",
+                                      )}
+                                    >
+                                      {CATEGORY_LABEL[entry.category]}
+                                    </span>
+                                    <span className="truncate text-[13px] font-bold text-[#191F28]">
+                                      {entry.title}
+                                    </span>
+                                    {entry.rating !== null ? (
+                                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[11px] font-bold text-[#F59E0B]">
+                                        <Star className="size-3 fill-current" />
+                                        {entry.rating}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <p className="mt-0.5 truncate text-[11px] text-[#8B95A1]">
+                                    {[
+                                      entry.place,
+                                      PAYMENT_LABEL[entry.payment],
+                                      entry.review,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                </div>
+                                <span
+                                  className={cn(
+                                    "shrink-0 text-[13px] font-extrabold tabular-nums",
+                                    entry.kind === "income"
+                                      ? "text-[#3182F6]"
+                                      : "text-[#191F28]",
+                                  )}
+                                >
+                                  {entry.kind === "income" ? "+" : "-"}
+                                  {formatKrw(entry.amount)}
+                                </span>
+                              </button>
+                            </div>
 
                             {expanded ? (
                               <div className="border-t border-[#F2F4F6] bg-[#F9FBFF] px-3.5 py-2.5">
+                                {entry.photoUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openAlbum(entry.id)}
+                                    className="mb-2 block w-full overflow-hidden rounded-2xl bg-[#EEF2F7] ring-1 ring-black/[0.05]"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={entry.photoUrl}
+                                      alt={entry.place || entry.title}
+                                      className="max-h-44 w-full object-cover"
+                                    />
+                                  </button>
+                                ) : null}
                                 {entry.review ? (
                                   <p className="mb-2 text-[12px] leading-relaxed text-[#4E5968]">
                                     {entry.review}
@@ -1127,13 +1275,21 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                     {placesData?.places.length ?? 0}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openNewForm("lunch")}
-                  className="text-[11px] font-bold text-[#3182F6] hover:underline"
-                >
-                  + 리뷰 쓰기
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openAlbum(null)}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#EDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#1B64DA] transition-colors hover:bg-[#DFECFF]"
+                  >
+                    <Images className="size-3" />
+                    먹짱일기 보기
+                    {photos.length > 0 ? (
+                      <span className="rounded-full bg-[#3182F6] px-1.5 text-[9px] text-white tabular-nums">
+                        {photos.length}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
               </div>
 
               {(placesData?.places.length ?? 0) > 0 ? (
@@ -1187,8 +1343,18 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                             onClick={() =>
                               setExpandedPlace(open ? null : p.place)
                             }
-                            className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left hover:bg-[#F0F6FF]"
+                            className="flex w-full items-center justify-between gap-2.5 px-3 py-2.5 text-left hover:bg-[#F0F6FF]"
                           >
+                            {p.latestPhoto ? (
+                              <span className="size-11 shrink-0 overflow-hidden rounded-xl bg-[#E8EEF6] ring-1 ring-black/[0.04]">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={p.latestPhoto}
+                                  alt={p.place}
+                                  className="size-full object-cover"
+                                />
+                              </span>
+                            ) : null}
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5">
                                 <span className="truncate text-[13px] font-extrabold text-[#191F28]">
@@ -1219,26 +1385,43 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                                 {p.reviews.map((r) => (
                                   <li
                                     key={r.id}
-                                    className="rounded-xl bg-[#F7F9FC] px-2.5 py-1.5 text-[11px]"
+                                    className="flex items-start gap-2 rounded-xl bg-[#F7F9FC] px-2.5 py-1.5 text-[11px]"
                                   >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="font-bold text-[#191F28]">
-                                        {r.title}
-                                      </span>
-                                      <span className="text-[#6B7684] tabular-nums">
-                                        {formatKrw(r.amount)} · {r.entryDate}
-                                      </span>
-                                    </div>
-                                    {r.rating !== null || r.review ? (
-                                      <p className="mt-0.5 text-[#4E5968]">
-                                        {r.rating !== null ? (
-                                          <span className="mr-1 font-bold text-[#F59E0B]">
-                                            {"★".repeat(r.rating)}
-                                          </span>
-                                        ) : null}
-                                        {r.review}
-                                      </p>
+                                    {r.photoUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => openAlbum(r.id)}
+                                        aria-label={`${r.title} 사진 보기`}
+                                        className="size-10 shrink-0 overflow-hidden rounded-lg bg-[#E8EEF6]"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={r.photoUrl}
+                                          alt={r.title}
+                                          className="size-full object-cover"
+                                        />
+                                      </button>
                                     ) : null}
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="truncate font-bold text-[#191F28]">
+                                          {r.title}
+                                        </span>
+                                        <span className="shrink-0 text-[#6B7684] tabular-nums">
+                                          {formatKrw(r.amount)} · {r.entryDate}
+                                        </span>
+                                      </div>
+                                      {r.rating !== null || r.review ? (
+                                        <p className="mt-0.5 text-[#4E5968]">
+                                          {r.rating !== null ? (
+                                            <span className="mr-1 font-bold text-[#F59E0B]">
+                                              {"★".repeat(r.rating)}
+                                            </span>
+                                          ) : null}
+                                          {r.review}
+                                        </p>
+                                      ) : null}
+                                    </div>
                                   </li>
                                 ))}
                               </ul>
@@ -1342,6 +1525,21 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
             />
           </div>
         </div>
+      ) : null}
+
+      {/* 먹짱일기 앨범 모달 */}
+      {albumOpen ? (
+        <FoodDiaryAlbum
+          photos={photos}
+          monthKey={monthKey}
+          initialPhotoId={albumInitialId}
+          onClose={() => {
+            setAlbumOpen(false);
+            setAlbumInitialId(null);
+          }}
+          onAddPhotoEntry={() => openNewForm("lunch")}
+          onEditEntry={(entry) => openEditForm(entry)}
+        />
       ) : null}
     </div>
   );

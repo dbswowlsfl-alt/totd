@@ -28,6 +28,7 @@ export type LedgerEntry = {
   place: string;
   rating: number | null;
   review: string;
+  photoUrl: string;
   createdAt: number;
 };
 
@@ -54,6 +55,7 @@ export type RestaurantReviewItem = {
   amount: number;
   rating: number | null;
   review: string;
+  photoUrl: string;
   category: LedgerCategory;
 };
 
@@ -65,6 +67,7 @@ export type RestaurantSummary = {
   avgPrice: number;
   lastVisit: string;
   lastMenu: string;
+  latestPhoto: string;
   reviews: RestaurantReviewItem[];
 };
 
@@ -72,6 +75,10 @@ export type PlacesResponse = {
   places: RestaurantSummary[];
   recentPlaces: string[];
   recentTitles: string[];
+};
+
+export type PhotosResponse = {
+  photos: LedgerEntry[];
 };
 
 export const EXPENSE_CATEGORIES: {

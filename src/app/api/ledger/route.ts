@@ -3,6 +3,7 @@ import {
   addLedgerEntry,
   deleteLedgerEntry,
   listLedgerMonth,
+  listLedgerPhotos,
   listRestaurantReviews,
   setLedgerBudget,
   updateLedgerEntry,
@@ -74,6 +75,21 @@ function parseEntryInput(raw: Record<string, unknown>): {
   const review =
     typeof raw.review === "string" ? raw.review.trim().slice(0, 300) : "";
 
+  let photoUrl = "";
+  if (typeof raw.photoUrl === "string" && raw.photoUrl.trim()) {
+    const candidate = raw.photoUrl.trim();
+    if (
+      candidate.length > 700_000 ||
+      !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(candidate)
+    ) {
+      return {
+        ok: false,
+        error: "사진 형식이 올바르지 않거나 용량이 너무 커요.",
+      };
+    }
+    photoUrl = candidate;
+  }
+
   return {
     ok: true,
     data: {
@@ -86,6 +102,7 @@ function parseEntryInput(raw: Record<string, unknown>): {
       place,
       rating,
       review,
+      photoUrl,
     },
   };
 }
@@ -98,6 +115,12 @@ export async function GET(request: Request) {
   const view = url.searchParams.get("view");
   if (view === "places") {
     const data = await listRestaurantReviews(viewer.sub, viewer.stage);
+    return Response.json(data, {
+      headers: { "cache-control": "private, no-store" },
+    });
+  }
+  if (view === "photos") {
+    const data = await listLedgerPhotos(viewer.sub, viewer.stage);
     return Response.json(data, {
       headers: { "cache-control": "private, no-store" },
     });

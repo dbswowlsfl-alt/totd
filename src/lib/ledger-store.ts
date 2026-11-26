@@ -9,6 +9,7 @@ import {
   type LedgerKind,
   type LedgerMonthResponse,
   type LedgerPayment,
+  type PhotosResponse,
   type PlacesResponse,
   type RestaurantSummary,
 } from "@/lib/ledger-types";
@@ -25,6 +26,7 @@ type LedgerRow = {
   place: string;
   rating: number | null;
   review: string;
+  photo_url?: string | null;
   created_at: string | Date;
 };
 
@@ -66,6 +68,7 @@ function mapEntry(row: LedgerRow): LedgerEntry {
         ? Math.min(5, Math.max(1, Number(row.rating)))
         : null,
     review: row.review ?? "",
+    photoUrl: row.photo_url ?? "",
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
@@ -105,7 +108,7 @@ export async function listLedgerMonth(
   const [rows, budgetRows, todayRows] = await Promise.all([
     sql<LedgerRow>(
       `select id, entry_date::text, kind, category, payment, amount,
-              title, place, rating, review, created_at
+              title, place, rating, review, photo_url, created_at
        from ledger_entries
        where owner_sub = $1 and stage = $2
          and entry_date >= $3::date and entry_date < $4::date
@@ -210,6 +213,7 @@ export type LedgerEntryInput = {
   place?: string;
   rating?: number | null;
   review?: string;
+  photoUrl?: string;
 };
 
 export async function addLedgerEntry(
@@ -220,10 +224,10 @@ export async function addLedgerEntry(
   const id = randomUUID();
   const rows = await sql<LedgerRow>(
     `insert into ledger_entries
-      (id, owner_sub, stage, entry_date, kind, category, payment, amount, title, place, rating, review)
-     values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12)
+      (id, owner_sub, stage, entry_date, kind, category, payment, amount, title, place, rating, review, photo_url)
+     values ($1, $2, $3, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      returning id, entry_date::text, kind, category, payment, amount,
-               title, place, rating, review, created_at`,
+               title, place, rating, review, photo_url, created_at`,
     [
       id,
       ownerSub,
@@ -237,6 +241,7 @@ export async function addLedgerEntry(
       input.place ?? "",
       input.rating ?? null,
       input.review ?? "",
+      input.photoUrl ?? "",
     ],
   );
   return mapEntry(rows[0]!);
@@ -258,10 +263,11 @@ export async function updateLedgerEntry(
          title = $9,
          place = $10,
          rating = $11,
-         review = $12
+         review = $12,
+         photo_url = $13
      where owner_sub = $1 and stage = $2 and id = $3
      returning id, entry_date::text, kind, category, payment, amount,
-               title, place, rating, review, created_at`,
+               title, place, rating, review, photo_url, created_at`,
     [
       ownerSub,
       stage,
@@ -275,6 +281,7 @@ export async function updateLedgerEntry(
       input.place ?? "",
       input.rating ?? null,
       input.review ?? "",
+      input.photoUrl ?? "",
     ],
   );
   return rows[0] ? mapEntry(rows[0]) : null;
@@ -327,7 +334,7 @@ export async function listRestaurantReviews(
 ): Promise<PlacesResponse> {
   const rows = await sql<LedgerRow>(
     `select id, entry_date::text, kind, category, payment, amount,
-            title, place, rating, review, created_at
+            title, place, rating, review, photo_url, created_at
      from ledger_entries
      where owner_sub = $1 and stage = $2
        and kind = 'expense'
@@ -352,6 +359,7 @@ export async function listRestaurantReviews(
       priceSum: number;
       lastVisit: string;
       lastMenu: string;
+      latestPhoto: string;
       reviews: RestaurantSummary["reviews"];
     }
   >();
@@ -374,9 +382,13 @@ export async function listRestaurantReviews(
         priceSum: 0,
         lastVisit: e.entryDate,
         lastMenu: e.title,
+        latestPhoto: e.photoUrl,
         reviews: [],
       };
       grouped.set(key, bucket);
+    }
+    if (!bucket.latestPhoto && e.photoUrl) {
+      bucket.latestPhoto = e.photoUrl;
     }
     bucket.visitCount += 1;
     bucket.priceSum += e.amount;
@@ -391,6 +403,7 @@ export async function listRestaurantReviews(
       amount: e.amount,
       rating: e.rating,
       review: e.review,
+      photoUrl: e.photoUrl,
       category: e.category,
     });
   }
@@ -406,6 +419,7 @@ export async function listRestaurantReviews(
     avgPrice: Math.round(b.priceSum / b.visitCount),
     lastVisit: b.lastVisit,
     lastMenu: b.lastMenu,
+    latestPhoto: b.latestPhoto,
     reviews: b.reviews,
   }));
 
@@ -414,4 +428,21 @@ export async function listRestaurantReviews(
     recentPlaces: Array.from(recentPlacesSet),
     recentTitles: Array.from(recentTitlesSet),
   };
+}
+
+export async function listLedgerPhotos(
+  ownerSub: string,
+  stage: string,
+): Promise<PhotosResponse> {
+  const rows = await sql<LedgerRow>(
+    `select id, entry_date::text, kind, category, payment, amount,
+            title, place, rating, review, photo_url, created_at
+     from ledger_entries
+     where owner_sub = $1 and stage = $2
+       and photo_url <> ''
+     order by entry_date desc, created_at desc
+     limit 300`,
+    [ownerSub, stage],
+  );
+  return { photos: rows.map(mapEntry) };
 }

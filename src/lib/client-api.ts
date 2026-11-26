@@ -11,6 +11,7 @@ import type {
 } from "@/lib/types";
 import type {
   LedgerMonthResponse,
+  PhotosResponse,
   PlacesResponse,
 } from "@/lib/ledger-types";
 
@@ -305,6 +306,10 @@ export async function fetchLedgerMonth(
 
 export async function fetchLedgerPlaces(): Promise<PlacesResponse> {
   return parse(await fetch("/api/ledger?view=places"));
+}
+
+export async function fetchLedgerPhotos(): Promise<PhotosResponse> {
+  return parse(await fetch("/api/ledger?view=photos"));
 }
 
 export async function postLedger(
