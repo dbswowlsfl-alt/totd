@@ -635,7 +635,7 @@ export function TodayDueSheet({
           "flex items-center gap-1.5 rounded-lg bg-white px-2 py-1.5 transition-all",
           isDragging && "opacity-45",
           isDropTarget && "ring-2 ring-[#3182F6]",
-          overdue && "bg-[#FFF5F5]",
+          overdue && "bg-[#F2F8FF] ring-1 ring-[#CFE2FF]",
         )}
       >
         <span
@@ -674,7 +674,7 @@ export function TodayDueSheet({
                 className={cn(
                   "rounded px-1.5 py-0.5 font-semibold tabular-nums",
                   overdue
-                    ? "bg-[#FFF1F1] text-[#F04452]"
+                    ? "bg-[#3182F6] text-white"
                     : "bg-[#E8F3FF] text-[#1B64DA]",
                 )}
               >
@@ -1238,7 +1238,7 @@ export function TodayDueSheet({
 
                 {overdueBeforePeek.length > 0 ? (
                   <div>
-                    <p className="text-[10px] font-bold tracking-wide text-[#F04452]">
+                    <p className="text-[10px] font-bold tracking-wide text-[#1B64DA]">
                       이전 미완료 마감 ({overdueBeforePeek.length})
                     </p>
                     <ul className="mt-1 space-y-1">
@@ -1323,18 +1323,18 @@ export function TodayDueSheet({
 
               {/* 지난 마감 1줄 접이식 배너 (드래그 없음) */}
               {listGroups.overdue.length > 0 ? (
-                <div className="rounded-xl bg-[#FFF5F5] px-2.5 py-1.5">
+                <div className="rounded-xl bg-[#F2F8FF] px-2.5 py-1.5 ring-1 ring-[#DCEBFF]">
                   <button
                     type="button"
                     onClick={() => setOverdueExpanded((v) => !v)}
                     className="flex w-full items-center justify-between text-left"
                   >
-                    <span className="text-[11px] font-bold text-[#F04452]">
+                    <span className="text-[11px] font-bold text-[#1B64DA]">
                       지난 미완료 마감 {listGroups.overdue.length}건
                     </span>
                     <ChevronDown
                       className={cn(
-                        "size-3.5 text-[#F04452] transition-transform",
+                        "size-3.5 text-[#1B64DA] transition-transform",
                         overdueExpanded && "rotate-180",
                       )}
                     />
@@ -1346,7 +1346,7 @@ export function TodayDueSheet({
                         return (
                           <div
                             key={`ov-${task.id}`}
-                            className="flex items-center gap-1.5 rounded-lg border border-[#FFD9DD] bg-white px-2 py-1"
+                            className="flex items-center gap-1.5 rounded-lg border border-[#CFE2FF] bg-white px-2 py-1"
                           >
                             <Checkbox
                               checked={checked}
@@ -1365,7 +1365,7 @@ export function TodayDueSheet({
                               {task.title}
                             </span>
                             {task.dueDate ? (
-                              <span className="shrink-0 rounded bg-[#FFF1F1] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-[#F04452]">
+                              <span className="shrink-0 rounded bg-[#3182F6] px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums text-white">
                                 {shortDate(task.dueDate)} 마감
                               </span>
                             ) : null}
@@ -1477,7 +1477,7 @@ export function TodayDueSheet({
                               const blockTone = checked
                                 ? "border-[#EFEFF2] bg-[#FAFAFB] opacity-65"
                                 : overdue
-                                  ? "border-[#FFD9DD] bg-[#FFF5F5]"
+                                  ? "border-[#BFD9FF] bg-[#EDF5FF]"
                                   : schedAtDate
                                     ? "border-[#E6DCFF] bg-[#F7F4FF]"
                                     : dueAtDate
@@ -1519,10 +1519,10 @@ export function TodayDueSheet({
                                       {dueAtDate ? (
                                         <span
                                           className={cn(
-                                            "rounded bg-white/90 px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums",
+                                            "rounded px-1.5 py-0.5 text-[9.5px] font-bold tabular-nums",
                                             overdue
-                                              ? "text-[#F04452]"
-                                              : "text-[#1B64DA]",
+                                              ? "bg-[#3182F6] text-white"
+                                              : "bg-white/90 text-[#1B64DA]",
                                           )}
                                         >
                                           {task.time

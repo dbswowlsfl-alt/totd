@@ -1092,9 +1092,9 @@ export function TodayPanel({
                 {taskSections.length > 1 || section.id === "pinned" ? (
                   <p
                     className={cn(
-                      "mb-1 flex items-center gap-1 px-3 text-[11px] font-bold tracking-wide",
+                      "mb-1 flex items-center gap-1 px-2 text-[11px] font-bold tracking-wide",
                       section.id === "overdue"
-                        ? "text-[#F04452]"
+                        ? "text-[#1B64DA]"
                         : section.id === "pinned"
                           ? "text-[#3182F6]"
                           : "text-[#8B95A1]",
@@ -1345,27 +1345,27 @@ export function TodayPanel({
                         }}
                         onDragEnd={() => setDragId(null)}
                         className={cn(
-                          "group flex items-start gap-2 rounded-xl px-2 py-2 transition-colors",
-                          task.status === "doing" && "bg-[#F2F8FF]",
-                          task.status === "done" && "bg-[#F9FAFB]",
-                          task.status === "todo" && "hover:bg-[#F9FAFB]",
-                          task.pinned &&
-                            !checked &&
-                            "bg-[#F5F9FF] ring-1 ring-[#3182F6]/15",
-                          isOverdue && "bg-[#FFF5F5]",
+                          "group flex items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors",
+                          task.status === "doing"
+                            ? "border-[#DCEBFF] bg-[#F5F9FF]"
+                            : task.status === "done"
+                              ? "border-transparent bg-[#F9FAFB]"
+                              : isOverdue
+                                ? "border-[#CFE2FF] bg-[#F2F8FF]"
+                                : task.pinned
+                                  ? "border-[#CFE2FF] bg-[#F5F9FF]"
+                                  : "border-[#F2F4F6] bg-white hover:border-[#E5E8EB] hover:bg-[#FAFBFD]",
                           dragId === task.id && "opacity-60",
                         )}
                       >
                         {canDrag ? (
                           <span
-                            className="mt-0.5 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
+                            className="mt-[3px] -ml-1 shrink-0 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
                             aria-hidden
                           >
                             <GripVertical className="size-3.5" />
                           </span>
-                        ) : (
-                          <span className="mt-0.5 w-3.5" aria-hidden />
-                        )}
+                        ) : null}
                         <Checkbox
                           checked={checked}
                           disabled={busy || Boolean(day.clockOutAt)}
@@ -1378,10 +1378,10 @@ export function TodayPanel({
                               ),
                             )
                           }
-                          className="mt-0.5 size-[18px] rounded-[5px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                          className="mt-[2px] size-[17px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-1.5">
+                          <div className="flex items-start justify-between gap-2">
                             <button
                               type="button"
                               className="min-w-0 flex-1 text-left"
@@ -1405,116 +1405,135 @@ export function TodayPanel({
                                 {task.title}
                               </p>
                             </button>
-                            {!day.clockOutAt ? (
-                              <div className="flex shrink-0 items-center gap-0.5">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
+                            <div className="flex shrink-0 items-center gap-1 pt-px">
+                              {scheduledLabel ? (
+                                <span className="inline-flex items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#6E44FF]">
+                                  <Clock className="size-2.5" />
+                                  {scheduledLabel}
+                                </span>
+                              ) : null}
+                              {dueLabel ? (
+                                <span
                                   className={cn(
-                                    "size-6 transition-opacity hover:bg-transparent",
+                                    "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                                    isOverdue
+                                      ? "bg-[#3182F6] text-white"
+                                      : "bg-[#E8F3FF] text-[#1B64DA]",
+                                  )}
+                                >
+                                  {dueLabel}
+                                </span>
+                              ) : null}
+                              {!day.clockOutAt ? (
+                                <div
+                                  className={cn(
+                                    "items-center gap-0.5",
                                     task.pinned
-                                      ? "opacity-100 text-[#3182F6]"
-                                      : "opacity-0 text-[#B0B8C1] group-hover:opacity-100 hover:text-[#3182F6]",
+                                      ? "flex"
+                                      : "hidden group-hover:flex",
                                   )}
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void run(() =>
-                                      updateTaskDetails(
-                                        task.id,
-                                        { pinned: !task.pinned },
-                                        day.date,
-                                      ),
-                                    )
-                                  }
-                                  aria-label={
-                                    task.pinned ? "고정 해제" : "상단 고정"
-                                  }
-                                  title={
-                                    task.pinned ? "고정 해제" : "상단 고정"
-                                  }
                                 >
-                                  <Pin className="size-3.5" />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  className="size-6 opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#3182F6]"
-                                  disabled={busy}
-                                  onClick={() => startEditTask(task)}
-                                  aria-label="수정"
-                                  title="수정"
-                                >
-                                  <Pencil className="size-3.5" />
-                                </Button>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  className="size-6 opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void run(() =>
-                                      removeTask(task.id, day.date),
-                                    )
-                                  }
-                                  aria-label="삭제"
-                                  title="삭제"
-                                >
-                                  <Trash2 className="size-3.5" />
-                                </Button>
-                              </div>
-                            ) : null}
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className={cn(
+                                      "size-5 hover:bg-transparent",
+                                      task.pinned
+                                        ? "text-[#3182F6]"
+                                        : "text-[#B0B8C1] hover:text-[#3182F6]",
+                                    )}
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void run(() =>
+                                        updateTaskDetails(
+                                          task.id,
+                                          { pinned: !task.pinned },
+                                          day.date,
+                                        ),
+                                      )
+                                    }
+                                    aria-label={
+                                      task.pinned ? "고정 해제" : "상단 고정"
+                                    }
+                                    title={
+                                      task.pinned ? "고정 해제" : "상단 고정"
+                                    }
+                                  >
+                                    <Pin className="size-3" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className={cn(
+                                      "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]",
+                                      task.pinned &&
+                                        "hidden group-hover:inline-flex",
+                                    )}
+                                    disabled={busy}
+                                    onClick={() => startEditTask(task)}
+                                    aria-label="수정"
+                                    title="수정"
+                                  >
+                                    <Pencil className="size-3" />
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    className={cn(
+                                      "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]",
+                                      task.pinned &&
+                                        "hidden group-hover:inline-flex",
+                                    )}
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void run(() =>
+                                        removeTask(task.id, day.date),
+                                      )
+                                    }
+                                    aria-label="삭제"
+                                    title="삭제"
+                                  >
+                                    <Trash2 className="size-3" />
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {STATUS_CYCLE.map((status) => (
-                              <button
-                                key={status}
-                                type="button"
-                                disabled={busy || Boolean(day.clockOutAt)}
-                                onClick={() =>
-                                  void run(() =>
-                                    patchTask(task.id, status, day.date),
-                                  )
-                                }
-                                className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
-                              >
-                                <Badge
-                                  variant="secondary"
-                                  className={cn(
-                                    "h-[19px] rounded-full border-0 px-2 text-[10px] font-semibold",
-                                    task.status === status
-                                      ? status === "done"
-                                        ? "bg-[#E8F8F0] text-[#03B26C]"
-                                        : status === "doing"
-                                          ? "bg-[#E8F3FF] text-[#3182F6]"
-                                          : "bg-[#E8EBEE] text-[#4E5968]"
-                                      : "bg-transparent text-[#B0B8C1] hover:bg-[#F2F4F6]",
-                                  )}
+                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-0.5 rounded-lg bg-[#F2F4F6]/80 p-0.5">
+                              {STATUS_CYCLE.map((status) => (
+                                <button
+                                  key={status}
+                                  type="button"
+                                  disabled={busy || Boolean(day.clockOutAt)}
+                                  onClick={() =>
+                                    void run(() =>
+                                      patchTask(task.id, status, day.date),
+                                    )
+                                  }
+                                  className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
                                 >
-                                  {STATUS_LABEL[status]}
-                                </Badge>
-                              </button>
-                            ))}
-                            {scheduledLabel ? (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#6E44FF]">
-                                <Clock className="size-2.5" />
-                                {scheduledLabel}
-                              </span>
-                            ) : null}
-                            {dueLabel ? (
-                              <span
-                                className={cn(
-                                  "rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
-                                  isOverdue
-                                    ? "bg-[#FFF1F1] text-[#F04452]"
-                                    : "bg-[#E8F3FF] text-[#1B64DA]",
-                                )}
-                              >
-                                {dueLabel}
-                              </span>
-                            ) : null}
+                                  <Badge
+                                    variant="secondary"
+                                    className={cn(
+                                      "h-[19px] rounded-[6px] border-0 px-2 text-[10px] font-semibold transition-colors",
+                                      task.status === status
+                                        ? status === "done"
+                                          ? "bg-white text-[#03B26C] shadow-2xs"
+                                          : status === "doing"
+                                            ? "bg-white text-[#3182F6] shadow-2xs"
+                                            : "bg-white text-[#191F28] shadow-2xs"
+                                        : "bg-transparent text-[#8B95A1] hover:text-[#4E5968]",
+                                    )}
+                                  >
+                                    {STATUS_LABEL[status]}
+                                  </Badge>
+                                </button>
+                              ))}
+                            </div>
                             {!day.clockOutAt && !checked ? (
                               <button
                                 type="button"
@@ -1533,12 +1552,12 @@ export function TodayPanel({
                                   )
                                 }
                                 className={cn(
-                                  "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
+                                  "rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
                                   task.priority === "urgent"
-                                    ? "bg-[#FFF1F1] text-[#F04452]"
+                                    ? "bg-[#1B64DA] text-white"
                                     : task.priority === "high"
-                                      ? "bg-[#FFF4E5] text-[#D97706]"
-                                      : "text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#4E5968]",
+                                      ? "bg-[#E8F3FF] text-[#1B64DA]"
+                                      : "text-[#9AA3AE] hover:bg-[#F2F4F6] hover:text-[#4E5968]",
                                 )}
                                 title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
                               >
@@ -1608,7 +1627,7 @@ export function TodayPanel({
                     className={cn(
                       "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#F2F4F6]",
                       overdue
-                        ? "bg-[#FFF5F5]"
+                        ? "bg-[#F2F8FF]"
                         : showSchedPrimary
                           ? "bg-[#F8F5FF]"
                           : "bg-[#F9FAFB]",
@@ -1618,7 +1637,7 @@ export function TodayPanel({
                       className={cn(
                         "shrink-0 text-[11px] font-bold tabular-nums",
                         overdue
-                          ? "text-[#F04452]"
+                          ? "text-[#1B64DA]"
                           : showSchedPrimary
                             ? "text-[#6E44FF]"
                             : "text-[#3182F6]",
