@@ -31,6 +31,7 @@ type Props = {
   totalIncome: number;
   prevMonthExpense: number;
   onSelectCategory: (category: LedgerCategory) => void;
+  onSelectWeek: (weekIndex: number) => void;
 };
 
 export function LedgerStats({
@@ -40,6 +41,7 @@ export function LedgerStats({
   totalIncome,
   prevMonthExpense,
   onSelectCategory,
+  onSelectWeek,
 }: Props) {
   const stats = useMemo(() => {
     const expenseEntries = entries.filter((e) => e.kind === "expense");
@@ -324,30 +326,43 @@ export function LedgerStats({
 
       {/* 주차별 지출 추이 */}
       <div className="rounded-[24px] bg-white p-4 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
-        <h3 className="text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
-          주차별 지출
-        </h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-[13px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+            주차별 지출
+          </h3>
+          <span className="text-[11px] font-medium text-[#8B95A1]">
+            누르면 내역 필터
+          </span>
+        </div>
         <div className="mt-3 grid grid-cols-5 items-end gap-2 pt-1">
           {stats.weeks.map((amount, idx) => {
             const pct = Math.round((amount / stats.maxWeek) * 100);
             const isPeak = amount > 0 && amount === stats.maxWeek;
+            const startDay = idx * 7 + 1;
+            const endDay = Math.min(31, (idx + 1) * 7);
             return (
-              <div key={idx} className="flex flex-col items-center gap-1.5">
-                <span className="text-[10px] font-bold text-[#8B95A1] tabular-nums">
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onSelectWeek(idx)}
+                title={`${idx + 1}주차 (${startDay}~${endDay}일) 내역 보기`}
+                className="group flex flex-col items-center gap-1.5 rounded-xl p-0.5 transition-transform active:scale-95"
+              >
+                <span className="text-[10px] font-bold text-[#8B95A1] tabular-nums group-hover:text-[#3182F6] dark:group-hover:text-[#60A5FA]">
                   {amount > 0
                     ? amount >= 10_000
                       ? `${(amount / 10_000).toFixed(1).replace(/\.0$/, "")}만`
                       : `${Math.round(amount / 1000)}천`
                     : "-"}
                 </span>
-                <div className="flex h-16 w-full items-end justify-center rounded-xl bg-[#F4F5F7] p-1 dark:bg-[#1C212B]">
+                <div className="flex h-16 w-full items-end justify-center rounded-xl bg-[#F4F5F7] p-1 transition-colors group-hover:bg-[#EBF4FF] dark:bg-[#1C212B] dark:group-hover:bg-[#1A2740]">
                   <div
                     className={cn(
                       "w-full rounded-lg transition-all duration-500",
                       isPeak
                         ? "bg-[#3182F6] dark:bg-[#4B8FFF]"
                         : amount > 0
-                          ? "bg-[#A8CCFD] dark:bg-[#29497D]"
+                          ? "bg-[#A8CCFD] group-hover:bg-[#3182F6] dark:bg-[#29497D] dark:group-hover:bg-[#4B8FFF]"
                           : "bg-transparent",
                     )}
                     style={{
@@ -355,10 +370,10 @@ export function LedgerStats({
                     }}
                   />
                 </div>
-                <span className="text-[11px] font-semibold text-[#6B7684] dark:text-[#8B95A1]">
+                <span className="text-[11px] font-semibold text-[#6B7684] group-hover:text-[#3182F6] dark:text-[#8B95A1] dark:group-hover:text-[#60A5FA]">
                   {idx + 1}주
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>

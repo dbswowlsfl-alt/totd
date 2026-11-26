@@ -73,6 +73,18 @@ function parseAmountInput(raw: string): number {
   return digits ? Number(digits) : 0;
 }
 
+function formatAmountInput(raw: string): string {
+  const digits = raw.replace(/[^\d]/g, "").slice(0, 10);
+  if (!digits) return "";
+  return Number(digits).toLocaleString("ko-KR");
+}
+
+function formatWeekLabel(weekIndex: number): string {
+  const startDay = weekIndex * 7 + 1;
+  const endDay = Math.min(31, (weekIndex + 1) * 7);
+  return `${weekIndex + 1}주차 (${startDay}~${endDay}일)`;
+}
+
 export function LedgerPanel({ refreshKey, setError }: Props) {
   const today = todayKeyKst();
   const [monthKey, setMonthKey] = useState(() => today.slice(0, 7));
@@ -83,11 +95,16 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // 미니 캘린더 & 필터
+  // 미니 캘린더 & 필터 & 검색
   const [calendarOpen, setCalendarOpen] = useState(true);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filterCat, setFilterCat] = useState<string | null>(null);
+  const [filterWeek, setFilterWeek] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   // 모달 / 바텀시트 상태
   const [drawModalOpen, setDrawModalOpen] = useState(false);
@@ -103,8 +120,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [budgetInput, setBudgetInput] = useState("");
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
 
-  // 추가 / 수정 바텀시트 폼
+  // 추가 / 수정 중앙 모달 폼 (신규: 2단계 스텝 / 수정: 한 페이지)
   const [formOpen, setFormOpen] = useState(false);
+  const [formStep, setFormStep] = useState<1 | 2>(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [preset, setPreset] = useState<FormPreset>("lunch");
   const [entryDate, setEntryDate] = useState(today);
@@ -119,6 +137,8 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [showPlaceFields, setShowPlaceFields] = useState(true);
   const photoInputRef = useRef<HTMLInputElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
 
   const loadMonth = useCallback(
     async (targetMonth: string) => {
@@ -164,16 +184,53 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     void loadPhotos();
   }, [refreshKey, loadPlaces, loadPhotos]);
 
+  useEffect(() => {
+    if (searchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchOpen]);
+
+  // PC 사용성: ESC로 열려 있는 모달·메뉴·검색 닫기 (앨범은 자체 ESC 처리)
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (albumOpen) return;
+      if (formOpen) {
+        setFormOpen(false);
+        setEditingId(null);
+      } else if (drawModalOpen) {
+        setDrawModalOpen(false);
+      } else if (placesModalOpen) {
+        setPlacesModalOpen(false);
+      } else if (exportMenuOpen) {
+        setExportMenuOpen(false);
+      } else if (searchOpen) {
+        setSearchQuery("");
+        setSearchOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [albumOpen, formOpen, drawModalOpen, placesModalOpen, exportMenuOpen, searchOpen]);
+
   function openAlbum(initialId: string | null = null) {
     setAlbumInitialId(initialId);
     setAlbumOpen(true);
   }
+
+  useEffect(() => {
+    if (formOpen && !editingId && formStep === 1) {
+      const id = window.setTimeout(() => amountInputRef.current?.focus(), 40);
+      return () => window.clearTimeout(id);
+    }
+  }, [formOpen, editingId, formStep]);
 
   function openNewForm(
     nextPreset: FormPreset,
     prefill?: { place?: string; title?: string; date?: string },
   ) {
     setEditingId(null);
+    setFormStep(1);
     setPreset(nextPreset);
     setEntryDate(prefill?.date ?? selectedDate ?? todayKeyKst());
     if (nextPreset === "lunch") {
@@ -208,7 +265,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     setEntryDate(entry.entryDate);
     setCategory(entry.category);
     setPayment(entry.payment);
-    setAmountRaw(String(entry.amount));
+    setAmountRaw(formatAmountInput(String(entry.amount)));
     setTitle(entry.title);
     setPlace(entry.place);
     setRating(entry.rating);
@@ -241,8 +298,29 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     }
   }
 
+  function advanceToStep2() {
+    const amount = parseAmountInput(amountRaw);
+    const trimmedTitle = title.trim();
+    if (amount <= 0) {
+      setError("금액을 1원 이상 입력해 주세요.");
+      amountInputRef.current?.focus();
+      return;
+    }
+    if (!trimmedTitle) {
+      setError("항목이나 메뉴 이름을 입력해 주세요.");
+      titleInputRef.current?.focus();
+      return;
+    }
+    setError(null);
+    setFormStep(2);
+  }
+
   async function handleSubmitForm(e: React.FormEvent) {
     e.preventDefault();
+    if (!editingId && formStep === 1) {
+      advanceToStep2();
+      return;
+    }
     const amount = parseAmountInput(amountRaw);
     const trimmedTitle = title.trim();
     if (amount <= 0) {
@@ -301,6 +379,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
       });
       setData(res);
       if (expandedId === id) setExpandedId(null);
+      if (confirmDeleteId === id) setConfirmDeleteId(null);
       void loadPlaces();
       void loadPhotos();
     } catch (err) {
@@ -352,8 +431,26 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
     if (filterCat) {
       entries = entries.filter((e) => e.category === filterCat);
     }
+    if (filterWeek !== null) {
+      const minDay = filterWeek * 7 + 1;
+      const maxDay = (filterWeek + 1) * 7;
+      entries = entries.filter((e) => {
+        const d = Number(e.entryDate.slice(8, 10));
+        return d >= minDay && d <= maxDay;
+      });
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      entries = entries.filter(
+        (e) =>
+          e.title.toLowerCase().includes(q) ||
+          e.place.toLowerCase().includes(q) ||
+          e.review.toLowerCase().includes(q) ||
+          (CATEGORY_LABEL[e.category] ?? "").toLowerCase().includes(q),
+      );
+    }
     return entries;
-  }, [data, selectedDate, filterCat]);
+  }, [data, selectedDate, filterCat, filterWeek, searchQuery]);
 
   const groupedByDate = useMemo(() => {
     const map = new Map<
@@ -427,6 +524,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               type="button"
               onClick={() => {
                 setFilterCat(null);
+                setFilterWeek(null);
                 setSelectedDate(null);
                 setMonthKey((m) => shiftMonthKey(m, -1));
               }}
@@ -439,6 +537,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               type="button"
               onClick={() => {
                 setFilterCat(null);
+                setFilterWeek(null);
                 setSelectedDate(null);
                 setMonthKey(todayKeyKst().slice(0, 7));
               }}
@@ -451,6 +550,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               type="button"
               onClick={() => {
                 setFilterCat(null);
+                setFilterWeek(null);
                 setSelectedDate(null);
                 setMonthKey((m) => shiftMonthKey(m, 1));
               }}
@@ -484,6 +584,28 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                 </button>
               ))}
             </div>
+
+            {view === "home" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen((v) => {
+                    if (v) setSearchQuery("");
+                    return !v;
+                  });
+                }}
+                aria-label="내역 검색"
+                title="내역 검색"
+                className={cn(
+                  "grid size-8 place-items-center rounded-full transition-colors",
+                  searchOpen || searchQuery
+                    ? "bg-[#EBF4FF] text-[#3182F6] dark:bg-[#1A2740] dark:text-[#60A5FA]"
+                    : "bg-[#F4F5F7] text-[#4E5968] hover:bg-[#EBF4FF] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:hover:bg-[#1A2740] dark:hover:text-[#60A5FA]",
+                )}
+              >
+                <Search className="size-3.5" />
+              </button>
+            ) : null}
 
             <div className="relative">
               <button
@@ -528,6 +650,29 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         {/* === VIEW 1: 가계부 홈 === */}
         {view === "home" ? (
           <div className="mt-2.5 space-y-2.5">
+            {searchOpen ? (
+              <div className="totd-fade-in relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8B95A1]" />
+                <Input
+                  ref={searchInputRef}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="항목, 식당, 리뷰 검색"
+                  className="h-9 rounded-2xl border-0 bg-white pr-8 pl-9 text-[12px] shadow-none ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="검색어 지우기"
+                    className="absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
+                  >
+                    <X className="size-3" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* 슬림 월간 요약 카드 + 4개 아이콘 바 */}
             <div className="rounded-[24px] bg-white p-3.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
               <div className="flex items-end justify-between gap-2">
@@ -545,7 +690,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                     onClick={() => {
                       setBudgetInput(
                         summary && summary.monthlyLimit > 0
-                          ? String(summary.monthlyLimit)
+                          ? formatAmountInput(String(summary.monthlyLimit))
                           : "",
                       );
                       setEditingBudget((v) => !v);
@@ -585,9 +730,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                     inputMode="numeric"
                     value={budgetInput}
                     onChange={(e) =>
-                      setBudgetInput(e.target.value.replace(/[^\d]/g, ""))
+                      setBudgetInput(formatAmountInput(e.target.value))
                     }
-                    placeholder="월 예산 금액 (예: 800000)"
+                    placeholder="월 예산 금액 (예: 800,000)"
                     className="h-8 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] tabular-nums shadow-none dark:bg-[#1C212B]"
                   />
                   <Button
@@ -695,7 +840,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
             />
 
             {/* 활성 필터 바 */}
-            {selectedDate || filterCat ? (
+            {selectedDate || filterCat || filterWeek !== null ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 {selectedDate ? (
                   <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#3182F6] px-3 text-[11px] font-bold text-white dark:bg-[#4B8FFF]">
@@ -704,6 +849,18 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                       type="button"
                       onClick={() => setSelectedDate(null)}
                       aria-label="날짜 필터 해제"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ) : null}
+                {filterWeek !== null ? (
+                  <span className="inline-flex h-7 items-center gap-1 rounded-full bg-[#3182F6] px-3 text-[11px] font-bold text-white dark:bg-[#4B8FFF]">
+                    {formatWeekLabel(filterWeek)}
+                    <button
+                      type="button"
+                      onClick={() => setFilterWeek(null)}
+                      aria-label="주차 필터 해제"
                     >
                       <X className="size-3" />
                     </button>
@@ -749,14 +906,20 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               <div className="rounded-[22px] bg-white px-5 py-8 text-center ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
                 <Wallet className="mx-auto size-6 text-[#8B95A1]" />
                 <p className="mt-2 text-[13px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
-                  {selectedDate
-                    ? "선택한 날의 기록이 없어요"
-                    : filterCat
-                      ? `${CATEGORY_LABEL[filterCat as LedgerCategory] ?? filterCat} 내역이 없어요`
-                      : "이번 달 기록이 아직 없어요"}
+                  {searchQuery.trim()
+                    ? `“${searchQuery.trim()}” 검색 결과가 없어요`
+                    : selectedDate
+                      ? "선택한 날의 기록이 없어요"
+                      : filterWeek !== null
+                        ? `${formatWeekLabel(filterWeek)} 기록이 없어요`
+                        : filterCat
+                          ? `${CATEGORY_LABEL[filterCat as LedgerCategory] ?? filterCat} 내역이 없어요`
+                          : "이번 달 기록이 아직 없어요"}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#8B95A1]">
-                  위의 + 버튼을 눌러 가볍게 기록해 보세요.
+                  {searchQuery.trim()
+                    ? "다른 검색어로 찾아보세요."
+                    : "위의 + 버튼을 눌러 가볍게 기록해 보세요."}
                 </p>
               </div>
             ) : (
@@ -803,9 +966,10 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                               ) : null}
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setExpandedId(expanded ? null : entry.id)
-                                }
+                                onClick={() => {
+                                  setConfirmDeleteId(null);
+                                  setExpandedId(expanded ? null : entry.id);
+                                }}
                                 className="flex min-w-0 flex-1 items-center justify-between gap-2.5 text-left"
                               >
                                 <div className="min-w-0 flex-1">
@@ -878,23 +1042,52 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                                   </p>
                                 ) : null}
                                 <div className="flex items-center justify-end gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditForm(entry)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E5968] ring-1 ring-black/[0.06] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
-                                  >
-                                    <Pencil className="size-3" />
-                                    수정
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void handleDelete(entry.id)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#F04452] ring-1 ring-[#F04452]/25 hover:bg-[#FFF5F5] dark:bg-[#1C212B]"
-                                  >
-                                    <Trash2 className="size-3" />
-                                    삭제
-                                  </button>
+                                  {confirmDeleteId === entry.id ? (
+                                    <>
+                                      <span className="mr-auto text-[11px] font-semibold text-[#F04452]">
+                                        정말 삭제할까요?
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteId(null)}
+                                        className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6B7684] ring-1 ring-black/[0.06] hover:text-[#191F28] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
+                                      >
+                                        취소
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void handleDelete(entry.id)
+                                        }
+                                        className="rounded-lg bg-[#F04452] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#D93644]"
+                                      >
+                                        삭제 확인
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditForm(entry)}
+                                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E5968] ring-1 ring-black/[0.06] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
+                                      >
+                                        <Pencil className="size-3" />
+                                        수정
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          setConfirmDeleteId(entry.id)
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#F04452] ring-1 ring-[#F04452]/25 hover:bg-[#FFF5F5] dark:bg-[#1C212B]"
+                                      >
+                                        <Trash2 className="size-3" />
+                                        삭제
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             ) : null}
@@ -918,6 +1111,12 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               prevMonthExpense={summary?.prevMonthExpense ?? 0}
               onSelectCategory={(cat) => {
                 setFilterCat(cat);
+                setFilterWeek(null);
+                setSelectedDate(null);
+                setView("home");
+              }}
+              onSelectWeek={(weekIdx) => {
+                setFilterWeek(weekIdx);
                 setSelectedDate(null);
                 setView("home");
               }}
@@ -926,9 +1125,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         )}
       </div>
 
-      {/* === 바텀시트 1: 기록 추가 / 수정 === */}
+      {/* === 중앙 모달 1: 기록 추가 (2단계) / 수정 (1페이지) === */}
       {formOpen ? (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4">
+        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -940,12 +1139,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
           />
           <form
             onSubmit={handleSubmitForm}
-            className="relative z-[1] flex max-h-[88vh] w-full max-w-[400px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_18px_48px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] sm:rounded-[28px] dark:bg-[#171A21] dark:ring-white/[0.08]"
+            className="totd-modal-in relative z-[1] flex max-h-[84vh] w-full max-w-[388px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
           >
-            <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
-              <span className="h-1 w-9 rounded-full bg-[#E5E8EB] dark:bg-[#2A303C]" />
-            </div>
-            <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-2.5 dark:border-[#232936]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
               <div className="flex items-center gap-1 rounded-full bg-[#F4F5F7] p-0.5 dark:bg-[#1C212B]">
                 {(
                   [
@@ -997,240 +1193,344 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
               </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
-              {/* 금액 + 날짜 */}
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    inputMode="numeric"
-                    value={amountRaw}
-                    onChange={(e) =>
-                      setAmountRaw(e.target.value.replace(/[^\d]/g, ""))
-                    }
-                    placeholder="금액"
-                    className="h-11 rounded-2xl border-0 bg-[#F4F5F7] pr-7 pl-3.5 text-[17px] font-extrabold text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
-                  />
-                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-bold text-[#8B95A1]">
-                    원
-                  </span>
+            {/* 신규 입력 STEP 1: 금액 + 메뉴만 깔끔하게 */}
+            {!editingId && formStep === 1 ? (
+              <div className="totd-fade-in space-y-3.5 px-5 py-6">
+                <div>
+                  <label className="text-[11px] font-bold text-[#8B95A1]">
+                    얼마였나요?
+                  </label>
+                  <div className="relative mt-1.5">
+                    <Input
+                      ref={amountInputRef}
+                      inputMode="numeric"
+                      value={amountRaw}
+                      onChange={(e) =>
+                        setAmountRaw(formatAmountInput(e.target.value))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !title.trim()) {
+                          e.preventDefault();
+                          titleInputRef.current?.focus();
+                        }
+                      }}
+                      placeholder="0"
+                      className="h-14 rounded-2xl border-0 bg-[#F4F5F7] pr-9 pl-4 text-[24px] font-extrabold tracking-tight text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[14px] font-bold text-[#8B95A1]">
+                      원
+                    </span>
+                  </div>
                 </div>
-                <Input
-                  type="date"
-                  value={entryDate}
-                  onChange={(e) => setEntryDate(e.target.value)}
-                  className="h-11 w-[132px] rounded-2xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
-                />
+
+                <div>
+                  <label className="text-[11px] font-bold text-[#8B95A1]">
+                    {preset === "lunch"
+                      ? "무엇을 먹었나요?"
+                      : preset === "income"
+                        ? "어떤 수입인가요?"
+                        : "어디에 썼나요?"}
+                  </label>
+                  <Input
+                    ref={titleInputRef}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={
+                      preset === "lunch"
+                        ? "예: 김치찌개, 돈까스"
+                        : preset === "income"
+                          ? "예: 월급, 용돈"
+                          : "예: 아메리카노, 지하철"
+                    }
+                    className="mt-1.5 h-11 rounded-2xl border-0 bg-[#F4F5F7] px-4 text-[14px] font-semibold shadow-none dark:bg-[#1C212B]"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] font-semibold text-[#8B95A1]">
+                    날짜
+                  </span>
+                  <Input
+                    type="date"
+                    value={entryDate}
+                    onChange={(e) => setEntryDate(e.target.value)}
+                    className="h-8 w-[134px] rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[11.5px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
+                  />
+                </div>
               </div>
-
-              {/* 메뉴 / 내역 */}
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={
-                  preset === "lunch"
-                    ? "먹은 메뉴 (예: 김치찌개, 돈까스)"
-                    : preset === "income"
-                      ? "수입 내역 (예: 월급, 용돈)"
-                      : "지출 내역 (예: 아메리카노, 지하철)"
-                }
-                className="h-10 rounded-2xl border-0 bg-[#F4F5F7] px-3.5 text-[13px] font-medium shadow-none dark:bg-[#1C212B]"
-              />
-
-              {/* 1줄 가로 스크롤 카테고리 */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {activeCategories.map((cat) => (
+            ) : (
+              /* 신규 입력 STEP 2 (금액·메뉴가 위로 올라감) OR 기존 내역 수정 (한 페이지) */
+              <div className="totd-fade-in flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
+                {!editingId ? (
+                  /* 위로 올라간 금액 + 메뉴 요약 헤더 (클릭 시 1단계로 수정) */
                   <button
-                    key={cat.id}
                     type="button"
-                    onClick={() => {
-                      setCategory(cat.id);
-                      if (cat.id === "lunch") setShowPlaceFields(true);
-                    }}
-                    className={cn(
-                      "shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-                      category === cat.id
-                        ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
-                        : "bg-[#F4F5F7] text-[#4E5968] hover:bg-[#EAECEF] dark:bg-[#1C212B] dark:text-[#C9CDD2]",
-                    )}
+                    onClick={() => setFormStep(1)}
+                    className="flex w-full items-center justify-between gap-2 rounded-2xl bg-[#EBF4FF] px-3.5 py-2.5 text-left transition-colors hover:bg-[#DCEBFF] dark:bg-[#1A2740] dark:hover:bg-[#223456]"
                   >
-                    {cat.label}
+                    <div className="min-w-0">
+                      <p className="truncate text-[16px] font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
+                        {formatKrw(parseAmountInput(amountRaw))}
+                      </p>
+                      <p className="truncate text-[12px] font-semibold text-[#3182F6] dark:text-[#7BB0FF]">
+                        {title.trim()} · {entryDate.slice(5).replace("-", ".")}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-bold text-[#4E5968] dark:bg-[#151820] dark:text-[#C9CDD2]">
+                      <Pencil className="size-2.5" />
+                      수정
+                    </span>
                   </button>
-                ))}
-              </div>
-
-              {/* 결제수단 */}
-              <div className="flex items-center gap-1.5">
-                {PAYMENT_OPTIONS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => setPayment(p.id)}
-                    className={cn(
-                      "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                      payment === p.id
-                        ? "bg-[#191F28] text-white dark:bg-[#F2F4F6] dark:text-[#0F1115]"
-                        : "bg-[#F4F5F7] text-[#8B95A1] dark:bg-[#1C212B]",
-                    )}
-                  >
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* 식당 · 별점 · 사진 */}
-              {preset !== "income" ? (
-                showPlaceFields ? (
-                  <div className="space-y-2.5 rounded-2xl bg-[#F7F8FA] p-3 dark:bg-[#1C212B]">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
-                        식당 · 별점 · 먹짱사진
-                      </span>
-                      {preset !== "lunch" ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowPlaceFields(false)}
-                          className="text-[11px] text-[#8B95A1]"
-                        >
-                          접기
-                        </button>
-                      ) : null}
-                    </div>
-                    <Input
-                      list="totd-place-suggestions"
-                      value={place}
-                      onChange={(e) => setPlace(e.target.value)}
-                      placeholder="식당 / 카페 이름"
-                      className="h-9 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none dark:bg-[#151820]"
-                    />
-                    <datalist id="totd-place-suggestions">
-                      {placeDatalist.map((p) => (
-                        <option key={p} value={p} />
-                      ))}
-                    </datalist>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() =>
-                            setRating(rating === star ? null : star)
-                          }
-                          aria-label={`별점 ${star}점`}
-                          className="p-0.5 transition-transform active:scale-90"
-                        >
-                          <Star
-                            className={cn(
-                              "size-5",
-                              rating !== null && star <= rating
-                                ? "fill-[#F59E0B] text-[#F59E0B]"
-                                : "text-[#CFD7E3] dark:text-[#3A4252]",
-                            )}
-                          />
-                        </button>
-                      ))}
-                      {rating !== null ? (
-                        <span className="ml-1 text-[11px] font-bold text-[#F59E0B]">
-                          {rating}.0
-                        </span>
-                      ) : null}
-                    </div>
-                    <Input
-                      value={review}
-                      onChange={(e) => setReview(e.target.value)}
-                      placeholder="한 줄 리뷰 또는 메모"
-                      className="h-9 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none dark:bg-[#151820]"
-                    />
-
-                    <div>
-                      <input
-                        ref={photoInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handlePhotoFileChange}
-                        className="hidden"
-                      />
-                      {photoUrl ? (
-                        <div className="flex items-center gap-2.5 rounded-xl bg-white p-2 dark:bg-[#151820]">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={photoUrl}
-                            alt="첨부한 음식 사진"
-                            className="size-12 shrink-0 rounded-lg object-cover"
-                          />
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={photoBusy}
-                              onClick={() => photoInputRef.current?.click()}
-                              className="rounded-full bg-[#EBF4FF] px-2.5 py-1 text-[11px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]"
-                            >
-                              변경
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setPhotoUrl("")}
-                              className="rounded-full bg-[#F4F5F7] px-2.5 py-1 text-[11px] font-semibold text-[#6B7684] dark:bg-[#1C212B] dark:text-[#8B95A1]"
-                            >
-                              삭제
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={photoBusy}
-                          onClick={() => photoInputRef.current?.click()}
-                          className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white text-[12px] font-bold text-[#3182F6] transition-colors hover:bg-[#EBF4FF]/60 disabled:opacity-60 dark:border-[#323B4B] dark:bg-[#151820] dark:text-[#60A5FA]"
-                        >
-                          <Camera className="size-3.5" />
-                          {photoBusy ? "사진 정리 중…" : "음식 사진 첨부"}
-                        </button>
-                      )}
-                    </div>
-                  </div>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  /* 수정 모드: 금액 + 날짜 + 메뉴를 한 페이지 상단에 그대로 배치 */
+                  <>
+                    <div className="flex items-center gap-2">
+                      <div className="relative flex-1">
+                        <Input
+                          inputMode="numeric"
+                          value={amountRaw}
+                          onChange={(e) =>
+                            setAmountRaw(formatAmountInput(e.target.value))
+                          }
+                          placeholder="금액"
+                          className="h-11 rounded-2xl border-0 bg-[#F4F5F7] pr-7 pl-3.5 text-[17px] font-extrabold text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
+                        />
+                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-bold text-[#8B95A1]">
+                          원
+                        </span>
+                      </div>
+                      <Input
+                        type="date"
+                        value={entryDate}
+                        onChange={(e) => setEntryDate(e.target.value)}
+                        className="h-11 w-[132px] rounded-2xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
+                      />
+                    </div>
+
                     <Input
-                      value={review}
-                      onChange={(e) => setReview(e.target.value)}
-                      placeholder="메모 (선택)"
-                      className="h-9 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-3 text-[12px] shadow-none dark:bg-[#1C212B]"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder={
+                        preset === "lunch"
+                          ? "먹은 메뉴 (예: 김치찌개, 돈까스)"
+                          : preset === "income"
+                            ? "수입 내역 (예: 월급, 용돈)"
+                            : "지출 내역 (예: 아메리카노, 지하철)"
+                      }
+                      className="h-10 rounded-2xl border-0 bg-[#F4F5F7] px-3.5 text-[13px] font-medium shadow-none dark:bg-[#1C212B]"
                     />
+                  </>
+                )}
+
+                {/* 1줄 가로 스크롤 카테고리 */}
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {activeCategories.map((cat) => (
                     <button
+                      key={cat.id}
                       type="button"
-                      onClick={() => setShowPlaceFields(true)}
-                      className="shrink-0 rounded-full bg-[#EBF4FF] px-2.5 py-1.5 text-[11px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]"
+                      onClick={() => {
+                        setCategory(cat.id);
+                        if (cat.id === "lunch") setShowPlaceFields(true);
+                      }}
+                      className={cn(
+                        "shrink-0 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                        category === cat.id
+                          ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
+                          : "bg-[#F4F5F7] text-[#4E5968] hover:bg-[#EAECEF] dark:bg-[#1C212B] dark:text-[#C9CDD2]",
+                      )}
                     >
-                      + 사진·리뷰
+                      {cat.label}
                     </button>
-                  </div>
-                )
-              ) : (
-                <Input
-                  value={review}
-                  onChange={(e) => setReview(e.target.value)}
-                  placeholder="메모 (선택)"
-                  className="h-9 rounded-xl border-0 bg-[#F4F5F7] px-3 text-[12px] shadow-none dark:bg-[#1C212B]"
-                />
-              )}
-            </div>
+                  ))}
+                </div>
+
+                {/* 결제수단 */}
+                <div className="flex items-center gap-1.5">
+                  {PAYMENT_OPTIONS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setPayment(p.id)}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                        payment === p.id
+                          ? "bg-[#191F28] text-white dark:bg-[#F2F4F6] dark:text-[#0F1115]"
+                          : "bg-[#F4F5F7] text-[#8B95A1] dark:bg-[#1C212B]",
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* 식당 · 별점 · 사진 */}
+                {preset !== "income" ? (
+                  showPlaceFields ? (
+                    <div className="space-y-2.5 rounded-2xl bg-[#F7F8FA] p-3 dark:bg-[#1C212B]">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-[#4E5968] dark:text-[#C9CDD2]">
+                          식당 · 별점 · 먹짱사진
+                        </span>
+                        {preset !== "lunch" ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowPlaceFields(false)}
+                            className="text-[11px] text-[#8B95A1]"
+                          >
+                            접기
+                          </button>
+                        ) : null}
+                      </div>
+                      <Input
+                        list="totd-place-suggestions"
+                        value={place}
+                        onChange={(e) => setPlace(e.target.value)}
+                        placeholder="식당 / 카페 이름"
+                        className="h-9 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none dark:bg-[#151820]"
+                      />
+                      <datalist id="totd-place-suggestions">
+                        {placeDatalist.map((p) => (
+                          <option key={p} value={p} />
+                        ))}
+                      </datalist>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() =>
+                              setRating(rating === star ? null : star)
+                            }
+                            aria-label={`별점 ${star}점`}
+                            className="p-0.5 transition-transform active:scale-90"
+                          >
+                            <Star
+                              className={cn(
+                                "size-5",
+                                rating !== null && star <= rating
+                                  ? "fill-[#F59E0B] text-[#F59E0B]"
+                                  : "text-[#CFD7E3] dark:text-[#3A4252]",
+                              )}
+                            />
+                          </button>
+                        ))}
+                        {rating !== null ? (
+                          <span className="ml-1 text-[11px] font-bold text-[#F59E0B]">
+                            {rating}.0
+                          </span>
+                        ) : null}
+                      </div>
+                      <Input
+                        value={review}
+                        onChange={(e) => setReview(e.target.value)}
+                        placeholder="한 줄 리뷰 또는 메모"
+                        className="h-9 rounded-xl border-0 bg-white px-3 text-[12px] shadow-none dark:bg-[#151820]"
+                      />
+
+                      <div>
+                        <input
+                          ref={photoInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handlePhotoFileChange}
+                          className="hidden"
+                        />
+                        {photoUrl ? (
+                          <div className="flex items-center gap-2.5 rounded-xl bg-white p-2 dark:bg-[#151820]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={photoUrl}
+                              alt="첨부한 음식 사진"
+                              className="size-12 shrink-0 rounded-lg object-cover"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={photoBusy}
+                                onClick={() => photoInputRef.current?.click()}
+                                className="rounded-full bg-[#EBF4FF] px-2.5 py-1 text-[11px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]"
+                              >
+                                변경
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPhotoUrl("")}
+                                className="rounded-full bg-[#F4F5F7] px-2.5 py-1 text-[11px] font-semibold text-[#6B7684] dark:bg-[#1C212B] dark:text-[#8B95A1]"
+                              >
+                                삭제
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={photoBusy}
+                            onClick={() => photoInputRef.current?.click()}
+                            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#CBD5E1] bg-white text-[12px] font-bold text-[#3182F6] transition-colors hover:bg-[#EBF4FF]/60 disabled:opacity-60 dark:border-[#323B4B] dark:bg-[#151820] dark:text-[#60A5FA]"
+                          >
+                            <Camera className="size-3.5" />
+                            {photoBusy ? "사진 정리 중…" : "음식 사진 첨부"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={review}
+                        onChange={(e) => setReview(e.target.value)}
+                        placeholder="메모 (선택)"
+                        className="h-9 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-3 text-[12px] shadow-none dark:bg-[#1C212B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPlaceFields(true)}
+                        className="shrink-0 rounded-full bg-[#EBF4FF] px-2.5 py-1.5 text-[11px] font-bold text-[#3182F6] dark:bg-[#1A2740] dark:text-[#7BB0FF]"
+                      >
+                        + 사진·리뷰
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <Input
+                    value={review}
+                    onChange={(e) => setReview(e.target.value)}
+                    placeholder="메모 (선택)"
+                    className="h-9 rounded-xl border-0 bg-[#F4F5F7] px-3 text-[12px] shadow-none dark:bg-[#1C212B]"
+                  />
+                )}
+              </div>
+            )}
 
             <div className="border-t border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
-              <Button
-                type="submit"
-                disabled={busy}
-                className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA]"
-              >
-                {editingId ? "수정 저장" : "저장"}
-              </Button>
+              {!editingId && formStep === 1 ? (
+                <Button
+                  type="button"
+                  onClick={advanceToStep2}
+                  disabled={
+                    parseAmountInput(amountRaw) <= 0 || !title.trim()
+                  }
+                  className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-45"
+                >
+                  다음
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  disabled={busy}
+                  className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA]"
+                >
+                  {editingId ? "수정 저장" : "저장"}
+                </Button>
+              )}
             </div>
           </form>
         </div>
       ) : null}
 
-      {/* === 바텀시트 2: 내 맛집 리뷰 === */}
+      {/* === 중앙 모달 2: 내 맛집 리뷰 === */}
       {placesModalOpen ? (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4">
+        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -1241,7 +1541,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
             role="dialog"
             aria-modal="true"
             aria-label="내 맛집 리뷰"
-            className="relative z-[1] flex max-h-[86vh] w-full max-w-[400px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_18px_48px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] sm:rounded-[28px] dark:bg-[#171A21] dark:ring-white/[0.08]"
+            className="totd-modal-in relative z-[1] flex max-h-[84vh] w-full max-w-[392px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
               <div className="flex items-center gap-2">
@@ -1474,9 +1774,9 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         </div>
       ) : null}
 
-      {/* === 모달 3: 오늘 뭐 먹지 추첨 === */}
+      {/* === 중앙 모달 3: 오늘 뭐 먹지 추첨 === */}
       {drawModalOpen ? (
-        <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4">
+        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
           <button
             type="button"
             className="absolute inset-0 cursor-default"
@@ -1487,7 +1787,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
             role="dialog"
             aria-modal="true"
             aria-label="오늘 뭐 먹지 추첨"
-            className="relative z-[1] max-h-[86vh] w-full max-w-[380px] overflow-y-auto rounded-t-[28px] bg-white p-4 shadow-[0_18px_48px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] sm:rounded-[28px] dark:bg-[#171A21] dark:ring-white/[0.08]"
+            className="totd-modal-in relative z-[1] max-h-[84vh] w-full max-w-[380px] overflow-y-auto rounded-[28px] bg-white p-4 shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
           >
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-1.5">

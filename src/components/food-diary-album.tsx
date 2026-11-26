@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Camera,
   ChevronLeft,
@@ -69,8 +69,30 @@ export function FoodDiaryAlbum({
     setActiveId(filtered[next]!.id);
   }
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        if (activePhoto) setActiveId(null);
+        else onClose();
+      } else if (activePhoto && e.key === "ArrowLeft") {
+        if (filtered.length > 1 && activeIndex >= 0) {
+          const next = (activeIndex - 1 + filtered.length) % filtered.length;
+          setActiveId(filtered[next]!.id);
+        }
+      } else if (activePhoto && e.key === "ArrowRight") {
+        if (filtered.length > 1 && activeIndex >= 0) {
+          const next = (activeIndex + 1) % filtered.length;
+          setActiveId(filtered[next]!.id);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activePhoto, activeIndex, filtered, onClose]);
+
   return (
-    <div className="absolute inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4">
+    <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -82,7 +104,7 @@ export function FoodDiaryAlbum({
         role="dialog"
         aria-modal="true"
         aria-label="먹짱일기 앨범"
-        className="relative z-[1] flex max-h-[88vh] w-full max-w-[400px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_18px_48px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] sm:rounded-[28px] dark:bg-[#171A21] dark:ring-white/[0.08]"
+        className="totd-modal-in relative z-[1] flex max-h-[86vh] w-full max-w-[392px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
       >
         <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#252B37]">
           <div className="flex items-center gap-2">
