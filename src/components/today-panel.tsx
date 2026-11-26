@@ -18,7 +18,6 @@ import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodayDueSheet } from "@/components/today-due-sheet";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -1360,7 +1359,7 @@ export function TodayPanel({
                       >
                         {canDrag ? (
                           <span
-                            className="mt-[3px] -ml-1 shrink-0 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
+                            className="-ml-1 flex h-[20px] shrink-0 cursor-grab items-center text-[#C4CAD2] active:cursor-grabbing"
                             aria-hidden
                           >
                             <GripVertical className="size-3.5" />
@@ -1378,7 +1377,7 @@ export function TodayPanel({
                               ),
                             )
                           }
-                          className="mt-[2px] size-[17px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                          className="mt-[2px] size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
@@ -1398,16 +1397,16 @@ export function TodayPanel({
                             >
                               <p
                                 className={cn(
-                                  "text-[13.5px] leading-[1.35] font-medium break-words text-[#191F28]",
+                                  "text-[13.5px] leading-[20px] font-medium break-words text-[#191F28]",
                                   checked && "text-[#8B95A1] line-through",
                                 )}
                               >
                                 {task.title}
                               </p>
                             </button>
-                            <div className="flex shrink-0 items-center gap-1 pt-px">
+                            <div className="flex h-[20px] shrink-0 items-center gap-1">
                               {scheduledLabel ? (
-                                <span className="inline-flex items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#6E44FF]">
+                                <span className="inline-flex h-[20px] items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 text-[10px] leading-none font-semibold tabular-nums text-[#6E44FF]">
                                   <Clock className="size-2.5" />
                                   {scheduledLabel}
                                 </span>
@@ -1415,7 +1414,7 @@ export function TodayPanel({
                               {dueLabel ? (
                                 <span
                                   className={cn(
-                                    "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                                    "inline-flex h-[20px] items-center rounded-md px-1.5 text-[10px] leading-none font-bold tabular-nums",
                                     isOverdue
                                       ? "bg-[#3182F6] text-white"
                                       : "bg-[#E8F3FF] text-[#1B64DA]",
@@ -1503,36 +1502,34 @@ export function TodayPanel({
                             </div>
                           </div>
                           <div className="mt-1.5 flex items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-0.5 rounded-lg bg-[#F2F4F6]/80 p-0.5">
-                              {STATUS_CYCLE.map((status) => (
-                                <button
-                                  key={status}
-                                  type="button"
-                                  disabled={busy || Boolean(day.clockOutAt)}
-                                  onClick={() =>
-                                    void run(() =>
-                                      patchTask(task.id, status, day.date),
-                                    )
-                                  }
-                                  className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40"
-                                >
-                                  <Badge
-                                    variant="secondary"
+                            <div className="inline-flex items-center gap-0.5 rounded-[8px] bg-black/[0.045] p-[2px] dark:bg-white/[0.08]">
+                              {STATUS_CYCLE.map((status) => {
+                                const active = task.status === status;
+                                return (
+                                  <button
+                                    key={status}
+                                    type="button"
+                                    disabled={busy || Boolean(day.clockOutAt)}
+                                    onClick={() =>
+                                      void run(() =>
+                                        patchTask(task.id, status, day.date),
+                                      )
+                                    }
                                     className={cn(
-                                      "h-[19px] rounded-[6px] border-0 px-2 text-[10px] font-semibold transition-colors",
-                                      task.status === status
+                                      "inline-flex h-[20px] items-center justify-center rounded-[6px] px-2 text-[10.5px] leading-none font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/40",
+                                      active
                                         ? status === "done"
-                                          ? "bg-white text-[#03B26C] shadow-2xs"
+                                          ? "bg-white text-[#03B26C] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
                                           : status === "doing"
-                                            ? "bg-white text-[#3182F6] shadow-2xs"
-                                            : "bg-white text-[#191F28] shadow-2xs"
-                                        : "bg-transparent text-[#8B95A1] hover:text-[#4E5968]",
+                                            ? "bg-white text-[#3182F6] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
+                                            : "bg-white text-[#191F28] shadow-[0_1px_2px_rgba(25,31,40,0.08)]"
+                                        : "text-[#8B95A1] hover:text-[#4E5968]",
                                     )}
                                   >
                                     {STATUS_LABEL[status]}
-                                  </Badge>
-                                </button>
-                              ))}
+                                  </button>
+                                );
+                              })}
                             </div>
                             {!day.clockOutAt && !checked ? (
                               <button
@@ -1552,12 +1549,12 @@ export function TodayPanel({
                                   )
                                 }
                                 className={cn(
-                                  "rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
+                                  "inline-flex h-[22px] items-center justify-center rounded-md px-2 text-[10.5px] leading-none font-semibold transition-colors",
                                   task.priority === "urgent"
                                     ? "bg-[#1B64DA] text-white"
                                     : task.priority === "high"
                                       ? "bg-[#E8F3FF] text-[#1B64DA]"
-                                      : "text-[#9AA3AE] hover:bg-[#F2F4F6] hover:text-[#4E5968]",
+                                      : "text-[#9AA3AE] hover:bg-black/[0.04] hover:text-[#4E5968] dark:hover:bg-white/[0.08]",
                                 )}
                                 title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
                               >
