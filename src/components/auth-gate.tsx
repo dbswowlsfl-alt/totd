@@ -64,13 +64,18 @@ export function AuthGate({ children, framed }: Props) {
           }),
         },
       );
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         pending?: boolean;
         message?: string;
       };
       if (!res.ok) {
-        setError(data.error ?? "실패했어요.");
+        setError(
+          data.error ??
+            (res.status >= 500
+              ? "서버 오류가 발생했어요. 잠시 뒤에 다시 해 주세요."
+              : "실패했어요."),
+        );
         return;
       }
       if (mode === "register" && data.pending) {
