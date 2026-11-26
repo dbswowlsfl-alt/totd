@@ -17,6 +17,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { AnimatedModal } from "@/components/animated-modal";
 import { FoodDiaryAlbum } from "@/components/food-diary-album";
 import { LedgerMiniCalendar } from "@/components/ledger-mini-calendar";
 import { LedgerStats } from "@/components/ledger-stats";
@@ -197,7 +198,6 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
       if (albumOpen) return;
       if (formOpen) {
         setFormOpen(false);
-        setEditingId(null);
       } else if (drawModalOpen) {
         setDrawModalOpen(false);
       } else if (placesModalOpen) {
@@ -649,29 +649,39 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
 
         {/* === VIEW 1: 가계부 홈 === */}
         {view === "home" ? (
-          <div className="mt-2.5 space-y-2.5">
-            {searchOpen ? (
-              <div className="totd-fade-in relative">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8B95A1]" />
-                <Input
-                  ref={searchInputRef}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="항목, 식당, 리뷰 검색"
-                  className="h-9 rounded-2xl border-0 bg-white pr-8 pl-9 text-[12px] shadow-none ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
-                />
-                {searchQuery ? (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="검색어 지우기"
-                    className="absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
-                  >
-                    <X className="size-3" />
-                  </button>
-                ) : null}
+          <div key="home" className="totd-fade-in mt-2.5 space-y-2.5">
+            <div
+              className={cn(
+                "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                searchOpen
+                  ? "grid-rows-[1fr] opacity-100"
+                  : "pointer-events-none -mb-2.5 grid-rows-[0fr] opacity-0",
+              )}
+            >
+              <div className="overflow-hidden">
+                <div className="relative py-0.5">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8B95A1]" />
+                  <Input
+                    ref={searchInputRef}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="항목, 식당, 리뷰 검색"
+                    tabIndex={searchOpen ? 0 : -1}
+                    className="h-9 rounded-2xl border-0 bg-white pr-8 pl-9 text-[12px] shadow-none ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
+                  />
+                  {searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      aria-label="검색어 지우기"
+                      className="absolute top-1/2 right-2.5 grid size-5 -translate-y-1/2 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            ) : null}
+            </div>
 
             {/* 슬림 월간 요약 카드 + 4개 아이콘 바 */}
             <div className="rounded-[24px] bg-white p-3.5 ring-1 ring-black/[0.05] dark:bg-[#171A21] dark:ring-white/[0.07]">
@@ -721,38 +731,50 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                 ) : null}
               </div>
 
-              {editingBudget ? (
-                <form
-                  onSubmit={handleSaveBudget}
-                  className="mt-2.5 flex items-center gap-1.5"
-                >
-                  <Input
-                    inputMode="numeric"
-                    value={budgetInput}
-                    onChange={(e) =>
-                      setBudgetInput(formatAmountInput(e.target.value))
-                    }
-                    placeholder="월 예산 금액 (예: 800,000)"
-                    className="h-8 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] tabular-nums shadow-none dark:bg-[#1C212B]"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={busy}
-                    className="h-8 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+              <div
+                className={cn(
+                  "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                  editingBudget
+                    ? "mt-2.5 grid-rows-[1fr] opacity-100"
+                    : "pointer-events-none grid-rows-[0fr] opacity-0",
+                )}
+              >
+                <div className="overflow-hidden">
+                  <form
+                    onSubmit={handleSaveBudget}
+                    className="flex items-center gap-1.5"
                   >
-                    저장
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingBudget(false)}
-                    className="grid size-8 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
-                    aria-label="예산 편집 닫기"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </form>
-              ) : null}
+                    <Input
+                      inputMode="numeric"
+                      value={budgetInput}
+                      onChange={(e) =>
+                        setBudgetInput(formatAmountInput(e.target.value))
+                      }
+                      placeholder="월 예산 금액 (예: 800,000)"
+                      tabIndex={editingBudget ? 0 : -1}
+                      className="h-8 flex-1 rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] tabular-nums shadow-none dark:bg-[#1C212B]"
+                    />
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={busy}
+                      tabIndex={editingBudget ? 0 : -1}
+                      className="h-8 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                    >
+                      저장
+                    </Button>
+                    <button
+                      type="button"
+                      tabIndex={editingBudget ? 0 : -1}
+                      onClick={() => setEditingBudget(false)}
+                      className="grid size-8 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
+                      aria-label="예산 편집 닫기"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </form>
+                </div>
+              </div>
 
               {summary && summary.monthlyLimit > 0 && budgetRatio !== null ? (
                 <div className="mt-2.5">
@@ -1020,77 +1042,88 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                               </button>
                             </div>
 
-                            {expanded ? (
-                              <div className="border-t border-[#F2F4F6] bg-[#F7F8FA] px-3.5 py-2.5 dark:border-[#232936] dark:bg-[#151820]">
-                                {entry.photoUrl ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => openAlbum(entry.id)}
-                                    className="mb-2 block w-full overflow-hidden rounded-2xl bg-[#F4F5F7] ring-1 ring-black/[0.05] dark:bg-[#1C212B] dark:ring-white/[0.08]"
-                                  >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                      src={entry.photoUrl}
-                                      alt={entry.place || entry.title}
-                                      className="max-h-44 w-full object-cover"
-                                    />
-                                  </button>
-                                ) : null}
-                                {entry.review ? (
-                                  <p className="mb-2 text-[12px] leading-relaxed text-[#4E5968] dark:text-[#C9CDD2]">
-                                    {entry.review}
-                                  </p>
-                                ) : null}
-                                <div className="flex items-center justify-end gap-1.5">
-                                  {confirmDeleteId === entry.id ? (
-                                    <>
-                                      <span className="mr-auto text-[11px] font-semibold text-[#F04452]">
-                                        정말 삭제할까요?
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => setConfirmDeleteId(null)}
-                                        className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6B7684] ring-1 ring-black/[0.06] hover:text-[#191F28] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
-                                      >
-                                        취소
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() =>
-                                          void handleDelete(entry.id)
-                                        }
-                                        className="rounded-lg bg-[#F04452] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#D93644]"
-                                      >
-                                        삭제 확인
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => openEditForm(entry)}
-                                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E5968] ring-1 ring-black/[0.06] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
-                                      >
-                                        <Pencil className="size-3" />
-                                        수정
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() =>
-                                          setConfirmDeleteId(entry.id)
-                                        }
-                                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#F04452] ring-1 ring-[#F04452]/25 hover:bg-[#FFF5F5] dark:bg-[#1C212B]"
-                                      >
-                                        <Trash2 className="size-3" />
-                                        삭제
-                                      </button>
-                                    </>
-                                  )}
+                            <div
+                              className={cn(
+                                "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                                expanded
+                                  ? "grid-rows-[1fr] opacity-100"
+                                  : "pointer-events-none grid-rows-[0fr] opacity-0",
+                              )}
+                            >
+                              <div className="overflow-hidden">
+                                <div className="border-t border-[#F2F4F6] bg-[#F7F8FA] px-3.5 py-2.5 dark:border-[#232936] dark:bg-[#151820]">
+                                  {entry.photoUrl ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => openAlbum(entry.id)}
+                                      className="mb-2 block w-full overflow-hidden rounded-2xl bg-[#F4F5F7] ring-1 ring-black/[0.05] dark:bg-[#1C212B] dark:ring-white/[0.08]"
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={entry.photoUrl}
+                                        alt={entry.place || entry.title}
+                                        className="max-h-44 w-full object-cover"
+                                      />
+                                    </button>
+                                  ) : null}
+                                  {entry.review ? (
+                                    <p className="mb-2 text-[12px] leading-relaxed text-[#4E5968] dark:text-[#C9CDD2]">
+                                      {entry.review}
+                                    </p>
+                                  ) : null}
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {confirmDeleteId === entry.id ? (
+                                      <>
+                                        <span className="mr-auto text-[11px] font-semibold text-[#F04452]">
+                                          정말 삭제할까요?
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setConfirmDeleteId(null)
+                                          }
+                                          className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#6B7684] ring-1 ring-black/[0.06] hover:text-[#191F28] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
+                                        >
+                                          취소
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void handleDelete(entry.id)
+                                          }
+                                          className="rounded-lg bg-[#F04452] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#D93644]"
+                                        >
+                                          삭제 확인
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => openEditForm(entry)}
+                                          className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E5968] ring-1 ring-black/[0.06] hover:text-[#3182F6] dark:bg-[#1C212B] dark:text-[#C9CDD2] dark:ring-white/[0.08]"
+                                        >
+                                          <Pencil className="size-3" />
+                                          수정
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            setConfirmDeleteId(entry.id)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-[#F04452] ring-1 ring-[#F04452]/25 hover:bg-[#FFF5F5] dark:bg-[#1C212B]"
+                                        >
+                                          <Trash2 className="size-3" />
+                                          삭제
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            ) : null}
+                            </div>
                           </li>
                         );
                       })}
@@ -1102,7 +1135,7 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
           </div>
         ) : (
           /* === VIEW 2: 통계 탭 === */
-          <div className="mt-2.5">
+          <div key="stats" className="totd-fade-in mt-2.5">
             <LedgerStats
               monthKey={monthKey}
               entries={data?.entries ?? []}
@@ -1125,203 +1158,232 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
         )}
       </div>
 
-      {/* === 중앙 모달 1: 기록 추가 (2단계) / 수정 (1페이지) === */}
-      {formOpen ? (
-        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <button
-            type="button"
-            className="absolute inset-0 cursor-default"
-            aria-label="입력 닫기"
-            onClick={() => {
-              setFormOpen(false);
-              setEditingId(null);
-            }}
-          />
-          <form
-            onSubmit={handleSubmitForm}
-            className="totd-modal-in relative z-[1] flex max-h-[84vh] w-full max-w-[388px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
-          >
-            <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
-              <div className="flex items-center gap-1 rounded-full bg-[#F4F5F7] p-0.5 dark:bg-[#1C212B]">
-                {(
-                  [
-                    { id: "lunch", label: "점심" },
-                    { id: "expense", label: "지출" },
-                    { id: "income", label: "수입" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setPreset(opt.id);
-                      if (opt.id === "lunch") {
-                        setCategory("lunch");
-                        setShowPlaceFields(true);
-                      } else if (opt.id === "income") {
-                        setCategory("salary");
-                        setShowPlaceFields(false);
-                      } else {
-                        if (
-                          !EXPENSE_CATEGORIES.some((c) => c.id === category)
-                        ) {
-                          setCategory("food");
-                        }
+      {/* === 중앙 모달 1: 기록 추가 (부드러운 2단계 슬라이드) / 수정 (1페이지) === */}
+      <AnimatedModal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        ariaLabel={editingId ? "내역 수정" : "기록 추가"}
+        maxWidthClass="max-w-[388px]"
+      >
+        <form
+          onSubmit={handleSubmitForm}
+          className="flex max-h-[84vh] flex-col overflow-hidden"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
+            <div className="flex items-center gap-1 rounded-full bg-[#F4F5F7] p-0.5 dark:bg-[#1C212B]">
+              {(
+                [
+                  { id: "lunch", label: "점심" },
+                  { id: "expense", label: "지출" },
+                  { id: "income", label: "수입" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setPreset(opt.id);
+                    if (opt.id === "lunch") {
+                      setCategory("lunch");
+                      setShowPlaceFields(true);
+                    } else if (opt.id === "income") {
+                      setCategory("salary");
+                      setShowPlaceFields(false);
+                    } else {
+                      if (
+                        !EXPENSE_CATEGORIES.some((c) => c.id === category)
+                      ) {
+                        setCategory("food");
                       }
-                    }}
-                    className={cn(
-                      "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
-                      preset === opt.id
-                        ? "bg-white text-[#3182F6] shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:bg-[#171A21] dark:text-[#60A5FA]"
-                        : "text-[#8B95A1]",
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormOpen(false);
-                  setEditingId(null);
-                }}
-                aria-label="입력 닫기"
-                className="grid size-8 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
-              >
-                <X className="size-4" />
-              </button>
+                    }
+                  }}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                    preset === opt.id
+                      ? "bg-white text-[#3182F6] shadow-[0_1px_2px_rgba(0,0,0,0.06)] dark:bg-[#171A21] dark:text-[#60A5FA]"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              aria-label="입력 닫기"
+              className="grid size-8 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
 
-            {/* 신규 입력 STEP 1: 금액 + 메뉴만 깔끔하게 */}
-            {!editingId && formStep === 1 ? (
-              <div className="totd-fade-in space-y-3.5 px-5 py-6">
-                <div>
-                  <label className="text-[11px] font-bold text-[#8B95A1]">
-                    얼마였나요?
-                  </label>
-                  <div className="relative mt-1.5">
+          <div className="flex-1 overflow-y-auto px-4 py-3.5">
+            {!editingId ? (
+              <>
+                {/* 2단계 전환 시 위로 쏙 올라와 고정되는 금액·메뉴 요약 카드 */}
+                <div
+                  className={cn(
+                    "grid transition-all duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                    formStep === 2
+                      ? "mb-3 translate-y-0 grid-rows-[1fr] opacity-100"
+                      : "pointer-events-none translate-y-3 grid-rows-[0fr] opacity-0",
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <button
+                      type="button"
+                      tabIndex={formStep === 2 ? 0 : -1}
+                      onClick={() => setFormStep(1)}
+                      className="flex w-full items-center justify-between gap-2 rounded-2xl bg-[#EBF4FF] px-3.5 py-2.5 text-left transition-colors hover:bg-[#DCEBFF] dark:bg-[#1A2740] dark:hover:bg-[#223456]"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[16px] font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
+                          {formatKrw(parseAmountInput(amountRaw))}
+                        </p>
+                        <p className="truncate text-[12px] font-semibold text-[#3182F6] dark:text-[#7BB0FF]">
+                          {title.trim() || "항목"} ·{" "}
+                          {entryDate.slice(5).replace("-", ".")}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-bold text-[#4E5968] dark:bg-[#151820] dark:text-[#C9CDD2]">
+                        <Pencil className="size-2.5" />
+                        수정
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 1단계 금액·메뉴·날짜 (2단계로 넘어가면 위로 부드럽게 접힘) */}
+                <div
+                  className={cn(
+                    "grid transition-all duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                    formStep === 1
+                      ? "translate-y-0 grid-rows-[1fr] opacity-100"
+                      : "pointer-events-none -translate-y-4 grid-rows-[0fr] opacity-0",
+                  )}
+                >
+                  <div className="overflow-hidden">
+                    <div className="space-y-3.5 px-1 py-2.5">
+                      <div>
+                        <label className="text-[11px] font-bold text-[#8B95A1]">
+                          얼마였나요?
+                        </label>
+                        <div className="relative mt-1.5">
+                          <Input
+                            ref={amountInputRef}
+                            inputMode="numeric"
+                            value={amountRaw}
+                            tabIndex={formStep === 1 ? 0 : -1}
+                            onChange={(e) =>
+                              setAmountRaw(formatAmountInput(e.target.value))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !title.trim()) {
+                                e.preventDefault();
+                                titleInputRef.current?.focus();
+                              }
+                            }}
+                            placeholder="0"
+                            className="h-14 rounded-2xl border-0 bg-[#F4F5F7] pr-9 pl-4 text-[24px] font-extrabold tracking-tight text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
+                          />
+                          <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[14px] font-bold text-[#8B95A1]">
+                            원
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] font-bold text-[#8B95A1]">
+                          {preset === "lunch"
+                            ? "무엇을 먹었나요?"
+                            : preset === "income"
+                              ? "어떤 수입인가요?"
+                              : "어디에 썼나요?"}
+                        </label>
+                        <Input
+                          ref={titleInputRef}
+                          value={title}
+                          tabIndex={formStep === 1 ? 0 : -1}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder={
+                            preset === "lunch"
+                              ? "예: 김치찌개, 돈까스"
+                              : preset === "income"
+                                ? "예: 월급, 용돈"
+                                : "예: 아메리카노, 지하철"
+                          }
+                          className="mt-1.5 h-11 rounded-2xl border-0 bg-[#F4F5F7] px-4 text-[14px] font-semibold shadow-none dark:bg-[#1C212B]"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-[11px] font-semibold text-[#8B95A1]">
+                          날짜
+                        </span>
+                        <Input
+                          type="date"
+                          value={entryDate}
+                          tabIndex={formStep === 1 ? 0 : -1}
+                          onChange={(e) => setEntryDate(e.target.value)}
+                          className="h-8 w-[134px] rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[11.5px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* 수정 모드: 금액 + 날짜 + 메뉴를 한 페이지 상단에 그대로 배치 */
+              <div className="mb-3 space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
                     <Input
-                      ref={amountInputRef}
                       inputMode="numeric"
                       value={amountRaw}
                       onChange={(e) =>
                         setAmountRaw(formatAmountInput(e.target.value))
                       }
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !title.trim()) {
-                          e.preventDefault();
-                          titleInputRef.current?.focus();
-                        }
-                      }}
-                      placeholder="0"
-                      className="h-14 rounded-2xl border-0 bg-[#F4F5F7] pr-9 pl-4 text-[24px] font-extrabold tracking-tight text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
+                      placeholder="금액"
+                      className="h-11 rounded-2xl border-0 bg-[#F4F5F7] pr-7 pl-3.5 text-[17px] font-extrabold text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
                     />
-                    <span className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-[14px] font-bold text-[#8B95A1]">
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-bold text-[#8B95A1]">
                       원
                     </span>
                   </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-[#8B95A1]">
-                    {preset === "lunch"
-                      ? "무엇을 먹었나요?"
-                      : preset === "income"
-                        ? "어떤 수입인가요?"
-                        : "어디에 썼나요?"}
-                  </label>
-                  <Input
-                    ref={titleInputRef}
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder={
-                      preset === "lunch"
-                        ? "예: 김치찌개, 돈까스"
-                        : preset === "income"
-                          ? "예: 월급, 용돈"
-                          : "예: 아메리카노, 지하철"
-                    }
-                    className="mt-1.5 h-11 rounded-2xl border-0 bg-[#F4F5F7] px-4 text-[14px] font-semibold shadow-none dark:bg-[#1C212B]"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] font-semibold text-[#8B95A1]">
-                    날짜
-                  </span>
                   <Input
                     type="date"
                     value={entryDate}
                     onChange={(e) => setEntryDate(e.target.value)}
-                    className="h-8 w-[134px] rounded-xl border-0 bg-[#F4F5F7] px-2.5 text-[11.5px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
+                    className="h-11 w-[132px] rounded-2xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
                   />
                 </div>
+
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={
+                    preset === "lunch"
+                      ? "먹은 메뉴 (예: 김치찌개, 돈까스)"
+                      : preset === "income"
+                        ? "수입 내역 (예: 월급, 용돈)"
+                        : "지출 내역 (예: 아메리카노, 지하철)"
+                  }
+                  className="h-10 rounded-2xl border-0 bg-[#F4F5F7] px-3.5 text-[13px] font-medium shadow-none dark:bg-[#1C212B]"
+                />
               </div>
-            ) : (
-              /* 신규 입력 STEP 2 (금액·메뉴가 위로 올라감) OR 기존 내역 수정 (한 페이지) */
-              <div className="totd-fade-in flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
-                {!editingId ? (
-                  /* 위로 올라간 금액 + 메뉴 요약 헤더 (클릭 시 1단계로 수정) */
-                  <button
-                    type="button"
-                    onClick={() => setFormStep(1)}
-                    className="flex w-full items-center justify-between gap-2 rounded-2xl bg-[#EBF4FF] px-3.5 py-2.5 text-left transition-colors hover:bg-[#DCEBFF] dark:bg-[#1A2740] dark:hover:bg-[#223456]"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[16px] font-extrabold text-[#191F28] tabular-nums dark:text-[#F2F4F6]">
-                        {formatKrw(parseAmountInput(amountRaw))}
-                      </p>
-                      <p className="truncate text-[12px] font-semibold text-[#3182F6] dark:text-[#7BB0FF]">
-                        {title.trim()} · {entryDate.slice(5).replace("-", ".")}
-                      </p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-bold text-[#4E5968] dark:bg-[#151820] dark:text-[#C9CDD2]">
-                      <Pencil className="size-2.5" />
-                      수정
-                    </span>
-                  </button>
-                ) : (
-                  /* 수정 모드: 금액 + 날짜 + 메뉴를 한 페이지 상단에 그대로 배치 */
-                  <>
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <Input
-                          inputMode="numeric"
-                          value={amountRaw}
-                          onChange={(e) =>
-                            setAmountRaw(formatAmountInput(e.target.value))
-                          }
-                          placeholder="금액"
-                          className="h-11 rounded-2xl border-0 bg-[#F4F5F7] pr-7 pl-3.5 text-[17px] font-extrabold text-[#191F28] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#F2F4F6]"
-                        />
-                        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] font-bold text-[#8B95A1]">
-                          원
-                        </span>
-                      </div>
-                      <Input
-                        type="date"
-                        value={entryDate}
-                        onChange={(e) => setEntryDate(e.target.value)}
-                        className="h-11 w-[132px] rounded-2xl border-0 bg-[#F4F5F7] px-2.5 text-[12px] font-semibold text-[#4E5968] tabular-nums shadow-none dark:bg-[#1C212B] dark:text-[#C9CDD2]"
-                      />
-                    </div>
+            )}
 
-                    <Input
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder={
-                        preset === "lunch"
-                          ? "먹은 메뉴 (예: 김치찌개, 돈까스)"
-                          : preset === "income"
-                            ? "수입 내역 (예: 월급, 용돈)"
-                            : "지출 내역 (예: 아메리카노, 지하철)"
-                      }
-                      className="h-10 rounded-2xl border-0 bg-[#F4F5F7] px-3.5 text-[13px] font-medium shadow-none dark:bg-[#1C212B]"
-                    />
-                  </>
-                )}
-
+            {/* 2단계 세부 항목 (신규 2단계에서 아래에서 부드럽게 올라옴 / 수정 모드에서는 항상 표시) */}
+            <div
+              className={cn(
+                "grid transition-all duration-300 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                editingId || formStep === 2
+                  ? "translate-y-0 grid-rows-[1fr] opacity-100"
+                  : "pointer-events-none translate-y-4 grid-rows-[0fr] opacity-0",
+              )}
+            >
+              <div className="space-y-3 overflow-hidden">
                 {/* 1줄 가로 스크롤 카테고리 */}
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                   {activeCategories.map((cat) => (
@@ -1500,49 +1562,39 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                   />
                 )}
               </div>
-            )}
-
-            <div className="border-t border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
-              {!editingId && formStep === 1 ? (
-                <Button
-                  type="button"
-                  onClick={advanceToStep2}
-                  disabled={
-                    parseAmountInput(amountRaw) <= 0 || !title.trim()
-                  }
-                  className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-45"
-                >
-                  다음
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA]"
-                >
-                  {editingId ? "수정 저장" : "저장"}
-                </Button>
-              )}
             </div>
-          </form>
-        </div>
-      ) : null}
+          </div>
+
+          <div className="border-t border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
+            {!editingId && formStep === 1 ? (
+              <Button
+                type="button"
+                onClick={advanceToStep2}
+                disabled={parseAmountInput(amountRaw) <= 0 || !title.trim()}
+                className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-45"
+              >
+                다음
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                disabled={busy}
+                className="h-11 w-full rounded-2xl bg-[#3182F6] text-[13.5px] font-bold text-white hover:bg-[#1B64DA]"
+              >
+                {editingId ? "수정 저장" : "저장"}
+              </Button>
+            )}
+          </div>
+        </form>
+      </AnimatedModal>
 
       {/* === 중앙 모달 2: 내 맛집 리뷰 === */}
-      {placesModalOpen ? (
-        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <button
-            type="button"
-            className="absolute inset-0 cursor-default"
-            aria-label="맛집 리뷰 닫기"
-            onClick={() => setPlacesModalOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="내 맛집 리뷰"
-            className="totd-modal-in relative z-[1] flex max-h-[84vh] w-full max-w-[392px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
-          >
+      <AnimatedModal
+        open={placesModalOpen}
+        onClose={() => setPlacesModalOpen(false)}
+        ariaLabel="내 맛집 리뷰"
+        maxWidthClass="max-w-[392px]"
+      >
             <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#232936]">
               <div className="flex items-center gap-2">
                 <span className="grid size-7 place-items-center rounded-full bg-[#EBF4FF] text-[#3182F6] dark:bg-[#1A2740] dark:text-[#60A5FA]">
@@ -1678,71 +1730,80 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                             </div>
                           </button>
 
-                          {open ? (
-                            <div className="border-t border-[#EAECEF] bg-white px-3 py-2.5 dark:border-[#262D3B] dark:bg-[#151820]">
-                              <ul className="space-y-1.5">
-                                {p.reviews.map((r) => (
-                                  <li
-                                    key={r.id}
-                                    className="flex items-start gap-2 rounded-xl bg-[#F7F8FA] px-2.5 py-1.5 text-[11px] dark:bg-[#1C212B]"
-                                  >
-                                    {r.photoUrl ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setPlacesModalOpen(false);
-                                          openAlbum(r.id);
-                                        }}
-                                        aria-label={`${r.title} 사진 보기`}
-                                        className="size-10 shrink-0 overflow-hidden rounded-lg bg-[#EAECEF] dark:bg-[#151820]"
-                                      >
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                          src={r.photoUrl}
-                                          alt={r.title}
-                                          className="size-full object-cover"
-                                        />
-                                      </button>
-                                    ) : null}
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="truncate font-bold text-[#191F28] dark:text-[#F2F4F6]">
-                                          {r.title}
-                                        </span>
-                                        <span className="shrink-0 text-[#8B95A1] tabular-nums">
-                                          {formatKrw(r.amount)} · {r.entryDate}
-                                        </span>
-                                      </div>
-                                      {r.rating !== null || r.review ? (
-                                        <p className="mt-0.5 text-[#4E5968] dark:text-[#C9CDD2]">
-                                          {r.rating !== null ? (
-                                            <span className="mr-1 font-bold text-[#F59E0B]">
-                                              {"★".repeat(r.rating)}
-                                            </span>
-                                          ) : null}
-                                          {r.review}
-                                        </p>
+                          <div
+                            className={cn(
+                              "grid transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+                              open
+                                ? "grid-rows-[1fr] opacity-100"
+                                : "pointer-events-none grid-rows-[0fr] opacity-0",
+                            )}
+                          >
+                            <div className="overflow-hidden">
+                              <div className="border-t border-[#EAECEF] bg-white px-3 py-2.5 dark:border-[#262D3B] dark:bg-[#151820]">
+                                <ul className="space-y-1.5">
+                                  {p.reviews.map((r) => (
+                                    <li
+                                      key={r.id}
+                                      className="flex items-start gap-2 rounded-xl bg-[#F7F8FA] px-2.5 py-1.5 text-[11px] dark:bg-[#1C212B]"
+                                    >
+                                      {r.photoUrl ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setPlacesModalOpen(false);
+                                            openAlbum(r.id);
+                                          }}
+                                          aria-label={`${r.title} 사진 보기`}
+                                          className="size-10 shrink-0 overflow-hidden rounded-lg bg-[#EAECEF] dark:bg-[#151820]"
+                                        >
+                                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                                          <img
+                                            src={r.photoUrl}
+                                            alt={r.title}
+                                            className="size-full object-cover"
+                                          />
+                                        </button>
                                       ) : null}
-                                    </div>
-                                  </li>
-                                ))}
-                              </ul>
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => {
-                                  setPlacesModalOpen(false);
-                                  openNewForm("lunch", {
-                                    place: p.place,
-                                    title: p.lastMenu,
-                                  });
-                                }}
-                                className="mt-2 h-8 w-full rounded-xl bg-[#3182F6] text-[11px] font-bold text-white hover:bg-[#1B64DA]"
-                              >
-                                + {p.place} 오늘 방문 기록
-                              </Button>
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="truncate font-bold text-[#191F28] dark:text-[#F2F4F6]">
+                                            {r.title}
+                                          </span>
+                                          <span className="shrink-0 text-[#8B95A1] tabular-nums">
+                                            {formatKrw(r.amount)} · {r.entryDate}
+                                          </span>
+                                        </div>
+                                        {r.rating !== null || r.review ? (
+                                          <p className="mt-0.5 text-[#4E5968] dark:text-[#C9CDD2]">
+                                            {r.rating !== null ? (
+                                              <span className="mr-1 font-bold text-[#F59E0B]">
+                                                {"★".repeat(r.rating)}
+                                              </span>
+                                            ) : null}
+                                            {r.review}
+                                          </p>
+                                        ) : null}
+                                      </div>
+                                    </li>
+                                  ))}
+                                </ul>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => {
+                                    setPlacesModalOpen(false);
+                                    openNewForm("lunch", {
+                                      place: p.place,
+                                      title: p.lastMenu,
+                                    });
+                                  }}
+                                  className="mt-2 h-8 w-full rounded-xl bg-[#3182F6] text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                                >
+                                  + {p.place} 오늘 방문 기록
+                                </Button>
+                              </div>
                             </div>
-                          ) : null}
+                          </div>
                         </li>
                       );
                     })}
@@ -1770,68 +1831,56 @@ export function LedgerPanel({ refreshKey, setError }: Props) {
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      ) : null}
+      </AnimatedModal>
 
       {/* === 중앙 모달 3: 오늘 뭐 먹지 추첨 === */}
-      {drawModalOpen ? (
-        <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+      <AnimatedModal
+        open={drawModalOpen}
+        onClose={() => setDrawModalOpen(false)}
+        ariaLabel="오늘 뭐 먹지 추첨"
+        maxWidthClass="max-w-[380px]"
+        panelClassName="overflow-y-auto p-4"
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className="grid size-7 place-items-center rounded-full bg-[#EBF4FF] text-[#3182F6] dark:bg-[#1A2740] dark:text-[#60A5FA]">
+              <Dices className="size-4" />
+            </span>
+            <h2 className="text-[15px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+              오늘 뭐 먹지?
+            </h2>
+          </div>
           <button
             type="button"
-            className="absolute inset-0 cursor-default"
-            aria-label="닫기"
             onClick={() => setDrawModalOpen(false)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="오늘 뭐 먹지 추첨"
-            className="totd-modal-in relative z-[1] max-h-[84vh] w-full max-w-[380px] overflow-y-auto rounded-[28px] bg-white p-4 shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
+            aria-label="닫기"
+            className="grid size-7 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <span className="grid size-7 place-items-center rounded-full bg-[#EBF4FF] text-[#3182F6] dark:bg-[#1A2740] dark:text-[#60A5FA]">
-                  <Dices className="size-4" />
-                </span>
-                <h2 className="text-[15px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
-                  오늘 뭐 먹지?
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawModalOpen(false)}
-                aria-label="닫기"
-                className="grid size-7 place-items-center rounded-full text-[#8B95A1] hover:bg-[#F4F5F7] dark:hover:bg-[#1C212B]"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <LunchRoulette
-              placesData={placesData}
-              onRecordLunch={(pick) => {
-                setDrawModalOpen(false);
-                openNewForm("lunch", pick);
-              }}
-            />
-          </div>
+            <X className="size-4" />
+          </button>
         </div>
-      ) : null}
+        <LunchRoulette
+          placesData={placesData}
+          onRecordLunch={(pick) => {
+            setDrawModalOpen(false);
+            openNewForm("lunch", pick);
+          }}
+        />
+      </AnimatedModal>
 
       {/* === 모달 4: 먹짱일기 앨범 === */}
-      {albumOpen ? (
-        <FoodDiaryAlbum
-          photos={photos}
-          monthKey={monthKey}
-          initialPhotoId={albumInitialId}
-          onClose={() => {
-            setAlbumOpen(false);
-            setAlbumInitialId(null);
-          }}
-          onAddPhotoEntry={() => openNewForm("lunch")}
-          onEditEntry={(entry) => openEditForm(entry)}
-        />
-      ) : null}
+      <FoodDiaryAlbum
+        open={albumOpen}
+        photos={photos}
+        monthKey={monthKey}
+        initialPhotoId={albumInitialId}
+        onClose={() => {
+          setAlbumOpen(false);
+          setAlbumInitialId(null);
+        }}
+        onAddPhotoEntry={() => openNewForm("lunch")}
+        onEditEntry={(entry) => openEditForm(entry)}
+      />
     </div>
   );
 }

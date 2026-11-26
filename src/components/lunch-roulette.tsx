@@ -41,16 +41,30 @@ const ORB_GRADIENTS = [
   "radial-gradient(circle at 30% 25%, #F5FAFF 0%, #C2DDFF 62%, #74AEFB 100%)",
   "radial-gradient(circle at 30% 25%, #A9DCFF 0%, #3F97F8 64%, #1B64DA 100%)",
   "radial-gradient(circle at 30% 25%, #ECF6FF 0%, #8AC3FD 64%, #458FF7 100%)",
+  "radial-gradient(circle at 30% 25%, #D3E9FF 0%, #4B8FFF 64%, #1E5FD0 100%)",
 ];
 
-const FLOATING_ORBS = [
-  { left: 22, top: 68, size: 34, anim: "totd-ball-mix-a", delay: "0ms" },
-  { left: 41, top: 73, size: 38, anim: "totd-ball-mix-b", delay: "60ms" },
-  { left: 61, top: 70, size: 35, anim: "totd-ball-mix-c", delay: "120ms" },
-  { left: 77, top: 62, size: 32, anim: "totd-ball-mix-a", delay: "40ms" },
-  { left: 31, top: 53, size: 36, anim: "totd-ball-mix-c", delay: "100ms" },
-  { left: 52, top: 55, size: 33, anim: "totd-ball-mix-a", delay: "150ms" },
-  { left: 69, top: 48, size: 34, anim: "totd-ball-mix-b", delay: "80ms" },
+const DOME_SIZE = 172;
+const DOME_CENTER = DOME_SIZE / 2;
+const DOME_INNER_R = DOME_SIZE / 2 - 5;
+
+type SimBall = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+};
+
+const INITIAL_BALLS: ReadonlyArray<{ x: number; y: number; r: number }> = [
+  { x: 56, y: 128, r: 17 },
+  { x: 88, y: 135, r: 18 },
+  { x: 120, y: 126, r: 17 },
+  { x: 44, y: 102, r: 16 },
+  { x: 74, y: 104, r: 17 },
+  { x: 105, y: 103, r: 16 },
+  { x: 132, y: 98, r: 15 },
+  { x: 89, y: 78, r: 16 },
 ];
 
 function loadEditablePool(): string[] {
@@ -94,6 +108,13 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
   const [winnerOrbIdx, setWinnerOrbIdx] = useState(0);
   const [drawCount, setDrawCount] = useState(0);
   const timerRef = useRef<number | null>(null);
+
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const ballElsRef = useRef<(HTMLSpanElement | null)[]>([]);
+  const ballsStateRef = useRef<SimBall[]>(
+    INITIAL_BALLS.map((b) => ({ ...b, vx: 0, vy: 0 })),
+  );
 
   useEffect(() => {
     setPoolMenus(loadEditablePool());
@@ -149,6 +170,137 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
     return list;
   }, [placesData, sourceMode, excludeRecent, minGoodRating, poolMenus]);
 
+  // Real 2D circular-dome marble physics (zero clipping, fixed lighting)
+  const domeVisible = candidates.length > 0 && phase !== "revealed";
+  useEffect(() => {
+    if (!domeVisible) return;
+
+    const balls = ballsStateRef.current;
+    // Give balls an immediate energetic upward launch when entering "mixing"
+    if (phase === "mixing") {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i]!;
+        const angle = (i / balls.length) * Math.PI * 2 + Math.random() * 0.6;
+        b.vx += Math.cos(angle) * (170 + Math.random() * 110);
+        b.vy -= 210 + Math.random() * 140;
+      }
+    }
+
+    let rafId = 0;
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const dt = Math.min(0.032, Math.max(0.004, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const mixing = phaseRef.current === "mixing";
+      const gravity = mixing ? 340 : 480;
+      const damping = mixing ? Math.pow(0.82, dt * 60) : Math.pow(0.92, dt * 60);
+      const wallRestitution = mixing ? 0.78 : 0.2;
+      const ballRestitution = mixing ? 0.74 : 0.22;
+      const maxSpeed = mixing ? 380 : 180;
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i]!;
+        b.vy += gravity * dt;
+
+        if (mixing) {
+          const dx = b.x - DOME_CENTER;
+          const dy = b.y - DOME_CENTER;
+          // Gentle circular vortex swirl around dome center
+          b.vx += (-dy * 7.2 + (Math.random() - 0.5) * 140) * dt;
+          b.vy += (dx * 7.2 + (Math.random() - 0.5) * 140) * dt;
+          // Bottom air-jet lifts settled balls back into the swirl
+          if (b.y > DOME_CENTER + 16) {
+            const centerBias = 1 - Math.min(1, Math.abs(dx) / DOME_INNER_R);
+            b.vy -= (620 + centerBias * 580) * dt;
+            b.vx += (dx >= 0 ? 1 : -1) * 110 * dt;
+          }
+        }
+
+        b.vx *= damping;
+        b.vy *= damping;
+
+        const speed = Math.hypot(b.vx, b.vy);
+        if (speed > maxSpeed) {
+          const scale = maxSpeed / speed;
+          b.vx *= scale;
+          b.vy *= scale;
+        }
+
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+      }
+
+      // Resolve collisions (2 passes for crisp separation inside the glass sphere)
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < balls.length; i++) {
+          const a = balls[i]!;
+          for (let j = i + 1; j < balls.length; j++) {
+            const b = balls[j]!;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist) {
+              const dist = Math.sqrt(distSq) || 0.001;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const velAlongNormal = rvx * nx + rvy * ny;
+              if (velAlongNormal < 0) {
+                const impulse = -(1 + ballRestitution) * velAlongNormal * 0.5;
+                a.vx -= impulse * nx;
+                a.vy -= impulse * ny;
+                b.vx += impulse * nx;
+                b.vy += impulse * ny;
+              }
+            }
+          }
+        }
+
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i]!;
+          const dx = b.x - DOME_CENTER;
+          const dy = b.y - DOME_CENTER;
+          const dist = Math.hypot(dx, dy);
+          const maxR = DOME_INNER_R - b.r;
+          if (dist > maxR && dist > 0.001) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            b.x = DOME_CENTER + nx * maxR;
+            b.y = DOME_CENTER + ny * maxR;
+            const outward = b.vx * nx + b.vy * ny;
+            if (outward > 0) {
+              b.vx -= (1 + wallRestitution) * outward * nx;
+              b.vy -= (1 + wallRestitution) * outward * ny;
+            }
+          }
+        }
+      }
+
+      // Paint positions directly without React re-renders
+      for (let i = 0; i < balls.length; i++) {
+        const el = ballElsRef.current[i];
+        if (!el) continue;
+        const b = balls[i]!;
+        el.style.transform = `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0)`;
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [domeVisible, phase]);
+
   function handleDraw() {
     if (phase === "mixing" || candidates.length === 0) return;
     if (timerRef.current) window.clearTimeout(timerRef.current);
@@ -162,7 +314,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
     timerRef.current = window.setTimeout(() => {
       setWinner(picked);
       setPhase("revealed");
-    }, 1300);
+    }, 1350);
   }
 
   function handleAddMenu(e: React.FormEvent) {
@@ -190,7 +342,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
 
   return (
     <div className="space-y-3">
-      {/* 군더더기 없는 순수 추첨 스테이지 */}
+      {/* 순수 유리구슬 추첨 스테이지 */}
       <div className="flex flex-col items-center rounded-[26px] bg-gradient-to-b from-[#F5F9FF] to-[#EBF4FF]/70 px-4 py-6 ring-1 ring-black/[0.04] dark:from-[#162033] dark:to-[#111826] dark:ring-white/[0.06]">
         {candidates.length === 0 ? (
           <div className="flex h-40 flex-col items-center justify-center text-center">
@@ -260,32 +412,29 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
         ) : (
           <>
             <div
-              className={cn(
-                "relative size-[172px] overflow-hidden rounded-full bg-white/85 shadow-[inset_0_8px_20px_rgba(49,130,246,0.09),0_10px_24px_rgba(49,130,246,0.12)] ring-1 ring-white dark:bg-[#0F1729]/80 dark:ring-white/[0.1]",
-                phase === "mixing" && "totd-dome-wiggle",
-              )}
+              style={{ width: DOME_SIZE, height: DOME_SIZE }}
+              className="relative overflow-hidden rounded-full bg-white/85 shadow-[inset_0_8px_20px_rgba(49,130,246,0.09),0_10px_24px_rgba(49,130,246,0.12)] ring-1 ring-white dark:bg-[#0F1729]/80 dark:ring-white/[0.1]"
             >
+              {/* 유리 반사광 */}
               <div
                 className="pointer-events-none absolute top-3 left-5 z-20 h-9 w-20 -rotate-[24deg] rounded-full bg-white/75 blur-[2px] dark:bg-white/20"
                 aria-hidden
               />
-              {FLOATING_ORBS.map((orb, idx) => (
+              {INITIAL_BALLS.map((b, idx) => (
                 <span
                   key={idx}
-                  className={cn(
-                    "absolute -translate-x-1/2 -translate-y-1/2 rounded-full shadow-[0_4px_12px_rgba(49,130,246,0.2)]",
-                    phase === "mixing" && orb.anim,
-                  )}
+                  ref={(el) => {
+                    ballElsRef.current[idx] = el;
+                  }}
+                  className="pointer-events-none absolute top-0 left-0 rounded-full shadow-[0_4px_10px_rgba(49,130,246,0.22)] will-change-transform"
                   style={{
-                    left: `${orb.left}%`,
-                    top: `${orb.top}%`,
-                    width: orb.size,
-                    height: orb.size,
+                    width: b.r * 2,
+                    height: b.r * 2,
+                    transform: `translate3d(${b.x - b.r}px, ${b.y - b.r}px, 0)`,
                     background: ORB_GRADIENTS[idx % ORB_GRADIENTS.length],
-                    animationDelay: phase === "mixing" ? orb.delay : "0ms",
                   }}
                 >
-                  <span className="pointer-events-none absolute top-1.5 left-2 h-2 w-3 -rotate-25 rounded-full bg-white/60" />
+                  <span className="pointer-events-none absolute top-1.5 left-2 h-2 w-3 -rotate-25 rounded-full bg-white/65" />
                 </span>
               ))}
             </div>
@@ -304,7 +453,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
         )}
       </div>
 
-      {/* 후보 · 필터 편집 아코디언 */}
+      {/* 후보 · 필터 편집 아코디언 (부드러운 열림/닫힘) */}
       <div className="rounded-2xl bg-[#F4F5F7] p-3 dark:bg-[#1C212B]">
         <button
           type="button"
@@ -323,8 +472,15 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
           />
         </button>
 
-        {poolEditorOpen ? (
-          <div className="mt-3 space-y-2.5">
+        <div
+          className={cn(
+            "grid transition-all duration-250 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+            poolEditorOpen
+              ? "mt-3 grid-rows-[1fr] opacity-100"
+              : "pointer-events-none grid-rows-[0fr] opacity-0",
+          )}
+        >
+          <div className="space-y-2.5 overflow-hidden">
             {/* 소스 필터 */}
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -427,7 +583,7 @@ export function LunchRoulette({ placesData, onRecordLunch }: Props) {
               </button>
             </div>
           </div>
-        ) : null}
+        </div>
       </div>
     </div>
   );

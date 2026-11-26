@@ -359,48 +359,17 @@
   }
 }
 
-@keyframes totd-ball-mix-a {
-  0% { transform: translate(0px, 0px) rotate(0deg); }
-  20% { transform: translate(26px, -54px) rotate(95deg); }
-  45% { transform: translate(-24px, -74px) rotate(210deg); }
-  70% { transform: translate(22px, -36px) rotate(310deg); }
-  100% { transform: translate(0px, 0px) rotate(360deg); }
-}
-
-@keyframes totd-ball-mix-b {
-  0% { transform: translate(0px, 0px) rotate(0deg); }
-  25% { transform: translate(-30px, -62px) rotate(-110deg); }
-  55% { transform: translate(28px, -78px) rotate(-240deg); }
-  80% { transform: translate(-16px, -28px) rotate(-320deg); }
-  100% { transform: translate(0px, 0px) rotate(-360deg); }
-}
-
-@keyframes totd-ball-mix-c {
-  0% { transform: translate(0px, 0px) rotate(0deg); }
-  30% { transform: translate(18px, -72px) rotate(130deg); }
-  60% { transform: translate(-28px, -46px) rotate(260deg); }
-  85% { transform: translate(12px, -58px) rotate(330deg); }
-  100% { transform: translate(0px, 0px) rotate(360deg); }
-}
-
-@keyframes totd-dome-wiggle {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(-1.5deg) scale(1.01); }
-  50% { transform: rotate(1.5deg) scale(1.015); }
-  75% { transform: rotate(-1deg) scale(1.005); }
-}
-
 @keyframes totd-ball-pop {
   0% {
     opacity: 0;
-    transform: translateY(-22px) scale(0.45);
+    transform: translateY(-18px) scale(0.55);
   }
-  55% {
+  58% {
     opacity: 1;
-    transform: translateY(4px) scale(1.1);
+    transform: translateY(3px) scale(1.06);
   }
-  78% {
-    transform: translateY(-3px) scale(0.96);
+  80% {
+    transform: translateY(-2px) scale(0.98);
   }
   100% {
     opacity: 1;
@@ -408,20 +377,8 @@
   }
 }
 
-.totd-ball-mix-a {
-  animation: totd-ball-mix-a 0.58s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-.totd-ball-mix-b {
-  animation: totd-ball-mix-b 0.52s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-.totd-ball-mix-c {
-  animation: totd-ball-mix-c 0.64s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-.totd-dome-wiggle {
-  animation: totd-dome-wiggle 0.34s ease-in-out infinite;
-}
 .totd-ball-pop {
-  animation: totd-ball-pop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: totd-ball-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (display-mode: borderless),

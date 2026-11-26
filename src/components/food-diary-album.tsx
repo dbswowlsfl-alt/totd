@@ -11,6 +11,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { AnimatedModal } from "@/components/animated-modal";
 import { Button } from "@/components/ui/button";
 import {
   CATEGORY_LABEL,
@@ -21,6 +22,7 @@ import { formatKoreanDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 type Props = {
+  open: boolean;
   photos: LedgerEntry[];
   monthKey: string;
   initialPhotoId?: string | null;
@@ -32,6 +34,7 @@ type Props = {
 type AlbumFilter = "all" | "month" | "top";
 
 export function FoodDiaryAlbum({
+  open,
   photos,
   monthKey,
   initialPhotoId = null,
@@ -41,6 +44,12 @@ export function FoodDiaryAlbum({
 }: Props) {
   const [filter, setFilter] = useState<AlbumFilter>("all");
   const [activeId, setActiveId] = useState<string | null>(initialPhotoId);
+
+  useEffect(() => {
+    if (open) {
+      setActiveId(initialPhotoId);
+    }
+  }, [open, initialPhotoId]);
 
   const filtered = useMemo(() => {
     if (filter === "month") {
@@ -70,6 +79,7 @@ export function FoodDiaryAlbum({
   }
 
   useEffect(() => {
+    if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -89,24 +99,17 @@ export function FoodDiaryAlbum({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activePhoto, activeIndex, filtered, onClose]);
+  }, [open, activePhoto, activeIndex, filtered, onClose]);
 
   return (
-    <div className="totd-fade-in absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-      <button
-        type="button"
-        className="absolute inset-0 cursor-default"
-        aria-label="먹짱일기 닫기"
-        onClick={onClose}
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="먹짱일기 앨범"
-        className="totd-modal-in relative z-[1] flex max-h-[86vh] w-full max-w-[392px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_20px_54px_rgba(0,0,0,0.28)] ring-1 ring-black/[0.06] dark:bg-[#171A21] dark:ring-white/[0.08]"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#252B37]">
+    <AnimatedModal
+      open={open}
+      onClose={onClose}
+      ariaLabel="먹짱일기 앨범"
+      maxWidthClass="max-w-[392px]"
+      panelClassName="max-h-[86vh]"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-[#F0F2F5] px-4 py-3 dark:border-[#252B37]">
           <div className="flex items-center gap-2">
             {activePhoto ? (
               <button
@@ -336,7 +339,6 @@ export function FoodDiaryAlbum({
             )}
           </div>
         )}
-      </div>
-    </div>
+    </AnimatedModal>
   );
 }
