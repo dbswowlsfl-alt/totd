@@ -60,10 +60,10 @@ export function RoutineReminderDialog({
           <div className="flex items-start gap-2.5">
             <span
               className={cn(
-                "mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl",
+                "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full",
                 phase === "clock_in"
                   ? "bg-[#EBF4FF] text-[#3182F6]"
-                  : "bg-[#F3EEFF] text-[#6E44FF]",
+                  : "bg-[#E6F0FC] text-[#1B64DA]",
               )}
             >
               <BellRing className="size-4" />
@@ -101,10 +101,10 @@ export function RoutineReminderDialog({
                   disabled={busy}
                   onClick={() => onToggleItem(item.id, !done)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors disabled:opacity-50",
+                    "flex w-full items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left transition-colors disabled:opacity-50",
                     done
-                      ? "bg-[#E8F6F0] text-[#1D8560] dark:bg-[#193329] dark:text-[#7CE0B5]"
-                      : "bg-[#F7F8FA] text-[#191F28] hover:bg-[#EEF2F7] dark:bg-[#262C36] dark:text-[#F2F4F6]",
+                      ? "bg-[#EBF4FF] text-[#1B64DA] dark:bg-[#1C2D45] dark:text-[#7BB4FF]"
+                      : "bg-[#F7F8FA] text-[#191F28] hover:bg-[#EEF5FF] dark:bg-[#262C36] dark:text-[#F2F4F6]",
                   )}
                 >
                   <span
@@ -117,9 +117,9 @@ export function RoutineReminderDialog({
                   </span>
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold",
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
                       done
-                        ? "bg-white/80 text-[#1D8560] dark:bg-black/25 dark:text-[#7CE0B5]"
+                        ? "bg-[#3182F6] text-white"
                         : "bg-white text-[#3182F6] shadow-[0_1px_2px_rgba(0,0,0,0.05)] dark:bg-[#1E232B] dark:text-[#86B6FF]",
                     )}
                   >

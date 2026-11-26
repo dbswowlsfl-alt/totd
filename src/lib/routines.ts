@@ -15,11 +15,18 @@ export const ROUTINES_EVENT = "totd-routines-changed";
 export const CLOCK_IN_REMINDER_DELAY_MS = 5 * 60_000;
 
 export const DEFAULT_ROUTINES: DailyRoutine[] = [
-  { id: "routine-in", label: "IN 입력", phase: "clock_in" },
-  { id: "routine-report-in", label: "출근 업무보고", phase: "clock_in" },
-  { id: "routine-report-out", label: "퇴근 업무보고", phase: "clock_out" },
-  { id: "routine-out", label: "OUT 입력", phase: "clock_out" },
+  { id: "routine-in", label: "IN", phase: "clock_in" },
+  { id: "routine-report-in", label: "출업", phase: "clock_in" },
+  { id: "routine-report-out", label: "퇴업", phase: "clock_out" },
+  { id: "routine-out", label: "OUT", phase: "clock_out" },
 ];
+
+const LEGACY_LABEL_MAP: Record<string, string> = {
+  "IN 입력": "IN",
+  "출근 업무보고": "출업",
+  "퇴근 업무보고": "퇴업",
+  "OUT 입력": "OUT",
+};
 
 function emitRoutinesChange(): void {
   if (typeof window === "undefined") return;
@@ -43,11 +50,14 @@ export function loadRoutines(): DailyRoutine[] {
           ((item as DailyRoutine).phase === "clock_in" ||
             (item as DailyRoutine).phase === "clock_out"),
       )
-      .map((item) => ({
-        id: item.id.trim().slice(0, 64),
-        label: item.label.trim().slice(0, 40),
-        phase: item.phase,
-      }))
+      .map((item) => {
+        const trimmedLabel = item.label.trim().slice(0, 40);
+        return {
+          id: item.id.trim().slice(0, 64),
+          label: LEGACY_LABEL_MAP[trimmedLabel] ?? trimmedLabel,
+          phase: item.phase,
+        };
+      })
       .filter((item) => item.id.length > 0 && item.label.length > 0);
   } catch {
     return DEFAULT_ROUTINES;
@@ -122,6 +132,10 @@ export function withObjectParticle(text: string): string {
   if (last >= 0xac00 && last <= 0xd7a3) {
     const hasBatchim = (last - 0xac00) % 28 !== 0;
     return `${trimmed}${hasBatchim ? "을" : "를"}`;
+  }
+  const upper = trimmed.toUpperCase();
+  if (upper.endsWith("IN") || upper.endsWith("OUT")) {
+    return `${trimmed}을`;
   }
   return `${trimmed}을(를)`;
 }

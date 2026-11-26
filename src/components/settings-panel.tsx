@@ -410,7 +410,7 @@ export function SettingsPanel({ setError }: Props) {
               매일 오늘 탭 상단에 표시돼요.{" "}
               <strong className="font-semibold text-[#3182F6]">출근</strong>{" "}
               루틴은 출근 5분 후 미완료 시 푸시·팝업 알림이 뜨고,{" "}
-              <strong className="font-semibold text-[#6E44FF]">퇴근</strong>{" "}
+              <strong className="font-semibold text-[#1B64DA]">퇴근</strong>{" "}
               루틴은 퇴근 버튼 클릭 시 미완료 항목을 알려줘요.
             </p>
             <form
@@ -438,7 +438,7 @@ export function SettingsPanel({ setError }: Props) {
                   type="button"
                   onClick={() => setRoutinePhase("clock_in")}
                   className={cn(
-                    "h-8 rounded-lg px-2.5 text-[11px] font-bold transition-colors",
+                    "h-8 rounded-full px-2.5 text-[11px] font-bold transition-colors",
                     routinePhase === "clock_in"
                       ? "bg-[#EBF4FF] text-[#3182F6]"
                       : "bg-white text-[#8B95A1]",
@@ -450,9 +450,9 @@ export function SettingsPanel({ setError }: Props) {
                   type="button"
                   onClick={() => setRoutinePhase("clock_out")}
                   className={cn(
-                    "h-8 rounded-lg px-2.5 text-[11px] font-bold transition-colors",
+                    "h-8 rounded-full px-2.5 text-[11px] font-bold transition-colors",
                     routinePhase === "clock_out"
-                      ? "bg-[#F3EEFF] text-[#6E44FF]"
+                      ? "bg-[#E4EFFC] text-[#1B64DA]"
                       : "bg-white text-[#8B95A1]",
                   )}
                 >
@@ -478,10 +478,10 @@ export function SettingsPanel({ setError }: Props) {
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span
                       className={cn(
-                        "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold",
+                        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
                         item.phase === "clock_in"
                           ? "bg-[#EBF4FF] text-[#3182F6]"
-                          : "bg-[#F3EEFF] text-[#6E44FF]",
+                          : "bg-[#E4EFFC] text-[#1B64DA]",
                       )}
                     >
                       {item.phase === "clock_in" ? "출근 · 5분" : "퇴근"}

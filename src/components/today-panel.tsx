@@ -911,7 +911,7 @@ export function TodayPanel({
 
       {routines.length > 0 ? (
         <div
-          className="flex flex-wrap items-center gap-1.5 px-5 pb-2.5"
+          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto px-5 pb-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           aria-label="출퇴근 반복 루틴"
         >
           {routines.map((item) => {
@@ -930,25 +930,25 @@ export function TodayPanel({
                     }),
                   );
                 }}
-                title={`${item.phase === "clock_in" ? "출근 루틴 · 출근 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
+                title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-[7px] px-2 py-1 text-[11px] font-semibold transition-all active:scale-[0.97] disabled:opacity-50",
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
                   done
-                    ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#CBEAD9] line-through decoration-[#1D8560]/50 dark:bg-[#193329] dark:text-[#7CE0B5] dark:ring-[#275140]"
+                    ? "bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:bg-[#3182F6] dark:text-white"
                     : item.phase === "clock_in"
-                      ? "bg-[#F2F6FC] text-[#4E5968] ring-1 ring-[#E2EBF8] hover:bg-[#E7F0FD] hover:text-[#1B64DA] dark:bg-[#232A36] dark:text-[#C5CDD7] dark:ring-[#313B4B]"
-                      : "bg-[#F5F3FC] text-[#4E5968] ring-1 ring-[#E8E3F8] hover:bg-[#ECE7FC] hover:text-[#5B35E5] dark:bg-[#282538] dark:text-[#C5CDD7] dark:ring-[#3B3652]",
+                      ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#D4E7FF] hover:bg-[#E1EEFF] dark:bg-[#1E2C40] dark:text-[#7BB4FF] dark:ring-[#2B4160]"
+                      : "bg-[#F3F7FC] text-[#5B7DA8] ring-1 ring-[#DCE7F5] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:bg-[#222B38] dark:text-[#98B4D4] dark:ring-[#303E52]",
                 )}
               >
                 {done ? (
-                  <Check className="size-3 shrink-0 stroke-[2.5]" />
+                  <Check className="size-2.5 shrink-0 stroke-[3]" />
                 ) : (
                   <span
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
                       item.phase === "clock_in"
-                        ? "bg-[#3182F6]/65"
-                        : "bg-[#6E44FF]/65",
+                        ? "bg-[#3182F6]/70"
+                        : "bg-[#8CB8F7]",
                     )}
                   />
                 )}
