@@ -5,6 +5,7 @@ import type {
   DayLog,
   SalarySettings,
   Task,
+  TaskPriority,
   TaskStatus,
   Tip,
 } from "@/lib/types";
@@ -96,6 +97,58 @@ export async function moveTaskDate(
         viewDate: options?.viewDate,
       }),
     }),
+  );
+}
+
+export async function updateTaskDetails(
+  id: string,
+  patch: {
+    title?: string;
+    dueDate?: string | null;
+    time?: string;
+    scheduledDate?: string | null;
+    scheduledTime?: string;
+    pinned?: boolean;
+    priority?: TaskPriority;
+  },
+  viewDate?: string,
+): Promise<DayLog> {
+  return parse(
+    await fetch("/api/tasks", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "update",
+        id,
+        ...patch,
+        viewDate,
+      }),
+    }),
+  );
+}
+
+export async function searchWorkspaceApi(
+  query: string,
+): Promise<{ tasks: Task[]; tips: Tip[] }> {
+  return parse(
+    await fetch(`/api/search?q=${encodeURIComponent(query)}`),
+  );
+}
+
+export async function fetchWeeklyReport(
+  from: string,
+  to: string,
+): Promise<{
+  from: string;
+  to: string;
+  completedTasks: Task[];
+  openTasks: Task[];
+  tips: Tip[];
+}> {
+  return parse(
+    await fetch(
+      `/api/report?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    ),
   );
 }
 

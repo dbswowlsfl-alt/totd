@@ -7,8 +7,11 @@ import {
   ChevronDown,
   Download,
   ImagePlus,
+  Keyboard,
   LogOut,
   Moon,
+  Pin,
+  Plus,
   RotateCcw,
   Shield,
   Sun,
@@ -20,6 +23,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
 import { fetchLeaveBalance, saveLeaveBalance } from "@/lib/client-api";
+import {
+  getDesktopAutoLaunch,
+  hasDesktopNativeControls,
+  isTotdDesktop,
+  notifyDesktopAlwaysOnTop,
+  notifyDesktopMinimizeToTray,
+  setDesktopAutoLaunch,
+} from "@/lib/popup";
+import {
+  addShortcut,
+  loadShortcuts,
+  removeShortcut,
+  resetDefaultShortcuts,
+  SHORTCUTS_EVENT,
+  type InputShortcut,
+} from "@/lib/shortcuts";
 import { todayKeyKst } from "@/lib/time";
 import {
   addCheerToLibrary,
@@ -33,7 +52,11 @@ import {
 } from "@/lib/cheer-library";
 import {
   getTheme,
+  isAlwaysOnTopEnabled,
+  isMinimizeToTrayEnabled,
   isWorkRemindersEnabled,
+  setAlwaysOnTopEnabled,
+  setMinimizeToTrayEnabled,
   setTheme,
   setWorkRemindersEnabled,
   type ThemeMode,
@@ -58,10 +81,19 @@ export function SettingsPanel({ setError }: Props) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
+  const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
+  const [scTrigger, setScTrigger] = useState("");
+  const [scReplacement, setScReplacement] = useState("");
+  const [scDefaultTime, setScDefaultTime] = useState("");
+  const [alwaysOnTop, setAlwaysOnTopState] = useState(false);
+  const [minimizeToTray, setMinimizeToTrayState] = useState(true);
+  const [autoLaunch, setAutoLaunchState] = useState(false);
+  const [desktopNative, setDesktopNative] = useState(false);
   const [annualBalance, setAnnualBalance] = useState("0");
   const [subFull, setSubFull] = useState("0");
   const [subHalf, setSubHalf] = useState("0");
@@ -84,6 +116,18 @@ export function SettingsPanel({ setError }: Props) {
   useEffect(() => {
     setThemeState(getTheme());
     setReminders(isWorkRemindersEnabled());
+    setShortcuts(loadShortcuts());
+    setAlwaysOnTopState(isAlwaysOnTopEnabled());
+    setMinimizeToTrayState(isMinimizeToTrayEnabled());
+    const native = hasDesktopNativeControls();
+    setDesktopNative(native);
+    if (native) {
+      void getDesktopAutoLaunch().then((v) => {
+        if (v !== null) setAutoLaunchState(v);
+      });
+    }
+    const onSc = () => setShortcuts(loadShortcuts());
+    window.addEventListener(SHORTCUTS_EVENT, onSc);
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
     void fetch("/api/auth/me")
@@ -147,6 +191,7 @@ export function SettingsPanel({ setError }: Props) {
     return () => {
       cancelled = true;
       window.removeEventListener(CHEER_LIBRARY_EVENT, onLib);
+      window.removeEventListener(SHORTCUTS_EVENT, onSc);
     };
   }, []);
 
@@ -323,6 +368,131 @@ export function SettingsPanel({ setError }: Props) {
       <section className="mt-6">
         <button
           type="button"
+          onClick={() => setShortcutsOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={shortcutsOpen}
+        >
+          <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            <Keyboard className="size-3.5" />
+            입력 단축어
+            <span className="text-[11px] font-semibold text-[#B0B8C1]">
+              {shortcuts.length}
+            </span>
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              shortcutsOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {shortcutsOpen ? (
+          <div className="mt-3 space-y-2.5">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              할 일을 입력할 때 단축어를 치면 자동완성 제안이 떠요.{" "}
+              <strong className="font-semibold text-[#4E5968]">Enter</strong>{" "}
+              또는 클릭으로 바로 바꾸고, 무시하고 계속 치면 그대로 입력됩니다.
+            </p>
+            <form
+              className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-2.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!scTrigger.trim() || !scReplacement.trim()) return;
+                const next = addShortcut({
+                  trigger: scTrigger.trim(),
+                  replacement: scReplacement.trim(),
+                  defaultTime: scDefaultTime.trim() || undefined,
+                });
+                setShortcuts(next);
+                setScTrigger("");
+                setScReplacement("");
+                setScDefaultTime("");
+              }}
+            >
+              <div className="flex gap-1.5">
+                <Input
+                  value={scTrigger}
+                  onChange={(e) => setScTrigger(e.target.value)}
+                  placeholder="단축어 (예: ㅈㄱ)"
+                  className="h-9 w-28 rounded-xl border-0 bg-white px-2.5 text-[12px] shadow-none"
+                />
+                <Input
+                  value={scReplacement}
+                  onChange={(e) => setScReplacement(e.target.value)}
+                  placeholder="바꿀 문구 (예: 주간회의)"
+                  className="h-9 flex-1 rounded-xl border-0 bg-white px-2.5 text-[12px] shadow-none"
+                />
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-medium text-[#8B95A1]">
+                  기본 일시 시각(선택)
+                </span>
+                <Input
+                  type="time"
+                  value={scDefaultTime}
+                  onChange={(e) => setScDefaultTime(e.target.value)}
+                  className="h-8 w-[6.5rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="ml-auto h-8 gap-1 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                >
+                  <Plus className="size-3.5" />
+                  추가
+                </Button>
+              </div>
+            </form>
+
+            <ul className="space-y-1.5">
+              {shortcuts.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 text-[12px]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <span className="rounded bg-white px-1.5 py-0.5 font-bold text-[#3182F6]">
+                      {item.trigger}
+                    </span>
+                    <span className="mx-1.5 text-[#B0B8C1]">→</span>
+                    <span className="font-semibold text-[#191F28]">
+                      {item.replacement}
+                    </span>
+                    {item.defaultTime ? (
+                      <span className="ml-1.5 rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                        {item.defaultTime}
+                      </span>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShortcuts(removeShortcut(item.id))}
+                    className="grid size-6 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-white hover:text-[#F04452]"
+                    aria-label={`${item.trigger} 삭제`}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShortcuts(resetDefaultShortcuts())}
+                className="flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[#3182F6]"
+              >
+                <RotateCcw className="size-3" />
+                기본 단축어 복원
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
           onClick={() => setDesktopOpen((v) => !v)}
           className="flex w-full items-center justify-between gap-2 text-left"
           aria-expanded={desktopOpen}
@@ -338,10 +508,109 @@ export function SettingsPanel({ setError }: Props) {
           />
         </button>
         {desktopOpen ? (
-          <div className="mt-3">
+          <div className="mt-3 space-y-2.5">
+            {isTotdDesktop() ? (
+              <div className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[12px] font-bold text-[#191F28]">
+                      항상 위 고정 (Pin)
+                    </p>
+                    <p className="text-[11px] text-[#8B95A1]">
+                      다른 창 위에 Totd 팝업을 항상 띄워둡니다
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !alwaysOnTop;
+                      setAlwaysOnTopEnabled(next);
+                      setAlwaysOnTopState(next);
+                      notifyDesktopAlwaysOnTop(next);
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                      alwaysOnTop
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-white text-[#8B95A1]",
+                    )}
+                  >
+                    <Pin className="size-3" />
+                    {alwaysOnTop ? "켜짐" : "꺼짐"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 border-t border-[#E5E8EB]/60 pt-2">
+                  <div>
+                    <p className="text-[12px] font-bold text-[#191F28]">
+                      트레이에서 알림 유지
+                    </p>
+                    <p className="text-[11px] text-[#8B95A1]">
+                      X로 닫아도 백그라운드에서 10분·5분 알림을 보냅니다
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !minimizeToTray;
+                      setMinimizeToTrayEnabled(next);
+                      setMinimizeToTrayState(next);
+                      notifyDesktopMinimizeToTray(next);
+                    }}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                      minimizeToTray
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-white text-[#8B95A1]",
+                    )}
+                  >
+                    {minimizeToTray ? "켜짐" : "꺼짐"}
+                  </button>
+                </div>
+
+                {desktopNative ? (
+                  <div className="flex items-center justify-between gap-2 border-t border-[#E5E8EB]/60 pt-2">
+                    <div>
+                      <p className="text-[12px] font-bold text-[#191F28]">
+                        부팅 시 자동 실행
+                      </p>
+                      <p className="text-[11px] text-[#8B95A1]">
+                        Windows / Mac 로그인 시 자동으로 Totd 실행
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !autoLaunch;
+                        setAutoLaunchState(next);
+                        void setDesktopAutoLaunch(next).then((res) => {
+                          if (res !== null) setAutoLaunchState(res);
+                        });
+                      }}
+                      className={cn(
+                        "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+                        autoLaunch
+                          ? "bg-[#3182F6] text-white"
+                          : "bg-white text-[#8B95A1]",
+                      )}
+                    >
+                      {autoLaunch ? "켜짐" : "꺼짐"}
+                    </button>
+                  </div>
+                ) : null}
+
+                <p className="border-t border-[#E5E8EB]/60 pt-2 text-[11px] text-[#8B95A1]">
+                  전역 단축키:{" "}
+                  <strong className="font-semibold text-[#4E5968]">
+                    Ctrl + Shift + Space
+                  </strong>{" "}
+                  로 어느 화면에서나 Totd를 호출·숨길 수 있어요.
+                </p>
+              </div>
+            ) : null}
+
             <p className="text-[12px] leading-snug text-[#8B95A1]">
-              픽셀 하트 아이콘 · 프레임 없는 팝업 창. Windows exe / Mac dmg 모두
-              같은 키트로 만들 수 있어요.
+              픽셀 하트 아이콘 · 프레임 없는 팝업 창 · 항상 위/트레이/자동실행/전역단축키(Ctrl+Shift+Space). Windows exe / Mac dmg 모두 같은 키트로 만들 수 있어요.
             </p>
             <a
               href="/downloads/totd-desktop-shell.zip"

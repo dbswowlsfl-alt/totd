@@ -3,6 +3,9 @@ export type TaskStatus = "todo" | "doing" | "done";
 /** 할 일 구분 — 업무 / 개인 */
 export type TaskCategory = "work" | "personal";
 
+/** 업무 중요도 */
+export type TaskPriority = "normal" | "high" | "urgent";
+
 export type Task = {
   id: string;
   title: string;
@@ -17,6 +20,10 @@ export type Task = {
   scheduledDate: string | null;
   /** 진행 시각 HH:mm (일시 등록 시) */
   scheduledTime: string;
+  /** 상단 고정 여부 (여러 개 고정 가능) */
+  pinned: boolean;
+  /** 중요도 (normal / high / urgent) */
+  priority: TaskPriority;
   /** 할 일이 속한 day_logs 날짜 (생성일) */
   day?: string;
   sortOrder: number;

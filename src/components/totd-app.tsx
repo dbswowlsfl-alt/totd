@@ -7,7 +7,9 @@ import {
   GripHorizontal,
   Lightbulb,
   Minus,
+  Pin,
   RefreshCw,
+  Search,
   Settings,
   SunMedium,
   X,
@@ -21,6 +23,7 @@ import {
   hasCompletedOnboarding,
   OnboardingGuide,
 } from "@/components/onboarding-guide";
+import { SearchReportSheet } from "@/components/search-report-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TipsPanel } from "@/components/tips-panel";
 import { TodayPanel } from "@/components/today-panel";
@@ -30,8 +33,16 @@ import { fetchDay, postDay } from "@/lib/client-api";
 import {
   isTotdDesktop,
   isTotdPopupMode,
+  notifyDesktopAlwaysOnTop,
   notifyDesktopCollapsed,
+  notifyDesktopMinimizeToTray,
 } from "@/lib/popup";
+import {
+  isAlwaysOnTopEnabled,
+  isMinimizeToTrayEnabled,
+  setAlwaysOnTopEnabled,
+  SETTINGS_EVENT,
+} from "@/lib/settings";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -66,6 +77,8 @@ export function TotdApp() {
   const [today, setToday] = useState<string | null>(null);
   const [viewDate, setViewDate] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [alwaysOnTop, setAlwaysOnTopState] = useState(false);
 
   const activeDate = viewDate ?? today;
 
@@ -81,6 +94,22 @@ export function TotdApp() {
     setViewDate(key);
     setFramed(detectFramedApp());
     setShowGuide(!hasCompletedOnboarding());
+    const pinnedTop = isAlwaysOnTopEnabled();
+    setAlwaysOnTopState(pinnedTop);
+    if (isTotdDesktop()) {
+      notifyDesktopAlwaysOnTop(pinnedTop);
+      notifyDesktopMinimizeToTray(isMinimizeToTrayEnabled());
+    }
+    const onSettings = () => {
+      const nextTop = isAlwaysOnTopEnabled();
+      setAlwaysOnTopState(nextTop);
+      if (isTotdDesktop()) {
+        notifyDesktopAlwaysOnTop(nextTop);
+        notifyDesktopMinimizeToTray(isMinimizeToTrayEnabled());
+      }
+    };
+    window.addEventListener(SETTINGS_EVENT, onSettings);
+    return () => window.removeEventListener(SETTINGS_EVENT, onSettings);
   }, []);
 
   useEffect(() => {
@@ -328,6 +357,41 @@ export function TotdApp() {
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                className="text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+                onClick={() => setSearchOpen(true)}
+                aria-label="검색 및 주간 리포트"
+                title="검색 · 주간 리포트"
+              >
+                <Search className="size-4" />
+              </Button>
+              {desktop ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    "hover:bg-[#F2F4F6]",
+                    alwaysOnTop
+                      ? "text-[#3182F6]"
+                      : "text-[#B0B8C1] hover:text-[#191F28]",
+                  )}
+                  onClick={() => {
+                    const next = !alwaysOnTop;
+                    setAlwaysOnTopEnabled(next);
+                    setAlwaysOnTopState(next);
+                    notifyDesktopAlwaysOnTop(next);
+                  }}
+                  aria-pressed={alwaysOnTop}
+                  aria-label="항상 위 고정"
+                  title={alwaysOnTop ? "항상 위 해제" : "항상 위 고정"}
+                >
+                  <Pin className="size-4" />
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
                 className="text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#191F28]"
                 onClick={() => setPanelOpen(false)}
                 aria-label="접어두기"
@@ -430,6 +494,14 @@ export function TotdApp() {
               })}
             </div>
           </nav>
+
+          <SearchReportSheet
+            open={searchOpen}
+            onClose={() => setSearchOpen(false)}
+            onGoToDate={(date) => {
+              handleGoToDate(date);
+            }}
+          />
         </section>
       ) : null}
     </div>

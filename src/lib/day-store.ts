@@ -9,6 +9,7 @@ import type {
   LeaveSlot,
   Task,
   TaskCategory,
+  TaskPriority,
   TaskStatus,
   Tip,
   WorkForm,
@@ -35,6 +36,8 @@ type TaskRow = {
   due_date: string | Date | null;
   scheduled_date: string | Date | null;
   scheduled_time: string | null;
+  pinned: boolean | null;
+  priority: string | null;
   day: string | Date;
   sort_order: number | string | null;
   created_at: string | Date;
@@ -72,6 +75,11 @@ function normalizeHm(raw: string | null | undefined): string {
   return `${String(h).padStart(2, "0")}:${match[2]}`;
 }
 
+function mapPriority(value: string | null | undefined): TaskPriority {
+  if (value === "urgent" || value === "high") return value;
+  return "normal";
+}
+
 function mapTask(row: TaskRow): Task {
   const due =
     row.due_date == null || row.due_date === ""
@@ -90,6 +98,8 @@ function mapTask(row: TaskRow): Task {
     dueDate: due,
     scheduledDate: scheduled,
     scheduledTime: scheduled ? row.scheduled_time ?? "" : "",
+    pinned: Boolean(row.pinned),
+    priority: mapPriority(row.priority),
     day: toDateKey(row.day),
     sortOrder: Number(row.sort_order ?? 0),
     createdAt:
@@ -100,7 +110,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, day, sort_order, created_at";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, pinned, priority, day, sort_order, created_at";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -607,6 +617,242 @@ export async function moveTaskDate(
       ? options.viewDate
       : targetDate;
   return getDayLog(ownerSub, stage, viewDate);
+}
+
+/** 할 일 인라인 수정 (제목·일시·마감·고정·중요도) */
+export async function updateTask(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  patch: {
+    title?: string;
+    dueDate?: string | null;
+    time?: string;
+    scheduledDate?: string | null;
+    scheduledTime?: string;
+    pinned?: boolean;
+    priority?: TaskPriority;
+  },
+  viewDate?: string | null,
+): Promise<DayLog | null> {
+  const existingRows = await sql<TaskRow>(
+    `select ${TASK_SELECT}
+     from tasks
+     where id = $3::uuid and owner_sub = $1 and stage = $2`,
+    [ownerSub, stage, taskId],
+  );
+  const current = existingRows[0];
+  if (!current) return null;
+
+  const nextTitle =
+    patch.title !== undefined ? patch.title.trim() : current.title;
+  if (!nextTitle) throw new Error("title_required");
+
+  const nextDue =
+    patch.dueDate !== undefined
+      ? patch.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(patch.dueDate.trim())
+        ? patch.dueDate.trim()
+        : null
+      : current.due_date
+        ? toDateKey(current.due_date)
+        : null;
+  const nextDueTime = nextDue
+    ? patch.time !== undefined
+      ? normalizeHm(patch.time)
+      : normalizeHm(current.time)
+    : "";
+
+  const nextSched =
+    patch.scheduledDate !== undefined
+      ? patch.scheduledDate &&
+        /^\d{4}-\d{2}-\d{2}$/.test(patch.scheduledDate.trim())
+        ? patch.scheduledDate.trim()
+        : null
+      : current.scheduled_date
+        ? toDateKey(current.scheduled_date)
+        : null;
+  const nextSchedTime = nextSched
+    ? patch.scheduledTime !== undefined
+      ? normalizeHm(patch.scheduledTime)
+      : normalizeHm(current.scheduled_time)
+    : "";
+
+  const nextPinned =
+    patch.pinned !== undefined ? Boolean(patch.pinned) : Boolean(current.pinned);
+  const nextPriority =
+    patch.priority !== undefined
+      ? mapPriority(patch.priority)
+      : mapPriority(current.priority);
+
+  await sql(
+    `update tasks
+     set title = $4,
+         due_date = $5::date,
+         time = $6,
+         scheduled_date = $7::date,
+         scheduled_time = $8,
+         pinned = $9,
+         priority = $10
+     where id = $3::uuid and owner_sub = $1 and stage = $2`,
+    [
+      ownerSub,
+      stage,
+      taskId,
+      nextTitle,
+      nextDue,
+      nextDueTime,
+      nextSched,
+      nextSchedTime,
+      nextPinned,
+      nextPriority,
+    ],
+  );
+
+  const day = toDateKey(current.day);
+  const target =
+    viewDate && /^\d{4}-\d{2}-\d{2}$/.test(viewDate) ? viewDate : day;
+  return getDayLog(ownerSub, stage, target);
+}
+
+/** 퇴근 시 미완료 업무를 다음 날로 이월 */
+export async function rolloverOpenTasks(
+  ownerSub: string,
+  stage: string,
+  fromDay: string,
+  toDay: string,
+): Promise<number> {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(fromDay) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(toDay)
+  ) {
+    return 0;
+  }
+  await ensureDay(ownerSub, stage, toDay);
+  const rows = await sql<{ id: string }>(
+    `update tasks
+     set day = case when day = $3::date then $4::date else day end,
+         due_date = case when due_date = $3::date then $4::date else due_date end,
+         scheduled_date = case when scheduled_date = $3::date then $4::date else scheduled_date end
+     where owner_sub = $1
+       and stage = $2
+       and status <> 'done'
+       and (
+         day = $3::date
+         or due_date = $3::date
+         or scheduled_date = $3::date
+       )
+     returning id::text`,
+    [ownerSub, stage, fromDay, toDay],
+  );
+  return rows.length;
+}
+
+/** 할 일 + Tips 통합 검색 */
+export async function searchWorkspace(
+  ownerSub: string,
+  stage: string,
+  query: string,
+): Promise<{ tasks: Task[]; tips: Tip[] }> {
+  const q = query.trim();
+  if (!q) return { tasks: [], tips: [] };
+  const pattern = `%${q}%`;
+
+  const [taskRows, tipRows] = await Promise.all([
+    sql<TaskRow>(
+      `select ${TASK_SELECT}
+       from tasks
+       where owner_sub = $1
+         and stage = $2
+         and title ilike $3
+       order by day desc, sort_order asc, created_at desc
+       limit 40`,
+      [ownerSub, stage, pattern],
+    ),
+    sql<{
+      id: string;
+      day: string;
+      tip: string;
+      body: string;
+    }>(
+      `select id::text, day::text as day, tip, body
+       from learnings
+       where owner_sub = $1
+         and stage = $2
+         and (body ilike $3 or tip ilike $3)
+       order by day desc, created_at desc
+       limit 40`,
+      [ownerSub, stage, pattern],
+    ),
+  ]);
+
+  return {
+    tasks: taskRows.map(mapTask),
+    tips: tipRows.map((row) => ({
+      id: row.id,
+      date: toDateKey(row.day),
+      tip: row.tip,
+      body: row.body,
+    })),
+  };
+}
+
+/** 주간(기간) 완료·진행 업무 및 Tips 리포트 */
+export async function getWeeklyReport(
+  ownerSub: string,
+  stage: string,
+  from: string,
+  to: string,
+): Promise<{
+  from: string;
+  to: string;
+  completedTasks: Task[];
+  openTasks: Task[];
+  tips: Tip[];
+}> {
+  const [taskRows, tipRows] = await Promise.all([
+    sql<TaskRow>(
+      `select ${TASK_SELECT}
+       from tasks
+       where owner_sub = $1
+         and stage = $2
+         and (
+           (day >= $3::date and day <= $4::date)
+           or (due_date >= $3::date and due_date <= $4::date)
+           or (scheduled_date >= $3::date and scheduled_date <= $4::date)
+         )
+       order by day asc, sort_order asc, created_at asc`,
+      [ownerSub, stage, from, to],
+    ),
+    sql<{
+      id: string;
+      day: string;
+      tip: string;
+      body: string;
+    }>(
+      `select id::text, day::text as day, tip, body
+       from learnings
+       where owner_sub = $1
+         and stage = $2
+         and day >= $3::date
+         and day <= $4::date
+       order by day asc, created_at asc`,
+      [ownerSub, stage, from, to],
+    ),
+  ]);
+
+  const tasks = taskRows.map(mapTask);
+  return {
+    from,
+    to,
+    completedTasks: tasks.filter((t) => t.status === "done"),
+    openTasks: tasks.filter((t) => t.status !== "done"),
+    tips: tipRows.map((row) => ({
+      id: row.id,
+      date: toDateKey(row.day),
+      tip: row.tip,
+      body: row.body,
+    })),
+  };
 }
 
 export async function updateTaskStatus(

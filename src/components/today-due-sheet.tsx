@@ -6,19 +6,31 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Flag,
   GripVertical,
   List,
+  Plus,
   X,
 } from "lucide-react";
+import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   fetchEvents,
   fetchTasksInRange,
   moveTaskDate,
   patchTask,
+  postDay,
   reorderDayTasks,
 } from "@/lib/client-api";
+import { taskScheduleConflict } from "@/lib/conflicts";
+import {
+  loadShortcuts,
+  matchShortcut,
+  SHORTCUTS_EVENT,
+  type InputShortcut,
+} from "@/lib/shortcuts";
 import { formatHm, todayKeyKst } from "@/lib/time";
 import {
   EVENT_KIND_LABEL,
@@ -126,6 +138,90 @@ export function TodayDueSheet({
   const [dropDateHover, setDropDateHover] = useState<string | null>(null);
   const [dropTaskHover, setDropTaskHover] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickModeSched, setQuickModeSched] = useState(false);
+  const [quickModeDue, setQuickModeDue] = useState(false);
+  const [quickTime, setQuickTime] = useState("");
+  const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
+  const [dismissedShortcutKey, setDismissedShortcutKey] = useState<
+    string | null
+  >(null);
+  const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+
+  useEffect(() => {
+    setShortcuts(loadShortcuts());
+    const onUpdate = () => setShortcuts(loadShortcuts());
+    window.addEventListener(SHORTCUTS_EVENT, onUpdate);
+    return () => window.removeEventListener(SHORTCUTS_EVENT, onUpdate);
+  }, []);
+
+  const quickShortcutMatch = useMemo(() => {
+    const matched = matchShortcut(quickTitle, shortcuts);
+    if (!matched) return null;
+    if (dismissedShortcutKey === `${matched.shortcut.id}:${quickTitle}`) {
+      return null;
+    }
+    return matched;
+  }, [quickTitle, shortcuts, dismissedShortcutKey]);
+
+  function applyQuickShortcut() {
+    if (!quickShortcutMatch) return;
+    setQuickTitle(quickShortcutMatch.appliedValue);
+    if (quickShortcutMatch.shortcut.defaultTime) {
+      setQuickModeSched(true);
+      setQuickTime(quickShortcutMatch.shortcut.defaultTime);
+    }
+    setDismissedShortcutKey(null);
+  }
+
+  async function handleQuickAdd() {
+    const trimmed = quickTitle.trim();
+    if (!trimmed || saving) return;
+    setSaving(true);
+    try {
+      const targetSchedDate = quickModeSched ? peekDate : null;
+      const targetSchedTime = quickModeSched ? quickTime : "";
+      const targetDueDate = quickModeDue
+        ? peekDate
+        : !quickModeSched
+          ? peekDate
+          : null;
+      const targetDueTime = quickModeDue ? quickTime : "";
+      const nextDay = await postDay({
+        action: "add_task",
+        date: peekDate,
+        title: trimmed,
+        time: targetDueTime,
+        category: "work",
+        dueDate: targetDueDate,
+        scheduledDate: targetSchedDate,
+        scheduledTime: targetSchedTime,
+      });
+      if (targetSchedDate) {
+        const msg = taskScheduleConflict(targetSchedDate, targetSchedTime, {
+          dayEvents: events.filter((e) => e.date === targetSchedDate),
+          existingTasks: tasks,
+        });
+        if (msg) setConflictAlert(msg);
+      }
+      setQuickTitle("");
+      setQuickTime("");
+      setQuickModeSched(false);
+      setQuickModeDue(false);
+      setQuickAddOpen(false);
+      setDismissedShortcutKey(null);
+      await reload();
+      onTasksMutated(peekDate === viewDate ? nextDay : undefined);
+      setToast(`${shortDate(peekDate)}(${weekdayOf(peekDate)})에 추가했어요`);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "할 일을 추가하지 못했어요.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -700,14 +796,149 @@ export function TodayDueSheet({
               </div>
 
               <div className="mt-2.5 space-y-3 rounded-2xl bg-[#F7F8FA] px-3 py-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <p className="text-[12px] font-bold text-[#191F28]">
                     {shortDate(peekDate)} ({weekdayOf(peekDate)})
                   </p>
-                  <span className="text-[10px] font-medium text-[#8B95A1]">
-                    위 달력 날짜로 드래그해 이동
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-[#8B95A1]">
+                      드래그로 날짜 이동
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setQuickAddOpen((v) => !v)}
+                      aria-expanded={quickAddOpen}
+                      className={cn(
+                        "inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors",
+                        quickAddOpen
+                          ? "bg-[#191F28] text-white"
+                          : "bg-[#E8F3FF] text-[#1B64DA] hover:bg-[#D7E9FF]",
+                      )}
+                    >
+                      <Plus className="size-3" />
+                      추가
+                    </button>
+                  </div>
                 </div>
+
+                {quickAddOpen ? (
+                  <form
+                    className="space-y-1.5 rounded-xl bg-white p-2 ring-1 ring-[#3182F6]/20"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (quickShortcutMatch) {
+                        applyQuickShortcut();
+                        return;
+                      }
+                      void handleQuickAdd();
+                    }}
+                  >
+                    {quickShortcutMatch ? (
+                      <button
+                        type="button"
+                        onClick={applyQuickShortcut}
+                        className="flex w-full items-center gap-1.5 rounded-lg bg-[#EBF4FF] px-2 py-1 text-left text-[11px]"
+                      >
+                        <span className="rounded bg-white px-1 py-0.5 text-[9px] font-bold text-[#3182F6]">
+                          단축어
+                        </span>
+                        <span className="truncate font-semibold text-[#191F28]">
+                          {quickShortcutMatch.shortcut.replacement}
+                        </span>
+                        <span className="ml-auto text-[10px] font-semibold text-[#3182F6]">
+                          Enter
+                        </span>
+                      </button>
+                    ) : null}
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (quickModeSched) {
+                            setQuickModeSched(false);
+                            if (!quickModeDue) setQuickTime("");
+                          } else {
+                            setQuickModeSched(true);
+                          }
+                        }}
+                        aria-pressed={quickModeSched}
+                        title="일시(회의·교육) 토글"
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
+                          quickModeSched
+                            ? "bg-[#6E44FF] text-white"
+                            : "bg-[#F2F4F6] text-[#8B95A1]",
+                        )}
+                      >
+                        <Clock className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (quickModeDue) {
+                            setQuickModeDue(false);
+                            if (!quickModeSched) setQuickTime("");
+                          } else {
+                            setQuickModeDue(true);
+                          }
+                        }}
+                        aria-pressed={quickModeDue}
+                        title="마감일 토글"
+                        className={cn(
+                          "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
+                          quickModeDue
+                            ? "bg-[#3182F6] text-white"
+                            : "bg-[#F2F4F6] text-[#8B95A1]",
+                        )}
+                      >
+                        <Flag className="size-3.5" />
+                      </button>
+                      <Input
+                        autoFocus
+                        value={quickTitle}
+                        onChange={(e) => {
+                          setQuickTitle(e.target.value);
+                          setDismissedShortcutKey(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Tab" && quickShortcutMatch) {
+                            e.preventDefault();
+                            applyQuickShortcut();
+                          }
+                        }}
+                        placeholder={`${shortDate(peekDate)} 업무 입력`}
+                        className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-[#F2F4F6] px-2.5 text-[12px] shadow-none"
+                      />
+                      <Button
+                        type="submit"
+                        size="icon-xs"
+                        disabled={saving}
+                        className="size-8 shrink-0 rounded-lg bg-[#3182F6] text-white hover:bg-[#1B64DA]"
+                        aria-label="등록"
+                      >
+                        <Plus className="size-4" />
+                      </Button>
+                    </div>
+                    {quickModeSched || quickModeDue ? (
+                      <div className="flex items-center gap-1.5 px-0.5 text-[11px]">
+                        <span className="font-semibold text-[#6B7684]">
+                          {quickModeSched && quickModeDue
+                            ? "일시·마감 시각"
+                            : quickModeSched
+                              ? "일시 시각"
+                              : "마감 시각"}
+                        </span>
+                        <Input
+                          type="time"
+                          value={quickTime}
+                          onChange={(e) => setQuickTime(e.target.value)}
+                          step={60}
+                          className="h-7 w-[6.5rem] rounded-lg border-0 bg-[#F2F4F6] px-2 text-[11px] tabular-nums shadow-none"
+                        />
+                      </div>
+                    ) : null}
+                  </form>
+                ) : null}
 
                 <div>
                   <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
@@ -980,6 +1211,10 @@ export function TodayDueSheet({
           )}
         </div>
       </div>
+      <ConflictAlertDialog
+        message={conflictAlert}
+        onClose={() => setConflictAlert(null)}
+      />
     </div>
   );
 }

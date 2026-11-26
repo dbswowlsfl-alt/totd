@@ -12,6 +12,7 @@ import {
   type CalendarEvent,
   type CalendarEventKind,
   type LeaveSlot,
+  type Task,
   type WorkForm,
 } from "@/lib/types";
 
@@ -261,6 +262,118 @@ export function guardLeaveRules(
     const prevPrevNight = workByDate.get(prevPrev) === "night_remote";
     if (prevIsSub && prevPrevNight) {
       return "야근 다음 대체휴무 뒤에는 일반 연차를 붙일 수 없어요.";
+    }
+  }
+
+  return null;
+}
+
+function workFormToLeaveKind(
+  form: WorkForm | undefined,
+): CalendarEventKind | null {
+  switch (form) {
+    case "annual":
+      return "annual_leave";
+    case "half":
+      return "half_day";
+    case "quarter":
+      return "quarter_day";
+    case "sub_full":
+      return "substitute_holiday";
+    case "sub_half":
+      return "substitute_half";
+    case "sub_quarter":
+      return "substitute_quarter";
+    default:
+      return null;
+  }
+}
+
+/**
+ * 오늘 탭 일시(회의·교육 등) 등록/수정 시 휴무·반차·기존 일정 충돌 확인
+ * 경고 메시지 반환 (없으면 null)
+ */
+export function taskScheduleConflict(
+  dateKey: string,
+  scheduledTime: string,
+  options: {
+    dayWorkForm?: WorkForm;
+    dayLeaveSlot?: LeaveSlot | null;
+    dayEvents?: CalendarEvent[];
+    existingTasks?: Task[];
+    ignoreTaskId?: string;
+  } = {},
+): string | null {
+  const mins = scheduledTime.trim() ? hmToMinutes(scheduledTime) : null;
+  const endMins = mins != null ? mins + 30 : null;
+
+  // 1) 당일 근무형태가 휴무/반차/반반차인지 확인
+  const leaveKindFromDay = workFormToLeaveKind(options.dayWorkForm);
+  if (leaveKindFromDay) {
+    const busy = workBusyWindow(
+      dateKey,
+      leaveKindFromDay,
+      options.dayLeaveSlot ?? null,
+    );
+    if (busy) {
+      if (busy.allDay) {
+        return `${dateKey.slice(5).replace("-", ".")}은(는) ${busy.label} 날이에요. 휴무일에 일정이 등록되었어요.`;
+      }
+      if (
+        mins != null &&
+        endMins != null &&
+        rangesOverlap(mins, endMins, busy.start, busy.end)
+      ) {
+        return `${busy.label}(${formatRange(busy.start, busy.end)}) 시간과 겹쳐요.`;
+      }
+    }
+  }
+
+  // 2) 캘린더에 등록된 휴무/반차/일정과 충돌 확인
+  const events = options.dayEvents ?? [];
+  for (const ev of events) {
+    if (ev.date !== dateKey) continue;
+    const isLeave =
+      ev.kind === "holiday" ||
+      ev.kind === "annual_leave" ||
+      ev.kind === "substitute_holiday" ||
+      ev.kind === "half_day" ||
+      ev.kind === "quarter_day" ||
+      ev.kind === "substitute_half" ||
+      ev.kind === "substitute_quarter";
+    if (isLeave) {
+      const busy = workBusyWindow(dateKey, ev.kind, ev.leaveSlot);
+      if (busy) {
+        if (busy.allDay) {
+          return `캘린더에 '${busy.label}'이(가) 잡혀 있는 날이에요.`;
+        }
+        if (
+          mins != null &&
+          endMins != null &&
+          rangesOverlap(mins, endMins, busy.start, busy.end)
+        ) {
+          return `캘린더 '${busy.label}'(${formatRange(busy.start, busy.end)}) 시간과 겹쳐요.`;
+        }
+      }
+    } else if (mins != null && ev.startTime.trim()) {
+      const evMins = hmToMinutes(ev.startTime);
+      if (evMins != null && Math.abs(evMins - mins) < 30) {
+        const name = ev.title.trim() || EVENT_KIND_LABEL[ev.kind];
+        return `${ev.startTime.slice(0, 5)} '${name}' 일정과 시간이 겹쳐요.`;
+      }
+    }
+  }
+
+  // 3) 같은 날 등록된 다른 일시(회의·교육) 업무와 시간 충돌 확인 (±30분 이내)
+  if (mins != null) {
+    for (const task of options.existingTasks ?? []) {
+      if (task.id === options.ignoreTaskId) continue;
+      if (task.status === "done") continue;
+      if (task.scheduledDate !== dateKey || !task.scheduledTime) continue;
+      const otherMins = hmToMinutes(task.scheduledTime);
+      if (otherMins != null && Math.abs(otherMins - mins) < 30) {
+        return `${task.scheduledTime} '${task.title}' 일정과 시간이 겹쳐요.`;
+      }
     }
   }
 

@@ -5,10 +5,11 @@ import {
   listTasksInRange,
   moveTaskDate,
   reorderTasks,
+  updateTask,
   updateTaskStatus,
 } from "@/lib/day-store";
 import { todayKeyKst } from "@/lib/time";
-import type { TaskStatus } from "@/lib/types";
+import type { TaskPriority, TaskStatus } from "@/lib/types";
 
 const STATUSES: TaskStatus[] = ["todo", "doing", "done"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -51,6 +52,13 @@ export async function PATCH(request: Request) {
     date?: string;
     targetDate?: string;
     fromDate?: string | null;
+    title?: string;
+    dueDate?: string | null;
+    time?: string;
+    scheduledDate?: string | null;
+    scheduledTime?: string;
+    pinned?: boolean;
+    priority?: TaskPriority;
   };
 
   if (body.action === "reorder") {
@@ -82,6 +90,36 @@ export async function PATCH(request: Request) {
     return Response.json(log, {
       headers: { "cache-control": "private, no-store" },
     });
+  }
+
+  if (body.action === "update") {
+    if (!body.id) {
+      return Response.json({ error: "id_required" }, { status: 400 });
+    }
+    try {
+      const log = await updateTask(
+        viewer.sub,
+        viewer.stage,
+        body.id,
+        {
+          title: body.title,
+          dueDate: body.dueDate,
+          time: body.time,
+          scheduledDate: body.scheduledDate,
+          scheduledTime: body.scheduledTime,
+          pinned: body.pinned,
+          priority: body.priority,
+        },
+        body.viewDate,
+      );
+      if (!log) return Response.json({ error: "not_found" }, { status: 404 });
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "update_failed";
+      return Response.json({ error: message }, { status: 400 });
+    }
   }
 
   if (!body.id || !body.status || !STATUSES.includes(body.status)) {

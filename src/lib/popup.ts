@@ -28,7 +28,16 @@ export function isTotdPopupMode(): boolean {
 type TotdDesktopBridge = {
   isDesktop?: boolean;
   setCollapsed?: (collapsed: boolean) => void;
+  setAlwaysOnTop?: (on: boolean) => void;
+  setMinimizeToTray?: (on: boolean) => void;
+  getAutoLaunch?: () => Promise<boolean>;
+  setAutoLaunch?: (on: boolean) => Promise<boolean>;
 };
+
+function getDesktopBridge(): TotdDesktopBridge | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { totdDesktop?: TotdDesktopBridge }).totdDesktop;
+}
 
 /** Electron 데스크톱 셸 (?desktop=1 또는 preload 플래그) */
 export function isTotdDesktop(): boolean {
@@ -36,16 +45,43 @@ export function isTotdDesktop(): boolean {
   if (new URLSearchParams(window.location.search).get("desktop") === "1") {
     return true;
   }
-  return Boolean(
-    (window as Window & { totdDesktop?: TotdDesktopBridge }).totdDesktop
-      ?.isDesktop,
-  );
+  return Boolean(getDesktopBridge()?.isDesktop);
 }
 
 /** Electron 셸이 지원하면 창 높이를 접힘/펼침에 맞춰 조절 */
 export function notifyDesktopCollapsed(collapsed: boolean): void {
-  if (typeof window === "undefined") return;
-  const bridge = (window as Window & { totdDesktop?: TotdDesktopBridge })
-    .totdDesktop;
-  bridge?.setCollapsed?.(collapsed);
+  getDesktopBridge()?.setCollapsed?.(collapsed);
+}
+
+export function notifyDesktopAlwaysOnTop(on: boolean): void {
+  getDesktopBridge()?.setAlwaysOnTop?.(on);
+}
+
+export function notifyDesktopMinimizeToTray(on: boolean): void {
+  getDesktopBridge()?.setMinimizeToTray?.(on);
+}
+
+export async function getDesktopAutoLaunch(): Promise<boolean | null> {
+  const fn = getDesktopBridge()?.getAutoLaunch;
+  if (!fn) return null;
+  try {
+    return await fn();
+  } catch {
+    return null;
+  }
+}
+
+export async function setDesktopAutoLaunch(on: boolean): Promise<boolean | null> {
+  const fn = getDesktopBridge()?.setAutoLaunch;
+  if (!fn) return null;
+  try {
+    return await fn(on);
+  } catch {
+    return null;
+  }
+}
+
+export function hasDesktopNativeControls(): boolean {
+  const bridge = getDesktopBridge();
+  return Boolean(bridge?.setAlwaysOnTop || bridge?.setAutoLaunch);
 }

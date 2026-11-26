@@ -3,7 +3,16 @@
  * - 기본(패키지): 클라우드 웹(https://totd.apps.grok.bot) → 카카오 계정 데이터
  * - 로컬 개발: TOTD_CLOUD_URL 없으면 로컬 Next + PGlite
  */
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  globalShortcut,
+  ipcMain,
+  Menu,
+  nativeImage,
+  shell,
+  Tray,
+} = require("electron");
 const { spawn } = require("node:child_process");
 const http = require("node:http");
 const path = require("node:path");
@@ -19,7 +28,11 @@ const DEFAULT_CLOUD = "https://totd.apps.grok.bot";
 let serverProc = null;
 /** @type {BrowserWindow | null} */
 let mainWindow = null;
+/** @type {Tray | null} */
+let tray = null;
 let expandedHeight = HEIGHT;
+let minimizeToTray = true;
+let isQuitting = false;
 
 function isDev() {
   return !app.isPackaged;
@@ -28,7 +41,6 @@ function isDev() {
 function cloudUrl() {
   const fromEnv = process.env.TOTD_CLOUD_URL?.trim();
   if (fromEnv) return fromEnv.replace(/\/$/, "");
-  // 패키지된 exe는 기본적으로 클라우드(계정 동기화)
   if (app.isPackaged) return DEFAULT_CLOUD;
   return "";
 }
@@ -93,6 +105,62 @@ function startLocalServer() {
   return serverProc;
 }
 
+function toggleWindowVisible() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isVisible() && mainWindow.isFocused()) {
+    mainWindow.hide();
+  } else {
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
+function setupTray() {
+  if (tray) return;
+  const iconCandidates = [
+    path.join(__dirname, "..", "build", "icon.png"),
+    path.join(__dirname, "..", "public", "icon.png"),
+  ];
+  let icon = nativeImage.createEmpty();
+  for (const candidate of iconCandidates) {
+    if (fs.existsSync(candidate)) {
+      icon = nativeImage.createFromPath(candidate).resize({ width: 16, height: 16 });
+      break;
+    }
+  }
+  tray = new Tray(icon);
+  tray.setToolTip("Totd — Task of the Day");
+  const rebuildMenu = () => {
+    const pinned = mainWindow && !mainWindow.isDestroyed() ? mainWindow.isAlwaysOnTop() : false;
+    tray?.setContextMenu(
+      Menu.buildFromTemplate([
+        {
+          label: "Totd 열기 / 숨기기 (Ctrl+Shift+Space)",
+          click: () => toggleWindowVisible(),
+        },
+        {
+          label: pinned ? "✓ 항상 위 고정" : "항상 위 고정",
+          click: () => {
+            if (!mainWindow || mainWindow.isDestroyed()) return;
+            mainWindow.setAlwaysOnTop(!mainWindow.isAlwaysOnTop());
+            rebuildMenu();
+          },
+        },
+        { type: "separator" },
+        {
+          label: "Totd 완전 종료",
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ]),
+    );
+  };
+  rebuildMenu();
+  tray.on("click", () => toggleWindowVisible());
+}
+
 function createWindow(targetUrl) {
   mainWindow = new BrowserWindow({
     width: WIDTH,
@@ -117,8 +185,13 @@ function createWindow(targetUrl) {
   });
 
   mainWindow.once("ready-to-show", () => mainWindow?.show());
+  mainWindow.on("close", (event) => {
+    if (!isQuitting && minimizeToTray) {
+      event.preventDefault();
+      mainWindow?.hide();
+    }
+  });
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // 카카오 로그인 창은 같은 창에서 열리게(외부 브라우저 X)
     if (
       url.includes("kauth.kakao.com") ||
       url.includes("accounts.kakao.com") ||
@@ -170,23 +243,66 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.on("totd:set-always-on-top", (_event, enabled) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.setAlwaysOnTop(Boolean(enabled));
+  });
+
+  ipcMain.on("totd:set-minimize-to-tray", (_event, enabled) => {
+    minimizeToTray = Boolean(enabled);
+  });
+
+  ipcMain.handle("totd:get-auto-launch", () => {
+    try {
+      return Boolean(app.getLoginItemSettings().openAtLogin);
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle("totd:set-auto-launch", (_event, enabled) => {
+    try {
+      app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+      return Boolean(app.getLoginItemSettings().openAtLogin);
+    } catch {
+      return false;
+    }
+  });
+
+  setupTray();
+  try {
+    globalShortcut.register("CommandOrControl+Shift+Space", () => {
+      toggleWindowVisible();
+    });
+  } catch {
+    // ignore if hotkey is already claimed
+  }
+
   boot().catch((error) => {
     console.error(error);
     app.quit();
   });
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    } else if (BrowserWindow.getAllWindows().length === 0) {
       boot().catch(console.error);
     }
   });
 });
 
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+});
+
 app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+  if (process.platform !== "darwin" && !minimizeToTray) app.quit();
 });
 
 app.on("before-quit", () => {
+  isQuitting = true;
   if (serverProc && !serverProc.killed) {
     serverProc.kill();
     serverProc = null;

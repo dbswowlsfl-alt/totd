@@ -7,8 +7,10 @@ import {
   deleteLearned,
   getDayLog,
   resetClock,
+  rolloverOpenTasks,
   setWorkForm,
 } from "@/lib/day-store";
+import { nextDateKey } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
 import type { LeaveSlot, TaskCategory, WorkForm } from "@/lib/types";
 
@@ -41,6 +43,7 @@ export async function POST(request: Request) {
     learningId?: string;
     workForm?: WorkForm;
     leaveSlot?: LeaveSlot | null;
+    rollover?: boolean;
   };
   const day = body.date || todayKeyKst();
 
@@ -72,6 +75,14 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "clock_out") {
+      if (body.rollover) {
+        await rolloverOpenTasks(
+          viewer.sub,
+          viewer.stage,
+          day,
+          nextDateKey(day),
+        );
+      }
       const log = await clockOut(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },

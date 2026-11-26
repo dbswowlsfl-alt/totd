@@ -6,11 +6,14 @@ import {
   Clock,
   Flag,
   GripVertical,
+  Pencil,
+  Pin,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
+import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { ProgressRing } from "@/components/progress-ring";
 import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Badge } from "@/components/ui/badge";
@@ -19,12 +22,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   fetchDay,
+  fetchEvents,
   fetchUpcomingDueTasks,
   patchTask,
   postDay,
   removeTask,
   reorderDayTasks,
+  updateTaskDetails,
 } from "@/lib/client-api";
+import { taskScheduleConflict } from "@/lib/conflicts";
+import {
+  loadShortcuts,
+  matchShortcut,
+  SHORTCUTS_EVENT,
+  type InputShortcut,
+} from "@/lib/shortcuts";
 import {
   formatScheduleHint,
   isFullDayLeave,
@@ -51,6 +63,7 @@ import type {
   DayLog,
   LeaveSlot,
   Task,
+  TaskPriority,
   TaskStatus,
   WorkForm,
 } from "@/lib/types";
@@ -68,9 +81,34 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
-type TaskSectionId = "overdue" | "active" | "done";
+const PRIORITY_CYCLE: TaskPriority[] = ["normal", "high", "urgent"];
+const PRIORITY_LABEL: Record<TaskPriority, string> = {
+  normal: "일반",
+  high: "중요",
+  urgent: "긴급",
+};
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  normal: 2,
+};
+
+function nextPriority(priority: TaskPriority): TaskPriority {
+  const idx = PRIORITY_CYCLE.indexOf(priority);
+  return PRIORITY_CYCLE[(idx + 1) % PRIORITY_CYCLE.length]!;
+}
+
+function addDaysKey(dateKey: string, delta: number): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+}
+
+type TaskSectionId = "pinned" | "overdue" | "active" | "done";
 
 const SECTION_LABEL: Record<TaskSectionId, string> = {
+  pinned: "상단 고정",
   overdue: "지난 미완료",
   active: "할 일",
   done: "완료",
@@ -78,6 +116,7 @@ const SECTION_LABEL: Record<TaskSectionId, string> = {
 
 function sectionForTask(task: Task, viewDay: string): TaskSectionId {
   if (task.status === "done") return "done";
+  if (task.pinned) return "pinned";
   const due = task.dueDate;
   if (due && due < viewDay) return "overdue";
   return "active";
@@ -138,6 +177,20 @@ export function TodayPanel({
   const [dragId, setDragId] = useState<string | null>(null);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [peekDate, setPeekDate] = useState(day.date);
+  const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
+  const [dismissedShortcutKey, setDismissedShortcutKey] = useState<string | null>(
+    null,
+  );
+  const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+  const [rolloverPromptOpen, setRolloverPromptOpen] = useState(false);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editScheduledDate, setEditScheduledDate] = useState("");
+  const [editScheduledTime, setEditScheduledTime] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editDueTime, setEditDueTime] = useState("");
+  const [editPriority, setEditPriority] = useState<TaskPriority>("normal");
+  const [editPinned, setEditPinned] = useState(false);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -177,6 +230,13 @@ export function TodayPanel({
   }, [workPlan.defaultForm, mode, day.clockInAt]);
 
   useEffect(() => {
+    setShortcuts(loadShortcuts());
+    const sync = () => setShortcuts(loadShortcuts());
+    window.addEventListener(SHORTCUTS_EVENT, sync);
+    return () => window.removeEventListener(SHORTCUTS_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
     setLeaveSlot(day.leaveSlot ?? null);
     setShowScheduledPicker(false);
     setScheduledDate("");
@@ -184,6 +244,8 @@ export function TodayPanel({
     setShowDuePicker(false);
     setDueDate("");
     setDueTime("");
+    setEditingTaskId(null);
+    setRolloverPromptOpen(false);
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
       setLeaveStep("root");
@@ -220,9 +282,10 @@ export function TodayPanel({
       const secA = sectionForTask(a, day.date);
       const secB = sectionForTask(b, day.date);
       const sectionRank: Record<TaskSectionId, number> = {
-        overdue: 0,
-        active: 1,
-        done: 2,
+        pinned: 0,
+        overdue: 1,
+        active: 2,
+        done: 3,
       };
       const bySection = sectionRank[secA] - sectionRank[secB];
       if (bySection !== 0) return bySection;
@@ -234,6 +297,12 @@ export function TodayPanel({
         const timeB = b.time || "99:99";
         if (timeA !== timeB) return timeA.localeCompare(timeB);
       }
+      if (secA !== "done") {
+        const byPrio =
+          PRIORITY_RANK[a.priority ?? "normal"] -
+          PRIORITY_RANK[b.priority ?? "normal"];
+        if (byPrio !== 0) return byPrio;
+      }
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
@@ -242,6 +311,7 @@ export function TodayPanel({
 
   const taskSections = useMemo(() => {
     const buckets: Record<TaskSectionId, Task[]> = {
+      pinned: [],
       overdue: [],
       active: [],
       done: [],
@@ -249,10 +319,76 @@ export function TodayPanel({
     for (const task of sortedTasks) {
       buckets[sectionForTask(task, day.date)].push(task);
     }
-    return (["overdue", "active", "done"] as const)
+    return (["pinned", "overdue", "active", "done"] as const)
       .map((id) => ({ id, tasks: buckets[id] }))
       .filter((section) => section.tasks.length > 0);
   }, [day.date, sortedTasks]);
+
+  const shortcutMatch = useMemo(
+    () => matchShortcut(title, shortcuts, dismissedShortcutKey),
+    [title, shortcuts, dismissedShortcutKey],
+  );
+
+  const openForRolloverCount = useMemo(
+    () =>
+      day.tasks.filter(
+        (t) =>
+          t.status !== "done" &&
+          (t.day === day.date ||
+            t.dueDate === day.date ||
+            t.scheduledDate === day.date),
+      ).length,
+    [day.date, day.tasks],
+  );
+
+  function applyShortcutSuggestion() {
+    if (!shortcutMatch) return;
+    setTitle(shortcutMatch.appliedValue);
+    setDismissedShortcutKey(null);
+    if (shortcutMatch.shortcut.defaultTime) {
+      setShowScheduledPicker(true);
+      if (!scheduledDate) setScheduledDate(day.date);
+      setScheduledTime(shortcutMatch.shortcut.defaultTime);
+    }
+  }
+
+  async function checkAndAlertConflict(
+    schedDate: string,
+    schedTime: string,
+    ignoreTaskId?: string,
+  ) {
+    if (!schedDate) return;
+    const events = await fetchEvents(schedDate, schedDate).catch(() => []);
+    const warning = taskScheduleConflict(schedDate, schedTime, {
+      dayWorkForm: schedDate === day.date ? day.workForm : undefined,
+      dayLeaveSlot: schedDate === day.date ? day.leaveSlot : null,
+      dayEvents: events,
+      existingTasks: [...day.tasks, ...upcoming],
+      ignoreTaskId,
+    });
+    if (warning) setConflictAlert(warning);
+  }
+
+  function startEditTask(task: Task) {
+    setEditingTaskId(task.id);
+    setEditTitle(task.title);
+    setEditScheduledDate(task.scheduledDate ?? "");
+    setEditScheduledTime(task.scheduledTime ?? "");
+    setEditDueDate(task.dueDate ?? "");
+    setEditDueTime(task.time ?? "");
+    setEditPriority(task.priority ?? "normal");
+    setEditPinned(Boolean(task.pinned));
+  }
+
+  function applyQuickShiftInEdit(targetDate: string) {
+    if (editScheduledDate) {
+      setEditScheduledDate(targetDate);
+    } else if (editDueDate) {
+      setEditDueDate(targetDate);
+    } else {
+      setEditDueDate(targetDate);
+    }
+  }
 
   const upcomingBlocks = useMemo(() => {
     return upcoming.filter((task) => task.status !== "done").slice(0, 12);
@@ -653,23 +789,32 @@ export function TodayPanel({
 
       {!day.clockOutAt ? (
         <form
-          className="space-y-2 px-5 pb-3"
+          className="space-y-1.5 px-5 pb-3"
           onSubmit={(event) => {
             event.preventDefault();
+            // 아이폰 자동완성식 단축어 제안이 떠 있을 때 Enter → 단축어 먼저 적용
+            if (shortcutMatch) {
+              applyShortcutSuggestion();
+              return;
+            }
             const trimmed = title.trim();
             if (!trimmed) return;
+            const pickedSchedDate = showScheduledPicker ? scheduledDate : "";
+            const pickedSchedTime = showScheduledPicker ? scheduledTime : "";
+            const pickedDueDate = showDuePicker ? dueDate : "";
+            const pickedDueTime = showDuePicker ? dueTime : "";
             void run(async () => {
               const next = await postDay({
                 action: "add_task",
                 date: day.date,
                 title: trimmed,
-                time: dueDate ? dueTime : "",
+                time: pickedDueDate ? pickedDueTime : "",
                 ...(FEATURE_TASK_WORK_DESK
                   ? {
                       category: "work" as const,
-                      dueDate: dueDate || null,
-                      scheduledDate: scheduledDate || null,
-                      scheduledTime: scheduledDate ? scheduledTime : "",
+                      dueDate: pickedDueDate || null,
+                      scheduledDate: pickedSchedDate || null,
+                      scheduledTime: pickedSchedDate ? pickedSchedTime : "",
                     }
                   : {}),
               });
@@ -680,157 +825,218 @@ export function TodayPanel({
               setDueDate("");
               setDueTime("");
               setShowDuePicker(false);
+              setDismissedShortcutKey(null);
+              if (pickedSchedDate) {
+                void checkAndAlertConflict(pickedSchedDate, pickedSchedTime);
+              }
               return next;
             });
           }}
         >
-          <div className="flex gap-2">
-            <Input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder={
-                FEATURE_TASK_WORK_DESK
-                  ? "업무·회의·교육을 입력하세요"
-                  : "할 일을 입력하세요"
-              }
-              className="h-11 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[15px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
-            />
-            <Button
-              type="submit"
-              size="icon-lg"
-              disabled={busy}
-              className="size-11 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
-              aria-label="할 일 추가"
-            >
-              <Plus className="size-5" />
-            </Button>
-          </div>
-          {FEATURE_TASK_WORK_DESK ? (
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-1.5">
+          {shortcutMatch ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EBF4FF] px-3 py-1.5 text-[12px]">
+              <button
+                type="button"
+                onClick={applyShortcutSuggestion}
+                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+              >
+                <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3182F6]">
+                  단축어
+                </span>
+                <span className="truncate font-semibold text-[#191F28]">
+                  {shortcutMatch.shortcut.replacement}
+                </span>
+                {shortcutMatch.shortcut.defaultTime ? (
+                  <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                    {shortcutMatch.shortcut.defaultTime}
+                  </span>
+                ) : null}
+                <span className="ml-auto shrink-0 text-[10px] font-semibold text-[#3182F6]">
+                  Enter
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDismissedShortcutKey(
+                    `${shortcutMatch.shortcut.id}:${title}`,
+                  )
+                }
+                className="shrink-0 rounded p-0.5 text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
+                aria-label="제안 닫기"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-1.5">
+            {FEATURE_TASK_WORK_DESK ? (
+              <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={() => {
                     if (showScheduledPicker) {
                       setShowScheduledPicker(false);
+                      setScheduledDate("");
+                      setScheduledTime("");
                     } else {
-                      if (!scheduledDate) setScheduledDate(day.date);
+                      setScheduledDate(day.date);
                       setShowScheduledPicker(true);
                     }
                   }}
+                  aria-pressed={showScheduledPicker}
+                  aria-label="일시(회의·교육) 토글"
+                  title={
+                    showScheduledPicker
+                      ? "일시 해제"
+                      : "일시 설정 (회의·교육)"
+                  }
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                    scheduledDate || showScheduledPicker
-                      ? "bg-[#F3EEFF] text-[#6E44FF]"
-                      : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                    "grid size-9 place-items-center rounded-xl transition-colors",
+                    showScheduledPicker
+                      ? "bg-[#6E44FF] text-white shadow-xs"
+                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                   )}
                 >
-                  <Clock className="size-3" />
-                  {scheduledDate
-                    ? `일시 ${scheduledDate === day.date ? "오늘" : scheduledDate.slice(5).replace("-", ".")}${scheduledTime ? ` ${scheduledTime}` : ""}`
-                    : "+ 일시 (회의·교육)"}
+                  <Clock className="size-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     if (showDuePicker) {
                       setShowDuePicker(false);
+                      setDueDate("");
+                      setDueTime("");
                     } else {
-                      if (!dueDate) setDueDate(day.date);
+                      setDueDate(day.date);
                       setShowDuePicker(true);
                     }
                   }}
+                  aria-pressed={showDuePicker}
+                  aria-label="마감일 토글"
+                  title={showDuePicker ? "마감일 해제" : "마감일 설정"}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
-                    dueDate || showDuePicker
-                      ? "bg-[#E8F3FF] text-[#1B64DA]"
-                      : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                    "grid size-9 place-items-center rounded-xl transition-colors",
+                    showDuePicker
+                      ? "bg-[#3182F6] text-white shadow-xs"
+                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                   )}
                 >
-                  <Flag className="size-3" />
-                  {dueDate
-                    ? `마감 ${dueDate === day.date ? "오늘" : dueDate.slice(5).replace("-", ".")}${dueTime ? ` ${dueTime}` : ""}`
-                    : "+ 마감일"}
+                  <Flag className="size-4" />
                 </button>
               </div>
+            ) : null}
+            <Input
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                setDismissedShortcutKey(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Tab" && shortcutMatch) {
+                  event.preventDefault();
+                  applyShortcutSuggestion();
+                } else if (event.key === "Escape" && shortcutMatch) {
+                  event.preventDefault();
+                  setDismissedShortcutKey(
+                    `${shortcutMatch.shortcut.id}:${title}`,
+                  );
+                }
+              }}
+              placeholder={
+                FEATURE_TASK_WORK_DESK
+                  ? "업무·회의·교육 입력"
+                  : "할 일을 입력하세요"
+              }
+              className="h-10 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+            />
+            <Button
+              type="submit"
+              size="icon-lg"
+              disabled={busy}
+              className="size-10 shrink-0 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
+              aria-label="할 일 추가"
+            >
+              <Plus className="size-5" />
+            </Button>
+          </div>
 
-              {showScheduledPicker ? (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F8F5FF] px-2.5 py-2">
-                  <span className="shrink-0 text-[11px] font-bold text-[#6E44FF]">
-                    일시
-                  </span>
-                  <Input
-                    type="date"
-                    value={scheduledDate}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setScheduledDate(next);
-                      if (!next) setScheduledTime("");
-                    }}
-                    className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
-                    aria-label="일정 일자"
-                  />
-                  <Input
-                    type="time"
-                    value={scheduledTime}
-                    onChange={(event) => setScheduledTime(event.target.value)}
-                    step={60}
-                    className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
-                    aria-label="일정 시각"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setScheduledDate("");
-                      setScheduledTime("");
-                      setShowScheduledPicker(false);
-                    }}
-                    className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
-                    aria-label="일시 지우기"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ) : null}
+          {FEATURE_TASK_WORK_DESK && showScheduledPicker ? (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F8F5FF] px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-bold text-[#6E44FF]">
+                일시
+              </span>
+              <Input
+                type="date"
+                value={scheduledDate}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setScheduledDate(next);
+                  if (!next) setScheduledTime("");
+                }}
+                className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                aria-label="일정 일자"
+              />
+              <Input
+                type="time"
+                value={scheduledTime}
+                onChange={(event) => setScheduledTime(event.target.value)}
+                step={60}
+                className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                aria-label="일정 시각"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setScheduledDate("");
+                  setScheduledTime("");
+                  setShowScheduledPicker(false);
+                }}
+                className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
+                aria-label="일시 지우기"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
 
-              {showDuePicker ? (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F2F8FF] px-2.5 py-2">
-                  <span className="shrink-0 text-[11px] font-bold text-[#1B64DA]">
-                    마감
-                  </span>
-                  <Input
-                    type="date"
-                    value={dueDate}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      setDueDate(next);
-                      if (!next) setDueTime("");
-                    }}
-                    className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
-                    aria-label="마감일"
-                  />
-                  <Input
-                    type="time"
-                    value={dueTime}
-                    onChange={(event) => setDueTime(event.target.value)}
-                    step={60}
-                    className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
-                    aria-label="마감 시각"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDueDate("");
-                      setDueTime("");
-                      setShowDuePicker(false);
-                    }}
-                    className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
-                    aria-label="마감 지우기"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-              ) : null}
+          {FEATURE_TASK_WORK_DESK && showDuePicker ? (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F2F8FF] px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-bold text-[#1B64DA]">
+                마감
+              </span>
+              <Input
+                type="date"
+                value={dueDate}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setDueDate(next);
+                  if (!next) setDueTime("");
+                }}
+                className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                aria-label="마감일"
+              />
+              <Input
+                type="time"
+                value={dueTime}
+                onChange={(event) => setDueTime(event.target.value)}
+                step={60}
+                className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                aria-label="마감 시각"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setDueDate("");
+                  setDueTime("");
+                  setShowDuePicker(false);
+                }}
+                className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
+                aria-label="마감 지우기"
+              >
+                <X className="size-3.5" />
+              </button>
             </div>
           ) : null}
         </form>
@@ -854,17 +1060,22 @@ export function TodayPanel({
           <div className="space-y-3">
             {taskSections.map((section) => (
               <div key={section.id}>
-                {taskSections.length > 1 ? (
+                {taskSections.length > 1 || section.id === "pinned" ? (
                   <p
                     className={cn(
-                      "mb-1 px-3 text-[11px] font-bold tracking-wide",
+                      "mb-1 flex items-center gap-1 px-3 text-[11px] font-bold tracking-wide",
                       section.id === "overdue"
                         ? "text-[#F04452]"
-                        : "text-[#8B95A1]",
+                        : section.id === "pinned"
+                          ? "text-[#3182F6]"
+                          : "text-[#8B95A1]",
                     )}
                   >
+                    {section.id === "pinned" ? (
+                      <Pin className="size-3" />
+                    ) : null}
                     {SECTION_LABEL[section.id]}
-                    <span className="ml-1 font-semibold text-[#B0B8C1]">
+                    <span className="ml-0.5 font-semibold text-[#B0B8C1]">
                       {section.tasks.length}
                     </span>
                   </p>
@@ -874,11 +1085,220 @@ export function TodayPanel({
                     const checked = task.status === "done";
                     const dueLabel = formatDueLabel(task, day.date);
                     const scheduledLabel = formatScheduledLabel(task, day.date);
-                    const isOverdue = section.id === "overdue";
+                    const isOverdue = Boolean(
+                      !checked && task.dueDate && task.dueDate < day.date,
+                    );
+                    const isEditing = editingTaskId === task.id;
                     const canDrag =
+                      !isEditing &&
                       !day.clockOutAt &&
                       !busy &&
                       (task.day ?? day.date) === day.date;
+
+                    if (isEditing) {
+                      return (
+                        <li
+                          key={task.id}
+                          className="rounded-2xl bg-[#F2F8FF] p-3 ring-1 ring-[#3182F6]/30"
+                        >
+                          <form
+                            className="space-y-2"
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const trimmed = editTitle.trim();
+                              if (!trimmed) return;
+                              void run(async () => {
+                                const next = await updateTaskDetails(
+                                  task.id,
+                                  {
+                                    title: trimmed,
+                                    scheduledDate: editScheduledDate || null,
+                                    scheduledTime: editScheduledDate
+                                      ? editScheduledTime
+                                      : "",
+                                    dueDate: editDueDate || null,
+                                    time: editDueDate ? editDueTime : "",
+                                    priority: editPriority,
+                                    pinned: editPinned,
+                                  },
+                                  day.date,
+                                );
+                                setEditingTaskId(null);
+                                if (editScheduledDate) {
+                                  void checkAndAlertConflict(
+                                    editScheduledDate,
+                                    editScheduledTime,
+                                    task.id,
+                                  );
+                                }
+                                return next;
+                              });
+                            }}
+                          >
+                            <Input
+                              autoFocus
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="h-9 rounded-xl border-0 bg-white px-2.5 text-[14px] font-medium text-[#191F28] shadow-none"
+                              aria-label="업무 제목 수정"
+                            />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {PRIORITY_CYCLE.map((prio) => (
+                                <button
+                                  key={prio}
+                                  type="button"
+                                  onClick={() => setEditPriority(prio)}
+                                  className={cn(
+                                    "rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                                    editPriority === prio
+                                      ? prio === "urgent"
+                                        ? "bg-[#F04452] text-white"
+                                        : prio === "high"
+                                          ? "bg-[#F59E0B] text-white"
+                                          : "bg-[#191F28] text-white"
+                                      : "bg-white text-[#8B95A1]",
+                                  )}
+                                >
+                                  {PRIORITY_LABEL[prio]}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => setEditPinned((v) => !v)}
+                                className={cn(
+                                  "ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                                  editPinned
+                                    ? "bg-[#3182F6] text-white"
+                                    : "bg-white text-[#8B95A1]",
+                                )}
+                              >
+                                <Pin className="size-3" />
+                                {editPinned ? "고정됨" : "상단 고정"}
+                              </button>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="w-7 text-[11px] font-bold text-[#6E44FF]">
+                                일시
+                              </span>
+                              <Input
+                                type="date"
+                                value={editScheduledDate}
+                                onChange={(e) => {
+                                  setEditScheduledDate(e.target.value);
+                                  if (!e.target.value) setEditScheduledTime("");
+                                }}
+                                className="h-8 w-[8.5rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                              />
+                              <Input
+                                type="time"
+                                value={editScheduledTime}
+                                onChange={(e) =>
+                                  setEditScheduledTime(e.target.value)
+                                }
+                                step={60}
+                                className="h-8 w-[6.25rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                              />
+                              {editScheduledDate ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditScheduledDate("");
+                                    setEditScheduledTime("");
+                                  }}
+                                  className="text-[10px] font-semibold text-[#8B95A1] hover:text-[#191F28]"
+                                >
+                                  해제
+                                </button>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="w-7 text-[11px] font-bold text-[#1B64DA]">
+                                마감
+                              </span>
+                              <Input
+                                type="date"
+                                value={editDueDate}
+                                onChange={(e) => {
+                                  setEditDueDate(e.target.value);
+                                  if (!e.target.value) setEditDueTime("");
+                                }}
+                                className="h-8 w-[8.5rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                              />
+                              <Input
+                                type="time"
+                                value={editDueTime}
+                                onChange={(e) => setEditDueTime(e.target.value)}
+                                step={60}
+                                className="h-8 w-[6.25rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                              />
+                              {editDueDate ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditDueDate("");
+                                    setEditDueTime("");
+                                  }}
+                                  className="text-[10px] font-semibold text-[#8B95A1] hover:text-[#191F28]"
+                                >
+                                  해제
+                                </button>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                              <div className="flex items-center gap-1">
+                                {(
+                                  [
+                                    { label: "오늘", date: day.date },
+                                    {
+                                      label: "내일",
+                                      date: nextDateKey(day.date),
+                                    },
+                                    {
+                                      label: "다음 주",
+                                      date: addDaysKey(day.date, 7),
+                                    },
+                                  ] as const
+                                ).map((quick) => (
+                                  <button
+                                    key={quick.label}
+                                    type="button"
+                                    onClick={() =>
+                                      applyQuickShiftInEdit(quick.date)
+                                    }
+                                    className="rounded-lg bg-white px-2 py-1 text-[10px] font-semibold text-[#4E5968] hover:bg-[#E8F3FF] hover:text-[#1B64DA]"
+                                  >
+                                    {quick.label}
+                                  </button>
+                                ))}
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setEditingTaskId(null)}
+                                  className="h-8 rounded-lg px-2.5 text-[11px] text-[#8B95A1]"
+                                >
+                                  취소
+                                </Button>
+                                <Button
+                                  type="submit"
+                                  size="sm"
+                                  disabled={busy}
+                                  className="h-8 rounded-lg bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                                >
+                                  저장
+                                </Button>
+                              </div>
+                            </div>
+                          </form>
+                        </li>
+                      );
+                    }
+
                     return (
                       <li
                         key={task.id}
@@ -900,6 +1320,9 @@ export function TodayPanel({
                           task.status === "doing" && "bg-[#F2F8FF]",
                           task.status === "done" && "bg-[#F9FAFB]",
                           task.status === "todo" && "hover:bg-[#F9FAFB]",
+                          task.pinned &&
+                            !checked &&
+                            "bg-[#F5F9FF] ring-1 ring-[#3182F6]/15",
                           isOverdue && "bg-[#FFF5F5]",
                           dragId === task.id && "opacity-60",
                         )}
@@ -929,7 +1352,7 @@ export function TodayPanel({
                           className="mt-0.5 size-5 rounded-[6px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start justify-between gap-1.5">
                             <button
                               type="button"
                               className="min-w-0 flex-1 text-left"
@@ -953,9 +1376,13 @@ export function TodayPanel({
                                 {task.title}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-[#8B95A1]">
-                                {FEATURE_TASK_WORK_DESK ? (
-                                  <span className="rounded-md bg-[#E8F3FF] px-1.5 py-0.5 text-[10px] font-bold text-[#3182F6]">
-                                    업무
+                                {task.priority === "urgent" ? (
+                                  <span className="rounded-md bg-[#FFF1F1] px-1.5 py-0.5 text-[10px] font-bold text-[#F04452]">
+                                    긴급
+                                  </span>
+                                ) : task.priority === "high" ? (
+                                  <span className="rounded-md bg-[#FFF4E5] px-1.5 py-0.5 text-[10px] font-bold text-[#D97706]">
+                                    중요
                                   </span>
                                 ) : null}
                                 {scheduledLabel ? (
@@ -978,21 +1405,65 @@ export function TodayPanel({
                               </div>
                             </button>
                             {!day.clockOutAt ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
-                                disabled={busy}
-                                onClick={() =>
-                                  void run(() =>
-                                    removeTask(task.id, day.date),
-                                  )
-                                }
-                                aria-label="삭제"
-                              >
-                                <Trash2 />
-                              </Button>
+                              <div className="flex shrink-0 items-center gap-0.5">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className={cn(
+                                    "transition-opacity hover:bg-transparent",
+                                    task.pinned
+                                      ? "opacity-100 text-[#3182F6]"
+                                      : "opacity-0 text-[#B0B8C1] group-hover:opacity-100 hover:text-[#3182F6]",
+                                  )}
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void run(() =>
+                                      updateTaskDetails(
+                                        task.id,
+                                        { pinned: !task.pinned },
+                                        day.date,
+                                      ),
+                                    )
+                                  }
+                                  aria-label={
+                                    task.pinned ? "고정 해제" : "상단 고정"
+                                  }
+                                  title={
+                                    task.pinned ? "고정 해제" : "상단 고정"
+                                  }
+                                >
+                                  <Pin className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#3182F6]"
+                                  disabled={busy}
+                                  onClick={() => startEditTask(task)}
+                                  aria-label="수정"
+                                  title="수정"
+                                >
+                                  <Pencil className="size-3.5" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void run(() =>
+                                      removeTask(task.id, day.date),
+                                    )
+                                  }
+                                  aria-label="삭제"
+                                  title="삭제"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </Button>
+                              </div>
                             ) : null}
                           </div>
                           <div className="mt-2 flex items-center gap-1.5">
@@ -1025,6 +1496,38 @@ export function TodayPanel({
                                 </Badge>
                               </button>
                             ))}
+                            {!day.clockOutAt && !checked ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(() =>
+                                    updateTaskDetails(
+                                      task.id,
+                                      {
+                                        priority: nextPriority(
+                                          task.priority ?? "normal",
+                                        ),
+                                      },
+                                      day.date,
+                                    ),
+                                  )
+                                }
+                                className={cn(
+                                  "ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                                  task.priority === "urgent"
+                                    ? "bg-[#FFF1F1] text-[#F04452]"
+                                    : task.priority === "high"
+                                      ? "bg-[#FFF4E5] text-[#D97706]"
+                                      : "text-[#B0B8C1] hover:bg-[#F2F4F6] hover:text-[#4E5968]",
+                                )}
+                                title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
+                              >
+                                {task.priority === "normal"
+                                  ? "중요도"
+                                  : PRIORITY_LABEL[task.priority]}
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       </li>
@@ -1130,14 +1633,75 @@ export function TodayPanel({
                 : null}
             </p>
           </div>
+        ) : rolloverPromptOpen ? (
+          <div className="space-y-2.5 rounded-2xl bg-[#F7F8FA] p-3.5">
+            <p className="text-[13px] font-bold text-[#191F28]">
+              미완료 업무 {openForRolloverCount}건이 남아 있어요
+            </p>
+            <p className="text-[12px] text-[#4E5968]">
+              내일({nextDateKey(day.date).slice(5).replace("-", ".")})로 넘기고
+              퇴근할까요?
+            </p>
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                disabled={busy}
+                className="h-9 flex-1 rounded-xl bg-[#3182F6] text-[12px] font-bold text-white hover:bg-[#1B64DA]"
+                onClick={() => {
+                  setRolloverPromptOpen(false);
+                  void run(() =>
+                    postDay({
+                      action: "clock_out",
+                      date: day.date,
+                      rollover: true,
+                    }),
+                  );
+                }}
+              >
+                내일로 넘기고 퇴근
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                variant="secondary"
+                className="h-9 rounded-xl bg-white px-3 text-[12px] font-semibold text-[#4E5968]"
+                onClick={() => {
+                  setRolloverPromptOpen(false);
+                  void run(() =>
+                    postDay({
+                      action: "clock_out",
+                      date: day.date,
+                      rollover: false,
+                    }),
+                  );
+                }}
+              >
+                그대로
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setRolloverPromptOpen(false)}
+                aria-label="취소"
+                className="h-9 w-9 text-[#8B95A1]"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          </div>
         ) : (
           <Button
             type="button"
             disabled={busy}
             className="h-11 w-full rounded-xl bg-[#191F28] text-[15px] font-semibold text-white hover:bg-[#333D4B]"
-            onClick={() =>
-              void run(() => postDay({ action: "clock_out", date: day.date }))
-            }
+            onClick={() => {
+              if (openForRolloverCount > 0) {
+                setRolloverPromptOpen(true);
+                return;
+              }
+              void run(() => postDay({ action: "clock_out", date: day.date }));
+            }}
           >
             퇴근하기
           </Button>
@@ -1162,6 +1726,11 @@ export function TodayPanel({
           setError={setError}
         />
       ) : null}
+
+      <ConflictAlertDialog
+        message={conflictAlert}
+        onClose={() => setConflictAlert(null)}
+      />
     </div>
   );
 }
