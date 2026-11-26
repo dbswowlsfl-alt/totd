@@ -1109,7 +1109,7 @@ export function TodayPanel({
                     </span>
                   </p>
                 ) : null}
-                <ul className="space-y-1.5">
+                <ul className="space-y-1">
                   {section.tasks.map((task) => {
                     const checked = task.status === "done";
                     const dueLabel = formatDueLabel(task, day.date);
@@ -1345,7 +1345,7 @@ export function TodayPanel({
                         }}
                         onDragEnd={() => setDragId(null)}
                         className={cn(
-                          "group flex items-start gap-2 rounded-2xl px-2 py-3 transition-colors",
+                          "group flex items-start gap-2 rounded-xl px-2 py-2 transition-colors",
                           task.status === "doing" && "bg-[#F2F8FF]",
                           task.status === "done" && "bg-[#F9FAFB]",
                           task.status === "todo" && "hover:bg-[#F9FAFB]",
@@ -1361,10 +1361,10 @@ export function TodayPanel({
                             className="mt-0.5 cursor-grab text-[#C4CAD2] active:cursor-grabbing"
                             aria-hidden
                           >
-                            <GripVertical className="size-4" />
+                            <GripVertical className="size-3.5" />
                           </span>
                         ) : (
-                          <span className="mt-0.5 w-4" aria-hidden />
+                          <span className="mt-0.5 w-3.5" aria-hidden />
                         )}
                         <Checkbox
                           checked={checked}
@@ -1378,7 +1378,7 @@ export function TodayPanel({
                               ),
                             )
                           }
-                          className="mt-0.5 size-5 rounded-[6px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                          className="mt-0.5 size-[18px] rounded-[5px] border-[#D1D6DB] data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-1.5">
@@ -1398,40 +1398,12 @@ export function TodayPanel({
                             >
                               <p
                                 className={cn(
-                                  "text-[15px] leading-5 font-medium break-words text-[#191F28]",
+                                  "text-[13.5px] leading-[1.35] font-medium break-words text-[#191F28]",
                                   checked && "text-[#8B95A1] line-through",
                                 )}
                               >
                                 {task.title}
                               </p>
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-[#8B95A1]">
-                                {task.priority === "urgent" ? (
-                                  <span className="rounded-md bg-[#FFF1F1] px-1.5 py-0.5 text-[10px] font-bold text-[#F04452]">
-                                    긴급
-                                  </span>
-                                ) : task.priority === "high" ? (
-                                  <span className="rounded-md bg-[#FFF4E5] px-1.5 py-0.5 text-[10px] font-bold text-[#D97706]">
-                                    중요
-                                  </span>
-                                ) : null}
-                                {scheduledLabel ? (
-                                  <span className="inline-flex items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#6E44FF]">
-                                    <Clock className="size-2.5" />
-                                    {scheduledLabel}
-                                  </span>
-                                ) : null}
-                                {dueLabel ? (
-                                  <span
-                                    className={cn(
-                                      "tabular-nums",
-                                      isOverdue &&
-                                        "font-semibold text-[#F04452]",
-                                    )}
-                                  >
-                                    {dueLabel}
-                                  </span>
-                                ) : null}
-                              </div>
                             </button>
                             {!day.clockOutAt ? (
                               <div className="flex shrink-0 items-center gap-0.5">
@@ -1440,7 +1412,7 @@ export function TodayPanel({
                                   variant="ghost"
                                   size="icon-xs"
                                   className={cn(
-                                    "transition-opacity hover:bg-transparent",
+                                    "size-6 transition-opacity hover:bg-transparent",
                                     task.pinned
                                       ? "opacity-100 text-[#3182F6]"
                                       : "opacity-0 text-[#B0B8C1] group-hover:opacity-100 hover:text-[#3182F6]",
@@ -1468,7 +1440,7 @@ export function TodayPanel({
                                   type="button"
                                   variant="ghost"
                                   size="icon-xs"
-                                  className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#3182F6]"
+                                  className="size-6 opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#3182F6]"
                                   disabled={busy}
                                   onClick={() => startEditTask(task)}
                                   aria-label="수정"
@@ -1480,7 +1452,7 @@ export function TodayPanel({
                                   type="button"
                                   variant="ghost"
                                   size="icon-xs"
-                                  className="opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
+                                  className="size-6 opacity-0 text-[#B0B8C1] transition-opacity group-hover:opacity-100 hover:bg-transparent hover:text-[#F04452]"
                                   disabled={busy}
                                   onClick={() =>
                                     void run(() =>
@@ -1495,7 +1467,7 @@ export function TodayPanel({
                               </div>
                             ) : null}
                           </div>
-                          <div className="mt-2 flex items-center gap-1.5">
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
                             {STATUS_CYCLE.map((status) => (
                               <button
                                 key={status}
@@ -1511,7 +1483,7 @@ export function TodayPanel({
                                 <Badge
                                   variant="secondary"
                                   className={cn(
-                                    "h-6 rounded-full border-0 px-2.5 text-[11px] font-semibold",
+                                    "h-[19px] rounded-full border-0 px-2 text-[10px] font-semibold",
                                     task.status === status
                                       ? status === "done"
                                         ? "bg-[#E8F8F0] text-[#03B26C]"
@@ -1525,6 +1497,24 @@ export function TodayPanel({
                                 </Badge>
                               </button>
                             ))}
+                            {scheduledLabel ? (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-[#6E44FF]">
+                                <Clock className="size-2.5" />
+                                {scheduledLabel}
+                              </span>
+                            ) : null}
+                            {dueLabel ? (
+                              <span
+                                className={cn(
+                                  "rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                                  isOverdue
+                                    ? "bg-[#FFF1F1] text-[#F04452]"
+                                    : "bg-[#E8F3FF] text-[#1B64DA]",
+                                )}
+                              >
+                                {dueLabel}
+                              </span>
+                            ) : null}
                             {!day.clockOutAt && !checked ? (
                               <button
                                 type="button"
@@ -1543,7 +1533,7 @@ export function TodayPanel({
                                   )
                                 }
                                 className={cn(
-                                  "ml-auto rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors",
+                                  "ml-auto rounded-full px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
                                   task.priority === "urgent"
                                     ? "bg-[#FFF1F1] text-[#F04452]"
                                     : task.priority === "high"
@@ -1588,7 +1578,7 @@ export function TodayPanel({
               ) : null}
             </div>
             {upcomingBlocks.length === 0 ? (
-              <p className="rounded-xl bg-[#F9FAFB] px-3 py-2.5 text-[12px] text-[#B0B8C1]">
+              <p className="rounded-lg bg-[#F9FAFB] px-2.5 py-2 text-[11.5px] text-[#B0B8C1]">
                 예정된 일시나 마감 업무가 없어요
               </p>
             ) : (
@@ -1616,7 +1606,7 @@ export function TodayPanel({
                       setDueSheetOpen(true);
                     }}
                     className={cn(
-                      "flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6]",
+                      "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#F2F4F6]",
                       overdue
                         ? "bg-[#FFF5F5]"
                         : showSchedPrimary

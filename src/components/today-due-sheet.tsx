@@ -694,7 +694,7 @@ export function TodayDueSheet({
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#191F28]/35">
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#191F28]/35 p-3">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -702,7 +702,7 @@ export function TodayDueSheet({
         onClick={onClose}
       />
       <div
-        className="relative z-[1] mx-auto flex max-h-[min(88%,760px)] min-h-0 w-full max-w-[540px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] flex max-h-[min(88%,680px)] min-h-0 w-full max-w-[520px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.22)] ring-1 ring-black/[0.06]"
         role="dialog"
         aria-modal="true"
         aria-label="미니 캘린더"
@@ -835,7 +835,7 @@ export function TodayDueSheet({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {sheetMode === "calendar" ? (
             <>
               {isWeekScope ? (

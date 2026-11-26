@@ -95,7 +95,7 @@ export function ClockOutSheet({
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-[#191F28]/35">
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#191F28]/35 p-4">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -106,7 +106,7 @@ export function ClockOutSheet({
         role="dialog"
         aria-modal="true"
         aria-label="퇴근하기"
-        className="relative z-[1] mx-auto w-full max-w-[540px] overflow-hidden rounded-t-[24px] bg-white px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] w-full max-w-[420px] overflow-hidden rounded-[24px] bg-white px-5 py-4 shadow-[0_16px_48px_rgba(25,31,40,0.22)] ring-1 ring-black/[0.06]"
       >
         {step === "menu" ? (
           <div className="space-y-3">

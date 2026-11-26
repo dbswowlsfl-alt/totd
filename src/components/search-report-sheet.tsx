@@ -173,7 +173,7 @@ export function SearchReportSheet({ open, onClose, onGoToDate }: Props) {
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col justify-end bg-[#191F28]/35">
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#191F28]/35 p-3">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -181,7 +181,7 @@ export function SearchReportSheet({ open, onClose, onGoToDate }: Props) {
         onClick={onClose}
       />
       <div
-        className="relative z-[1] mx-auto flex h-[min(88%,740px)] w-full max-w-[540px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.18)]"
+        className="relative z-[1] flex h-[min(86%,660px)] w-full max-w-[520px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.22)] ring-1 ring-black/[0.06]"
         role="dialog"
         aria-modal="true"
         aria-label="검색 및 주간 리포트"
