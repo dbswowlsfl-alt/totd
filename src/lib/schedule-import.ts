@@ -188,7 +188,7 @@ JSON만 출력하세요. 설명 금지.
 }
 
 규칙:
-- names에는 그 칸에 적힌 사람 이름만 (예: "장윤희(오전)", "송용주").
+- names에는 그 칸에 적힌 사람 이름만 (예: "홍길동(오전)", "김철수").
 - 오전/오후가 이름 옆에 있으면 slot에도 반영.
 - 시험일·점수발표일·크리스마스·송년회는 notes로.
 - 확실치 않으면 넣지 마세요.
@@ -202,6 +202,7 @@ JSON만 출력하세요. 설명 금지.
   try {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
+      signal: AbortSignal.timeout(25_000),
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",

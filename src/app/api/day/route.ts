@@ -1,4 +1,5 @@
 import { requireViewer } from "@/lib/api-auth";
+import { consumeRateLimit } from "@/lib/auth-rate-limit";
 import {
   addLearned,
   addTask,
@@ -138,11 +139,35 @@ export async function POST(request: Request) {
       });
     }
     if (body.action === "add_learned") {
+      const text = (body.learned ?? "").trim();
+      if (text.length > 2000) {
+        return Response.json(
+          { error: "메모는 2000자 이하로 적어 주세요." },
+          { status: 400, headers: { "cache-control": "private, no-store" } },
+        );
+      }
+      const limited = await consumeRateLimit(
+        `learned:user:${viewer.sub}`,
+        30,
+        60 * 60_000,
+      );
+      if (!limited.ok) {
+        return Response.json(
+          { error: "잠시 뒤에 다시 등록해 주세요." },
+          {
+            status: 429,
+            headers: {
+              "cache-control": "private, no-store",
+              "retry-after": String(limited.retryAfterSec),
+            },
+          },
+        );
+      }
       const log = await addLearned(
         viewer.sub,
         viewer.stage,
         day,
-        body.learned ?? "",
+        text,
       );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
@@ -171,6 +196,29 @@ export async function POST(request: Request) {
         return Response.json(await getDayLog(viewer.sub, viewer.stage, day), {
           headers: { "cache-control": "private, no-store" },
         });
+      }
+      if (text.length > 2000) {
+        return Response.json(
+          { error: "메모는 2000자 이하로 적어 주세요." },
+          { status: 400, headers: { "cache-control": "private, no-store" } },
+        );
+      }
+      const limited = await consumeRateLimit(
+        `learned:user:${viewer.sub}`,
+        30,
+        60 * 60_000,
+      );
+      if (!limited.ok) {
+        return Response.json(
+          { error: "잠시 뒤에 다시 등록해 주세요." },
+          {
+            status: 429,
+            headers: {
+              "cache-control": "private, no-store",
+              "retry-after": String(limited.retryAfterSec),
+            },
+          },
+        );
       }
       const log = await addLearned(viewer.sub, viewer.stage, day, text);
       return Response.json(log, {

@@ -10,11 +10,10 @@ export const LOGIN_LOCK_MINUTES = 15;
 /** 승인 대기 계정이 이 수를 넘으면 새 가입 신청을 받지 않는다 */
 export const PENDING_SIGNUP_CAP = 50;
 
-/** 유일한 관리자 로그인 아이디 — 닉네임(표시이름)이 아님 */
-export const ADMIN_USERNAME = "dkisdokkgi";
-
-function isAdminUsername(username: string): boolean {
-  return normalizeUsername(username) === ADMIN_USERNAME;
+/** 환경변수로 지정된 예약 관리자 아이디(선택) — 코드에 실제 아이디를 고정하지 않음 */
+function isReservedAdminUsername(username: string): boolean {
+  const reserved = process.env.ADMIN_USERNAME?.trim().toLowerCase();
+  return Boolean(reserved && normalizeUsername(username) === reserved);
 }
 
 export type Account = {
@@ -97,9 +96,8 @@ export async function createAccount(
   if (passwordError) throw new Error(passwordError);
 
   const username = normalizeUsername(usernameRaw);
-  // 예약된 관리자 아이디는 신규 가입 불가 (기존 DB 계정만 유지)
-  if (isAdminUsername(username)) {
-    throw new Error("이 아이디는 사용할 수 없어요.");
+  if (isReservedAdminUsername(username)) {
+    throw new Error("사용할 수 없는 아이디예요. 다른 아이디를 써 주세요.");
   }
 
   const pendingRows = await sql<{ n: string }>(

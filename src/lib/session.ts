@@ -1,8 +1,11 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const COOKIE = "totd_session";
 const MAX_AGE_SEC = 60 * 60 * 24 * 30; // 30일
-const DEV_FALLBACK = "totd-dev-session-only";
+
+const globalForSession = globalThis as typeof globalThis & {
+  __totdDevSessionSecret?: string;
+};
 
 export type AppSession = {
   sub: string;
@@ -16,14 +19,15 @@ function isPublishedHost(): boolean {
   );
 }
 
-/** 배포에서는 SESSION_SECRET 필수. 로컬만 개발용 폴백. */
+/** 배포·프로덕션에서는 SESSION_SECRET 필수. 로컬 개발에서만 프로세스별 랜덤 키 사용. */
 export function sessionSecret(): string {
   const fromEnv = process.env.SESSION_SECRET?.trim();
   if (fromEnv) return fromEnv;
-  if (isPublishedHost()) {
+  if (isPublishedHost() || process.env.NODE_ENV === "production") {
     throw new Error("SESSION_SECRET_required");
   }
-  return DEV_FALLBACK;
+  globalForSession.__totdDevSessionSecret ??= randomBytes(32).toString("hex");
+  return globalForSession.__totdDevSessionSecret;
 }
 
 function b64url(buf: Buffer | string): string {

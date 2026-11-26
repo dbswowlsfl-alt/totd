@@ -49,6 +49,8 @@ export function useScheduleImport({
 }: UseArgs) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [draft, setDraft] = useState<ScheduleImportResult | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
@@ -57,52 +59,69 @@ export function useScheduleImport({
   }, []);
 
   const onPick = useCallback(
-    async (file: File | null) => {
+    (file: File | null) => {
       if (!file) return;
-      setBusy(true);
       setError(null);
       setDraft(null);
-      let base64 = "";
-      try {
-        const encoded = await fileToBase64(file);
-        base64 = encoded.base64;
-        const res = await fetch("/api/schedule-import", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            imageBase64: base64,
-            mimeType: encoded.mime,
-            year,
-            month: monthIndex + 1,
-            person: APPLICANT_NAME,
-          }),
-        });
-        // 인식 요청 직후 브라우저 메모리의 원본 base64 파기
-        base64 = "";
-        const data = (await res.json()) as ScheduleImportResult & {
-          error?: string;
-        };
-        if (!res.ok) {
-          setError(data.error || "근무표 인식에 실패했어요.");
-          return;
-        }
-        setDraft(data);
-        const sel: Record<string, boolean> = {};
-        for (const e of data.entries) {
-          sel[`${e.date}:${e.kind}:${e.leaveSlot ?? ""}`] = true;
-        }
-        setSelected(sel);
-        if (data.warnings[0]) setError(data.warnings[0]);
-      } catch (error) {
-        setError(error instanceof Error ? error.message : "업로드 실패");
-      } finally {
-        base64 = "";
-        setBusy(false);
-        if (inputRef.current) inputRef.current.value = "";
-      }
+      setConsentChecked(false);
+      setPendingFile(file);
+      if (inputRef.current) inputRef.current.value = "";
     },
-    [monthIndex, setError, year],
+    [setError],
   );
+
+  const cancelPending = useCallback(() => {
+    setPendingFile(null);
+    setConsentChecked(false);
+  }, []);
+
+  const confirmAndAnalyze = useCallback(async () => {
+    if (!pendingFile || !consentChecked) return;
+    const file = pendingFile;
+    setBusy(true);
+    setError(null);
+    setDraft(null);
+    let base64 = "";
+    try {
+      const encoded = await fileToBase64(file);
+      base64 = encoded.base64;
+      const res = await fetch("/api/schedule-import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          imageBase64: base64,
+          mimeType: encoded.mime,
+          year,
+          month: monthIndex + 1,
+          person: APPLICANT_NAME,
+          consentOpenAi: true,
+        }),
+      });
+      // 인식 요청 직후 브라우저 메모리의 원본 base64 파기
+      base64 = "";
+      const data = (await res.json().catch(() => ({}))) as ScheduleImportResult & {
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(data.error || "근무표 인식에 실패했어요.");
+        return;
+      }
+      setPendingFile(null);
+      setConsentChecked(false);
+      setDraft(data);
+      const sel: Record<string, boolean> = {};
+      for (const e of data.entries) {
+        sel[`${e.date}:${e.kind}:${e.leaveSlot ?? ""}`] = true;
+      }
+      setSelected(sel);
+      if (data.warnings[0]) setError(data.warnings[0]);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "업로드 실패");
+    } finally {
+      base64 = "";
+      setBusy(false);
+    }
+  }, [consentChecked, monthIndex, pendingFile, setError, year]);
 
   const applySelected = useCallback(async () => {
     if (!draft) return;
@@ -148,6 +167,11 @@ export function useScheduleImport({
 
   return {
     busy,
+    pendingFile,
+    consentChecked,
+    setConsentChecked,
+    cancelPending,
+    confirmAndAnalyze,
     draft,
     selected,
     setSelected,
@@ -156,6 +180,64 @@ export function useScheduleImport({
     applySelected,
     fileInput,
   };
+}
+
+export function ScheduleImportConsent({
+  fileName,
+  checked,
+  onCheckedChange,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  fileName: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="mx-4 mb-3 rounded-2xl bg-[#F9FAFB] px-3.5 py-3">
+      <p className="text-[12px] font-bold text-[#191F28]">
+        근무표 사진 외부 전송 동의
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-[#4E5968]">
+        선택한 사진(<span className="font-medium">{fileName}</span>)을 분석하기
+        위해 이미지가 OpenAI(외부 AI 서비스)로 전송돼요. 사진에 포함된 동료
+        이름 등도 함께 전달되며, 분석 직후 서버에 저장하지 않고 바로 폐기해요.
+      </p>
+      <label className="mt-2.5 flex cursor-pointer items-start gap-2 text-[11.5px] font-medium text-[#191F28]">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={busy}
+          onChange={(e) => onCheckedChange(e.target.checked)}
+          className="mt-0.5"
+        />
+        <span>위 내용을 확인했고 OpenAI 전송에 동의해요.</span>
+      </label>
+      <div className="mt-2.5 flex gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-8 flex-1 rounded-xl text-[12px]"
+          disabled={busy}
+          onClick={onCancel}
+        >
+          취소
+        </Button>
+        <Button
+          type="button"
+          disabled={busy || !checked}
+          className="h-8 flex-1 rounded-xl bg-[#3182F6] text-[12px] text-white hover:bg-[#1B64DA]"
+          onClick={onConfirm}
+        >
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : "동의하고 분석"}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 export function ScheduleImportCamButton({

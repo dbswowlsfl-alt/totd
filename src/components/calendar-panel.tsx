@@ -14,6 +14,7 @@ import {
 import { CopyFormButton } from "@/components/copy-form-button";
 import {
   ScheduleImportCamButton,
+  ScheduleImportConsent,
   ScheduleImportDraft,
   useScheduleImport,
 } from "@/components/schedule-import";
@@ -935,6 +936,17 @@ export function CalendarPanel({ setError }: Props) {
           )}
         </div>
       </div>
+
+      {scheduleImport.pendingFile ? (
+        <ScheduleImportConsent
+          fileName={scheduleImport.pendingFile.name}
+          checked={scheduleImport.consentChecked}
+          onCheckedChange={scheduleImport.setConsentChecked}
+          busy={scheduleImport.busy}
+          onCancel={scheduleImport.cancelPending}
+          onConfirm={() => void scheduleImport.confirmAndAnalyze()}
+        />
+      ) : null}
 
       {scheduleImport.draft ? (
         <ScheduleImportDraft

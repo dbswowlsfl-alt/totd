@@ -40,45 +40,8 @@ function localPolish(body: string): string {
   return text;
 }
 
-async function openAiPolish(body: string): Promise<string | null> {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  if (!key) return null;
-
-  try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "gpt-4o-mini",
-        temperature: 0.2,
-        max_tokens: 40,
-        messages: [
-          {
-            role: "system",
-            content:
-              "사용자의 메모에서 핵심이 되는 한국어 키워드만 뽑아. 명사·짧은 명사구. 12자 이내. 따옴표·번호·설명·문장 없이 키워드만 출력.",
-          },
-          { role: "user", content: body },
-        ],
-      }),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: { message?: { content?: string } }[];
-    };
-    const tip = data.choices?.[0]?.message?.content?.trim() ?? "";
-    return tip ? tip.replace(/^["'「『]|["'」』]$/g, "").slice(0, 40) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function polishTip(body: string): Promise<string> {
   const cleaned = body.replace(/\s+/g, " ").trim();
   if (!cleaned) return "";
-  const ai = await openAiPolish(cleaned);
-  return ai || localPolish(cleaned);
+  return localPolish(cleaned);
 }
