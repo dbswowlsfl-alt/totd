@@ -157,6 +157,16 @@ function formatScheduledLabel(task: Task, viewDay: string): string | null {
   return task.scheduledTime ? `${datePart} ${task.scheduledTime}` : `${datePart} 일시`;
 }
 
+function taskSortTime(task: Task, viewDay: string): string {
+  if (task.scheduledDate === viewDay && task.scheduledTime) {
+    return task.scheduledTime;
+  }
+  if (task.dueDate === viewDay && task.time) {
+    return task.time;
+  }
+  return task.scheduledTime || task.time || "99:99";
+}
+
 type LeaveStep = "root" | "sub" | "slot";
 
 function nextStatus(status: TaskStatus): TaskStatus {
@@ -385,20 +395,20 @@ export function TodayPanel({
       };
       const bySection = sectionRank[secA] - sectionRank[secB];
       if (bySection !== 0) return bySection;
-      if (secA === "overdue") {
-        const dueA = a.dueDate ?? "";
-        const dueB = b.dueDate ?? "";
-        if (dueA !== dueB) return dueA.localeCompare(dueB);
-        const timeA = a.time || "99:99";
-        const timeB = b.time || "99:99";
-        if (timeA !== timeB) return timeA.localeCompare(timeB);
-      }
       if (secA !== "done") {
         const byPrio =
           PRIORITY_RANK[a.priority ?? "normal"] -
           PRIORITY_RANK[b.priority ?? "normal"];
         if (byPrio !== 0) return byPrio;
       }
+      if (secA === "overdue") {
+        const dueA = a.dueDate ?? "";
+        const dueB = b.dueDate ?? "";
+        if (dueA !== dueB) return dueA.localeCompare(dueB);
+      }
+      const timeA = taskSortTime(a, day.date);
+      const timeB = taskSortTime(b, day.date);
+      if (timeA !== timeB) return timeA.localeCompare(timeB);
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;

@@ -43,6 +43,7 @@ import {
   type CalendarEvent,
   type DayLog,
   type Task,
+  type TaskPriority,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -113,14 +114,28 @@ function taskBelongsToDate(task: Task, date: string): boolean {
   return false;
 }
 
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  normal: 2,
+};
+
 function taskSortCompare(a: Task, b: Task): number {
   const doneDiff = (a.status === "done" ? 1 : 0) - (b.status === "done" ? 1 : 0);
   if (doneDiff !== 0) return doneDiff;
-  const orderDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
-  if (orderDiff !== 0) return orderDiff;
+  if (a.status !== "done") {
+    const pinnedDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+    if (pinnedDiff !== 0) return pinnedDiff;
+    const prioDiff =
+      PRIORITY_RANK[a.priority ?? "normal"] -
+      PRIORITY_RANK[b.priority ?? "normal"];
+    if (prioDiff !== 0) return prioDiff;
+  }
   const timeA = a.scheduledTime || a.time || "99:99";
   const timeB = b.scheduledTime || b.time || "99:99";
   if (timeA !== timeB) return timeA.localeCompare(timeB);
+  const orderDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+  if (orderDiff !== 0) return orderDiff;
   return a.createdAt - b.createdAt;
 }
 
