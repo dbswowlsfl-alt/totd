@@ -267,6 +267,11 @@ export async function getDayLog(
     `select ${TASK_SELECT}
      from tasks
      where owner_sub = $1 and stage = $2 and day = $3::date
+       and not (
+         due_date is null
+         and scheduled_date is not null
+         and scheduled_date <> $3::date
+       )
      order by sort_order asc, created_at asc`,
     [ownerSub, stage, day],
   );
@@ -517,11 +522,17 @@ export async function addTask(
     schedRaw && /^\d{4}-\d{2}-\d{2}$/.test(schedRaw) ? schedRaw : null;
   const scheduledTime = scheduledDate ? normalizeHm(options?.scheduledTime) : "";
 
+  // 마감일 없이 다른 날 일시(회의·미팅 등)만 잡으면 해당 날짜 소속으로 저장
+  const taskDay = !dueDate && scheduledDate ? scheduledDate : day;
+  if (taskDay !== day) {
+    await ensureDay(ownerSub, stage, taskDay);
+  }
+
   const maxRows = await sql<{ n: number | string }>(
     `select coalesce(max(sort_order), 0)::int as n
      from tasks
      where owner_sub = $1 and stage = $2 and day = $3::date`,
-    [ownerSub, stage, day],
+    [ownerSub, stage, taskDay],
   );
   const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
   await sql(
@@ -533,7 +544,7 @@ export async function addTask(
     [
       ownerSub,
       stage,
-      day,
+      taskDay,
       title.trim(),
       dueTime,
       category,
@@ -714,6 +725,12 @@ export async function updateTask(
       ? mapPriority(patch.priority)
       : mapPriority(current.priority);
 
+  const currentDay = toDateKey(current.day);
+  const nextDay = !nextDue && nextSched ? nextSched : currentDay;
+  if (nextDay !== currentDay) {
+    await ensureDay(ownerSub, stage, nextDay);
+  }
+
   await sql(
     `update tasks
      set title = $4,
@@ -722,7 +739,8 @@ export async function updateTask(
          scheduled_date = $7::date,
          scheduled_time = $8,
          pinned = $9,
-         priority = $10
+         priority = $10,
+         day = $11::date
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -735,12 +753,12 @@ export async function updateTask(
       nextSchedTime,
       nextPinned,
       nextPriority,
+      nextDay,
     ],
   );
 
-  const day = toDateKey(current.day);
   const target =
-    viewDate && /^\d{4}-\d{2}-\d{2}$/.test(viewDate) ? viewDate : day;
+    viewDate && /^\d{4}-\d{2}-\d{2}$/.test(viewDate) ? viewDate : nextDay;
   return getDayLog(ownerSub, stage, target);
 }
 
@@ -760,14 +778,19 @@ export async function rolloverOpenTasks(
   await ensureDay(ownerSub, stage, toDay);
   const rows = await sql<{ id: string }>(
     `update tasks
-     set day = case when day = $3::date then $4::date else day end,
+     set day = case
+                 when day = $3::date
+                      and not (due_date is null and scheduled_date is not null and scheduled_date <> $3::date)
+                   then $4::date
+                 else day
+               end,
          due_date = case when due_date = $3::date then $4::date else due_date end,
          scheduled_date = case when scheduled_date = $3::date then $4::date else scheduled_date end
      where owner_sub = $1
        and stage = $2
        and status <> 'done'
        and (
-         day = $3::date
+         (day = $3::date and not (due_date is null and scheduled_date is not null and scheduled_date <> $3::date))
          or due_date = $3::date
          or scheduled_date = $3::date
        )
@@ -791,7 +814,7 @@ export async function completeOpenTasks(
        and stage = $2
        and status <> 'done'
        and (
-         day = $3::date
+         (day = $3::date and not (due_date is null and scheduled_date is not null and scheduled_date <> $3::date))
          or due_date = $3::date
          or scheduled_date = $3::date
        )
@@ -970,6 +993,11 @@ export async function listCalendar(
               where t.owner_sub = d.owner_sub
                 and t.stage = d.stage
                 and t.day = d.day
+                and not (
+                  t.due_date is null
+                  and t.scheduled_date is not null
+                  and t.scheduled_date <> d.day
+                )
             ) as task_count,
             (
               select count(*)::int from tasks t
@@ -977,6 +1005,11 @@ export async function listCalendar(
                 and t.stage = d.stage
                 and t.day = d.day
                 and t.status = 'done'
+                and not (
+                  t.due_date is null
+                  and t.scheduled_date is not null
+                  and t.scheduled_date <> d.day
+                )
             ) as done_count,
             (
               select count(*)::int from tasks t

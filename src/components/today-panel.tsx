@@ -184,6 +184,11 @@ export function TodayPanel({
     null,
   );
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+  const [scheduledNotice, setScheduledNotice] = useState<{
+    date: string;
+    label: string;
+    title: string;
+  } | null>(null);
   const [rolloverPromptOpen, setRolloverPromptOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -248,6 +253,7 @@ export function TodayPanel({
     setDueTime("");
     setEditingTaskId(null);
     setRolloverPromptOpen(false);
+    setScheduledNotice(null);
     if (!day.clockInAt) {
       setMode(isLeaveForm(day.workForm) ? "leave" : "work");
       setLeaveStep("root");
@@ -256,6 +262,12 @@ export function TodayPanel({
       );
     }
   }, [day.date]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when date changes
+
+  useEffect(() => {
+    if (!scheduledNotice) return;
+    const timer = window.setTimeout(() => setScheduledNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [scheduledNotice]);
 
   useEffect(() => {
     if (!FEATURE_TASK_WORK_DESK || !day.clockInAt) return;
@@ -856,6 +868,16 @@ export function TodayPanel({
               setDismissedShortcutKey(null);
               if (pickedSchedDate) {
                 void checkAndAlertConflict(pickedSchedDate, pickedSchedTime);
+                if (!pickedDueDate && pickedSchedDate !== day.date) {
+                  const datePart = pickedSchedDate.slice(5).replace("-", ".");
+                  setScheduledNotice({
+                    date: pickedSchedDate,
+                    label: pickedSchedTime
+                      ? `${datePart} ${pickedSchedTime}`
+                      : datePart,
+                    title: trimmed,
+                  });
+                }
               }
               return next;
             });
@@ -1068,6 +1090,30 @@ export function TodayPanel({
             </div>
           ) : null}
         </form>
+      ) : null}
+
+      {scheduledNotice ? (
+        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F5F2FF] px-3 py-2 text-[12px] text-[#5B35D5] dark:bg-[#2A2246] dark:text-[#C5B3FF]">
+          <span className="min-w-0 truncate">
+            <strong className="font-semibold tabular-nums">
+              {scheduledNotice.label}
+            </strong>{" "}
+            일정에 등록했어요
+          </span>
+          {FEATURE_TODAY_DUE_SHEET ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPeekDate(scheduledNotice.date);
+                setDueSheetOpen(true);
+                setScheduledNotice(null);
+              }}
+              className="shrink-0 font-semibold text-[#6E44FF] underline underline-offset-2 dark:text-[#C5B3FF]"
+            >
+              보기
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="px-3 pb-2">
