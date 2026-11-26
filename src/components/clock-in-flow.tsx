@@ -479,7 +479,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                   })
                 }
               >
-                {clockInTime} {selectedShift.title} 시작하기
+                숨참고러브다이브하기
               </Button>
             </>
           ) : null}
@@ -564,9 +564,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
             disabled={busy}
             className="mt-auto h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-40"
           >
-            {otherNote.trim()
-              ? `'${otherNote.trim()}'(으)로 시작하기`
-              : "기타 근무로 시작하기"}
+            숨참고러브다이브하기
           </Button>
         </form>
       </div>
