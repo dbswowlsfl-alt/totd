@@ -75,11 +75,11 @@ import { cn } from "@/lib/utils";
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const SLOT_LABEL: Record<LeaveSlot, string> = { am: "오전", pm: "오후" };
 
-const BUSY_STYLE: Record<BusyLevel, string> = {
-  empty: "bg-[#F2F4F6] text-[#B0B8C1]",
-  light: "bg-[#E8F3FF] text-[#3182F6]",
-  normal: "bg-[#3182F6] text-white",
-  busy: "bg-[#1B64DA] text-white",
+const BUSY_DOT: Record<BusyLevel, string | null> = {
+  empty: null,
+  light: "bg-[#90C2FF]",
+  normal: "bg-[#3182F6]",
+  busy: "bg-[#1B64DA]",
 };
 
 /** 캘린더 칸·하단 목록 공통 색 */
@@ -1135,7 +1135,7 @@ export function CalendarPanel({ setError }: Props) {
                 </div>
               ) : null}
               {isWeekScope && activeWeekKeys.length === 7 ? (
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 border-b border-[#E5E8EB]/70 pb-2">
                   {activeWeekKeys.map((date, idx) => {
                     const meta = byDate.get(date);
                     const level = busyLevel(meta?.taskCount ?? 0);
@@ -1149,12 +1149,13 @@ export function CalendarPanel({ setError }: Props) {
                       showWorkFilter,
                       showPersonalFilter,
                     );
-                    const primary = tags[0];
                     const isToday = date === today;
                     const isBulkPick = bulkMode && bulkSelected.includes(date);
-                    const cellTone = primary
-                      ? KIND_TONE[primary.kind]
-                      : BUSY_STYLE[level];
+                    const hasAny =
+                      tags.length > 0 ||
+                      level !== "empty" ||
+                      (meta?.dueOpenCount ?? 0) > 0;
+                    const busyDot = BUSY_DOT[level];
                     const isSun = idx === 0;
                     const isSat = idx === 6;
                     return (
@@ -1163,70 +1164,116 @@ export function CalendarPanel({ setError }: Props) {
                         type="button"
                         onClick={() => onDayPress(date)}
                         className={cn(
-                          "relative flex min-h-[76px] flex-col items-center justify-start gap-1 rounded-2xl px-0.5 py-2 text-[13px] font-semibold transition-transform active:scale-95",
-                          cellTone,
-                          isToday &&
-                            !isBulkPick &&
-                            "ring-2 ring-[#3182F6] ring-offset-1",
-                          isBulkPick && "ring-2 ring-[#191F28] ring-offset-1",
+                          "relative flex min-h-[64px] flex-col items-center justify-start gap-1 rounded-xl px-0.5 py-1.5 transition-colors hover:bg-[#F7F8FA] active:scale-95",
+                          isBulkPick && "bg-[#F2F4F6] ring-1 ring-[#191F28]/30",
                         )}
                       >
                         <span
                           className={cn(
-                            "text-[10px] font-semibold",
-                            !primary && level === "empty"
-                              ? isSun
-                                ? "text-[#F04452]"
-                                : isSat
-                                  ? "text-[#3182F6]"
-                                  : "text-[#8B95A1]"
-                              : "opacity-75",
+                            "text-[10.5px] font-semibold leading-none",
+                            isSun
+                              ? "text-[#F04452]"
+                              : isSat
+                                ? "text-[#3182F6]"
+                                : "text-[#8B95A1]",
                           )}
                         >
                           {WEEKDAYS[idx]}
                         </span>
-                        <span className="leading-none tabular-nums">
+                        <span
+                          className={cn(
+                            "grid size-[28px] place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors",
+                            isBulkPick
+                              ? "bg-[#191F28] font-bold text-white"
+                              : isToday
+                                ? "bg-[#3182F6] font-bold text-white"
+                                : hasAny
+                                  ? cn(
+                                      "font-bold",
+                                      isSun
+                                        ? "text-[#F04452]"
+                                        : isSat
+                                          ? "text-[#3182F6]"
+                                          : "text-[#191F28]",
+                                    )
+                                  : cn(
+                                      "font-medium",
+                                      isSun
+                                        ? "text-[#F04452]/75"
+                                        : isSat
+                                          ? "text-[#3182F6]/75"
+                                          : "text-[#4E5968]",
+                                    ),
+                          )}
+                        >
                           {Number(date.slice(8))}
                         </span>
                         {tags.length > 0 ? (
-                          <span className="flex max-w-full flex-col items-center leading-tight">
+                          <span className="flex w-full flex-col items-center gap-0.5 px-0.5">
                             {tags.map((tag) => (
                               <span
                                 key={tag.key}
-                                className="max-w-full truncate text-[8.5px] font-bold tracking-tight opacity-95"
+                                className={cn(
+                                  "w-full truncate rounded-[4px] px-1 py-px text-center text-[8.5px] font-bold leading-tight tracking-tight",
+                                  KIND_TONE[tag.kind],
+                                )}
                               >
-                                ({tag.label})
+                                {tag.label}
                               </span>
                             ))}
                           </span>
                         ) : null}
-                        {(meta?.dueOpenCount ?? 0) > 0 ? (
+                        {(meta?.dueOpenCount ?? 0) > 0 ||
+                        (tags.length === 0 && busyDot) ? (
                           <span
-                            className="mt-auto size-1.5 rounded-full bg-[#3182F6]"
-                            title={`마감 할 일 ${meta?.dueOpenCount}개`}
+                            className="mt-auto flex h-[5px] items-center justify-center gap-0.5"
                             aria-hidden
-                          />
+                          >
+                            {(meta?.dueOpenCount ?? 0) > 0 ? (
+                              <span
+                                className="size-[4px] rounded-full bg-[#3182F6]"
+                                title={`마감 할 일 ${meta?.dueOpenCount}개`}
+                              />
+                            ) : null}
+                            {tags.length === 0 &&
+                            busyDot &&
+                            (meta?.dueOpenCount ?? 0) === 0 ? (
+                              <span
+                                className={cn("size-[4px] rounded-full", busyDot)}
+                              />
+                            ) : null}
+                          </span>
                         ) : null}
                       </button>
                     );
                   })}
                 </div>
               ) : (
-                <>
-                  <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-medium text-[#8B95A1]">
-                    {WEEKDAYS.map((day) => (
-                      <div key={day} className="py-0.5">
+                <div className="border-b border-[#E5E8EB]/70 pb-2">
+                  <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-semibold">
+                    {WEEKDAYS.map((day, idx) => (
+                      <div
+                        key={day}
+                        className={cn(
+                          "py-0.5",
+                          idx === 0
+                            ? "text-[#F04452]"
+                            : idx === 6
+                              ? "text-[#3182F6]"
+                              : "text-[#8B95A1]",
+                        )}
+                      >
                         {day}
                       </div>
                     ))}
                   </div>
-                  <div className="grid grid-cols-7 gap-1">
+                  <div className="grid grid-cols-7 gap-y-1">
                     {cells.map((date, index) => {
                       if (!date)
                         return (
                           <div
                             key={`blank-${index}`}
-                            className="h-[clamp(44px,11.5vw,58px)]"
+                            className="h-[clamp(50px,12vw,60px)]"
                           />
                         );
                       const meta = byDate.get(date);
@@ -1241,58 +1288,102 @@ export function CalendarPanel({ setError }: Props) {
                         showWorkFilter,
                         showPersonalFilter,
                       );
-                      const primary = tags[0];
                       const isToday = date === today;
                       const inMonth =
                         Number(date.slice(5, 7)) === cursor.month + 1;
                       const isBulkPick =
                         bulkMode && bulkSelected.includes(date);
-                      const cellTone = primary
-                        ? KIND_TONE[primary.kind]
-                        : BUSY_STYLE[level];
+                      const hasAny =
+                        tags.length > 0 ||
+                        level !== "empty" ||
+                        (meta?.dueOpenCount ?? 0) > 0;
+                      const busyDot = BUSY_DOT[level];
+                      const col = index % 7;
+                      const isSun = col === 0;
+                      const isSat = col === 6;
                       return (
                         <button
                           key={date}
                           type="button"
                           onClick={() => onDayPress(date)}
                           className={cn(
-                            "relative flex h-[clamp(44px,11.5vw,58px)] flex-col items-center justify-center gap-px rounded-xl px-0.5 text-[13px] font-semibold transition-transform active:scale-95",
-                            cellTone,
-                            isToday &&
-                              !isBulkPick &&
-                              "ring-2 ring-[#3182F6] ring-offset-1",
-                            isBulkPick &&
-                              "ring-2 ring-[#191F28] ring-offset-1",
-                            !inMonth && "opacity-40",
+                            "relative flex h-[clamp(50px,12vw,60px)] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 pb-0.5 transition-colors hover:bg-[#F7F8FA] active:scale-95",
+                            isBulkPick && "bg-[#F2F4F6] ring-1 ring-[#191F28]/30",
+                            !inMonth && "opacity-35",
                           )}
                         >
-                          <span className="leading-none">
+                          <span
+                            className={cn(
+                              "grid size-[24px] shrink-0 place-items-center rounded-full text-[12.5px] leading-none tabular-nums transition-colors",
+                              isBulkPick
+                                ? "bg-[#191F28] font-bold text-white"
+                                : isToday
+                                  ? "bg-[#3182F6] font-bold text-white"
+                                  : hasAny
+                                    ? cn(
+                                        "font-bold",
+                                        isSun
+                                          ? "text-[#F04452]"
+                                          : isSat
+                                            ? "text-[#3182F6]"
+                                            : "text-[#191F28]",
+                                      )
+                                    : cn(
+                                        "font-medium",
+                                        isSun
+                                          ? "text-[#F04452]/75"
+                                          : isSat
+                                            ? "text-[#3182F6]/75"
+                                            : "text-[#4E5968]",
+                                      ),
+                            )}
+                          >
                             {Number(date.slice(8))}
                           </span>
                           {tags.length > 0 ? (
-                            <span className="flex max-w-full flex-col items-center leading-none">
+                            <span className="flex w-full flex-col items-center gap-0.5 px-0.5">
                               {tags.map((tag) => (
                                 <span
                                   key={tag.key}
-                                  className="max-w-full truncate text-[8px] font-bold tracking-tight opacity-95"
+                                  className={cn(
+                                    "w-full truncate rounded-[4px] px-1 py-px text-center text-[8.5px] font-bold leading-tight tracking-tight",
+                                    KIND_TONE[tag.kind],
+                                  )}
                                 >
-                                  ({tag.label})
+                                  {tag.label}
                                 </span>
                               ))}
                             </span>
                           ) : null}
-                          {(meta?.dueOpenCount ?? 0) > 0 ? (
+                          {(meta?.dueOpenCount ?? 0) > 0 ||
+                          (tags.length === 0 && busyDot) ? (
                             <span
-                              className="mt-px size-1 rounded-full bg-[#3182F6]"
-                              title={`마감 할 일 ${meta?.dueOpenCount}개`}
+                              className="mt-auto flex h-[5px] items-center justify-center gap-0.5"
                               aria-hidden
-                            />
+                            >
+                              {(meta?.dueOpenCount ?? 0) > 0 ? (
+                                <span
+                                  className="size-[4px] rounded-full bg-[#3182F6]"
+                                  title={`마감 할 일 ${meta?.dueOpenCount}개`}
+                                />
+                              ) : null}
+                              {tags.length === 0 &&
+                              busyDot &&
+                              (meta?.dueOpenCount ?? 0) === 0 ? (
+                                <span
+                                  className={cn(
+                                    "size-[4px] rounded-full",
+                                    busyDot,
+                                  )}
+                                />
+                              ) : null}
+                            </span>
                           ) : null}
                         </button>
                       );
                     })}
                   </div>
-                </>
+                </div>
               )}
             </div>
           ) : null}
@@ -1363,20 +1454,20 @@ export function CalendarPanel({ setError }: Props) {
                                   type="button"
                                   onClick={() => openWeek(event.date)}
                                   className={cn(
-                                    "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-transform active:scale-[0.99]",
+                                    "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
                                     agendaRowClass(event.kind),
                                   )}
                                 >
                                   {event.startTime ? (
-                                    <span className="w-11 shrink-0 text-[12px] font-bold tabular-nums opacity-80">
+                                    <span className="w-11 shrink-0 text-[11.5px] font-bold tabular-nums opacity-80">
                                       {formatHm(event.startTime)}
                                     </span>
                                   ) : (
-                                    <span className="w-11 shrink-0 text-[11px] font-semibold opacity-50">
+                                    <span className="w-11 shrink-0 text-[10.5px] font-semibold opacity-50">
                                       종일
                                     </span>
                                   )}
-                                  <span className="min-w-0 truncate text-[13px] font-medium">
+                                  <span className="min-w-0 truncate text-[12.5px] font-medium">
                                     {label}
                                   </span>
                                 </button>
@@ -1409,13 +1500,13 @@ export function CalendarPanel({ setError }: Props) {
                     >
                       <div
                         className={cn(
-                          "flex w-12 shrink-0 flex-col items-center justify-center border-r border-[#F2F4F6] py-2.5",
+                          "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-2",
                           isToday && "border-r-[#DCEBFF]",
                         )}
                       >
                         <span
                           className={cn(
-                            "grid size-6 place-items-center rounded-full text-[12px] font-extrabold tabular-nums",
+                            "grid size-[22px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
                             isToday
                               ? "bg-[#3182F6] text-white"
                               : isSun
@@ -1429,20 +1520,20 @@ export function CalendarPanel({ setError }: Props) {
                         </span>
                         <span
                           className={cn(
-                            "mt-0.5 text-[9.5px] font-semibold",
+                            "text-[10px] font-semibold leading-none",
                             isToday
                               ? "text-[#3182F6]"
                               : isSun
-                                ? "text-[#F04452]/70"
+                                ? "text-[#F04452]/75"
                                 : isSat
-                                  ? "text-[#3182F6]/70"
+                                  ? "text-[#3182F6]/75"
                                   : "text-[#8B95A1]",
                           )}
                         >
-                          {isToday ? "오늘" : WEEKDAYS[idx]}
+                          {WEEKDAYS[idx]}
                         </span>
                       </div>
-                      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-2">
+                      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-1.5">
                         {dayEvents.length === 0 &&
                         (meta?.dueOpenCount ?? 0) === 0 ? (
                           <span className="text-[11px] text-[#C4CAD2]">
@@ -1553,8 +1644,8 @@ export function CalendarPanel({ setError }: Props) {
           key="week"
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
         >
-          <div className="sticky top-0 z-[1] shrink-0 bg-white px-3 pb-2">
-            <div className="grid grid-cols-7 gap-1">
+          <div className="sticky top-0 z-[1] shrink-0 bg-white px-3 pb-1.5">
+            <div className="grid grid-cols-7 border-b border-[#E5E8EB]/70 pb-1.5">
               {weekKeys.map((date, i) => {
                 const dayEvents = allEventsByDate.get(date) ?? [];
                 const hasWork = dayEvents.some(
@@ -1567,52 +1658,53 @@ export function CalendarPanel({ setError }: Props) {
                 const isToday = date === today;
                 const outsideMonth =
                   Number(date.slice(5, 7)) !== cursor.month + 1;
+                const isSun = i === 0;
+                const isSat = i === 6;
                 return (
                   <button
                     key={date}
                     type="button"
                     onClick={() => setSelected(date)}
                     className={cn(
-                      "flex flex-col items-center rounded-2xl px-0.5 py-2 transition-transform active:scale-95",
-                      isSelected
-                        ? "bg-[#191F28] text-white"
-                        : "bg-[#F2F4F6] text-[#191F28]",
-                      outsideMonth && !isSelected && "opacity-50",
+                      "flex flex-col items-center rounded-xl py-1 transition-colors hover:bg-[#F7F8FA] active:scale-95",
+                      outsideMonth && !isSelected && "opacity-45",
                     )}
                   >
                     <span
                       className={cn(
-                        "text-[10px] font-medium",
-                        isSelected ? "text-white/70" : "text-[#8B95A1]",
+                        "text-[10.5px] font-semibold leading-none",
+                        isSun
+                          ? "text-[#F04452]"
+                          : isSat
+                            ? "text-[#3182F6]"
+                            : "text-[#8B95A1]",
                       )}
                     >
                       {WEEKDAYS[i]}
                     </span>
                     <span
                       className={cn(
-                        "mt-0.5 text-[15px] font-bold",
-                        isToday && !isSelected && "text-[#3182F6]",
+                        "mt-1 grid size-[28px] place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors",
+                        isSelected
+                          ? "bg-[#3182F6] font-bold text-white"
+                          : isToday
+                            ? "bg-[#E8F3FF] font-extrabold text-[#1B64DA]"
+                            : isSun
+                              ? "font-semibold text-[#F04452]"
+                              : isSat
+                                ? "font-semibold text-[#3182F6]"
+                                : "font-semibold text-[#191F28]",
                       )}
                     >
                       {Number(date.slice(8))}
                     </span>
-                    <span className="mt-1 flex h-1.5 gap-0.5">
+                    <span className="mt-1 flex h-[4px] items-center justify-center gap-0.5">
                       {hasWork && (filter === "all" || filter === "work") ? (
-                        <span
-                          className={cn(
-                            "size-1 rounded-full",
-                            isSelected ? "bg-white" : "bg-[#3182F6]",
-                          )}
-                        />
+                        <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
                       ) : null}
                       {hasPersonal &&
                       (filter === "all" || filter === "personal") ? (
-                        <span
-                          className={cn(
-                            "size-1 rounded-full",
-                            isSelected ? "bg-white/70" : "bg-[#8B95A1]",
-                          )}
-                        />
+                        <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
                       ) : null}
                     </span>
                   </button>
