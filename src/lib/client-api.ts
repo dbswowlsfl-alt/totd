@@ -25,18 +25,28 @@ async function parse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export const REMINDERS_REFRESH_EVENT = "totd-reminders-refresh";
+
+function notifyRemindersRefresh(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(REMINDERS_REFRESH_EVENT));
+  }
+}
+
 export async function fetchDay(date: string): Promise<DayLog> {
   return parse(await fetch(`/api/day?date=${encodeURIComponent(date)}`));
 }
 
 export async function postDay(body: Record<string, unknown>): Promise<DayLog> {
-  return parse(
+  const data = await parse<DayLog>(
     await fetch("/api/day", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
   );
+  notifyRemindersRefresh();
+  return data;
 }
 
 export async function patchTask(
@@ -44,13 +54,15 @@ export async function patchTask(
   status: TaskStatus,
   viewDate?: string,
 ): Promise<DayLog> {
-  return parse(
+  const data = await parse<DayLog>(
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id, status, viewDate }),
     }),
   );
+  notifyRemindersRefresh();
+  return data;
 }
 
 export async function removeTask(
@@ -59,11 +71,13 @@ export async function removeTask(
 ): Promise<DayLog> {
   const qs = new URLSearchParams({ id });
   if (viewDate) qs.set("viewDate", viewDate);
-  return parse(
+  const data = await parse<DayLog>(
     await fetch(`/api/tasks?${qs.toString()}`, {
       method: "DELETE",
     }),
   );
+  notifyRemindersRefresh();
+  return data;
 }
 
 export async function fetchUpcomingDueTasks(): Promise<Task[]> {
@@ -90,7 +104,7 @@ export async function moveTaskDate(
   targetDate: string,
   options?: { fromDate?: string | null; viewDate?: string },
 ): Promise<DayLog> {
-  return parse(
+  const data = await parse<DayLog>(
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -103,6 +117,8 @@ export async function moveTaskDate(
       }),
     }),
   );
+  notifyRemindersRefresh();
+  return data;
 }
 
 export async function updateTaskDetails(
@@ -118,7 +134,7 @@ export async function updateTaskDetails(
   },
   viewDate?: string,
 ): Promise<DayLog> {
-  return parse(
+  const data = await parse<DayLog>(
     await fetch("/api/tasks", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
@@ -130,6 +146,8 @@ export async function updateTaskDetails(
       }),
     }),
   );
+  notifyRemindersRefresh();
+  return data;
 }
 
 export async function searchWorkspaceApi(

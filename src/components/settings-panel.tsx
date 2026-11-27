@@ -71,6 +71,7 @@ import {
   setWorkRemindersEnabled,
   type ThemeMode,
 } from "@/lib/settings";
+import { TRIGGER_TEST_REMINDER_EVENT } from "@/components/work-reminders";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -895,7 +896,7 @@ export function SettingsPanel({ setError }: Props) {
         {notifyOpen ? (
           <div className="mt-3">
             <p className="text-[12px] leading-snug text-[#8B95A1]">
-              근무·업무 일정 시작 10분·5분 전 푸시 (개인 일정 제외)
+              할 일 일정·마감 10분·5분·2분 전 큰 빨간 알림 · 푸시, 업무 일정 10분·5분 전 푸시
             </p>
             <div className="mt-2 flex items-center gap-2">
               <button
@@ -915,6 +916,17 @@ export function SettingsPanel({ setError }: Props) {
                 <Bell className="size-4" />
                 {reminders ? "알림 켜짐" : "알림 꺼짐"}
               </button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-11 rounded-2xl bg-[#FFF0F1] px-3 text-[12px] font-bold text-[#D90429] hover:bg-[#FFE4E8]"
+                onClick={() =>
+                  window.dispatchEvent(new Event(TRIGGER_TEST_REMINDER_EVENT))
+                }
+              >
+                미리보기
+              </Button>
               {reminders && notifPerm === "default" ? (
                 <Button
                   type="button"

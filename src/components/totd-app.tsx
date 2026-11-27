@@ -27,7 +27,7 @@ import {
 import { SearchReportSheet } from "@/components/search-report-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
 import { TodayPanel } from "@/components/today-panel";
-import { WorkReminders } from "@/components/work-reminders";
+import { WorkReminderBanner, WorkReminders } from "@/components/work-reminders";
 import { Button } from "@/components/ui/button";
 import { fetchDay, postDay } from "@/lib/client-api";
 import {
@@ -437,7 +437,7 @@ export function TotdApp() {
             {tab === "today" ? (
               <DdayBanner onGoToDate={handleGoToDate} />
             ) : null}
-            {tab === "today" ? <WorkReminders /> : null}
+            {tab === "today" ? <WorkReminderBanner /> : null}
           </div>
 
           <div className="mx-auto flex min-h-0 w-full max-w-[560px] flex-1 flex-col">
@@ -508,6 +508,12 @@ export function TotdApp() {
           />
         </section>
       ) : null}
+
+      <WorkReminders
+        viewDate={activeDate ?? undefined}
+        onDayUpdated={handleDayChange}
+        onUrgentAlert={() => setPanelOpen(true)}
+      />
     </div>
     </>
     </AuthGate>

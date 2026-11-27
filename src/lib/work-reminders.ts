@@ -8,8 +8,14 @@ import {
   type Task,
 } from "@/lib/types";
 
-/** 시작 N분 전에 알림 */
+/** 캘린더 근무·업무 일정: 시작 N분 전에 알림 */
 export const WORK_REMINDER_OFFSETS_MIN = [10, 5] as const;
+
+/** 할 일 진행 일시 / 마감 시각: N분 전에 큰 빨간 알림 */
+export const TASK_REMINDER_OFFSETS_MIN = [10, 5, 2] as const;
+
+/** 타이머 지연·백그라운드 탭 슬립 보정 허용치 (55초) */
+export const REMINDER_GRACE_MS = 55_000;
 
 const LEAVE_KINDS = new Set([
   "holiday",
@@ -21,21 +27,38 @@ const LEAVE_KINDS = new Set([
   "substitute_quarter",
 ]);
 
+export type ReminderKind = "work" | "scheduled" | "deadline";
+
 export type WorkReminder = {
   id: string;
+  kind: ReminderKind;
   eventId: string;
+  taskTitle?: string;
   date: string;
   startHm: string;
   offsetMin: number;
   fireAt: number;
+  targetAt: number;
   title: string;
   body: string;
+  headline: string;
+  isPreview?: boolean;
 };
 
 function minutesToHm(mins: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** "09:00" → "9시", "14:30" → "14시 30분" */
+export function formatKoreanTimeLabel(hm: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
+  if (!match) return hm;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return hm;
+  return m === 0 ? `${h}시` : `${h}시 ${m}분`;
 }
 
 /** dateKey + HH:mm(KST, 25:00 허용) → UTC epoch ms */
@@ -102,21 +125,25 @@ export function buildWorkReminders(
     const startHm = workEventStartHm(event);
     if (!startHm) continue;
     const startMs = kstWallToMs(event.date, startHm);
-    if (startMs == null) continue;
+    if (startMs == null || startMs <= nowMs) continue;
     const label = eventLabel(event);
+    const timeText = formatKoreanTimeLabel(startHm);
 
     for (const offsetMin of WORK_REMINDER_OFFSETS_MIN) {
       const fireAt = startMs - offsetMin * 60_000;
-      if (fireAt <= nowMs) continue;
+      if (fireAt <= nowMs - REMINDER_GRACE_MS) continue;
       out.push({
         id: `${event.id}:${offsetMin}`,
+        kind: "work",
         eventId: event.id,
         date: event.date,
         startHm,
         offsetMin,
         fireAt,
+        targetAt: startMs,
         title: `업무 ${offsetMin}분 전`,
         body: `${startHm} · ${label}`,
+        headline: `${timeText}에 ${label} 시작 예정입니다!`,
       });
     }
   }
@@ -130,22 +157,65 @@ export function buildTaskReminders(
   const out: WorkReminder[] = [];
   for (const task of tasks) {
     if (task.status === "done") continue;
-    if (!task.scheduledDate || !task.scheduledTime) continue;
-    const startMs = kstWallToMs(task.scheduledDate, task.scheduledTime);
-    if (startMs == null) continue;
-    for (const offsetMin of WORK_REMINDER_OFFSETS_MIN) {
-      const fireAt = startMs - offsetMin * 60_000;
-      if (fireAt <= nowMs) continue;
-      out.push({
-        id: `task:${task.id}:${offsetMin}`,
-        eventId: task.id,
-        date: task.scheduledDate,
-        startHm: task.scheduledTime,
-        offsetMin,
-        fireAt,
-        title: `일정 ${offsetMin}분 전`,
-        body: `${task.scheduledTime} · ${task.title}`,
-      });
+
+    const hasSched = Boolean(task.scheduledDate && task.scheduledTime);
+    const hasDue = Boolean(task.dueDate && task.time);
+    const sameMoment =
+      hasSched &&
+      hasDue &&
+      task.scheduledDate === task.dueDate &&
+      task.scheduledTime === task.time;
+
+    if (hasSched && task.scheduledDate && task.scheduledTime) {
+      const startMs = kstWallToMs(task.scheduledDate, task.scheduledTime);
+      if (startMs != null && startMs > nowMs) {
+        const timeText = formatKoreanTimeLabel(task.scheduledTime);
+        const headline = `${timeText}에 ${task.title} 예정입니다!`;
+        for (const offsetMin of TASK_REMINDER_OFFSETS_MIN) {
+          const fireAt = startMs - offsetMin * 60_000;
+          if (fireAt <= nowMs - REMINDER_GRACE_MS) continue;
+          out.push({
+            id: `task-sched:${task.id}:${task.scheduledDate}:${task.scheduledTime}:${offsetMin}`,
+            kind: "scheduled",
+            eventId: task.id,
+            taskTitle: task.title,
+            date: task.scheduledDate,
+            startHm: task.scheduledTime,
+            offsetMin,
+            fireAt,
+            targetAt: startMs,
+            title: `일정 ${offsetMin}분 전!`,
+            body: headline,
+            headline,
+          });
+        }
+      }
+    }
+
+    if (hasDue && !sameMoment && task.dueDate && task.time) {
+      const dueMs = kstWallToMs(task.dueDate, task.time);
+      if (dueMs != null && dueMs > nowMs) {
+        const timeText = formatKoreanTimeLabel(task.time);
+        const headline = `${timeText}까지 ${task.title} 마감입니다!`;
+        for (const offsetMin of TASK_REMINDER_OFFSETS_MIN) {
+          const fireAt = dueMs - offsetMin * 60_000;
+          if (fireAt <= nowMs - REMINDER_GRACE_MS) continue;
+          out.push({
+            id: `task-due:${task.id}:${task.dueDate}:${task.time}:${offsetMin}`,
+            kind: "deadline",
+            eventId: task.id,
+            taskTitle: task.title,
+            date: task.dueDate,
+            startHm: task.time,
+            offsetMin,
+            fireAt,
+            targetAt: dueMs,
+            title: `마감 ${offsetMin}분 전!`,
+            body: headline,
+            headline,
+          });
+        }
+      }
     }
   }
   return out.sort((a, b) => a.fireAt - b.fireAt);
