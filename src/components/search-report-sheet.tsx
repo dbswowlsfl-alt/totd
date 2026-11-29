@@ -73,8 +73,13 @@ function buildReportDraft(report: {
     lines.push("- 없음");
   } else {
     for (const task of report.openTasks) {
+      const schedText = task.scheduledTime
+        ? task.scheduledEndTime
+          ? ` ${task.scheduledTime}~${task.scheduledEndTime}`
+          : ` ${task.scheduledTime}`
+        : "";
       const extra = task.scheduledDate
-        ? `일시 ${shortMd(task.scheduledDate)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`
+        ? `일시 ${shortMd(task.scheduledDate)}${schedText}`
         : task.dueDate
           ? `마감 ${shortMd(task.dueDate)}${task.time ? ` ${task.time}` : ""}`
           : "";
@@ -292,7 +297,7 @@ export function SearchReportSheet({ open, onClose, onGoToDate }: Props) {
                                       ? `${targetDate.slice(2).replaceAll("-", ".")}`
                                       : ""}
                                     {task.scheduledTime
-                                      ? ` · 일시 ${task.scheduledTime}`
+                                      ? ` · 일시 ${task.scheduledEndTime ? `${task.scheduledTime}~${task.scheduledEndTime}` : task.scheduledTime}`
                                       : ""}
                                     {task.dueDate
                                       ? ` · 마감 ${shortMd(task.dueDate)}`

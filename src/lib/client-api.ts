@@ -129,6 +129,7 @@ export async function updateTaskDetails(
     time?: string;
     scheduledDate?: string | null;
     scheduledTime?: string;
+    scheduledEndTime?: string;
     pinned?: boolean;
     priority?: TaskPriority;
   },

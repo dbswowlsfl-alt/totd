@@ -120,6 +120,13 @@ const PRIORITY_RANK: Record<TaskPriority, number> = {
   normal: 2,
 };
 
+function formatTaskSchedTime(task: Task): string {
+  if (!task.scheduledTime) return "";
+  return task.scheduledEndTime
+    ? `${task.scheduledTime}~${task.scheduledEndTime}`
+    : task.scheduledTime;
+}
+
 function taskSortCompare(a: Task, b: Task): number {
   const doneDiff = (a.status === "done" ? 1 : 0) - (b.status === "done" ? 1 : 0);
   if (doneDiff !== 0) return doneDiff;
@@ -178,6 +185,7 @@ export function TodayDueSheet({
   const [quickModeSched, setQuickModeSched] = useState(false);
   const [quickModeDue, setQuickModeDue] = useState(false);
   const [quickTime, setQuickTime] = useState("");
+  const [quickEndTime, setQuickEndTime] = useState("");
   const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
   const [dismissedShortcutKey, setDismissedShortcutKey] = useState<
     string | null
@@ -217,6 +225,8 @@ export function TodayDueSheet({
     try {
       const targetSchedDate = quickModeSched ? peekDate : null;
       const targetSchedTime = quickModeSched ? quickTime : "";
+      const targetSchedEndTime =
+        quickModeSched && quickTime ? quickEndTime : "";
       const targetDueDate = quickModeDue
         ? peekDate
         : !quickModeSched
@@ -232,9 +242,11 @@ export function TodayDueSheet({
         dueDate: targetDueDate,
         scheduledDate: targetSchedDate,
         scheduledTime: targetSchedTime,
+        scheduledEndTime: targetSchedEndTime,
       });
       if (targetSchedDate) {
         const msg = taskScheduleConflict(targetSchedDate, targetSchedTime, {
+          scheduledEndTime: targetSchedEndTime,
           dayEvents: events.filter((e) => e.date === targetSchedDate),
           existingTasks: tasks,
         });
@@ -242,6 +254,7 @@ export function TodayDueSheet({
       }
       setQuickTitle("");
       setQuickTime("");
+      setQuickEndTime("");
       setQuickModeSched(false);
       setQuickModeDue(false);
       setQuickAddOpen(false);
@@ -707,8 +720,8 @@ export function TodayDueSheet({
                 <span className="inline-flex items-center gap-0.5 rounded-[4px] bg-white/75 px-1.5 py-0.5 font-semibold tabular-nums text-[#6E44FF] dark:bg-black/20">
                   <Clock className="size-2.5" />
                   {task.scheduledDate === contextDate
-                    ? task.scheduledTime || "일시"
-                    : `${shortDate(task.scheduledDate)}${task.scheduledTime ? ` ${task.scheduledTime}` : ""}`}
+                    ? formatTaskSchedTime(task) || "일시"
+                    : `${shortDate(task.scheduledDate)}${formatTaskSchedTime(task) ? ` ${formatTaskSchedTime(task)}` : ""}`}
                 </span>
               ) : null}
               {task.dueDate ? (
@@ -1244,7 +1257,7 @@ export function TodayDueSheet({
                       </Button>
                     </div>
                     {quickModeSched || quickModeDue ? (
-                      <div className="flex items-center gap-1.5 px-0.5 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5 px-0.5 text-[11px]">
                         <span className="font-semibold text-[#6B7684]">
                           {quickModeSched && quickModeDue
                             ? "일시·마감 시각"
@@ -1255,10 +1268,27 @@ export function TodayDueSheet({
                         <Input
                           type="time"
                           value={quickTime}
-                          onChange={(e) => setQuickTime(e.target.value)}
+                          onChange={(e) => {
+                            setQuickTime(e.target.value);
+                            if (!e.target.value) setQuickEndTime("");
+                          }}
                           step={60}
-                          className="h-7 w-[6.5rem] rounded-lg border-0 bg-[#F2F4F6] px-2 text-[11px] tabular-nums shadow-none"
+                          className="h-7 w-[6.2rem] rounded-lg border-0 bg-[#F2F4F6] px-2 text-[11px] tabular-nums shadow-none"
                         />
+                        {quickModeSched ? (
+                          <>
+                            <span className="font-bold text-[#9B8AFB]">~</span>
+                            <Input
+                              type="time"
+                              value={quickEndTime}
+                              disabled={!quickTime}
+                              onChange={(e) => setQuickEndTime(e.target.value)}
+                              step={60}
+                              className="h-7 w-[6.2rem] rounded-lg border-0 bg-[#F2F4F6] px-2 text-[11px] tabular-nums shadow-none disabled:opacity-45"
+                              aria-label="일정 종료 시각 (선택)"
+                            />
+                          </>
+                        ) : null}
                       </div>
                     ) : null}
                   </form>
@@ -1528,7 +1558,7 @@ export function TodayDueSheet({
                                       ? "bg-[#E8F2FF] text-[#2C6AD0] hover:bg-[#DCEBFF] dark:bg-[#3182F6]/18 dark:text-[#8CB8FF]"
                                       : "bg-[#E6F7F0] text-[#1D7E5B] hover:bg-[#D8F1E7] dark:bg-[#10B981]/18 dark:text-[#6EE7B7]";
                               const metaText = schedAtDate
-                                ? task.scheduledTime || "일시"
+                                ? formatTaskSchedTime(task) || "일시"
                                 : dueAtDate
                                   ? task.time
                                     ? `~${task.time}`
@@ -1916,7 +1946,7 @@ export function TodayDueSheet({
                                 <div className="flex shrink-0 items-center gap-1">
                                   {schedAtThisDate ? (
                                     <span className="rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
-                                      {task.scheduledTime || "일시"}
+                                      {formatTaskSchedTime(task) || "일시"}
                                     </span>
                                   ) : null}
                                   {dueAtThisDate ? (

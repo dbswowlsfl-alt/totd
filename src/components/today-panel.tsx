@@ -74,6 +74,7 @@ import {
   formatKoreanDate,
   formatKstClock,
   formatKstDateTime,
+  formatNowKstHms,
   todayKeyKst,
 } from "@/lib/time";
 import type {
@@ -148,13 +149,38 @@ function formatDueLabel(task: Task, viewDay: string): string | null {
   return task.time ? `${datePart} ${task.time}` : datePart;
 }
 
+function formatScheduledTimeText(task: Task): string {
+  if (!task.scheduledTime) return "";
+  return task.scheduledEndTime
+    ? `${task.scheduledTime}~${task.scheduledEndTime}`
+    : task.scheduledTime;
+}
+
 function formatScheduledLabel(task: Task, viewDay: string): string | null {
   if (!task.scheduledDate) return null;
   const datePart =
     task.scheduledDate === viewDay
       ? "오늘"
       : task.scheduledDate.slice(5).replace("-", ".");
-  return task.scheduledTime ? `${datePart} ${task.scheduledTime}` : `${datePart} 일시`;
+  const timeText = formatScheduledTimeText(task);
+  if (timeText) {
+    return task.scheduledDate === viewDay && task.scheduledEndTime
+      ? timeText
+      : `${datePart} ${timeText}`;
+  }
+  return `${datePart} 일시`;
+}
+
+function isTaskInProgressNow(
+  task: Task,
+  todayDate: string,
+  nowHm: string,
+): boolean {
+  if (task.status === "done") return false;
+  if (!task.scheduledDate || task.scheduledDate !== todayDate) return false;
+  if (!task.scheduledTime || !task.scheduledEndTime) return false;
+  if (task.scheduledEndTime <= task.scheduledTime) return false;
+  return nowHm >= task.scheduledTime && nowHm < task.scheduledEndTime;
 }
 
 function taskSortTime(task: Task, viewDay: string): string {
@@ -197,6 +223,11 @@ export function TodayPanel({
   const [showScheduledPicker, setShowScheduledPicker] = useState(false);
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
+  const [scheduledEndTime, setScheduledEndTime] = useState("");
+  const [nowClock, setNowClock] = useState(() => ({
+    day: todayKeyKst(),
+    hm: formatNowKstHms().slice(0, 5),
+  }));
   const [showDuePicker, setShowDuePicker] = useState(false);
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
@@ -224,6 +255,7 @@ export function TodayPanel({
   const [editTitle, setEditTitle] = useState("");
   const [editScheduledDate, setEditScheduledDate] = useState("");
   const [editScheduledTime, setEditScheduledTime] = useState("");
+  const [editScheduledEndTime, setEditScheduledEndTime] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
   const [editDueTime, setEditDueTime] = useState("");
   const [editPriority, setEditPriority] = useState<TaskPriority>("normal");
@@ -339,6 +371,7 @@ export function TodayPanel({
     setShowScheduledPicker(false);
     setScheduledDate("");
     setScheduledTime("");
+    setScheduledEndTime("");
     setShowDuePicker(false);
     setDueDate("");
     setDueTime("");
@@ -354,6 +387,17 @@ export function TodayPanel({
       );
     }
   }, [day.date]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when date changes
+
+  useEffect(() => {
+    const tick = () => {
+      setNowClock({
+        day: todayKeyKst(),
+        hm: formatNowKstHms().slice(0, 5),
+      });
+    };
+    const timer = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!scheduledNotice) return;
@@ -461,11 +505,13 @@ export function TodayPanel({
   async function checkAndAlertConflict(
     schedDate: string,
     schedTime: string,
+    schedEndTime?: string,
     ignoreTaskId?: string,
   ) {
     if (!schedDate) return;
     const events = await fetchEvents(schedDate, schedDate).catch(() => []);
     const warning = taskScheduleConflict(schedDate, schedTime, {
+      scheduledEndTime: schedEndTime,
       dayWorkForm: schedDate === day.date ? day.workForm : undefined,
       dayLeaveSlot: schedDate === day.date ? day.leaveSlot : null,
       dayEvents: events,
@@ -480,6 +526,7 @@ export function TodayPanel({
     setEditTitle(task.title);
     setEditScheduledDate(task.scheduledDate ?? "");
     setEditScheduledTime(task.scheduledTime ?? "");
+    setEditScheduledEndTime(task.scheduledEndTime ?? "");
     setEditDueDate(task.dueDate ?? "");
     setEditDueTime(task.time ?? "");
     setEditPriority(task.priority ?? "normal");
@@ -983,6 +1030,8 @@ export function TodayPanel({
             if (!trimmed) return;
             const pickedSchedDate = showScheduledPicker ? scheduledDate : "";
             const pickedSchedTime = showScheduledPicker ? scheduledTime : "";
+            const pickedSchedEndTime =
+              showScheduledPicker && scheduledTime ? scheduledEndTime : "";
             const pickedDueDate = showDuePicker ? dueDate : "";
             const pickedDueTime = showDuePicker ? dueTime : "";
             void run(async () => {
@@ -997,26 +1046,38 @@ export function TodayPanel({
                       dueDate: pickedDueDate || null,
                       scheduledDate: pickedSchedDate || null,
                       scheduledTime: pickedSchedDate ? pickedSchedTime : "",
+                      scheduledEndTime:
+                        pickedSchedDate && pickedSchedTime
+                          ? pickedSchedEndTime
+                          : "",
                     }
                   : {}),
               });
               setTitle("");
               setScheduledDate("");
               setScheduledTime("");
+              setScheduledEndTime("");
               setShowScheduledPicker(false);
               setDueDate("");
               setDueTime("");
               setShowDuePicker(false);
               setDismissedShortcutKey(null);
               if (pickedSchedDate) {
-                void checkAndAlertConflict(pickedSchedDate, pickedSchedTime);
+                void checkAndAlertConflict(
+                  pickedSchedDate,
+                  pickedSchedTime,
+                  pickedSchedEndTime,
+                );
                 if (!pickedDueDate && pickedSchedDate !== day.date) {
                   const datePart = pickedSchedDate.slice(5).replace("-", ".");
+                  const timePart = pickedSchedTime
+                    ? pickedSchedEndTime
+                      ? `${pickedSchedTime}~${pickedSchedEndTime}`
+                      : pickedSchedTime
+                    : "";
                   setScheduledNotice({
                     date: pickedSchedDate,
-                    label: pickedSchedTime
-                      ? `${datePart} ${pickedSchedTime}`
-                      : datePart,
+                    label: timePart ? `${datePart} ${timePart}` : datePart,
                     title: trimmed,
                   });
                 }
@@ -1072,6 +1133,7 @@ export function TodayPanel({
                       setShowScheduledPicker(false);
                       setScheduledDate("");
                       setScheduledTime("");
+                      setScheduledEndTime("");
                     } else {
                       setScheduledDate(day.date);
                       setShowScheduledPicker(true);
@@ -1165,24 +1227,45 @@ export function TodayPanel({
                 onChange={(event) => {
                   const next = event.target.value;
                   setScheduledDate(next);
-                  if (!next) setScheduledTime("");
+                  if (!next) {
+                    setScheduledTime("");
+                    setScheduledEndTime("");
+                  }
                 }}
-                className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                className="h-8 w-[8.25rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
                 aria-label="일정 일자"
               />
-              <Input
-                type="time"
-                value={scheduledTime}
-                onChange={(event) => setScheduledTime(event.target.value)}
-                step={60}
-                className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
-                aria-label="일정 시각"
-              />
+              <div className="flex items-center gap-1">
+                <Input
+                  type="time"
+                  value={scheduledTime}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setScheduledTime(next);
+                    if (!next) setScheduledEndTime("");
+                  }}
+                  step={60}
+                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                  aria-label="일정 시작 시각"
+                />
+                <span className="text-[11px] font-bold text-[#9B8AFB]">~</span>
+                <Input
+                  type="time"
+                  value={scheduledEndTime}
+                  disabled={!scheduledTime}
+                  onChange={(event) => setScheduledEndTime(event.target.value)}
+                  step={60}
+                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30 disabled:opacity-45"
+                  aria-label="일정 종료 시각 (선택)"
+                  title="종료 시각 (선택)"
+                />
+              </div>
               <button
                 type="button"
                 onClick={() => {
                   setScheduledDate("");
                   setScheduledTime("");
+                  setScheduledEndTime("");
                   setShowScheduledPicker(false);
                 }}
                 className="ml-auto grid size-7 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28]"
@@ -1301,6 +1384,11 @@ export function TodayPanel({
                     const checked = task.status === "done";
                     const dueLabel = formatDueLabel(task, day.date);
                     const scheduledLabel = formatScheduledLabel(task, day.date);
+                    const inProgressNow = isTaskInProgressNow(
+                      task,
+                      nowClock.day,
+                      nowClock.hm,
+                    );
                     const isOverdue = Boolean(
                       !checked && task.dueDate && task.dueDate < day.date,
                     );
@@ -1332,6 +1420,10 @@ export function TodayPanel({
                                     scheduledTime: editScheduledDate
                                       ? editScheduledTime
                                       : "",
+                                    scheduledEndTime:
+                                      editScheduledDate && editScheduledTime
+                                        ? editScheduledEndTime
+                                        : "",
                                     dueDate: editDueDate || null,
                                     time: editDueDate ? editDueTime : "",
                                     priority: editPriority,
@@ -1344,6 +1436,7 @@ export function TodayPanel({
                                   void checkAndAlertConflict(
                                     editScheduledDate,
                                     editScheduledTime,
+                                    editScheduledEndTime,
                                     task.id,
                                   );
                                 }
@@ -1402,25 +1495,49 @@ export function TodayPanel({
                                 value={editScheduledDate}
                                 onChange={(e) => {
                                   setEditScheduledDate(e.target.value);
-                                  if (!e.target.value) setEditScheduledTime("");
+                                  if (!e.target.value) {
+                                    setEditScheduledTime("");
+                                    setEditScheduledEndTime("");
+                                  }
                                 }}
-                                className="h-8 w-[8.5rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                                className="h-8 w-[8.25rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
                               />
-                              <Input
-                                type="time"
-                                value={editScheduledTime}
-                                onChange={(e) =>
-                                  setEditScheduledTime(e.target.value)
-                                }
-                                step={60}
-                                className="h-8 w-[6.25rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
-                              />
+                              <div className="flex items-center gap-1">
+                                <Input
+                                  type="time"
+                                  value={editScheduledTime}
+                                  onChange={(e) => {
+                                    setEditScheduledTime(e.target.value);
+                                    if (!e.target.value)
+                                      setEditScheduledEndTime("");
+                                  }}
+                                  step={60}
+                                  className="h-8 w-[6.1rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                                  aria-label="일정 시작 시각 수정"
+                                />
+                                <span className="text-[11px] font-bold text-[#9B8AFB]">
+                                  ~
+                                </span>
+                                <Input
+                                  type="time"
+                                  value={editScheduledEndTime}
+                                  disabled={!editScheduledTime}
+                                  onChange={(e) =>
+                                    setEditScheduledEndTime(e.target.value)
+                                  }
+                                  step={60}
+                                  className="h-8 w-[6.1rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none disabled:opacity-45"
+                                  aria-label="일정 종료 시각 수정 (선택)"
+                                  title="종료 시각 (선택)"
+                                />
+                              </div>
                               {editScheduledDate ? (
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setEditScheduledDate("");
                                     setEditScheduledTime("");
+                                    setEditScheduledEndTime("");
                                   }}
                                   className="text-[10px] font-semibold text-[#8B95A1] hover:text-[#191F28]"
                                 >
@@ -1594,8 +1711,25 @@ export function TodayPanel({
                             </button>
                             <div className="flex h-[20px] shrink-0 items-center gap-1">
                               {scheduledLabel ? (
-                                <span className="inline-flex h-[20px] items-center gap-0.5 rounded-md bg-[#F3EEFF] px-1.5 text-[10px] leading-none font-semibold tabular-nums text-[#6E44FF]">
-                                  <Clock className="size-2.5" />
+                                <span
+                                  className={cn(
+                                    "inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[10px] leading-none font-semibold tabular-nums",
+                                    inProgressNow
+                                      ? "bg-[#6E44FF] text-white shadow-[0_2px_8px_rgba(110,68,255,0.32)]"
+                                      : "bg-[#F3EEFF] text-[#6E44FF]",
+                                  )}
+                                  title={
+                                    inProgressNow ? "지금 진행 중인 일정" : undefined
+                                  }
+                                >
+                                  {inProgressNow ? (
+                                    <span className="relative flex size-1.5 shrink-0">
+                                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
+                                      <span className="relative inline-flex size-1.5 rounded-full bg-white" />
+                                    </span>
+                                  ) : (
+                                    <Clock className="size-2.5" />
+                                  )}
                                   {scheduledLabel}
                                 </span>
                               ) : null}

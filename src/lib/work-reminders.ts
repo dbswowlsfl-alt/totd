@@ -169,7 +169,12 @@ export function buildTaskReminders(
     if (hasSched && task.scheduledDate && task.scheduledTime) {
       const startMs = kstWallToMs(task.scheduledDate, task.scheduledTime);
       if (startMs != null && startMs > nowMs) {
-        const timeText = formatKoreanTimeLabel(task.scheduledTime);
+        const timeText = task.scheduledEndTime
+          ? `${formatKoreanTimeLabel(task.scheduledTime)}~${formatKoreanTimeLabel(task.scheduledEndTime)}`
+          : formatKoreanTimeLabel(task.scheduledTime);
+        const hmDisplay = task.scheduledEndTime
+          ? `${task.scheduledTime}~${task.scheduledEndTime}`
+          : task.scheduledTime;
         const headline = `${timeText}에 ${task.title} 예정입니다!`;
         for (const offsetMin of TASK_REMINDER_OFFSETS_MIN) {
           const fireAt = startMs - offsetMin * 60_000;
@@ -180,7 +185,7 @@ export function buildTaskReminders(
             eventId: task.id,
             taskTitle: task.title,
             date: task.scheduledDate,
-            startHm: task.scheduledTime,
+            startHm: hmDisplay,
             offsetMin,
             fireAt,
             targetAt: startMs,

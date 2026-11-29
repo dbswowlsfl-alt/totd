@@ -297,6 +297,7 @@ export function taskScheduleConflict(
   dateKey: string,
   scheduledTime: string,
   options: {
+    scheduledEndTime?: string;
     dayWorkForm?: WorkForm;
     dayLeaveSlot?: LeaveSlot | null;
     dayEvents?: CalendarEvent[];
@@ -305,7 +306,15 @@ export function taskScheduleConflict(
   } = {},
 ): string | null {
   const mins = scheduledTime.trim() ? hmToMinutes(scheduledTime) : null;
-  const endMins = mins != null ? mins + 30 : null;
+  const parsedEnd = options.scheduledEndTime?.trim()
+    ? hmToMinutes(options.scheduledEndTime)
+    : null;
+  const endMins =
+    mins != null
+      ? parsedEnd != null && parsedEnd > mins
+        ? parsedEnd
+        : mins + 30
+      : null;
 
   // 1) 당일 근무형태가 휴무/반차/반반차인지 확인
   const leaveKindFromDay = workFormToLeaveKind(options.dayWorkForm);
@@ -355,24 +364,45 @@ export function taskScheduleConflict(
           return `캘린더 '${busy.label}'(${formatRange(busy.start, busy.end)}) 시간과 겹쳐요.`;
         }
       }
-    } else if (mins != null && ev.startTime.trim()) {
+    } else if (mins != null && endMins != null && ev.startTime.trim()) {
       const evMins = hmToMinutes(ev.startTime);
-      if (evMins != null && Math.abs(evMins - mins) < 30) {
+      const evEnd = evMins != null ? evMins + 30 : null;
+      if (
+        evMins != null &&
+        evEnd != null &&
+        rangesOverlap(mins, endMins, evMins, evEnd)
+      ) {
         const name = ev.title.trim() || EVENT_KIND_LABEL[ev.kind];
         return `${ev.startTime.slice(0, 5)} '${name}' 일정과 시간이 겹쳐요.`;
       }
     }
   }
 
-  // 3) 같은 날 등록된 다른 일시(회의·교육) 업무와 시간 충돌 확인 (±30분 이내)
-  if (mins != null) {
+  // 3) 같은 날 등록된 다른 일시(회의·교육) 업무와 시간 충돌 확인
+  if (mins != null && endMins != null) {
     for (const task of options.existingTasks ?? []) {
       if (task.id === options.ignoreTaskId) continue;
       if (task.status === "done") continue;
       if (task.scheduledDate !== dateKey || !task.scheduledTime) continue;
       const otherMins = hmToMinutes(task.scheduledTime);
-      if (otherMins != null && Math.abs(otherMins - mins) < 30) {
-        return `${task.scheduledTime} '${task.title}' 일정과 시간이 겹쳐요.`;
+      const otherEndParsed = task.scheduledEndTime?.trim()
+        ? hmToMinutes(task.scheduledEndTime)
+        : null;
+      const otherEnd =
+        otherMins != null
+          ? otherEndParsed != null && otherEndParsed > otherMins
+            ? otherEndParsed
+            : otherMins + 30
+          : null;
+      if (
+        otherMins != null &&
+        otherEnd != null &&
+        rangesOverlap(mins, endMins, otherMins, otherEnd)
+      ) {
+        const label = task.scheduledEndTime
+          ? `${task.scheduledTime}~${task.scheduledEndTime}`
+          : task.scheduledTime;
+        return `${label} '${task.title}' 일정과 시간이 겹쳐요.`;
       }
     }
   }

@@ -57,6 +57,7 @@ export async function PATCH(request: Request) {
     time?: string;
     scheduledDate?: string | null;
     scheduledTime?: string;
+    scheduledEndTime?: string;
     pinned?: boolean;
     priority?: TaskPriority;
   };
@@ -107,6 +108,7 @@ export async function PATCH(request: Request) {
           time: body.time,
           scheduledDate: body.scheduledDate,
           scheduledTime: body.scheduledTime,
+          scheduledEndTime: body.scheduledEndTime,
           pinned: body.pinned,
           priority: body.priority,
         },

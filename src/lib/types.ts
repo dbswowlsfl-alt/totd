@@ -18,8 +18,10 @@ export type Task = {
   dueDate: string | null;
   /** 특정 일시에 진행하는 일정(회의·교육 등) YYYY-MM-DD. 마감일과 별개 */
   scheduledDate: string | null;
-  /** 진행 시각 HH:mm (일시 등록 시) */
+  /** 진행 시작 시각 HH:mm (일시 등록 시) */
   scheduledTime: string;
+  /** 진행 종료 시각 HH:mm (시간 범위 등록 시, 선택) */
+  scheduledEndTime?: string;
   /** 상단 고정 여부 (여러 개 고정 가능) */
   pinned: boolean;
   /** 중요도 (normal / high / urgent) */
