@@ -24,6 +24,8 @@ type Props = {
   value: string;
   onValueChange: (next: string) => void;
   onPromoteToTask?: (payload: PromotePayload) => Promise<boolean>;
+  /** beside: 사진 오른쪽 문구 자리를 대체 / inline: 사진 없는 탭 상단 인라인 */
+  variant?: "inline" | "beside";
 };
 
 function lineIndexFromOffset(text: string, offset: number): number {
@@ -41,6 +43,7 @@ export function StickyNotePad({
   value,
   onValueChange,
   onPromoteToTask,
+  variant = "inline",
 }: Props) {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
@@ -61,13 +64,17 @@ export function StickyNotePad({
     valueRef.current = value;
   }, [value]);
 
+  const beside = variant === "beside";
+
   const resizeTextarea = useCallback(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 48), 160);
+    const minH = beside ? 46 : 48;
+    const maxH = beside ? 132 : 160;
+    const nextHeight = Math.min(Math.max(el.scrollHeight, minH), maxH);
     el.style.height = `${nextHeight}px`;
-  }, []);
+  }, [beside]);
 
   const flushSave = useCallback(async (nextValue: string) => {
     if (timerRef.current) {
@@ -233,21 +240,27 @@ export function StickyNotePad({
     <div
       role="region"
       aria-label="자유 메모장"
-      className="px-5 pt-0.5 pb-2.5"
+      className={beside ? "w-full" : "px-5 pt-0.5 pb-2.5"}
     >
-      <div className="rounded-2xl bg-[#FFFBEB] px-3.5 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]">
-          <div className="flex items-center justify-between gap-2">
+      <div
+        className={
+          beside
+            ? "flex min-h-[100px] flex-col rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]"
+            : "rounded-2xl bg-[#FFFBEB] px-3.5 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]"
+        }
+      >
+          <div className="flex items-center justify-between gap-1.5">
             <div className="flex min-w-0 items-center gap-1.5">
               <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
               <span className="text-[11.5px] font-bold tracking-tight text-[#92400E] dark:text-[#FDE68A]">
                 메모
               </span>
               {saveState === "saving" ? (
-                <span className="text-[10px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
+                <span className="truncate text-[10px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
                   저장 중…
                 </span>
               ) : saveState === "saved" ? (
-                <span className="text-[10px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
+                <span className="truncate text-[10px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
                   저장됨
                 </span>
               ) : promotedNotice ? (
@@ -257,15 +270,16 @@ export function StickyNotePad({
               ) : null}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               {undoText !== null ? (
                 <button
                   type="button"
                   onClick={handleUndo}
+                  title="방금 지운 내용 되돌리기"
                   className="inline-flex h-6 items-center gap-1 rounded-md bg-[#FEF3C7] px-1.5 text-[10.5px] font-bold text-[#92400E] hover:bg-[#FDE68A] dark:bg-[#3F341B] dark:text-[#FDE68A]"
                 >
                   <RotateCcw className="size-2.5" />
-                  되돌리기
+                  <span>되돌리기</span>
                 </button>
               ) : null}
               {value.length > 0 ? (
@@ -277,7 +291,7 @@ export function StickyNotePad({
                   className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10.5px] font-semibold text-[#B45309]/80 hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
                 >
                   <Eraser className="size-3" />
-                  비우기
+                  {!beside ? <span>비우기</span> : null}
                 </button>
               ) : null}
               <button
@@ -320,25 +334,29 @@ export function StickyNotePad({
               )
             }
             onBlur={() => void flushSave(value)}
-            placeholder={"팀장님 1:30 자리로\n자유롭게 적고 Esc로 바로 닫으세요"}
+            placeholder={
+              beside
+                ? "팀장님 1:30 자리로\nEsc로 바로 닫기"
+                : "팀장님 1:30 자리로\n자유롭게 적고 Esc로 바로 닫으세요"
+            }
             aria-label="자유 메모 입력"
-            className="mt-1.5 block w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-[1.5] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FCD34D]/35"
+            className="mt-1 block w-full flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.45] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FCD34D]/35"
           />
 
           {parsedTarget ? (
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[#FDE68A]/70 pt-2 dark:border-[#5A4B24]/60">
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 border-t border-[#FDE68A]/70 pt-1.5 dark:border-[#5A4B24]/60">
               {onPromoteToTask ? (
                 <button
                   type="button"
                   disabled={promoting}
                   onClick={() => void handlePromote()}
                   title={`"${parsedTarget.title}" 을(를) 오늘 할 일로 등록`}
-                  className="inline-flex h-6 max-w-full items-center gap-1 rounded-lg bg-white/90 px-2 text-[11px] font-bold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[#FDE68A] hover:bg-white disabled:opacity-50 dark:bg-[#3A321F] dark:text-[#FEF3C7] dark:ring-[#5A4B24]"
+                  className="inline-flex h-6 max-w-full items-center gap-1 rounded-lg bg-white/90 px-2 text-[10.5px] font-bold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[#FDE68A] hover:bg-white disabled:opacity-50 dark:bg-[#3A321F] dark:text-[#FEF3C7] dark:ring-[#5A4B24]"
                 >
                   <ArrowUpRight className="size-3 shrink-0 text-[#3182F6]" />
-                  <span>이 줄 할 일로</span>
+                  <span>할 일로</span>
                   {targetTimeChip ? (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-[#F3EEFF] px-1 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                    <span className="inline-flex items-center gap-0.5 rounded bg-[#F3EEFF] px-1 py-0.5 text-[9.5px] font-bold tabular-nums text-[#6E44FF]">
                       <Clock className="size-2.5" />
                       {targetTimeChip}
                     </span>
@@ -353,15 +371,15 @@ export function StickyNotePad({
                   type="button"
                   onClick={() => removeLineAt(targetLineIndex)}
                   title="현재 커서가 있는 줄만 삭제"
-                  className="inline-flex h-6 items-center gap-0.5 rounded-lg px-2 text-[11px] font-semibold text-[#B45309]/80 hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
+                  className="inline-flex h-6 items-center gap-0.5 rounded-lg px-1.5 text-[10.5px] font-semibold text-[#B45309]/80 hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
                 >
-                  <Minus className="size-3" />이 줄 삭제
+                  <Minus className="size-3" />줄 삭제
                 </button>
-              ) : (
+              ) : !beside ? (
                 <span className="text-[10px] font-medium text-[#B45309]/55 dark:text-[#FCD34D]/45">
                   Alt+M · Esc
                 </span>
-              )}
+              ) : null}
             </div>
           ) : null}
         </div>

@@ -1101,6 +1101,7 @@ export function TodayPanel({
       <div className="px-5 pt-1 pb-3">
         <CheerCard
           refreshKey={cheerKey}
+          rightSlot={stickyNoteSlot}
           note={isPartialLeave(day.workForm) ? "반차 출근" : null}
           meta={`${
             day.workForm === "other" && day.workNote
@@ -1111,8 +1112,6 @@ export function TodayPanel({
           } · ${formatKstDateTime(day.clockInAt)}`}
         />
       </div>
-
-      {stickyNoteSlot}
 
       {routines.length > 0 ? (
         <div

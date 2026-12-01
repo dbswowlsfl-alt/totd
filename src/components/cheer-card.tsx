@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import type { Cheer } from "@/lib/cheers";
 import {
@@ -18,13 +18,21 @@ type Props = {
   meta?: string | null;
   /** 상단 새로고침 버튼이 눌릴 때만 증가 — 증가할 때만 다른 사진으로 변경 */
   refreshKey?: number;
+  /** 전달 시 사진 오른쪽 문구 영역을 대체(예: 펼쳐진 스티키 메모) */
+  rightSlot?: ReactNode;
 };
 
 /** 앱 실행 세션 동안 선택한 사진 유지 (탭 전환 시 자동 새로고침 방지) */
 let sessionCheer: Cheer | null = null;
 let lastHandledRefreshKey = 0;
 
-export function CheerCard({ className, note, meta, refreshKey = 0 }: Props) {
+export function CheerCard({
+  className,
+  note,
+  meta,
+  refreshKey = 0,
+  rightSlot,
+}: Props) {
   const [cheer, setCheer] = useState<Cheer | null>(() => sessionCheer);
   const [ready, setReady] = useState(() => Boolean(sessionCheer));
 
@@ -122,15 +130,25 @@ export function CheerCard({ className, note, meta, refreshKey = 0 }: Props) {
         </button>
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
-        {note ? (
-          <p className="mb-0.5 text-[11px] font-semibold text-[#3182F6]">{note}</p>
-        ) : null}
-        <p className="text-[15px] leading-5 font-bold tracking-tight text-[#191F28]">
-          {cheer?.caption ?? ""}
-        </p>
-        {meta ? (
-          <p className="mt-1 text-[12px] leading-4 text-[#8B95A1]">{meta}</p>
-        ) : null}
+        {rightSlot ? (
+          rightSlot
+        ) : (
+          <>
+            {note ? (
+              <p className="mb-0.5 text-[11px] font-semibold text-[#3182F6]">
+                {note}
+              </p>
+            ) : null}
+            <p className="text-[15px] leading-5 font-bold tracking-tight text-[#191F28]">
+              {cheer?.caption ?? ""}
+            </p>
+            {meta ? (
+              <p className="mt-1 text-[12px] leading-4 text-[#8B95A1]">
+                {meta}
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

@@ -211,6 +211,7 @@ export function TotdApp() {
   const stickyNoteElement = (
     <StickyNotePad
       open={stickyOpen}
+      variant={stickyInToday ? "beside" : "inline"}
       onClose={() => setStickyOpen(false)}
       value={stickyText}
       onValueChange={(next) => {
@@ -540,7 +541,9 @@ export function TotdApp() {
                 busy={busy}
                 setBusy={setBusy}
                 setError={setError}
-                stickyNoteSlot={stickyInToday ? stickyNoteElement : null}
+                stickyNoteSlot={
+                  stickyInToday && stickyOpen ? stickyNoteElement : null
+                }
               />
             ) : null}
             {tab === "calendar" ? <CalendarPanel setError={setError} /> : null}
