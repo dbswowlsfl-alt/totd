@@ -239,9 +239,9 @@ export function StickyNotePad({
       <div
         role="dialog"
         aria-label="자유 메모장"
-        className="app-no-drag absolute inset-x-0 top-full z-40 mx-auto w-full max-w-[560px] px-4 pt-1"
+        className="app-no-drag absolute inset-x-0 bottom-2 z-40 mx-auto w-full max-w-[560px] px-4"
       >
-        <div className="rounded-2xl bg-[#FFFBEB] px-3.5 py-2.5 shadow-[0_12px_32px_rgba(25,31,40,0.14),0_1px_3px_rgba(180,130,20,0.1)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]">
+        <div className="rounded-2xl bg-[#FFFBEB] px-3.5 py-2.5 shadow-[0_-4px_24px_rgba(25,31,40,0.12),0_4px_12px_rgba(180,130,20,0.1)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />

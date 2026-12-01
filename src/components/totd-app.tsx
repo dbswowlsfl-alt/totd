@@ -457,45 +457,9 @@ export function TotdApp() {
                 </Button>
               </div>
             </div>
-            <StickyNotePad
-              open={stickyOpen}
-              onClose={() => setStickyOpen(false)}
-              value={stickyText}
-              onValueChange={(next) => {
-                setStickyText(next);
-                setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
-              }}
-              onPromoteToTask={
-                activeDate
-                  ? async ({ title, startTime, endTime }) => {
-                      try {
-                        const targetDate = today ?? activeDate;
-                        const next = await postDay({
-                          action: "add_task",
-                          date: targetDate,
-                          title,
-                          scheduledDate: startTime ? targetDate : null,
-                          scheduledTime: startTime,
-                          scheduledEndTime: startTime ? endTime : "",
-                        });
-                        if (targetDate === activeDate) {
-                          setDay(next);
-                        }
-                        return true;
-                      } catch (err) {
-                        setError(
-                          err instanceof Error
-                            ? err.message
-                            : "할 일로 옮기지 못했어요.",
-                        );
-                        return false;
-                      }
-                    }
-                  : undefined
-              }
-            />
           </header>
 
+          <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="mx-auto w-full max-w-[560px] shrink-0">
             {error ? (
               <div className="mx-5 mb-2 rounded-2xl bg-[#FFF1F1] px-3.5 py-2.5 text-[12px] text-[#F04452]">
@@ -544,6 +508,45 @@ export function TotdApp() {
                 setError={setError}
               />
             ) : null}
+          </div>
+
+          <StickyNotePad
+            open={stickyOpen}
+            onClose={() => setStickyOpen(false)}
+            value={stickyText}
+            onValueChange={(next) => {
+              setStickyText(next);
+              setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
+            }}
+            onPromoteToTask={
+              activeDate
+                ? async ({ title, startTime, endTime }) => {
+                    try {
+                      const targetDate = today ?? activeDate;
+                      const next = await postDay({
+                        action: "add_task",
+                        date: targetDate,
+                        title,
+                        scheduledDate: startTime ? targetDate : null,
+                        scheduledTime: startTime,
+                        scheduledEndTime: startTime ? endTime : "",
+                      });
+                      if (targetDate === activeDate) {
+                        setDay(next);
+                      }
+                      return true;
+                    } catch (err) {
+                      setError(
+                        err instanceof Error
+                          ? err.message
+                          : "할 일로 옮기지 못했어요.",
+                      );
+                      return false;
+                    }
+                  }
+                : undefined
+            }
+          />
           </div>
 
           <nav className="shrink-0 border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
