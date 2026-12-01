@@ -1,9 +1,12 @@
+import { DEFAULT_CHECKLIST_TEMPLATES, checklistCheckKey } from "@/lib/checklist";
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
 import { buildClockOutSummary, todayKeyKst } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
 import type {
   CalendarDay,
+  ChecklistItem,
+  ChecklistTemplate,
   DayLog,
   Learning,
   LeaveSlot,
@@ -27,6 +30,14 @@ type DayRow = {
   clock_out_summary: string | null;
   learned: string;
   routine_checks: Record<string, unknown> | null;
+  checklist: unknown;
+};
+
+type ChecklistTemplateRow = {
+  id: string;
+  label: string;
+  start_time: string;
+  end_time: string;
 };
 
 type TaskRow = {
@@ -259,7 +270,7 @@ export async function getDayLog(
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
     `select day::text, work_form, work_note, leave_slot, clock_in_at, clock_in_message,
-            clock_out_at, clock_out_message, clock_out_summary, learned, routine_checks
+            clock_out_at, clock_out_message, clock_out_summary, learned, routine_checks, checklist
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
@@ -328,7 +339,191 @@ export async function getDayLog(
     learnings,
     tasks,
     routineChecks: normalizeRoutineChecks(row?.routine_checks),
+    checklist: normalizeChecklistItems(row?.checklist),
+    checklistTemplates: await listChecklistTemplates(ownerSub, stage),
   };
+}
+
+function normalizeChecklistItems(raw: unknown): ChecklistItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ChecklistItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as Record<string, unknown>;
+    if (typeof item.id !== "string" || typeof item.label !== "string") continue;
+    out.push({
+      id: item.id,
+      templateId: typeof item.templateId === "string" ? item.templateId : "",
+      label: item.label.slice(0, 40),
+      startTime: normalizeHm(
+        typeof item.startTime === "string" ? item.startTime : "",
+      ),
+      endTime: normalizeHm(
+        typeof item.endTime === "string" ? item.endTime : "",
+      ),
+    });
+  }
+  return out;
+}
+
+function mapChecklistTemplate(row: ChecklistTemplateRow): ChecklistTemplate {
+  return {
+    id: row.id,
+    label: row.label,
+    startTime: row.start_time ?? "",
+    endTime: row.end_time ?? "",
+  };
+}
+
+async function listChecklistTemplates(
+  ownerSub: string,
+  stage: string,
+): Promise<ChecklistTemplate[]> {
+  const rows = await sql<ChecklistTemplateRow>(
+    `select id::text, label, start_time, end_time
+     from checklist_templates
+     where owner_sub = $1 and stage = $2
+     order by created_at asc`,
+    [ownerSub, stage],
+  );
+  return rows.map(mapChecklistTemplate);
+}
+
+function normalizeChecklistRange(
+  startRaw: string | undefined,
+  endRaw: string | undefined,
+): { startTime: string; endTime: string } {
+  const startTime = normalizeHm(startRaw);
+  const endCandidate = normalizeHm(endRaw);
+  const endTime =
+    startTime && endCandidate && endCandidate > startTime ? endCandidate : "";
+  return { startTime, endTime };
+}
+
+export async function addChecklistTemplate(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  input: { label: string; startTime?: string; endTime?: string },
+): Promise<DayLog> {
+  const label = input.label.trim().slice(0, 40);
+  if (!label) throw new Error("label_required");
+  const { startTime, endTime } = normalizeChecklistRange(
+    input.startTime,
+    input.endTime,
+  );
+  await sql(
+    `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
+     values ($1::uuid, $2, $3, $4, $5, $6)`,
+    [crypto.randomUUID(), ownerSub, stage, label, startTime, endTime],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function deleteChecklistTemplate(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  templateId: string,
+): Promise<DayLog> {
+  await sql(
+    `delete from checklist_templates
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, templateId],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function seedChecklistTemplates(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<DayLog> {
+  const existing = await sql<{ n: number | string }>(
+    `select count(*)::int as n from checklist_templates
+     where owner_sub = $1 and stage = $2`,
+    [ownerSub, stage],
+  );
+  if (Number(existing[0]?.n ?? 0) === 0) {
+    for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
+      await sql(
+        `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
+         values ($1::uuid, $2, $3, $4, $5, $6)`,
+        [
+          crypto.randomUUID(),
+          ownerSub,
+          stage,
+          template.label,
+          template.startTime,
+          template.endTime,
+        ],
+      );
+    }
+  }
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function activateChecklistItem(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  templateId: string,
+): Promise<DayLog | null> {
+  const rows = await sql<ChecklistTemplateRow>(
+    `select id::text, label, start_time, end_time
+     from checklist_templates
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, templateId],
+  );
+  const template = rows[0];
+  if (!template) return null;
+  await ensureDay(ownerSub, stage, day);
+  const current = await sql<{ checklist: unknown }>(
+    `select checklist from day_logs
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const items = normalizeChecklistItems(current[0]?.checklist);
+  if (!items.some((item) => item.templateId === templateId)) {
+    items.push({
+      id: crypto.randomUUID(),
+      templateId,
+      label: template.label,
+      startTime: template.start_time ?? "",
+      endTime: template.end_time ?? "",
+    });
+    await sql(
+      `update day_logs set checklist = $4::jsonb
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, day, JSON.stringify(items)],
+    );
+  }
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function deactivateChecklistItem(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  itemId: string,
+): Promise<DayLog | null> {
+  await ensureDay(ownerSub, stage, day);
+  const current = await sql<{ checklist: unknown }>(
+    `select checklist from day_logs
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const items = normalizeChecklistItems(current[0]?.checklist);
+  const next = items.filter((item) => item.id !== itemId);
+  if (next.length === items.length) return null;
+  await sql(
+    `update day_logs
+     set checklist = $4::jsonb,
+         routine_checks = coalesce(routine_checks, '{}'::jsonb) - $5::text
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day, JSON.stringify(next), checklistCheckKey(itemId)],
+  );
+  return getDayLog(ownerSub, stage, day);
 }
 
 function normalizeRoutineChecks(

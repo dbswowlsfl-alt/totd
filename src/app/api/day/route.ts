@@ -1,21 +1,29 @@
 import { requireViewer } from "@/lib/api-auth";
 import { consumeRateLimit } from "@/lib/auth-rate-limit";
 import {
+  activateChecklistItem,
+  addChecklistTemplate,
   addLearned,
   addTask,
   clockIn,
   clockOut,
   completeOpenTasks,
+  deactivateChecklistItem,
+  deleteChecklistTemplate,
   deleteLearned,
   getDayLog,
   resetClock,
   rolloverOpenTasks,
+  seedChecklistTemplates,
   setRoutineChecks,
   setWorkForm,
 } from "@/lib/day-store";
 import { nextDateKey } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
 import type { LeaveSlot, TaskCategory, WorkForm } from "@/lib/types";
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
@@ -53,6 +61,11 @@ export async function POST(request: Request) {
     rolloverTo?: string;
     completeOpen?: boolean;
     checks?: Record<string, unknown>;
+    label?: string;
+    startTime?: string;
+    endTime?: string;
+    templateId?: string;
+    itemId?: string;
   };
   const day = body.date || todayKeyKst();
 
@@ -82,6 +95,70 @@ export async function POST(request: Request) {
         clean[key] = value;
       }
       const log = await setRoutineChecks(viewer.sub, viewer.stage, day, clean);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "add_checklist_template") {
+      const label = body.label?.trim() ?? "";
+      if (!label) {
+        return Response.json({ error: "label_required" }, { status: 400 });
+      }
+      const log = await addChecklistTemplate(viewer.sub, viewer.stage, day, {
+        label,
+        startTime: body.startTime,
+        endTime: body.endTime,
+      });
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "delete_checklist_template") {
+      if (!body.templateId || !UUID_RE.test(body.templateId)) {
+        return Response.json({ error: "template_id_required" }, { status: 400 });
+      }
+      const log = await deleteChecklistTemplate(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.templateId,
+      );
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "seed_checklist_templates") {
+      const log = await seedChecklistTemplates(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "activate_checklist") {
+      if (!body.templateId || !UUID_RE.test(body.templateId)) {
+        return Response.json({ error: "template_id_required" }, { status: 400 });
+      }
+      const log = await activateChecklistItem(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.templateId,
+      );
+      if (!log) return Response.json({ error: "not_found" }, { status: 404 });
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "deactivate_checklist") {
+      if (!body.itemId || !UUID_RE.test(body.itemId)) {
+        return Response.json({ error: "item_id_required" }, { status: 400 });
+      }
+      const log = await deactivateChecklistItem(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.itemId,
+      );
+      if (!log) return Response.json({ error: "not_found" }, { status: 404 });
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

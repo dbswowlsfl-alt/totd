@@ -70,6 +70,23 @@ export type DayLog = {
   learnings: Learning[];
   tasks: Task[];
   routineChecks?: Record<string, boolean>;
+  checklist?: ChecklistItem[];
+  checklistTemplates?: ChecklistTemplate[];
+};
+
+export type ChecklistTemplate = {
+  id: string;
+  label: string;
+  startTime: string;
+  endTime: string;
+};
+
+export type ChecklistItem = {
+  id: string;
+  templateId: string;
+  label: string;
+  startTime: string;
+  endTime: string;
 };
 
 export type CalendarDay = {
