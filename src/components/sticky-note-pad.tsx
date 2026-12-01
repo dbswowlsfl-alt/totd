@@ -153,20 +153,65 @@ export function StickyNotePad({
       } catch {
         // ignore storage errors
       }
+      if (!next) {
+        requestAnimationFrame(() => textareaRef.current?.focus());
+      }
       return next;
     });
   }
 
-  const firstLine = text
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line.length > 0);
+  const hasContent = text.trim().length > 0;
+
+  if (collapsed) {
+    return (
+      <div className="px-5 pt-0.5 pb-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFBEB] px-2.5 py-1 ring-1 ring-[#FDE68A]/80 transition-colors dark:bg-[#2A2518] dark:ring-[#5A4B24]/70">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={false}
+            aria-label="메모 펼치기"
+            className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left"
+          >
+            <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
+            <span className="text-[11.5px] font-bold tracking-tight text-[#92400E] dark:text-[#FDE68A]">
+              메모
+            </span>
+            {hasContent ? (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-[#F59E0B]"
+                aria-label="작성된 메모 있음"
+                title="작성된 메모 있음"
+              />
+            ) : null}
+          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label="메모 펼치기"
+              title="메모 펼치기"
+              className="grid size-6 place-items-center rounded-md text-[#B45309]/75 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
+            >
+              <ChevronDown className="size-3.5" />
+            </button>
+            {trailingAction}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="px-5 pt-0.5 pb-2.5">
       <div className="rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_2px_rgba(180,130,20,0.06)] ring-1 ring-[#FDE68A]/90 transition-colors dark:bg-[#2A2518] dark:ring-[#5A4B24]/80">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={true}
+            className="flex min-w-0 items-center gap-1.5 text-left"
+          >
             <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
             <span className="text-[11px] font-bold tracking-tight text-[#92400E] dark:text-[#FDE68A]">
               메모
@@ -180,7 +225,7 @@ export function StickyNotePad({
                 저장됨
               </span>
             ) : null}
-          </div>
+          </button>
 
           <div className="flex shrink-0 items-center gap-1">
             {undoText !== null && !text ? (
@@ -208,43 +253,29 @@ export function StickyNotePad({
             <button
               type="button"
               onClick={toggleCollapsed}
-              aria-label={collapsed ? "메모 펼치기" : "메모 접기"}
-              title={collapsed ? "메모 펼치기" : "메모 접기"}
+              aria-label="메모 접기"
+              title="메모 접기"
               className="grid size-6 place-items-center rounded-md text-[#B45309]/75 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
             >
-              {collapsed ? (
-                <ChevronDown className="size-3.5" />
-              ) : (
-                <ChevronUp className="size-3.5" />
-              )}
+              <ChevronUp className="size-3.5" />
             </button>
             {trailingAction}
           </div>
         </div>
 
-        {collapsed ? (
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            className="mt-1 block w-full truncate text-left text-[12.5px] text-[#78350F]/85 dark:text-[#FEF3C7]/80"
-          >
-            {firstLine || "팀장님 1:30 자리로… 클릭해서 메모 적기"}
-          </button>
-        ) : (
-          <textarea
-            ref={textareaRef}
-            value={text}
-            rows={1}
-            maxLength={5000}
-            onChange={(event) => handleChange(event.target.value)}
-            onBlur={() => void flushSave(text)}
-            placeholder="팀장님 1:30 자리로… 자유롭게 쓰고 지우는 메모장"
-            aria-label="자유 메모장"
-            className={cn(
-              "mt-1 block w-full resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.45] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FCD34D]/35",
-            )}
-          />
-        )}
+        <textarea
+          ref={textareaRef}
+          value={text}
+          rows={1}
+          maxLength={5000}
+          onChange={(event) => handleChange(event.target.value)}
+          onBlur={() => void flushSave(text)}
+          placeholder="팀장님 1:30 자리로… 자유롭게 쓰고 지우는 메모장"
+          aria-label="자유 메모장"
+          className={cn(
+            "mt-1 block w-full resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.45] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FCD34D]/35",
+          )}
+        />
       </div>
     </div>
   );
