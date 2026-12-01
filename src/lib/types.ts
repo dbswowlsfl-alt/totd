@@ -73,6 +73,7 @@ export type DayLog = {
   checklist?: ChecklistItem[];
   checklistTemplates?: ChecklistTemplate[];
   recurringTasks?: RecurringTaskRule[];
+  stickyNote?: string;
 };
 
 export type ChecklistTemplate = {

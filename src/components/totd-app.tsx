@@ -180,6 +180,8 @@ export function TotdApp() {
 
   const doneCount =
     day?.tasks.filter((task) => task.status === "done").length ?? 0;
+  const doingCount =
+    day?.tasks.filter((task) => task.status === "doing").length ?? 0;
   const total = day?.tasks.length ?? 0;
   const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
   const desktop = isTotdDesktop();
@@ -250,10 +252,12 @@ export function TotdApp() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-bold tracking-tight text-[#191F28]">
-                  Totd
+                  {total > 0 ? `오늘 ${doneCount}개 끝냈어요` : "Totd"}
                 </p>
                 <p className="text-[11px] text-[#8B95A1]">
-                  {doneCount}/{total} 완료 · 눌러서 펼치기
+                  {total > 0
+                    ? `전체 ${total} · 진행 ${doingCount} · 눌러서 펼치기`
+                    : "눌러서 펼치기"}
                 </p>
               </div>
               <ChevronDown className="size-4 shrink-0 text-[#8B95A1]" />
@@ -283,11 +287,11 @@ export function TotdApp() {
               {progress}%
             </div>
             <div className="pr-1 text-left">
-              <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
-                totd
+              <p className="text-[14px] font-bold tracking-tight text-[#191F28]">
+                {total > 0 ? `오늘 ${doneCount}개 끝냈어요` : "totd"}
               </p>
-              <p className="text-[12px] text-[#8B95A1]">
-                {doneCount}/{total} 완료
+              <p className="text-[11.5px] text-[#8B95A1]">
+                {total > 0 ? `전체 ${total} · 진행 ${doingCount}` : "눌러서 열기"}
               </p>
             </div>
           </button>

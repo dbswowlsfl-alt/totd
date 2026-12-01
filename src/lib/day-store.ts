@@ -358,7 +358,36 @@ export async function getDayLog(
     checklist: normalizeChecklistItems(row?.checklist),
     checklistTemplates: await listChecklistTemplates(ownerSub, stage),
     recurringTasks: await listRecurringTasks(ownerSub, stage),
+    stickyNote: await getStickyNote(ownerSub, stage),
   };
+}
+
+export async function getStickyNote(
+  ownerSub: string,
+  stage: string,
+): Promise<string> {
+  const rows = await sql<{ content: string }>(
+    `select content from sticky_notes where owner_sub = $1 and stage = $2`,
+    [ownerSub, stage],
+  );
+  return rows[0]?.content ?? "";
+}
+
+export async function saveStickyNote(
+  ownerSub: string,
+  stage: string,
+  content: string,
+): Promise<string> {
+  const clean = content.slice(0, 5000);
+  await sql(
+    `insert into sticky_notes (owner_sub, stage, content, updated_at)
+     values ($1, $2, $3, now())
+     on conflict (owner_sub, stage) do update
+       set content = excluded.content,
+           updated_at = now()`,
+    [ownerSub, stage, clean],
+  );
+  return clean;
 }
 
 function normalizeChecklistItems(raw: unknown): ChecklistItem[] {

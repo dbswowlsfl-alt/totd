@@ -18,8 +18,8 @@ import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { QuickTaskPresets } from "@/components/quick-task-presets";
-import { ProgressRing } from "@/components/progress-ring";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
+import { StickyNotePad } from "@/components/sticky-note-pad";
 import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -420,13 +420,6 @@ export function TodayPanel({
       cancelled = true;
     };
   }, [day.clockInAt, day.tasks]);
-
-  const doneCount = day.tasks.filter((task) => task.status === "done").length;
-  const doingCount = day.tasks.filter((task) => task.status === "doing").length;
-  const progress =
-    day.tasks.length === 0
-      ? 0
-      : Math.round((doneCount / day.tasks.length) * 100);
 
   const sortedTasks = useMemo(() => {
     return [...day.tasks].sort((a, b) => {
@@ -1118,37 +1111,28 @@ export function TodayPanel({
         />
       </div>
 
-      <div className="flex items-center gap-3 px-5 py-3">
-        <ProgressRing value={progress} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-bold tracking-tight text-[#191F28]">
-            오늘 {doneCount}개 끝냈어요
-          </p>
-          <p className="mt-0.5 text-[13px] text-[#8B95A1]">
-            전체 {day.tasks.length} · 진행 {doingCount}
-          </p>
-          <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-[#E5E8EB]">
-            <div
-              className="h-full rounded-full bg-[#3182F6] transition-all duration-500 ease-out"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-        {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
-          <button
-            type="button"
-            onClick={() => {
-              setPeekDate(day.date);
-              setDueSheetOpen(true);
-            }}
-            aria-label="미니 달력 열기"
-            title="미니 달력"
-            className="grid size-8 shrink-0 place-items-center text-[#3182F6] transition-all hover:text-[#1B64DA] active:scale-95"
-          >
-            <CalendarDays className="size-5" />
-          </button>
-        ) : null}
-      </div>
+      <StickyNotePad
+        initialValue={day.stickyNote ?? ""}
+        onSaved={(nextSticky) => {
+          onChange({ ...dayRef.current, stickyNote: nextSticky });
+        }}
+        trailingAction={
+          FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPeekDate(day.date);
+                setDueSheetOpen(true);
+              }}
+              aria-label="미니 달력 열기"
+              title="미니 달력"
+              className="ml-0.5 grid size-6 shrink-0 place-items-center rounded-md text-[#3182F6] transition-all hover:bg-[#FEF3C7] hover:text-[#1B64DA] active:scale-95 dark:hover:bg-[#3F341B]"
+            >
+              <CalendarDays className="size-3.5" />
+            </button>
+          ) : null
+        }
+      />
 
       {routines.length > 0 ? (
         <div
