@@ -72,13 +72,29 @@ export type DayLog = {
   routineChecks?: Record<string, boolean>;
   checklist?: ChecklistItem[];
   checklistTemplates?: ChecklistTemplate[];
+  recurringTasks?: RecurringTaskRule[];
 };
 
 export type ChecklistTemplate = {
   id: string;
   label: string;
+  taskTitle: string;
+  askTime: boolean;
   startTime: string;
   endTime: string;
+};
+
+export type RecurringCadence = "daily" | "weekdays" | "weekly";
+
+export type RecurringTaskRule = {
+  id: string;
+  title: string;
+  cadence: RecurringCadence;
+  /** ISO 요일: 1=월 .. 7=일 */
+  weekdays: number[];
+  startTime: string;
+  endTime: string;
+  enabled: boolean;
 };
 
 export type ChecklistItem = {

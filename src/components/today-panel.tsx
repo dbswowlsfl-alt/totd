@@ -1195,14 +1195,14 @@ export function TodayPanel({
         <QuickTaskPresets
           todayTasks={day.tasks}
           templates={day.checklistTemplates ?? []}
-          onQuickAdd={(t) => {
-            addTaskOptimistic(t.label, {
-              scheduledDate: t.startTime ? day.date : null,
-              scheduledTime: t.startTime,
-              scheduledEndTime: t.endTime,
+          onQuickAdd={({ title: quickTitle, startTime, endTime }) => {
+            addTaskOptimistic(quickTitle, {
+              scheduledDate: startTime ? day.date : null,
+              scheduledTime: startTime,
+              scheduledEndTime: endTime,
             });
-            if (t.startTime) {
-              void checkAndAlertConflict(day.date, t.startTime, t.endTime);
+            if (startTime) {
+              void checkAndAlertConflict(day.date, startTime, endTime);
             }
           }}
         />

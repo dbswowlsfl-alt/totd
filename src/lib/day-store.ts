@@ -10,6 +10,8 @@ import type {
   DayLog,
   Learning,
   LeaveSlot,
+  RecurringCadence,
+  RecurringTaskRule,
   Task,
   TaskCategory,
   TaskPriority,
@@ -36,8 +38,21 @@ type DayRow = {
 type ChecklistTemplateRow = {
   id: string;
   label: string;
+  task_title: string | null;
+  ask_time: boolean | null;
   start_time: string;
   end_time: string;
+};
+
+type RecurringTaskRow = {
+  id: string;
+  title: string;
+  cadence: string;
+  weekdays: unknown;
+  start_time: string;
+  end_time: string;
+  enabled: boolean;
+  created_day: string | Date;
 };
 
 type TaskRow = {
@@ -277,6 +292,7 @@ export async function getDayLog(
   );
   const row = days[0];
   await migrateLegacyLearned(ownerSub, stage, day, row?.learned ?? "");
+  await materializeRecurringTasksForDay(ownerSub, stage, day);
 
   const dayTasks = await sql<TaskRow>(
     `select ${TASK_SELECT}
@@ -341,6 +357,7 @@ export async function getDayLog(
     routineChecks: normalizeRoutineChecks(row?.routine_checks),
     checklist: normalizeChecklistItems(row?.checklist),
     checklistTemplates: await listChecklistTemplates(ownerSub, stage),
+    recurringTasks: await listRecurringTasks(ownerSub, stage),
   };
 }
 
@@ -370,6 +387,8 @@ function mapChecklistTemplate(row: ChecklistTemplateRow): ChecklistTemplate {
   return {
     id: row.id,
     label: row.label,
+    taskTitle: row.task_title?.trim() || row.label,
+    askTime: Boolean(row.ask_time),
     startTime: row.start_time ?? "",
     endTime: row.end_time ?? "",
   };
@@ -412,13 +431,15 @@ async function ensureChecklistSeeded(
   if (existingRows.length === 0 || isLegacyStarterSet) {
     for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
       await sql(
-        `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
-         values ($1::uuid, $2, $3, $4, $5, $6)`,
+        `insert into checklist_templates (id, owner_sub, stage, label, task_title, ask_time, start_time, end_time)
+         values ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
         [
           crypto.randomUUID(),
           ownerSub,
           stage,
           template.label,
+          template.taskTitle,
+          template.askTime,
           template.startTime,
           template.endTime,
         ],
@@ -439,7 +460,7 @@ async function listChecklistTemplates(
 ): Promise<ChecklistTemplate[]> {
   await ensureChecklistSeeded(ownerSub, stage);
   const rows = await sql<ChecklistTemplateRow>(
-    `select id::text, label, start_time, end_time
+    `select id::text, label, task_title, ask_time, start_time, end_time
      from checklist_templates
      where owner_sub = $1 and stage = $2
      order by created_at asc`,
@@ -463,19 +484,36 @@ export async function addChecklistTemplate(
   ownerSub: string,
   stage: string,
   day: string,
-  input: { label: string; startTime?: string; endTime?: string },
+  input: {
+    label: string;
+    taskTitle?: string;
+    askTime?: boolean;
+    startTime?: string;
+    endTime?: string;
+  },
 ): Promise<DayLog> {
   const label = input.label.trim().slice(0, 40);
   if (!label) throw new Error("label_required");
+  const taskTitle = (input.taskTitle ?? "").trim().slice(0, 120) || label;
+  const askTime = Boolean(input.askTime);
   await ensureChecklistSeeded(ownerSub, stage);
   const { startTime, endTime } = normalizeChecklistRange(
     input.startTime,
     input.endTime,
   );
   await sql(
-    `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
-     values ($1::uuid, $2, $3, $4, $5, $6)`,
-    [crypto.randomUUID(), ownerSub, stage, label, startTime, endTime],
+    `insert into checklist_templates (id, owner_sub, stage, label, task_title, ask_time, start_time, end_time)
+     values ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      crypto.randomUUID(),
+      ownerSub,
+      stage,
+      label,
+      taskTitle,
+      askTime,
+      startTime,
+      endTime,
+    ],
   );
   return getDayLog(ownerSub, stage, day);
 }
@@ -507,13 +545,15 @@ export async function resetChecklistTemplates(
   );
   for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
     await sql(
-      `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
-       values ($1::uuid, $2, $3, $4, $5, $6)`,
+      `insert into checklist_templates (id, owner_sub, stage, label, task_title, ask_time, start_time, end_time)
+       values ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
       [
         crypto.randomUUID(),
         ownerSub,
         stage,
         template.label,
+        template.taskTitle,
+        template.askTime,
         template.startTime,
         template.endTime,
       ],
@@ -541,13 +581,15 @@ export async function seedChecklistTemplates(
   if (Number(existing[0]?.n ?? 0) === 0) {
     for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
       await sql(
-        `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
-         values ($1::uuid, $2, $3, $4, $5, $6)`,
+        `insert into checklist_templates (id, owner_sub, stage, label, task_title, ask_time, start_time, end_time)
+         values ($1::uuid, $2, $3, $4, $5, $6, $7, $8)`,
         [
           crypto.randomUUID(),
           ownerSub,
           stage,
           template.label,
+          template.taskTitle,
+          template.askTime,
           template.startTime,
           template.endTime,
         ],
@@ -559,6 +601,210 @@ export async function seedChecklistTemplates(
      values ($1, $2, true)
      on conflict (owner_sub, stage) do update set seeded = true`,
     [ownerSub, stage],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+function parseWeekdayArray(raw: unknown): number[] {
+  let nums: number[] = [];
+  if (Array.isArray(raw)) {
+    nums = raw.map((n) => Number(n));
+  } else if (typeof raw === "string") {
+    const inner = raw.replace(/^\{|\}$/g, "").trim();
+    if (inner) {
+      nums = inner.split(",").map((s) => Number(s.trim()));
+    }
+  }
+  return Array.from(
+    new Set(nums.filter((n) => Number.isInteger(n) && n >= 1 && n <= 7)),
+  ).sort((a, b) => a - b);
+}
+
+function mapCadence(raw: string | undefined | null): RecurringCadence {
+  if (raw === "weekdays" || raw === "weekly") return raw;
+  return "daily";
+}
+
+function mapRecurringTask(row: RecurringTaskRow): RecurringTaskRule {
+  return {
+    id: row.id,
+    title: row.title,
+    cadence: mapCadence(row.cadence),
+    weekdays: parseWeekdayArray(row.weekdays),
+    startTime: row.start_time ?? "",
+    endTime: row.end_time ?? "",
+    enabled: Boolean(row.enabled),
+  };
+}
+
+function isoWeekdayOfDateKey(dateKey: string): number {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const sun0 = dt.getUTCDay();
+  return sun0 === 0 ? 7 : sun0;
+}
+
+function ruleMatchesDay(row: RecurringTaskRow, day: string): boolean {
+  if (!row.enabled) return false;
+  const createdDay = toDateKey(row.created_day);
+  if (day < createdDay) return false;
+  const iso = isoWeekdayOfDateKey(day);
+  const cadence = mapCadence(row.cadence);
+  if (cadence === "daily") return true;
+  if (cadence === "weekdays") return iso >= 1 && iso <= 5;
+  return parseWeekdayArray(row.weekdays).includes(iso);
+}
+
+async function listRecurringTasks(
+  ownerSub: string,
+  stage: string,
+): Promise<RecurringTaskRule[]> {
+  const rows = await sql<RecurringTaskRow>(
+    `select id::text, title, cadence, weekdays, start_time, end_time, enabled, created_day
+     from recurring_tasks
+     where owner_sub = $1 and stage = $2
+     order by created_at asc`,
+    [ownerSub, stage],
+  );
+  return rows.map(mapRecurringTask);
+}
+
+async function materializeRecurringTasksForDay(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<void> {
+  const rows = await sql<RecurringTaskRow>(
+    `select id::text, title, cadence, weekdays, start_time, end_time, enabled, created_day
+     from recurring_tasks
+     where owner_sub = $1 and stage = $2 and enabled = true
+     order by created_at asc`,
+    [ownerSub, stage],
+  );
+  const matching = rows.filter((r) => ruleMatchesDay(r, day));
+  if (matching.length === 0) return;
+
+  let nextOrder: number | null = null;
+  for (const rule of matching) {
+    const claimed = await sql<{ rule_id: string }>(
+      `insert into recurring_task_materialized (rule_id, owner_sub, stage, day)
+       values ($1::uuid, $2, $3, $4::date)
+       on conflict (rule_id, day) do nothing
+       returning rule_id::text`,
+      [rule.id, ownerSub, stage, day],
+    );
+    if (claimed.length === 0) continue;
+
+    if (nextOrder === null) {
+      const maxRows = await sql<{ n: number | string }>(
+        `select coalesce(max(sort_order), 0)::int as n
+         from tasks
+         where owner_sub = $1 and stage = $2 and day = $3::date`,
+        [ownerSub, stage, day],
+      );
+      nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+    } else {
+      nextOrder += 1;
+    }
+
+    const startTime = normalizeHm(rule.start_time);
+    const rawEnd = startTime ? normalizeHm(rule.end_time) : "";
+    const endTime = rawEnd && rawEnd > startTime ? rawEnd : "";
+    const scheduledDate = startTime ? day : null;
+
+    await sql(
+      `insert into tasks (
+         id, owner_sub, stage, day, title, time, status, category,
+         due_date, scheduled_date, scheduled_time, scheduled_end_time, sort_order
+       )
+       values ($9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8)`,
+      [
+        ownerSub,
+        stage,
+        day,
+        rule.title,
+        scheduledDate,
+        startTime,
+        endTime,
+        nextOrder,
+        crypto.randomUUID(),
+      ],
+    );
+  }
+}
+
+export async function addRecurringTask(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  input: {
+    title: string;
+    cadence?: RecurringCadence;
+    weekdays?: number[];
+    startTime?: string;
+    endTime?: string;
+  },
+): Promise<DayLog> {
+  const title = input.title.trim().slice(0, 120);
+  if (!title) throw new Error("title_required");
+  const cadence = mapCadence(input.cadence);
+  const weekdays =
+    cadence === "weekly" ? parseWeekdayArray(input.weekdays ?? []) : [];
+  if (cadence === "weekly" && weekdays.length === 0) {
+    throw new Error("weekdays_required");
+  }
+  const { startTime, endTime } = normalizeChecklistRange(
+    input.startTime,
+    input.endTime,
+  );
+  const createdDay = todayKeyKst();
+  const pgWeekdays = `{${weekdays.join(",")}}`;
+  await sql(
+    `insert into recurring_tasks (
+       id, owner_sub, stage, title, cadence, weekdays, start_time, end_time, enabled, created_day
+     )
+     values ($1::uuid, $2, $3, $4, $5, $6::smallint[], $7, $8, true, $9::date)`,
+    [
+      crypto.randomUUID(),
+      ownerSub,
+      stage,
+      title,
+      cadence,
+      pgWeekdays,
+      startTime,
+      endTime,
+      createdDay,
+    ],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function toggleRecurringTask(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  ruleId: string,
+  enabled: boolean,
+): Promise<DayLog> {
+  await sql(
+    `update recurring_tasks
+     set enabled = $4
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, ruleId, enabled],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function deleteRecurringTask(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  ruleId: string,
+): Promise<DayLog> {
+  await sql(
+    `delete from recurring_tasks
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, ruleId],
   );
   return getDayLog(ownerSub, stage, day);
 }

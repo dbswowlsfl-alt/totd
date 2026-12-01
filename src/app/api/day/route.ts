@@ -4,6 +4,7 @@ import {
   activateChecklistItem,
   addChecklistTemplate,
   addLearned,
+  addRecurringTask,
   addTask,
   addTasksBatch,
   clockIn,
@@ -12,6 +13,7 @@ import {
   deactivateChecklistItem,
   deleteChecklistTemplate,
   deleteLearned,
+  deleteRecurringTask,
   getDayLog,
   resetChecklistTemplates,
   resetClock,
@@ -19,10 +21,16 @@ import {
   seedChecklistTemplates,
   setRoutineChecks,
   setWorkForm,
+  toggleRecurringTask,
 } from "@/lib/day-store";
 import { nextDateKey } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
-import type { LeaveSlot, TaskCategory, WorkForm } from "@/lib/types";
+import type {
+  LeaveSlot,
+  RecurringCadence,
+  TaskCategory,
+  WorkForm,
+} from "@/lib/types";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -64,10 +72,16 @@ export async function POST(request: Request) {
     completeOpen?: boolean;
     checks?: Record<string, unknown>;
     label?: string;
+    taskTitle?: string;
+    askTime?: boolean;
     startTime?: string;
     endTime?: string;
     templateId?: string;
     itemId?: string;
+    ruleId?: string;
+    cadence?: RecurringCadence;
+    weekdays?: number[];
+    enabled?: boolean;
     items?: Array<{
       targetDay?: string;
       title?: string;
@@ -114,9 +128,60 @@ export async function POST(request: Request) {
       }
       const log = await addChecklistTemplate(viewer.sub, viewer.stage, day, {
         label,
+        taskTitle: body.taskTitle,
+        askTime: body.askTime,
         startTime: body.startTime,
         endTime: body.endTime,
       });
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "add_recurring_task") {
+      const title = body.title?.trim() ?? "";
+      if (!title) {
+        return Response.json({ error: "title_required" }, { status: 400 });
+      }
+      const log = await addRecurringTask(viewer.sub, viewer.stage, day, {
+        title,
+        cadence: body.cadence,
+        weekdays: Array.isArray(body.weekdays) ? body.weekdays : [],
+        startTime: body.startTime,
+        endTime: body.endTime,
+      });
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "toggle_recurring_task") {
+      if (
+        !body.ruleId ||
+        !UUID_RE.test(body.ruleId) ||
+        typeof body.enabled !== "boolean"
+      ) {
+        return Response.json({ error: "invalid_recurring_toggle" }, { status: 400 });
+      }
+      const log = await toggleRecurringTask(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.ruleId,
+        body.enabled,
+      );
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "delete_recurring_task") {
+      if (!body.ruleId || !UUID_RE.test(body.ruleId)) {
+        return Response.json({ error: "rule_id_required" }, { status: 400 });
+      }
+      const log = await deleteRecurringTask(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.ruleId,
+      );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

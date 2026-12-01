@@ -7,17 +7,25 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   Plus,
+  Repeat,
   RotateCcw,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatChecklistTime } from "@/lib/checklist";
 import { postDay } from "@/lib/client-api";
 import { todayKeyKst } from "@/lib/time";
-import type { ChecklistTemplate, DayLog } from "@/lib/types";
+import type {
+  ChecklistTemplate,
+  DayLog,
+  RecurringCadence,
+  RecurringTaskRule,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -65,14 +73,26 @@ function emptyWeekDrafts(
   return out;
 }
 
+function formatCadenceLabel(rule: RecurringTaskRule): string {
+  if (rule.cadence === "daily") return "매일";
+  if (rule.cadence === "weekdays") return "평일";
+  const names = rule.weekdays
+    .filter((d) => d >= 1 && d <= 7)
+    .map((d) => DOW_KO[d - 1]);
+  return names.length > 0 ? `매주 ${names.join("·")}` : "매주";
+}
+
 export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
   const anchorDate = day?.date || todayKeyKst();
   const templates: ChecklistTemplate[] = day?.checklistTemplates ?? [];
+  const recurringTasks: RecurringTaskRule[] = day?.recurringTasks ?? [];
 
   const [weekOpen, setWeekOpen] = useState(false);
+  const [recurringOpen, setRecurringOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // 채널관리 주간 등록
   const [weekOffset, setWeekOffset] = useState(0);
   const [includeWeekend, setIncludeWeekend] = useState(false);
   const [weekDrafts, setWeekDrafts] = useState<Record<string, RowDraft>>(() =>
@@ -80,7 +100,17 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
   );
   const [weekSavedNotice, setWeekSavedNotice] = useState<string | null>(null);
 
+  // 정기 할 일(반복)
+  const [recTitle, setRecTitle] = useState("");
+  const [recCadence, setRecCadence] = useState<RecurringCadence>("daily");
+  const [recWeekdays, setRecWeekdays] = useState<number[]>([1]);
+  const [recStart, setRecStart] = useState("");
+  const [recEnd, setRecEnd] = useState("");
+
+  // 자주 하는 일 버블
   const [newLabel, setNewLabel] = useState("");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newAskTime, setNewAskTime] = useState(false);
 
   const weekDays = useMemo(
     () => buildWeekDays(anchorDate, weekOffset),
@@ -160,6 +190,34 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     setWeekDrafts(emptyWeekDrafts(weekDays));
   }
 
+  function toggleWeekday(isoDay: number) {
+    setRecWeekdays((prev) =>
+      prev.includes(isoDay)
+        ? prev.filter((d) => d !== isoDay)
+        : [...prev, isoDay].sort((a, b) => a - b),
+    );
+  }
+
+  async function handleAddRecurring(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = recTitle.trim();
+    if (!trimmed) return;
+    if (recCadence === "weekly" && recWeekdays.length === 0) return;
+    const next = await runDayMutation({
+      action: "add_recurring_task",
+      title: trimmed,
+      cadence: recCadence,
+      weekdays: recCadence === "weekly" ? recWeekdays : [],
+      startTime: recStart,
+      endTime: recStart ? recEnd : "",
+    });
+    if (next) {
+      setRecTitle("");
+      setRecStart("");
+      setRecEnd("");
+    }
+  }
+
   async function handleAddBubble(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmed = newLabel.trim();
@@ -167,10 +225,16 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     const next = await runDayMutation({
       action: "add_checklist_template",
       label: trimmed,
+      taskTitle: newTaskTitle.trim() || trimmed,
+      askTime: newAskTime,
       startTime: "",
       endTime: "",
     });
-    if (next) setNewLabel("");
+    if (next) {
+      setNewLabel("");
+      setNewTaskTitle("");
+      setNewAskTime(false);
+    }
   }
 
   return (
@@ -197,10 +261,10 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
         {weekOpen ? (
           <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
             <p className="text-[12px] leading-relaxed text-[#6B7684]">
-              주간 일정이 나왔을 때 날짜별로 다른{" "}
+              주간 스케줄이 나오면 날짜별로 다른{" "}
               <strong className="font-bold text-[#6E44FF]">채널관리</strong>{" "}
-              시간을 한 번에 할 일로 등록해요. 시간을 입력하면 해당 날짜가
-              자동으로 선택돼요.
+              시간대를 한 번에 미리 입력해 둘 수 있어요. 시간을 적으면 해당
+              날짜가 자동 선택돼요.
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -397,6 +461,212 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
       <section className="mt-6">
         <button
           type="button"
+          onClick={() => setRecurringOpen((v) => !v)}
+          aria-expanded={recurringOpen}
+          className="flex w-full items-center justify-between py-1 text-left"
+        >
+          <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            <Repeat className="size-3.5 text-[#3182F6]" />
+            정기 할 일 (반복)
+            <span className="rounded-full bg-[#F2F4F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7684]">
+              {recurringTasks.length}
+            </span>
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-4 text-[#8B95A1] transition-transform duration-200",
+              recurringOpen && "rotate-180",
+            )}
+          />
+        </button>
+
+        {recurringOpen ? (
+          <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
+            <p className="text-[12px] leading-relaxed text-[#6B7684]">
+              매일·평일·매주 특정 요일마다 자동으로 오늘 할 일에 올라가요. 시작
+              시각이나 시간 범위(예: 10:00~11:00)를 넣어 두면 알림과 진행 중
+              강조도 함께 동작해요.
+            </p>
+
+            <form
+              onSubmit={(event) => void handleAddRecurring(event)}
+              className="space-y-2 rounded-xl bg-[#F7F8FA] p-3 dark:bg-[#262C36]"
+            >
+              <Input
+                value={recTitle}
+                onChange={(event) => setRecTitle(event.target.value)}
+                placeholder="정기 할 일 이름 (예: 오픈카톡 문안 발송)"
+                maxLength={120}
+                className="h-9 rounded-lg border-0 bg-white px-3 text-[13px] shadow-none"
+                aria-label="정기 할 일 이름"
+              />
+
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: "daily", label: "매일" },
+                    { id: "weekdays", label: "평일" },
+                    { id: "weekly", label: "매주 요일" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRecCadence(opt.id)}
+                    className={cn(
+                      "h-7 flex-1 rounded-lg text-[11px] font-bold transition-colors",
+                      recCadence === opt.id
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-white text-[#4E5968] hover:bg-[#EDF5FF]",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {recCadence === "weekly" ? (
+                <div className="grid grid-cols-7 gap-1">
+                  {DOW_KO.map((name, idx) => {
+                    const iso = idx + 1;
+                    const active = recWeekdays.includes(iso);
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => toggleWeekday(iso)}
+                        aria-pressed={active}
+                        className={cn(
+                          "h-7 rounded-lg text-[11px] font-bold transition-colors",
+                          active
+                            ? "bg-[#3182F6] text-white"
+                            : "bg-white text-[#6B7684] hover:bg-[#EDF5FF]",
+                        )}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-[#6B7684]">
+                  시간 (선택):
+                </span>
+                <Input
+                  type="time"
+                  value={recStart}
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    setRecStart(val);
+                    if (!val) setRecEnd("");
+                  }}
+                  className="h-8 w-[6.2rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
+                  aria-label="정기 할 일 시작 시각"
+                />
+                <span className="text-[11px] font-bold text-[#8B95A1]">~</span>
+                <Input
+                  type="time"
+                  value={recEnd}
+                  disabled={!recStart}
+                  onChange={(event) => setRecEnd(event.target.value)}
+                  className="h-8 w-[6.2rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none disabled:opacity-40"
+                  aria-label="정기 할 일 종료 시각"
+                />
+                <Button
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !recTitle.trim() ||
+                    (recCadence === "weekly" && recWeekdays.length === 0)
+                  }
+                  className="ml-auto h-8 rounded-lg bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
+                >
+                  <Plus className="size-3.5" />
+                  추가
+                </Button>
+              </div>
+            </form>
+
+            {recurringTasks.length === 0 ? (
+              <p className="py-2 text-center text-[12px] text-[#8B95A1]">
+                등록된 정기 할 일이 없어요.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {recurringTasks.map((rule) => {
+                  const timeText = formatChecklistTime(
+                    rule.startTime,
+                    rule.endTime,
+                  );
+                  return (
+                    <li
+                      key={rule.id}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-xl px-3 py-2",
+                        rule.enabled
+                          ? "bg-[#F7F8FA] dark:bg-[#262C36]"
+                          : "bg-[#F7F8FA]/60 opacity-60 dark:bg-[#262C36]/60",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runDayMutation({
+                            action: "toggle_recurring_task",
+                            ruleId: rule.id,
+                            enabled: !rule.enabled,
+                          })
+                        }
+                        className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-left"
+                      >
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[10px] font-bold",
+                            rule.enabled
+                              ? "bg-[#EDF5FF] text-[#3182F6]"
+                              : "bg-[#E5E8EB] text-[#6B7684]",
+                          )}
+                        >
+                          {formatCadenceLabel(rule)}
+                        </span>
+                        {timeText ? (
+                          <span className="rounded-full bg-[#F3EEFF] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                            {timeText}
+                          </span>
+                        ) : null}
+                        <span className="truncate text-[13px] font-semibold text-[#191F28] dark:text-[#F2F4F6]">
+                          {rule.title}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runDayMutation({
+                            action: "delete_recurring_task",
+                            ruleId: rule.id,
+                          })
+                        }
+                        aria-label={`${rule.title} 정기 할 일 삭제`}
+                        className="grid size-7 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-[#FDECEC] hover:text-[#E5484D]"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
           onClick={() => setManageOpen((v) => !v)}
           aria-expanded={manageOpen}
           className="flex w-full items-center justify-between py-1 text-left"
@@ -419,30 +689,56 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
         {manageOpen ? (
           <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
             <p className="text-[12px] leading-relaxed text-[#6B7684]">
-              오늘 탭 입력창 위에 뜨는 빠른 추가 버블이에요. 누르면 타자 없이
-              바로 오늘 할 일로 들어가요.
+              오늘 탭에 짧게 뜨는 버블 이름과 실제로 등록될 할 일 문구를 따로
+              설정할 수 있어요.
             </p>
 
             <form
               onSubmit={(event) => void handleAddBubble(event)}
-              className="flex items-center gap-1.5"
+              className="space-y-2 rounded-xl bg-[#F7F8FA] p-3 dark:bg-[#262C36]"
             >
-              <Input
-                value={newLabel}
-                onChange={(event) => setNewLabel(event.target.value)}
-                placeholder="버블 이름 (예: 옵카)"
-                maxLength={40}
-                className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[13px] shadow-none"
-                aria-label="새 버블 이름"
-              />
-              <Button
-                type="submit"
-                disabled={busy || !newLabel.trim()}
-                className="h-9 shrink-0 rounded-xl bg-[#3182F6] px-3.5 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
-              >
-                <Plus className="size-3.5" />
-                추가
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={newLabel}
+                  onChange={(event) => setNewLabel(event.target.value)}
+                  placeholder="버튼 이름 (예: 옵카)"
+                  maxLength={40}
+                  className="h-9 w-[7.5rem] shrink-0 rounded-lg border-0 bg-white px-2.5 text-[12px] shadow-none"
+                  aria-label="버블 버튼 이름"
+                />
+                <Input
+                  value={newTaskTitle}
+                  onChange={(event) => setNewTaskTitle(event.target.value)}
+                  placeholder="실제 할 일 내용 (비우면 버튼 이름)"
+                  maxLength={120}
+                  className="h-9 min-w-0 flex-1 rounded-lg border-0 bg-white px-2.5 text-[12px] shadow-none"
+                  aria-label="실제 입력될 할 일 내용"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewAskTime((v) => !v)}
+                  aria-pressed={newAskTime}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold transition-colors",
+                    newAskTime
+                      ? "bg-[#6E44FF] text-white"
+                      : "bg-white text-[#6B7684] hover:bg-[#F3EEFF]",
+                  )}
+                >
+                  <Clock className="size-3" />
+                  클릭 시 시간대 지정
+                </button>
+                <Button
+                  type="submit"
+                  disabled={busy || !newLabel.trim()}
+                  className="h-8 rounded-lg bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
+                >
+                  <Plus className="size-3.5" />
+                  추가
+                </Button>
+              </div>
             </form>
 
             {templates.length === 0 ? (
@@ -451,30 +747,46 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
               </p>
             ) : (
               <ul className="space-y-1.5">
-                {templates.map((t) => (
-                  <li
-                    key={t.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 dark:bg-[#262C36]"
-                  >
-                    <span className="truncate text-[13px] font-semibold text-[#191F28] dark:text-[#F2F4F6]">
-                      {t.label}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void runDayMutation({
-                          action: "delete_checklist_template",
-                          templateId: t.id,
-                        })
-                      }
-                      aria-label={`${t.label} 버블 삭제`}
-                      className="grid size-7 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-[#FDECEC] hover:text-[#E5484D]"
+                {templates.map((t) => {
+                  const full = t.taskTitle || t.label;
+                  const differs = full !== t.label;
+                  return (
+                    <li
+                      key={t.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 dark:bg-[#262C36]"
                     >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                          {t.label}
+                        </span>
+                        {differs ? (
+                          <span className="truncate text-[12px] text-[#6B7684]">
+                            → {full}
+                          </span>
+                        ) : null}
+                        {t.askTime ? (
+                          <span className="rounded-full bg-[#F3EEFF] px-2 py-0.5 text-[10px] font-bold text-[#6E44FF]">
+                            시간 지정
+                          </span>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runDayMutation({
+                            action: "delete_checklist_template",
+                            templateId: t.id,
+                          })
+                        }
+                        aria-label={`${t.label} 버블 삭제`}
+                        className="grid size-7 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-[#FDECEC] hover:text-[#E5484D]"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 

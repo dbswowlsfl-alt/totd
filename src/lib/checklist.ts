@@ -8,12 +8,32 @@ export function checklistCheckKey(itemId: string): string {
 
 export const DEFAULT_CHECKLIST_TEMPLATES: Array<{
   label: string;
+  taskTitle: string;
+  askTime: boolean;
   startTime: string;
   endTime: string;
 }> = [
-  { label: "옵카", startTime: "", endTime: "" },
-  { label: "피드백", startTime: "", endTime: "" },
-  { label: "채널관리", startTime: "", endTime: "" },
+  {
+    label: "옵카",
+    taskTitle: "오픈카톡 문안 발송",
+    askTime: false,
+    startTime: "",
+    endTime: "",
+  },
+  {
+    label: "피드백",
+    taskTitle: "채널관리 피드백",
+    askTime: false,
+    startTime: "",
+    endTime: "",
+  },
+  {
+    label: "채널관리",
+    taskTitle: "채널관리",
+    askTime: true,
+    startTime: "",
+    endTime: "",
+  },
 ];
 
 export function formatChecklistTime(startTime: string, endTime: string): string {
