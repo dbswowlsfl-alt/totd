@@ -5,6 +5,7 @@ import {
   addChecklistTemplate,
   addLearned,
   addTask,
+  addTasksBatch,
   clockIn,
   clockOut,
   completeOpenTasks,
@@ -66,6 +67,12 @@ export async function POST(request: Request) {
     endTime?: string;
     templateId?: string;
     itemId?: string;
+    items?: Array<{
+      targetDay?: string;
+      title?: string;
+      scheduledTime?: string;
+      scheduledEndTime?: string;
+    }>;
   };
   const day = body.date || todayKeyKst();
 
@@ -221,6 +228,37 @@ export async function POST(request: Request) {
     }
     if (body.action === "reset_clock") {
       const log = await resetClock(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "add_tasks_batch") {
+      if (
+        !Array.isArray(body.items) ||
+        body.items.length === 0 ||
+        body.items.length > 31
+      ) {
+        return Response.json({ error: "items_required" }, { status: 400 });
+      }
+      const clean = body.items
+        .map((item) => ({
+          targetDay:
+            typeof item?.targetDay === "string" ? item.targetDay.trim() : "",
+          title: typeof item?.title === "string" ? item.title.trim() : "",
+          scheduledTime:
+            typeof item?.scheduledTime === "string"
+              ? item.scheduledTime.trim()
+              : "",
+          scheduledEndTime:
+            typeof item?.scheduledEndTime === "string"
+              ? item.scheduledEndTime.trim()
+              : "",
+        }))
+        .filter((item) => item.title.length > 0);
+      if (clean.length === 0) {
+        return Response.json({ error: "title_required" }, { status: 400 });
+      }
+      const log = await addTasksBatch(viewer.sub, viewer.stage, day, clean);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

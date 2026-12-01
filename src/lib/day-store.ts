@@ -791,6 +791,81 @@ export async function addTask(
   return getDayLog(ownerSub, stage, day);
 }
 
+export type BatchTaskInput = {
+  targetDay?: string;
+  title: string;
+  scheduledTime?: string | null;
+  scheduledEndTime?: string | null;
+};
+
+/** 자주 하는 일 묶음 / 주간 일괄 등록 — 여러 날짜·항목을 한 번에 tasks로 생성 */
+export async function addTasksBatch(
+  ownerSub: string,
+  stage: string,
+  viewDay: string,
+  items: BatchTaskInput[],
+): Promise<DayLog> {
+  if (items.length === 0 || items.length > 31) {
+    throw new Error("invalid_batch_items");
+  }
+  await ensureDay(ownerSub, stage, viewDay);
+
+  const ensuredDays = new Set<string>([viewDay]);
+  const nextOrderByDay = new Map<string, number>();
+
+  for (const raw of items) {
+    const title = raw.title.trim().slice(0, 120);
+    if (!title) continue;
+    const targetRaw = raw.targetDay?.trim() ?? "";
+    const targetDay =
+      targetRaw && /^\d{4}-\d{2}-\d{2}$/.test(targetRaw) ? targetRaw : viewDay;
+
+    if (!ensuredDays.has(targetDay)) {
+      await ensureDay(ownerSub, stage, targetDay);
+      ensuredDays.add(targetDay);
+    }
+
+    let nextOrder = nextOrderByDay.get(targetDay);
+    if (nextOrder === undefined) {
+      const maxRows = await sql<{ n: number | string }>(
+        `select coalesce(max(sort_order), 0)::int as n
+         from tasks
+         where owner_sub = $1 and stage = $2 and day = $3::date`,
+        [ownerSub, stage, targetDay],
+      );
+      nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+    }
+    nextOrderByDay.set(targetDay, nextOrder + 1);
+
+    const scheduledTime = normalizeHm(raw.scheduledTime);
+    const rawEnd = scheduledTime ? normalizeHm(raw.scheduledEndTime) : "";
+    const scheduledEndTime =
+      rawEnd && rawEnd > scheduledTime ? rawEnd : "";
+    const scheduledDate = scheduledTime ? targetDay : null;
+
+    await sql(
+      `insert into tasks (
+         id, owner_sub, stage, day, title, time, status, category,
+         due_date, scheduled_date, scheduled_time, scheduled_end_time, sort_order
+       )
+       values ($9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8)`,
+      [
+        ownerSub,
+        stage,
+        targetDay,
+        title,
+        scheduledDate,
+        scheduledTime,
+        scheduledEndTime,
+        nextOrder,
+        crypto.randomUUID(),
+      ],
+    );
+  }
+
+  return getDayLog(ownerSub, stage, viewDay);
+}
+
 /** 같은 날짜 할 일 순서를 ids 배열 순으로 저장 */
 export async function reorderTasks(
   ownerSub: string,
