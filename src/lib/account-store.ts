@@ -5,10 +5,12 @@ import { sql } from "@/lib/db";
 const scrypt = promisify(scryptCb);
 
 export const LOGIN_FAIL_LIMIT = 5;
-/** 자동 잠금은 시간제 — 공개 상태에서 누군가 일부러 잠가도 곧 풀린다 */
+/** 자동 잠금은 IP+계정 조합 단위 시간제 — 타인의 오답 시도로 정상 계정이 잠기지 않는다 */
 export const LOGIN_LOCK_MINUTES = 15;
-/** 승인 대기 계정이 이 수를 넘으면 새 가입 신청을 받지 않는다 */
+/** 승인 대기 계정이 이 수를 넘으면 오래된 대기 계정을 정리한 뒤 제한한다 */
 export const PENDING_SIGNUP_CAP = 50;
+const DUMMY_SALT_HEX = "00112233445566778899aabbccddeeff";
+const GENERIC_LOGIN_ERROR = "아이디 또는 비밀번호가 달라요.";
 
 /** 환경변수로 지정된 예약 관리자 아이디(선택) — 코드에 실제 아이디를 고정하지 않음 */
 function isReservedAdminUsername(username: string): boolean {
@@ -100,6 +102,14 @@ export async function createAccount(
     throw new Error("사용할 수 없는 아이디예요. 다른 아이디를 써 주세요.");
   }
 
+  // 7일 이상 승인되지 않은 오래된 대기 신청은 자동 정리해 대기열 고갈을 방지한다
+  await sql(
+    `delete from accounts
+     where coalesce(approved, false) = false
+       and coalesce(is_admin, false) = false
+       and created_at < now() - interval '7 days'`,
+  );
+
   const pendingRows = await sql<{ n: string }>(
     `select count(*)::text as n from accounts where coalesce(approved, false) = false`,
   );
@@ -189,51 +199,32 @@ export async function recordLoginFailure(usernameRaw: string): Promise<{
 }> {
   const username = normalizeUsername(usernameRaw);
   const row = await findAccountRow(username);
-  if (!row) {
+  if (!row || !row.approved) {
     return {
       locked: false,
       remaining: LOGIN_FAIL_LIMIT,
-      message: "아이디 또는 비밀번호가 달라요.",
+      message: GENERIC_LOGIN_ERROR,
     };
   }
 
-  if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
-    return {
-      locked: true,
-      remaining: 0,
-      message: "잠시 뒤에 다시 로그인해 주세요.",
-    };
-  }
-
+  // 제3자의 무작위 시도로 정상 계정을 전역 잠금(DoS)하지 않고,
+  // 실패 횟수만 누적 기록하며 IP+계정 단위 레이트 리밋으로 방어한다.
   const next = row.failed_attempts + 1;
-  if (next >= LOGIN_FAIL_LIMIT) {
-    await sql(
-      `update accounts
-       set failed_attempts = 0,
-           locked_until = now() + interval '${LOGIN_LOCK_MINUTES} minutes'
-       where id = $1::uuid`,
-      [row.id],
-    );
-    await pushAdminAlert(
-      "login_lock",
-      `${row.username} 계정이 비밀번호 ${LOGIN_FAIL_LIMIT}회 오류로 ${LOGIN_LOCK_MINUTES}분 잠겼어요.`,
-      { accountId: row.id, username: row.username },
-    );
-    return {
-      locked: true,
-      remaining: 0,
-      message: `비밀번호를 여러 번 틀려서 ${LOGIN_LOCK_MINUTES}분 동안 잠겼어요. 잠시 뒤에 다시 해 주세요.`,
-    };
-  }
-
   await sql(`update accounts set failed_attempts = $2 where id = $1::uuid`, [
     row.id,
     next,
   ]);
+  if (next === LOGIN_FAIL_LIMIT) {
+    await pushAdminAlert(
+      "login_lock",
+      `${row.username} 계정에 로그인 실패가 ${LOGIN_FAIL_LIMIT}회 연속 발생했어요.`,
+      { accountId: row.id, username: row.username },
+    );
+  }
   return {
     locked: false,
-    remaining: LOGIN_FAIL_LIMIT - next,
-    message: "아이디 또는 비밀번호가 달라요.",
+    remaining: Math.max(0, LOGIN_FAIL_LIMIT - next),
+    message: GENERIC_LOGIN_ERROR,
   };
 }
 
@@ -256,24 +247,23 @@ export async function verifyAccount(
     return {
       ok: false,
       locked: false,
-      message: "아이디 또는 비밀번호가 달라요.",
+      message: GENERIC_LOGIN_ERROR,
     };
   }
 
   const row = await findAccountRow(username);
-  if (!row) {
+  // 존재하지 않거나 미승인·잠금 상태인 계정은 비밀번호 검증 전에 더미 해시만 수행해
+  // 비밀번호 일치 여부나 계정 상태를 외부에 드러내지 않는다.
+  if (
+    !row ||
+    !row.approved ||
+    (row.locked_until && new Date(row.locked_until).getTime() > Date.now())
+  ) {
+    await hashPassword(password, DUMMY_SALT_HEX);
     return {
       ok: false,
       locked: false,
-      message: "아이디 또는 비밀번호가 달라요.",
-    };
-  }
-
-  if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
-    return {
-      ok: false,
-      locked: true,
-      message: "잠시 뒤에 다시 로그인해 주세요.",
+      message: GENERIC_LOGIN_ERROR,
     };
   }
 
@@ -282,15 +272,7 @@ export async function verifyAccount(
   const b = Buffer.from(row.password_hash, "hex");
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
     const fail = await recordLoginFailure(username);
-    return { ok: false, locked: fail.locked, message: fail.message };
-  }
-
-  if (!row.approved) {
-    return {
-      ok: false,
-      locked: false,
-      message: "관리자 승인 대기 중이에요. 승인되면 로그인할 수 있어요.",
-    };
+    return { ok: false, locked: false, message: fail.message };
   }
 
   await clearLoginFailures(row.id);

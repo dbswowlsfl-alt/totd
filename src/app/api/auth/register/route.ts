@@ -2,8 +2,9 @@ import { createAccount } from "@/lib/account-store";
 import { clientKey, consumeRateLimit } from "@/lib/auth-rate-limit";
 
 export async function POST(request: Request) {
+  const ip = clientKey(request);
   const limited = await consumeRateLimit(
-    `register:${clientKey(request)}`,
+    `register:${ip}`,
     3,
     60 * 60_000,
   );
@@ -15,6 +16,21 @@ export async function POST(request: Request) {
         headers: {
           "cache-control": "private, no-store",
           "retry-after": String(limited.retryAfterSec),
+        },
+      },
+    );
+  }
+
+  // 분산 요청으로 승인 대기열이 한꺼번에 차는 것을 막는 전역 버스트 제한
+  const globalLimit = await consumeRateLimit("register:global", 10, 10 * 60_000);
+  if (!globalLimit.ok) {
+    return Response.json(
+      { error: "지금은 가입 신청이 많아요. 잠시 뒤에 다시 해 주세요." },
+      {
+        status: 429,
+        headers: {
+          "cache-control": "private, no-store",
+          "retry-after": String(globalLimit.retryAfterSec),
         },
       },
     );

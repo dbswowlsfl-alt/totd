@@ -1,10 +1,17 @@
 import { sql } from "@/lib/db";
 
 /**
- * 클라이언트 IP. x-forwarded-for는 맨 앞 값이 요청자가 임의로 넣을 수 있으므로
- * 엣지 프록시가 덧붙인 맨 뒤 값을 쓴다.
+ * 클라이언트 IP. 플랫폼 엣지가 직접 세팅하는 헤더를 우선 쓰고,
+ * x-forwarded-for는 맨 앞 값이 요청자가 임의로 넣을 수 있으므로 맨 뒤 값을 쓴다.
  */
 export function clientKey(request: Request): string {
+  const platformIp =
+    request.headers.get("x-vercel-forwarded-for")?.split(",").pop()?.trim() ||
+    request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("fly-client-ip")?.trim() ||
+    request.headers.get("x-real-ip")?.trim();
+  if (platformIp) return platformIp;
+
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
     const parts = forwarded
@@ -14,7 +21,7 @@ export function clientKey(request: Request): string {
     const last = parts[parts.length - 1];
     if (last) return last;
   }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  return "unknown";
 }
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterSec: number };
@@ -45,4 +52,8 @@ export async function consumeRateLimit(
   const row = rows[0];
   if (!row || row.hits <= limit) return { ok: true };
   return { ok: false, retryAfterSec: row.retry_after };
+}
+
+export async function clearRateLimit(key: string): Promise<void> {
+  await sql(`delete from auth_rate_limits where key = $1`, [key]);
 }
