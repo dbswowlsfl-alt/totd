@@ -375,10 +375,69 @@ function mapChecklistTemplate(row: ChecklistTemplateRow): ChecklistTemplate {
   };
 }
 
+async function ensureChecklistSeeded(
+  ownerSub: string,
+  stage: string,
+): Promise<void> {
+  const meta = await sql<{ seeded: boolean }>(
+    `select seeded from checklist_template_meta
+     where owner_sub = $1 and stage = $2`,
+    [ownerSub, stage],
+  );
+  if (meta.length > 0) return;
+
+  const existingRows = await sql<{ label: string }>(
+    `select label from checklist_templates
+     where owner_sub = $1 and stage = $2
+     order by created_at asc`,
+    [ownerSub, stage],
+  );
+  const LEGACY_STARTERS = [
+    "출근 업무보고",
+    "퇴근 업무보고",
+    "피드백 진행",
+    "채널 관리",
+    "오픈카톡 발송",
+  ];
+  const isLegacyStarterSet =
+    existingRows.length === LEGACY_STARTERS.length &&
+    existingRows.every((r, i) => r.label === LEGACY_STARTERS[i]);
+  if (isLegacyStarterSet) {
+    await sql(
+      `delete from checklist_templates
+       where owner_sub = $1 and stage = $2`,
+      [ownerSub, stage],
+    );
+  }
+  if (existingRows.length === 0 || isLegacyStarterSet) {
+    for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
+      await sql(
+        `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
+         values ($1::uuid, $2, $3, $4, $5, $6)`,
+        [
+          crypto.randomUUID(),
+          ownerSub,
+          stage,
+          template.label,
+          template.startTime,
+          template.endTime,
+        ],
+      );
+    }
+  }
+  await sql(
+    `insert into checklist_template_meta (owner_sub, stage, seeded)
+     values ($1, $2, true)
+     on conflict (owner_sub, stage) do nothing`,
+    [ownerSub, stage],
+  );
+}
+
 async function listChecklistTemplates(
   ownerSub: string,
   stage: string,
 ): Promise<ChecklistTemplate[]> {
+  await ensureChecklistSeeded(ownerSub, stage);
   const rows = await sql<ChecklistTemplateRow>(
     `select id::text, label, start_time, end_time
      from checklist_templates
@@ -408,6 +467,7 @@ export async function addChecklistTemplate(
 ): Promise<DayLog> {
   const label = input.label.trim().slice(0, 40);
   if (!label) throw new Error("label_required");
+  await ensureChecklistSeeded(ownerSub, stage);
   const { startTime, endTime } = normalizeChecklistRange(
     input.startTime,
     input.endTime,
@@ -426,10 +486,44 @@ export async function deleteChecklistTemplate(
   day: string,
   templateId: string,
 ): Promise<DayLog> {
+  await ensureChecklistSeeded(ownerSub, stage);
   await sql(
     `delete from checklist_templates
      where owner_sub = $1 and stage = $2 and id = $3::uuid`,
     [ownerSub, stage, templateId],
+  );
+  return getDayLog(ownerSub, stage, day);
+}
+
+export async function resetChecklistTemplates(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<DayLog> {
+  await sql(
+    `delete from checklist_templates
+     where owner_sub = $1 and stage = $2`,
+    [ownerSub, stage],
+  );
+  for (const template of DEFAULT_CHECKLIST_TEMPLATES) {
+    await sql(
+      `insert into checklist_templates (id, owner_sub, stage, label, start_time, end_time)
+       values ($1::uuid, $2, $3, $4, $5, $6)`,
+      [
+        crypto.randomUUID(),
+        ownerSub,
+        stage,
+        template.label,
+        template.startTime,
+        template.endTime,
+      ],
+    );
+  }
+  await sql(
+    `insert into checklist_template_meta (owner_sub, stage, seeded)
+     values ($1, $2, true)
+     on conflict (owner_sub, stage) do update set seeded = true`,
+    [ownerSub, stage],
   );
   return getDayLog(ownerSub, stage, day);
 }
@@ -460,6 +554,12 @@ export async function seedChecklistTemplates(
       );
     }
   }
+  await sql(
+    `insert into checklist_template_meta (owner_sub, stage, seeded)
+     values ($1, $2, true)
+     on conflict (owner_sub, stage) do update set seeded = true`,
+    [ownerSub, stage],
+  );
   return getDayLog(ownerSub, stage, day);
 }
 

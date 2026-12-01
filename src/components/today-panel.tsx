@@ -548,12 +548,195 @@ export function TodayPanel({
     return upcoming.filter((task) => task.status !== "done").slice(0, 12);
   }, [upcoming]);
 
+  const dayRef = useRef(day);
+  const pendingTasksRef = useRef<Task[]>([]);
+  const pendingRoutineRef = useRef<Record<string, boolean>>({});
+  const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    dayRef.current = day;
+  }, [day]);
+
+  useEffect(() => {
+    pendingRoutineRef.current = {};
+  }, [day.date]);
+
+  function mergePendingOntoServer(server: DayLog): DayLog {
+    const pendingTasks = pendingTasksRef.current.filter(
+      (t) => (t.day ?? server.date) === server.date,
+    );
+    const pendingRoutines = pendingRoutineRef.current;
+    const hasPendingRoutines = Object.keys(pendingRoutines).length > 0;
+    if (pendingTasks.length === 0 && !hasPendingRoutines) return server;
+    return {
+      ...server,
+      tasks:
+        pendingTasks.length > 0
+          ? [...server.tasks, ...pendingTasks]
+          : server.tasks,
+      routineChecks: hasPendingRoutines
+        ? { ...(server.routineChecks ?? {}), ...pendingRoutines }
+        : server.routineChecks,
+    };
+  }
+
+  function addTaskOptimistic(
+    taskTitle: string,
+    opts?: {
+      dueDate?: string | null;
+      dueTime?: string;
+      scheduledDate?: string | null;
+      scheduledTime?: string;
+      scheduledEndTime?: string;
+    },
+  ) {
+    const trimmed = taskTitle.trim();
+    if (!trimmed) return;
+    const targetDate = dayRef.current.date;
+    const dueDateVal = opts?.dueDate || null;
+    const dueTimeVal = dueDateVal ? opts?.dueTime ?? "" : "";
+    const schedDateVal = opts?.scheduledDate || null;
+    const schedTimeVal = schedDateVal ? opts?.scheduledTime ?? "" : "";
+    const schedEndVal =
+      schedDateVal && schedTimeVal ? opts?.scheduledEndTime ?? "" : "";
+
+    const belongsOnCurrentDay =
+      !schedDateVal || schedDateVal === targetDate || Boolean(dueDateVal);
+
+    let tempId: string | null = null;
+    if (belongsOnCurrentDay) {
+      tempId = `optimistic-${crypto.randomUUID()}`;
+      const maxOrder = dayRef.current.tasks.reduce(
+        (m, t) => Math.max(m, t.sortOrder ?? 0),
+        0,
+      );
+      const optimisticTask: Task = {
+        id: tempId,
+        title: trimmed,
+        time: dueTimeVal,
+        status: "todo",
+        category: "work",
+        dueDate: dueDateVal,
+        scheduledDate: schedDateVal,
+        scheduledTime: schedTimeVal,
+        scheduledEndTime: schedEndVal,
+        pinned: false,
+        priority: "normal",
+        day: targetDate,
+        sortOrder: maxOrder + 1,
+        createdAt: Date.now(),
+      };
+      pendingTasksRef.current = [...pendingTasksRef.current, optimisticTask];
+      const nextLocal: DayLog = {
+        ...dayRef.current,
+        tasks: [...dayRef.current.tasks, optimisticTask],
+      };
+      dayRef.current = nextLocal;
+      onChange(nextLocal);
+    }
+
+    setError(null);
+    mutationQueueRef.current = mutationQueueRef.current
+      .then(async () => {
+        const server = await postDay({
+          action: "add_task",
+          date: targetDate,
+          title: trimmed,
+          time: dueTimeVal,
+          ...(FEATURE_TASK_WORK_DESK
+            ? {
+                category: "work" as const,
+                dueDate: dueDateVal,
+                scheduledDate: schedDateVal,
+                scheduledTime: schedTimeVal,
+                scheduledEndTime: schedEndVal,
+              }
+            : {}),
+        });
+        if (tempId) {
+          pendingTasksRef.current = pendingTasksRef.current.filter(
+            (t) => t.id !== tempId,
+          );
+        }
+        if (dayRef.current.date === targetDate) {
+          const merged = mergePendingOntoServer(server);
+          dayRef.current = merged;
+          onChange(merged);
+        }
+      })
+      .catch((error) => {
+        if (tempId) {
+          pendingTasksRef.current = pendingTasksRef.current.filter(
+            (t) => t.id !== tempId,
+          );
+          const rolledBack: DayLog = {
+            ...dayRef.current,
+            tasks: dayRef.current.tasks.filter((t) => t.id !== tempId),
+          };
+          dayRef.current = rolledBack;
+          onChange(rolledBack);
+        }
+        setError(
+          error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.",
+        );
+      });
+  }
+
+  function toggleRoutineOptimistic(routineId: string, nextDone: boolean) {
+    const targetDate = dayRef.current.date;
+    pendingRoutineRef.current = {
+      ...pendingRoutineRef.current,
+      [routineId]: nextDone,
+    };
+    const nextLocal: DayLog = {
+      ...dayRef.current,
+      routineChecks: {
+        ...(dayRef.current.routineChecks ?? {}),
+        [routineId]: nextDone,
+      },
+    };
+    dayRef.current = nextLocal;
+    onChange(nextLocal);
+    setError(null);
+
+    mutationQueueRef.current = mutationQueueRef.current
+      .then(async () => {
+        const server = await postDay({
+          action: "set_routine_checks",
+          date: targetDate,
+          checks: { [routineId]: nextDone },
+        });
+        if (pendingRoutineRef.current[routineId] === nextDone) {
+          const rest = { ...pendingRoutineRef.current };
+          delete rest[routineId];
+          pendingRoutineRef.current = rest;
+        }
+        if (dayRef.current.date === targetDate) {
+          const merged = mergePendingOntoServer(server);
+          dayRef.current = merged;
+          onChange(merged);
+        }
+      })
+      .catch((error) => {
+        if (pendingRoutineRef.current[routineId] === nextDone) {
+          const rest = { ...pendingRoutineRef.current };
+          delete rest[routineId];
+          pendingRoutineRef.current = rest;
+        }
+        setError(
+          error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.",
+        );
+      });
+  }
+
   async function run(action: () => Promise<DayLog>) {
     setBusy(true);
     setError(null);
     try {
       const next = await action();
-      onChange(next);
+      const merged = mergePendingOntoServer(next);
+      dayRef.current = merged;
+      onChange(merged);
     } catch (error) {
       setError(error instanceof Error ? error.message : "잠시 후 다시 시도해 주세요.");
     } finally {
@@ -978,16 +1161,7 @@ export function TodayPanel({
               <button
                 key={item.id}
                 type="button"
-                disabled={busy}
-                onClick={() => {
-                  void run(() =>
-                    postDay({
-                      action: "set_routine_checks",
-                      date: day.date,
-                      checks: { [item.id]: !done },
-                    }),
-                  );
-                }}
+                onClick={() => toggleRoutineOptimistic(item.id, !done)}
                 title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
                 className={cn(
                   "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
@@ -1019,29 +1193,17 @@ export function TodayPanel({
 
       {!day.clockOutAt ? (
         <QuickTaskPresets
-          dayDate={day.date}
           todayTasks={day.tasks}
           templates={day.checklistTemplates ?? []}
-          busy={busy}
-          onAddBatch={async (items) => {
-            await run(() =>
-              postDay({
-                action: "add_tasks_batch",
-                date: day.date,
-                items,
-              }),
-            );
-            const firstTimed = items.find((i) => i.scheduledTime);
-            if (firstTimed) {
-              void checkAndAlertConflict(
-                firstTimed.targetDay,
-                firstTimed.scheduledTime,
-                firstTimed.scheduledEndTime,
-              );
+          onQuickAdd={(t) => {
+            addTaskOptimistic(t.label, {
+              scheduledDate: t.startTime ? day.date : null,
+              scheduledTime: t.startTime,
+              scheduledEndTime: t.endTime,
+            });
+            if (t.startTime) {
+              void checkAndAlertConflict(day.date, t.startTime, t.endTime);
             }
-          }}
-          onTemplateAction={async (payload) => {
-            await run(() => postDay({ date: day.date, ...payload }));
           }}
         />
       ) : null}
@@ -1064,56 +1226,43 @@ export function TodayPanel({
               showScheduledPicker && scheduledTime ? scheduledEndTime : "";
             const pickedDueDate = showDuePicker ? dueDate : "";
             const pickedDueTime = showDuePicker ? dueTime : "";
-            void run(async () => {
-              const next = await postDay({
-                action: "add_task",
-                date: day.date,
-                title: trimmed,
-                time: pickedDueDate ? pickedDueTime : "",
-                ...(FEATURE_TASK_WORK_DESK
-                  ? {
-                      category: "work" as const,
-                      dueDate: pickedDueDate || null,
-                      scheduledDate: pickedSchedDate || null,
-                      scheduledTime: pickedSchedDate ? pickedSchedTime : "",
-                      scheduledEndTime:
-                        pickedSchedDate && pickedSchedTime
-                          ? pickedSchedEndTime
-                          : "",
-                    }
-                  : {}),
-              });
-              setTitle("");
-              setScheduledDate("");
-              setScheduledTime("");
-              setScheduledEndTime("");
-              setShowScheduledPicker(false);
-              setDueDate("");
-              setDueTime("");
-              setShowDuePicker(false);
-              setDismissedShortcutKey(null);
-              if (pickedSchedDate) {
-                void checkAndAlertConflict(
-                  pickedSchedDate,
-                  pickedSchedTime,
-                  pickedSchedEndTime,
-                );
-                if (!pickedDueDate && pickedSchedDate !== day.date) {
-                  const datePart = pickedSchedDate.slice(5).replace("-", ".");
-                  const timePart = pickedSchedTime
-                    ? pickedSchedEndTime
-                      ? `${pickedSchedTime}~${pickedSchedEndTime}`
-                      : pickedSchedTime
-                    : "";
-                  setScheduledNotice({
-                    date: pickedSchedDate,
-                    label: timePart ? `${datePart} ${timePart}` : datePart,
-                    title: trimmed,
-                  });
-                }
-              }
-              return next;
+            setTitle("");
+            setScheduledDate("");
+            setScheduledTime("");
+            setScheduledEndTime("");
+            setShowScheduledPicker(false);
+            setDueDate("");
+            setDueTime("");
+            setShowDuePicker(false);
+            setDismissedShortcutKey(null);
+            addTaskOptimistic(trimmed, {
+              dueDate: pickedDueDate || null,
+              dueTime: pickedDueDate ? pickedDueTime : "",
+              scheduledDate: pickedSchedDate || null,
+              scheduledTime: pickedSchedDate ? pickedSchedTime : "",
+              scheduledEndTime:
+                pickedSchedDate && pickedSchedTime ? pickedSchedEndTime : "",
             });
+            if (pickedSchedDate) {
+              void checkAndAlertConflict(
+                pickedSchedDate,
+                pickedSchedTime,
+                pickedSchedEndTime,
+              );
+              if (!pickedDueDate && pickedSchedDate !== day.date) {
+                const datePart = pickedSchedDate.slice(5).replace("-", ".");
+                const timePart = pickedSchedTime
+                  ? pickedSchedEndTime
+                    ? `${pickedSchedTime}~${pickedSchedEndTime}`
+                    : pickedSchedTime
+                  : "";
+                setScheduledNotice({
+                  date: pickedSchedDate,
+                  label: timePart ? `${datePart} ${timePart}` : datePart,
+                  title: trimmed,
+                });
+              }
+            }
           }}
         >
           {shortcutMatch ? (
@@ -1422,8 +1571,10 @@ export function TodayPanel({
                     const isOverdue = Boolean(
                       !checked && task.dueDate && task.dueDate < day.date,
                     );
+                    const isOptimistic = task.id.startsWith("optimistic-");
                     const isEditing = editingTaskId === task.id;
                     const canDrag =
+                      !isOptimistic &&
                       !isEditing &&
                       !day.clockOutAt &&
                       !busy &&
@@ -1702,7 +1853,7 @@ export function TodayPanel({
                         ) : null}
                         <Checkbox
                           checked={checked}
-                          disabled={busy || Boolean(day.clockOutAt)}
+                          disabled={isOptimistic || busy || Boolean(day.clockOutAt)}
                           onCheckedChange={() =>
                             void run(() =>
                               patchTask(
@@ -1719,7 +1870,7 @@ export function TodayPanel({
                             <button
                               type="button"
                               className="min-w-0 flex-1 text-left"
-                              disabled={busy || Boolean(day.clockOutAt)}
+                              disabled={isOptimistic || busy || Boolean(day.clockOutAt)}
                               onClick={() =>
                                 void run(() =>
                                   patchTask(
@@ -1794,7 +1945,7 @@ export function TodayPanel({
                                         ? "text-[#3182F6]"
                                         : "text-[#B0B8C1] hover:text-[#3182F6]",
                                     )}
-                                    disabled={busy}
+                                    disabled={isOptimistic || busy}
                                     onClick={() =>
                                       void run(() =>
                                         updateTaskDetails(
@@ -1822,7 +1973,7 @@ export function TodayPanel({
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
-                                    disabled={busy}
+                                    disabled={isOptimistic || busy}
                                     onClick={() => startEditTask(task)}
                                     aria-label="수정"
                                     title="수정"
@@ -1838,7 +1989,7 @@ export function TodayPanel({
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
-                                    disabled={busy}
+                                    disabled={isOptimistic || busy}
                                     onClick={() =>
                                       void run(() =>
                                         removeTask(task.id, day.date),
@@ -1861,7 +2012,7 @@ export function TodayPanel({
                                   <button
                                     key={status}
                                     type="button"
-                                    disabled={busy || Boolean(day.clockOutAt)}
+                                    disabled={isOptimistic || busy || Boolean(day.clockOutAt)}
                                     onClick={() =>
                                       void run(() =>
                                         patchTask(task.id, status, day.date),

@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin-panel";
+import { SettingsQuickTasks } from "@/components/settings-quick-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
@@ -72,13 +73,16 @@ import {
   type ThemeMode,
 } from "@/lib/settings";
 import { TRIGGER_TEST_REMINDER_EVENT } from "@/components/work-reminders";
+import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
+  day: DayLog | null;
+  onDayChange: (next: DayLog) => void;
   setError: (message: string | null) => void;
 };
 
-export function SettingsPanel({ setError }: Props) {
+export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [theme, setThemeState] = useState<ThemeMode>("light");
   const [reminders, setReminders] = useState(true);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(
@@ -383,6 +387,12 @@ export function SettingsPanel({ setError }: Props) {
           </button>
         </div>
       </section>
+
+      <SettingsQuickTasks
+        day={day}
+        onDayChange={onDayChange}
+        setError={setError}
+      />
 
       <section className="mt-6">
         <button

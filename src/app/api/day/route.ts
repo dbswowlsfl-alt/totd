@@ -13,6 +13,7 @@ import {
   deleteChecklistTemplate,
   deleteLearned,
   getDayLog,
+  resetChecklistTemplates,
   resetClock,
   rolloverOpenTasks,
   seedChecklistTemplates,
@@ -136,6 +137,12 @@ export async function POST(request: Request) {
     }
     if (body.action === "seed_checklist_templates") {
       const log = await seedChecklistTemplates(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "reset_checklist_templates") {
+      const log = await resetChecklistTemplates(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

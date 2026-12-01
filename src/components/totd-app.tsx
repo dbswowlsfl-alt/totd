@@ -457,7 +457,11 @@ export function TotdApp() {
               <LedgerPanel refreshKey={ledgerKey} setError={setError} />
             ) : null}
             {tab === "settings" ? (
-              <SettingsPanel setError={setError} />
+              <SettingsPanel
+                day={day}
+                onDayChange={handleDayChange}
+                setError={setError}
+              />
             ) : null}
           </div>
 
