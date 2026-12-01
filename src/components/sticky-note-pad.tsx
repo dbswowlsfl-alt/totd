@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronUp, Eraser, RotateCcw, StickyNote } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Eraser,
+  RotateCcw,
+  StickyNote,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const COLLAPSE_STORAGE_KEY = "totd-sticky-collapsed";
@@ -26,8 +32,6 @@ export function StickyNotePad({
       return false;
     }
   });
-  // 열릴 때·접힐 때 살짝 펼쳐지는 모션 상태
-  const [expandedVisual, setExpandedVisual] = useState(!collapsed);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
   );
@@ -37,7 +41,6 @@ export function StickyNotePad({
   const dirtyRef = useRef(false);
   const lastSavedRef = useRef(initialValue);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeAnimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedBadgeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -104,7 +107,6 @@ export function StickyNotePad({
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-      if (closeAnimTimerRef.current) clearTimeout(closeAnimTimerRef.current);
       if (savedBadgeTimerRef.current) clearTimeout(savedBadgeTimerRef.current);
     };
   }, []);
@@ -143,83 +145,70 @@ export function StickyNotePad({
     void flushSave(restored);
   }
 
-  function openNote() {
-    if (closeAnimTimerRef.current) {
-      clearTimeout(closeAnimTimerRef.current);
-      closeAnimTimerRef.current = null;
-    }
-    try {
-      window.localStorage.setItem(COLLAPSE_STORAGE_KEY, "0");
-    } catch {
-      // ignore storage errors
-    }
-    setCollapsed(false);
-    setExpandedVisual(false);
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        setExpandedVisual(true);
-        textareaRef.current?.focus();
-      });
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COLLAPSE_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      if (!next) {
+        requestAnimationFrame(() => textareaRef.current?.focus());
+      }
+      return next;
     });
-  }
-
-  function closeNote() {
-    void flushSave(text);
-    try {
-      window.localStorage.setItem(COLLAPSE_STORAGE_KEY, "1");
-    } catch {
-      // ignore storage errors
-    }
-    setExpandedVisual(false);
-    if (closeAnimTimerRef.current) clearTimeout(closeAnimTimerRef.current);
-    closeAnimTimerRef.current = setTimeout(() => {
-      setCollapsed(true);
-      closeAnimTimerRef.current = null;
-    }, 150);
   }
 
   const hasContent = text.trim().length > 0;
 
   if (collapsed) {
     return (
-      <div className="flex items-center justify-between px-5 pt-0.5 pb-2">
-        <button
-          type="button"
-          onClick={openNote}
-          aria-expanded={false}
-          aria-label="메모 열기"
-          title="메모 열기"
-          className="relative grid size-8 place-items-center rounded-xl bg-[#FFFBEB] text-[#D97706] shadow-[0_1px_2px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A]/90 transition-transform duration-150 hover:scale-105 hover:bg-[#FEF3C7] active:scale-95 dark:bg-[#2A2518] dark:text-[#FBBF24] dark:ring-[#5A4B24]/80 dark:hover:bg-[#38301D]"
-        >
-          <StickyNote className="size-4" />
-          {hasContent ? (
-            <span
-              className="absolute top-1 right-1 size-1.5 rounded-full bg-[#F59E0B] ring-2 ring-[#FFFBEB] dark:ring-[#2A2518]"
-              aria-label="작성된 메모 있음"
-            />
-          ) : null}
-        </button>
-        {trailingAction ? (
-          <div className="flex items-center">{trailingAction}</div>
-        ) : null}
+      <div className="px-5 pt-0.5 pb-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFBEB] px-2.5 py-1 ring-1 ring-[#FDE68A]/80 transition-colors dark:bg-[#2A2518] dark:ring-[#5A4B24]/70">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={false}
+            aria-label="메모 펼치기"
+            className="flex min-w-0 flex-1 items-center gap-1.5 py-0.5 text-left"
+          >
+            <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
+            <span className="text-[11.5px] font-bold tracking-tight text-[#92400E] dark:text-[#FDE68A]">
+              메모
+            </span>
+            {hasContent ? (
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-[#F59E0B]"
+                aria-label="작성된 메모 있음"
+                title="작성된 메모 있음"
+              />
+            ) : null}
+          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              aria-label="메모 펼치기"
+              title="메모 펼치기"
+              className="grid size-6 place-items-center rounded-md text-[#B45309]/75 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
+            >
+              <ChevronDown className="size-3.5" />
+            </button>
+            {trailingAction}
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="px-5 pt-0.5 pb-2.5">
-      <div
-        className={cn(
-          "origin-top-left rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_2px_rgba(180,130,20,0.06)] ring-1 ring-[#FDE68A]/90 transition-all duration-200 ease-out dark:bg-[#2A2518] dark:ring-[#5A4B24]/80",
-          expandedVisual
-            ? "translate-y-0 scale-100 opacity-100"
-            : "-translate-y-1 scale-[0.96] opacity-0",
-        )}
-      >
+      <div className="rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_2px_rgba(180,130,20,0.06)] ring-1 ring-[#FDE68A]/90 transition-colors dark:bg-[#2A2518] dark:ring-[#5A4B24]/80">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={closeNote}
+            onClick={toggleCollapsed}
             aria-expanded={true}
             className="flex min-w-0 items-center gap-1.5 text-left"
           >
@@ -263,7 +252,7 @@ export function StickyNotePad({
             ) : null}
             <button
               type="button"
-              onClick={closeNote}
+              onClick={toggleCollapsed}
               aria-label="메모 접기"
               title="메모 접기"
               className="grid size-6 place-items-center rounded-md text-[#B45309]/75 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
