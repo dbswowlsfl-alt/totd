@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Settings,
+  StickyNote,
   SunMedium,
   Wallet,
   X,
@@ -26,6 +27,7 @@ import {
 } from "@/components/onboarding-guide";
 import { SearchReportSheet } from "@/components/search-report-sheet";
 import { SettingsPanel } from "@/components/settings-panel";
+import { StickyNotePad } from "@/components/sticky-note-pad";
 import { TodayPanel } from "@/components/today-panel";
 import { WorkReminderBanner, WorkReminders } from "@/components/work-reminders";
 import { Button } from "@/components/ui/button";
@@ -78,6 +80,8 @@ export function TotdApp() {
   const [viewDate, setViewDate] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [stickyOpen, setStickyOpen] = useState(false);
+  const [stickyText, setStickyText] = useState("");
   const [alwaysOnTop, setAlwaysOnTopState] = useState(false);
 
   const activeDate = viewDate ?? today;
@@ -86,7 +90,19 @@ export function TotdApp() {
     if (!activeDate) return;
     const log = await fetchDay(activeDate);
     setDay(log);
+    setStickyText(log.stickyNote ?? "");
   }, [activeDate]);
+
+  useEffect(() => {
+    function onShortcut(event: KeyboardEvent) {
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "m") {
+        event.preventDefault();
+        setStickyOpen((prev) => !prev);
+      }
+    }
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
 
   useEffect(() => {
     const key = todayKeyKst();
@@ -119,6 +135,7 @@ export function TotdApp() {
       .then((log) => {
         if (!cancelled) {
           setDay(log);
+          setStickyText(log.stickyNote ?? "");
           setMounted(true);
           requestAnimationFrame(() => setEntered(true));
         }
@@ -314,7 +331,7 @@ export function TotdApp() {
           )}
           aria-label="Totd — Task of the Day"
         >
-          <header className="app-drag w-full shrink-0">
+          <header className="app-drag relative w-full shrink-0">
             <div className="mx-auto flex w-full max-w-[560px] items-center justify-between gap-3 px-5 pt-6 pb-3">
               <div className="min-w-0">
                 <div className="flex items-baseline gap-2">
@@ -358,6 +375,29 @@ export function TotdApp() {
               </div>
               <div className="app-no-drag flex items-center gap-0.5">
                 <HeaderClock />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className={cn(
+                    "relative",
+                    stickyOpen
+                      ? "bg-[#FFFBEB] text-[#D97706] hover:bg-[#FEF3C7] hover:text-[#B45309] dark:bg-[#2A2518] dark:text-[#FBBF24]"
+                      : "text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#D97706]",
+                  )}
+                  onClick={() => setStickyOpen((prev) => !prev)}
+                  aria-expanded={stickyOpen}
+                  aria-label="자유 메모장 열기"
+                  title="메모장 (Alt+M)"
+                >
+                  <StickyNote className="size-4" />
+                  {stickyText.trim().length > 0 && !stickyOpen ? (
+                    <span
+                      className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[#F59E0B] ring-2 ring-white dark:ring-[#191F28]"
+                      aria-label="작성된 메모 있음"
+                    />
+                  ) : null}
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -417,6 +457,43 @@ export function TotdApp() {
                 </Button>
               </div>
             </div>
+            <StickyNotePad
+              open={stickyOpen}
+              onClose={() => setStickyOpen(false)}
+              value={stickyText}
+              onValueChange={(next) => {
+                setStickyText(next);
+                setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
+              }}
+              onPromoteToTask={
+                activeDate
+                  ? async ({ title, startTime, endTime }) => {
+                      try {
+                        const targetDate = today ?? activeDate;
+                        const next = await postDay({
+                          action: "add_task",
+                          date: targetDate,
+                          title,
+                          scheduledDate: startTime ? targetDate : null,
+                          scheduledTime: startTime,
+                          scheduledEndTime: startTime ? endTime : "",
+                        });
+                        if (targetDate === activeDate) {
+                          setDay(next);
+                        }
+                        return true;
+                      } catch (err) {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : "할 일로 옮기지 못했어요.",
+                        );
+                        return false;
+                      }
+                    }
+                  : undefined
+              }
+            />
           </header>
 
           <div className="mx-auto w-full max-w-[560px] shrink-0">

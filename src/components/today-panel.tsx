@@ -19,7 +19,6 @@ import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { QuickTaskPresets } from "@/components/quick-task-presets";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
-import { StickyNotePad } from "@/components/sticky-note-pad";
 import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -1111,29 +1110,6 @@ export function TodayPanel({
         />
       </div>
 
-      <StickyNotePad
-        initialValue={day.stickyNote ?? ""}
-        onSaved={(nextSticky) => {
-          onChange({ ...dayRef.current, stickyNote: nextSticky });
-        }}
-        trailingAction={
-          FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
-            <button
-              type="button"
-              onClick={() => {
-                setPeekDate(day.date);
-                setDueSheetOpen(true);
-              }}
-              aria-label="미니 달력 열기"
-              title="미니 달력"
-              className="ml-0.5 grid size-6 shrink-0 place-items-center rounded-md text-[#3182F6] transition-all hover:bg-[#FEF3C7] hover:text-[#1B64DA] active:scale-95 dark:hover:bg-[#3F341B]"
-            >
-              <CalendarDays className="size-3.5" />
-            </button>
-          ) : null
-        }
-      />
-
       {routines.length > 0 ? (
         <div
           className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
@@ -1189,6 +1165,22 @@ export function TodayPanel({
               void checkAndAlertConflict(day.date, startTime, endTime);
             }
           }}
+          trailingAction={
+            FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setPeekDate(day.date);
+                  setDueSheetOpen(true);
+                }}
+                aria-label="미니 달력 열기"
+                title="미니 달력"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-[#3182F6] transition-colors hover:bg-[#EDF5FF] hover:text-[#1B64DA] active:scale-95"
+              >
+                <CalendarDays className="size-4" />
+              </button>
+            ) : null
+          }
         />
       ) : null}
 

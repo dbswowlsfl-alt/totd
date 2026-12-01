@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Clock, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,12 +17,14 @@ type Props = {
   todayTasks: Task[];
   templates: ChecklistTemplate[];
   onQuickAdd: (payload: QuickAddPayload) => void;
+  trailingAction?: ReactNode;
 };
 
 export function QuickTaskPresets({
   todayTasks,
   templates,
   onQuickAdd,
+  trailingAction,
 }: Props) {
   const [pickingId, setPickingId] = useState<string | null>(null);
   const [startTime, setStartTime] = useState("");
@@ -38,7 +40,7 @@ export function QuickTaskPresets({
     [templates, pickingId],
   );
 
-  if (templates.length === 0) return null;
+  if (templates.length === 0 && !trailingAction) return null;
 
   function handleBubbleClick(t: ChecklistTemplate) {
     if (t.askTime) {
@@ -74,9 +76,10 @@ export function QuickTaskPresets({
   return (
     <div className="space-y-1.5 px-5 pb-2">
       <div
-        className="flex flex-wrap items-center gap-1.5"
+        className="flex items-center justify-between gap-2"
         aria-label="자주 하는 일 빠른 추가"
       >
+        <div className="flex flex-wrap items-center gap-1.5">
         {templates.map((t) => {
           const targetTitle = (t.taskTitle || t.label).trim();
           const alreadyToday = todayTitleSet.has(targetTitle);
@@ -114,6 +117,10 @@ export function QuickTaskPresets({
             </button>
           );
         })}
+        </div>
+        {trailingAction ? (
+          <div className="shrink-0">{trailingAction}</div>
+        ) : null}
       </div>
 
       {picking ? (
