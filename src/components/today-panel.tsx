@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   Check,
@@ -208,6 +208,7 @@ type Props = {
   busy: boolean;
   setBusy: (busy: boolean) => void;
   setError: (message: string | null) => void;
+  stickyNoteSlot?: ReactNode;
 };
 
 export function TodayPanel({
@@ -218,6 +219,7 @@ export function TodayPanel({
   busy,
   setBusy,
   setError,
+  stickyNoteSlot,
 }: Props) {
   const [title, setTitle] = useState("");
   const [showScheduledPicker, setShowScheduledPicker] = useState(false);
@@ -1109,6 +1111,8 @@ export function TodayPanel({
           } · ${formatKstDateTime(day.clockInAt)}`}
         />
       </div>
+
+      {stickyNoteSlot}
 
       {routines.length > 0 ? (
         <div

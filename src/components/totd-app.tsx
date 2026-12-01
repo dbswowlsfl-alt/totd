@@ -45,6 +45,7 @@ import {
   setAlwaysOnTopEnabled,
   SETTINGS_EVENT,
 } from "@/lib/settings";
+import { isFullDayLeave } from "@/lib/schedule";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -203,6 +204,49 @@ export function TotdApp() {
   const progress = total === 0 ? 0 : Math.round((doneCount / total) * 100);
   const desktop = isTotdDesktop();
   const panelOpen = open;
+  const stickyInToday =
+    tab === "today" &&
+    Boolean(day?.clockInAt) &&
+    Boolean(day && !isFullDayLeave(day.workForm));
+  const stickyNoteElement = (
+    <StickyNotePad
+      open={stickyOpen}
+      onClose={() => setStickyOpen(false)}
+      value={stickyText}
+      onValueChange={(next) => {
+        setStickyText(next);
+        setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
+      }}
+      onPromoteToTask={
+        activeDate
+          ? async ({ title, startTime, endTime }) => {
+              try {
+                const targetDate = today ?? activeDate;
+                const next = await postDay({
+                  action: "add_task",
+                  date: targetDate,
+                  title,
+                  scheduledDate: startTime ? targetDate : null,
+                  scheduledTime: startTime,
+                  scheduledEndTime: startTime ? endTime : "",
+                });
+                if (targetDate === activeDate) {
+                  setDay(next);
+                }
+                return true;
+              } catch (err) {
+                setError(
+                  err instanceof Error
+                    ? err.message
+                    : "할 일로 옮기지 못했어요.",
+                );
+                return false;
+              }
+            }
+          : undefined
+      }
+    />
+  );
 
   function setPanelOpen(nextOpen: boolean) {
     setOpen(nextOpen);
@@ -483,6 +527,7 @@ export function TotdApp() {
               <DdayBanner onGoToDate={handleGoToDate} />
             ) : null}
             {tab === "today" ? <WorkReminderBanner /> : null}
+            {!stickyInToday ? stickyNoteElement : null}
           </div>
 
           <div className="mx-auto flex min-h-0 w-full max-w-[560px] flex-1 flex-col">
@@ -495,6 +540,7 @@ export function TotdApp() {
                 busy={busy}
                 setBusy={setBusy}
                 setError={setError}
+                stickyNoteSlot={stickyInToday ? stickyNoteElement : null}
               />
             ) : null}
             {tab === "calendar" ? <CalendarPanel setError={setError} /> : null}
@@ -509,44 +555,6 @@ export function TotdApp() {
               />
             ) : null}
           </div>
-
-          <StickyNotePad
-            open={stickyOpen}
-            onClose={() => setStickyOpen(false)}
-            value={stickyText}
-            onValueChange={(next) => {
-              setStickyText(next);
-              setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
-            }}
-            onPromoteToTask={
-              activeDate
-                ? async ({ title, startTime, endTime }) => {
-                    try {
-                      const targetDate = today ?? activeDate;
-                      const next = await postDay({
-                        action: "add_task",
-                        date: targetDate,
-                        title,
-                        scheduledDate: startTime ? targetDate : null,
-                        scheduledTime: startTime,
-                        scheduledEndTime: startTime ? endTime : "",
-                      });
-                      if (targetDate === activeDate) {
-                        setDay(next);
-                      }
-                      return true;
-                    } catch (err) {
-                      setError(
-                        err instanceof Error
-                          ? err.message
-                          : "할 일로 옮기지 못했어요.",
-                      );
-                      return false;
-                    }
-                  }
-                : undefined
-            }
-          />
           </div>
 
           <nav className="shrink-0 border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">

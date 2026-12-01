@@ -65,7 +65,7 @@ export function StickyNotePad({
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    const nextHeight = Math.min(Math.max(el.scrollHeight, 84), 220);
+    const nextHeight = Math.min(Math.max(el.scrollHeight, 48), 160);
     el.style.height = `${nextHeight}px`;
   }, []);
 
@@ -230,18 +230,12 @@ export function StickyNotePad({
     : "";
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-30"
-        onClick={handleClose}
-        aria-hidden
-      />
-      <div
-        role="dialog"
-        aria-label="자유 메모장"
-        className="app-no-drag absolute inset-x-0 bottom-2 z-40 mx-auto w-full max-w-[560px] px-4"
-      >
-        <div className="rounded-2xl bg-[#FFFBEB] px-3.5 py-2.5 shadow-[0_-4px_24px_rgba(25,31,40,0.12),0_4px_12px_rgba(180,130,20,0.1)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]">
+    <div
+      role="region"
+      aria-label="자유 메모장"
+      className="px-5 pt-0.5 pb-2.5"
+    >
+      <div className="rounded-2xl bg-[#FFFBEB] px-3.5 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <StickyNote className="size-3.5 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
@@ -301,7 +295,7 @@ export function StickyNotePad({
           <textarea
             ref={textareaRef}
             value={value}
-            rows={3}
+            rows={2}
             maxLength={5000}
             onChange={(event) =>
               handleChange(
@@ -372,6 +366,5 @@ export function StickyNotePad({
           ) : null}
         </div>
       </div>
-    </>
   );
 }
