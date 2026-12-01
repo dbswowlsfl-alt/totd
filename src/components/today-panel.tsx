@@ -17,6 +17,7 @@ import { CheerCard } from "@/components/cheer-card";
 import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
+import { DailyChecklist } from "@/components/daily-checklist";
 import { ProgressRing } from "@/components/progress-ring";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
 import { TodayDueSheet } from "@/components/today-due-sheet";
@@ -34,6 +35,7 @@ import {
   updateTaskDetails,
 } from "@/lib/client-api";
 import { taskScheduleConflict } from "@/lib/conflicts";
+import { checklistCheckKey } from "@/lib/checklist";
 import {
   loadShortcuts,
   matchShortcut,
@@ -315,6 +317,15 @@ export function TodayPanel({
   const routineChecks = useMemo(
     () => day.routineChecks ?? {},
     [day.routineChecks],
+  );
+  const checklistRoutines = useMemo<DailyRoutine[]>(
+    () =>
+      (day.checklist ?? []).map((item) => ({
+        id: checklistCheckKey(item.id),
+        label: item.label,
+        phase: "clock_out",
+      })),
+    [day.checklist],
   );
   const routineStateRef = useRef({
     routines,
@@ -1015,6 +1026,18 @@ export function TodayPanel({
           })}
         </div>
       ) : null}
+
+      <DailyChecklist
+        items={day.checklist ?? []}
+        templates={day.checklistTemplates ?? []}
+        checks={routineChecks}
+        busy={busy}
+        isToday={day.date === nowClock.day}
+        nowHm={nowClock.hm}
+        onAction={(payload) => {
+          void run(() => postDay({ date: day.date, ...payload }));
+        }}
+      />
 
       {!day.clockOutAt ? (
         <form
@@ -1996,10 +2019,13 @@ export function TodayPanel({
             disabled={busy}
             className="h-11 w-full rounded-xl bg-[#191F28] text-[15px] font-semibold text-white hover:bg-[#333D4B]"
             onClick={() => {
-              const pendingOut = routines.filter(
-                (item) =>
-                  item.phase === "clock_out" && !routineChecks[item.id],
-              );
+              const pendingOut = [
+                ...routines.filter(
+                  (item) =>
+                    item.phase === "clock_out" && !routineChecks[item.id],
+                ),
+                ...checklistRoutines.filter((item) => !routineChecks[item.id]),
+              ];
               if (pendingOut.length > 0) {
                 const msg = formatIncompleteRoutineMessage(
                   pendingOut.map((r) => r.label),
