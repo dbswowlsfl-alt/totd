@@ -263,12 +263,27 @@
     background-color: color-mix(in srgb, #6e44ff 8%, var(--totd-gray-50)) !important;
   }
 
+  /* 오늘 탭 진행 중/마감·핀 카드 — 라이트용 연파란 워시가 나이트에서 흰 카드로 남는 문제 방지 */
+  .dark .bg-\[\#F8FBFF\],
+  .dark .bg-\[\#F7FAFF\],
+  .dark .bg-\[\#FAFBFD\] {
+    background-color: color-mix(
+      in srgb,
+      #4b8fff 14%,
+      var(--totd-gray-50)
+    ) !important;
+  }
   .dark .bg-white,
-  .dark .bg-white\/90 {
+  .dark .bg-white\/90,
+  .dark .bg-white\/80,
+  .dark .bg-white\/75 {
     background-color: var(--card) !important;
   }
   .dark .text-\[\#191F28\] {
     color: var(--totd-ink) !important;
+  }
+  .dark .text-\[\#333D4B\] {
+    color: var(--totd-gray-700) !important;
   }
   .dark .text-\[\#4E5968\] {
     color: var(--totd-gray-700) !important;
@@ -276,11 +291,24 @@
   .dark .text-\[\#8B95A1\] {
     color: var(--totd-gray-500) !important;
   }
-  .dark .text-\[\#B0B8C1\] {
+  .dark .text-\[\#B0B8C1\],
+  .dark .text-\[\#C4CAD2\] {
     color: var(--totd-gray-400) !important;
   }
   .dark .border-\[\#E5E8EB\],
   .dark .border-\[\#E5E8EB\]\/80 {
+    border-color: var(--totd-gray-200) !important;
+  }
+  .dark .border-\[\#E3EEFE\],
+  .dark .border-\[\#DCEBFF\],
+  .dark .border-\[\#D1D6DB\] {
+    border-color: color-mix(
+      in srgb,
+      #4b8fff 22%,
+      var(--totd-gray-200)
+    ) !important;
+  }
+  .dark .border-\[\#F2F4F6\] {
     border-color: var(--totd-gray-200) !important;
   }
   .dark .ring-black\/\[0\.03\],
@@ -289,8 +317,31 @@
     --tw-ring-color: rgba(255, 255, 255, 0.08);
   }
   .dark .hover\:bg-\[\#F2F4F6\]:hover,
-  .dark .hover\:bg-\[\#F4F5F7\]:hover {
+  .dark .hover\:bg-\[\#F4F5F7\]:hover,
+  .dark .hover\:bg-\[\#EAEDF1\]:hover,
+  .dark .hover\:bg-\[\#E8ECF0\]:hover,
+  .dark .hover\:bg-\[\#EFF2F6\]:hover {
     background-color: var(--totd-gray-100) !important;
+  }
+  .dark .hover\:bg-\[\#FAFBFD\]:hover,
+  .dark .hover\:bg-\[\#E8F3FF\]:hover,
+  .dark .hover\:bg-\[\#EBF4FF\]:hover {
+    background-color: color-mix(
+      in srgb,
+      #4b8fff 14%,
+      var(--totd-gray-50)
+    ) !important;
+  }
+  .dark .bg-\[\#F3F4F6\],
+  .dark .bg-\[\#F3F4F6\]\/85 {
+    background-color: var(--totd-gray-100) !important;
+  }
+  .dark .bg-\[\#E2EEFF\] {
+    background-color: color-mix(
+      in srgb,
+      #4b8fff 18%,
+      var(--totd-gray-50)
+    ) !important;
   }
   .dark .shadow-\[0_8px_28px_rgba\(25\,31\,40\,0\.08\)\,0_1px_2px_rgba\(25\,31\,40\,0\.04\)\] {
     box-shadow: var(--totd-shadow-panel) !important;

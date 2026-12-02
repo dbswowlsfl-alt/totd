@@ -245,8 +245,8 @@ export function StickyNotePad({
       <div
         className={
           beside
-            ? "flex min-h-[100px] flex-col rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]"
-            : "rounded-2xl bg-[#FFFBEB] px-3.5 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#2A2518] dark:ring-[#5A4B24]"
+            ? "flex min-h-[100px] flex-col rounded-2xl bg-[#FFFBEB] px-3 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#322A1A] dark:ring-[#6B5528]"
+            : "rounded-2xl bg-[#FFFBEB] px-3.5 py-2 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#322A1A] dark:ring-[#6B5528]"
         }
       >
           <div className="flex items-center justify-between gap-1.5">
@@ -340,7 +340,7 @@ export function StickyNotePad({
                 : "팀장님 1:30 자리로\n자유롭게 적고 Esc로 바로 닫으세요"
             }
             aria-label="자유 메모 입력"
-            className="mt-1 block w-full flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.45] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FCD34D]/35"
+            className="mt-1 block w-full flex-1 resize-none overflow-y-auto bg-transparent text-[13px] leading-[1.45] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none dark:text-[#FEF3C7] dark:placeholder:text-[#FDE68A]/55"
           />
 
           {parsedTarget ? (
