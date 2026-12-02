@@ -2005,7 +2005,7 @@ export function TodayPanel({
                                           : status === "doing"
                                             ? "bg-[#E9F2FF] text-[#2A6FE0] ring-1 ring-[#3182F6]/14 dark:bg-[#3182F6]/22 dark:text-[#8BB8FF] dark:ring-[#4B8FFF]/25"
                                             : "bg-white text-[#333D4B] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.04] dark:bg-[#252B36] dark:text-[#E8ECF2] dark:ring-white/[0.06]"
-                                        : "text-[#9AA3AE] hover:text-[#55606E] dark:text-[#6E7785] dark:hover:text-[#B8C0CC]",
+                                        : "text-[#9AA3AE] hover:text-[#55606E] dark:text-[#A3AEB9] dark:hover:text-[#E8ECF2]",
                                     )}
                                   >
                                     {STATUS_LABEL[status]}
@@ -2036,7 +2036,7 @@ export function TodayPanel({
                                     ? "bg-[#3182F6]/[0.14] text-[#2463CC] dark:bg-[#4B8FFF]/24 dark:text-[#98C1FF]"
                                     : task.priority === "high"
                                       ? "bg-[#3182F6]/[0.07] text-[#4E82D6] dark:bg-[#4B8FFF]/12 dark:text-[#84AFF0]"
-                                      : "text-[#A3ACB7] hover:bg-black/[0.04] hover:text-[#4E5968] dark:hover:bg-white/[0.08]",
+                                      : "text-[#A3ACB7] hover:bg-black/[0.04] hover:text-[#4E5968] dark:text-[#A3AEB9] dark:hover:bg-white/[0.08] dark:hover:text-[#E8ECF2]",
                                 )}
                                 title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
                               >
