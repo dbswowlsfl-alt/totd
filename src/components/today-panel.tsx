@@ -105,11 +105,6 @@ const PRIORITY_LABEL: Record<TaskPriority, string> = {
   high: "중요",
   urgent: "긴급",
 };
-const PRIORITY_RANK: Record<TaskPriority, number> = {
-  urgent: 0,
-  high: 1,
-  normal: 2,
-};
 
 function nextPriority(priority: TaskPriority): TaskPriority {
   const idx = PRIORITY_CYCLE.indexOf(priority);
@@ -181,16 +176,6 @@ function isTaskInProgressNow(
   if (!task.scheduledTime || !task.scheduledEndTime) return false;
   if (task.scheduledEndTime <= task.scheduledTime) return false;
   return nowHm >= task.scheduledTime && nowHm < task.scheduledEndTime;
-}
-
-function taskSortTime(task: Task, viewDay: string): string {
-  if (task.scheduledDate === viewDay && task.scheduledTime) {
-    return task.scheduledTime;
-  }
-  if (task.dueDate === viewDay && task.time) {
-    return task.time;
-  }
-  return task.scheduledTime || task.time || "99:99";
 }
 
 type LeaveStep = "root" | "sub" | "slot";
@@ -434,20 +419,7 @@ export function TodayPanel({
       };
       const bySection = sectionRank[secA] - sectionRank[secB];
       if (bySection !== 0) return bySection;
-      if (secA !== "done") {
-        const byPrio =
-          PRIORITY_RANK[a.priority ?? "normal"] -
-          PRIORITY_RANK[b.priority ?? "normal"];
-        if (byPrio !== 0) return byPrio;
-      }
-      if (secA === "overdue") {
-        const dueA = a.dueDate ?? "";
-        const dueB = b.dueDate ?? "";
-        if (dueA !== dueB) return dueA.localeCompare(dueB);
-      }
-      const timeA = taskSortTime(a, day.date);
-      const timeB = taskSortTime(b, day.date);
-      if (timeA !== timeB) return timeA.localeCompare(timeB);
+      // 드래그로 정한 표기 순위가 섹션 안에서 최우선 (중요도·시간보다 앞)
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
@@ -738,32 +710,73 @@ export function TodayPanel({
     }
   }
 
-  function ownedTaskIdsInOrder(): string[] {
-    return sortedTasks
-      .filter((task) => (task.day ?? day.date) === day.date)
-      .map((task) => task.id);
+  function ownedTasksInOrder(): Task[] {
+    return sortedTasks.filter(
+      (task) => (task.day ?? day.date) === day.date,
+    );
   }
 
-  async function onDropReorder(targetId: string) {
-    if (!dragId || dragId === targetId || day.clockOutAt) {
+  async function onDropReorder(targetId: string, sourceId: string | null = dragId) {
+    if (!sourceId || sourceId === targetId || day.clockOutAt) {
       setDragId(null);
       return;
     }
-    const ids = ownedTaskIdsInOrder();
-    const from = ids.indexOf(dragId);
-    const to = ids.indexOf(targetId);
+    const dragTask = day.tasks.find((task) => task.id === sourceId);
+    const targetTask = day.tasks.find((task) => task.id === targetId);
+    if (!dragTask || !targetTask) {
+      setDragId(null);
+      return;
+    }
+    const dragSection = sectionForTask(dragTask, day.date);
+    const targetSection = sectionForTask(targetTask, day.date);
+    // 섹션(고정/지난/할 일/완료)을 넘나드는 드롭은 무시 — 같은 목록 안에서만 순위 변경
+    if (dragSection !== targetSection) {
+      setDragId(null);
+      return;
+    }
+
+    const owned = ownedTasksInOrder();
+    const sectionIds = owned
+      .filter((task) => sectionForTask(task, day.date) === dragSection)
+      .map((task) => task.id);
+    const from = sectionIds.indexOf(sourceId);
+    const to = sectionIds.indexOf(targetId);
     if (from < 0 || to < 0) {
       setDragId(null);
       return;
     }
-    const next = [...ids];
-    const [moved] = next.splice(from, 1);
+    const nextSection = [...sectionIds];
+    const [moved] = nextSection.splice(from, 1);
     if (!moved) {
       setDragId(null);
       return;
     }
-    next.splice(to, 0, moved);
+    nextSection.splice(to, 0, moved);
+
+    const next: string[] = [];
+    let sectionCursor = 0;
+    for (const task of owned) {
+      if (sectionForTask(task, day.date) === dragSection) {
+        next.push(nextSection[sectionCursor++]!);
+      } else {
+        next.push(task.id);
+      }
+    }
+
     setDragId(null);
+
+    const orderMap = new Map(next.map((id, index) => [id, index + 1]));
+    const optimistic: DayLog = {
+      ...dayRef.current,
+      tasks: dayRef.current.tasks.map((task) =>
+        orderMap.has(task.id)
+          ? { ...task, sortOrder: orderMap.get(task.id)! }
+          : task,
+      ),
+    };
+    dayRef.current = optimistic;
+    onChange(optimistic);
+
     await run(() => reorderDayTasks(day.date, next));
   }
 
@@ -1792,20 +1805,36 @@ export function TodayPanel({
                       );
                     }
 
+                    const dragSource = dragId
+                      ? day.tasks.find((item) => item.id === dragId)
+                      : null;
+                    const isDropTarget =
+                      Boolean(dragSource) &&
+                      dragId !== task.id &&
+                      canDrag &&
+                      sectionForTask(dragSource!, day.date) ===
+                        sectionForTask(task, day.date);
+
                     return (
                       <li
                         key={task.id}
-                        draggable={canDrag}
-                        onDragStart={() => {
-                          if (canDrag) setDragId(task.id);
-                        }}
                         onDragOver={(event) => {
-                          if (!canDrag || !dragId) return;
+                          if (!canDrag) return;
+                          const hasPayload =
+                            Boolean(dragId) ||
+                            event.dataTransfer.types.includes("text/plain");
+                          if (!hasPayload) return;
                           event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
                         }}
                         onDrop={(event) => {
                           event.preventDefault();
-                          if (canDrag) void onDropReorder(task.id);
+                          if (!canDrag) return;
+                          const sourceId =
+                            dragId ||
+                            event.dataTransfer.getData("text/plain") ||
+                            null;
+                          void onDropReorder(task.id, sourceId);
                         }}
                         onDragEnd={() => setDragId(null)}
                         className={cn(
@@ -1820,12 +1849,29 @@ export function TodayPanel({
                                   ? "border-[#DCEBFF] bg-[#F7FAFF]"
                                   : "border-[#F2F4F6] bg-white hover:border-[#E5E8EB] hover:bg-[#FAFBFD]",
                           dragId === task.id && "opacity-60",
+                          isDropTarget &&
+                            "ring-2 ring-[#3182F6]/35 ring-offset-1 ring-offset-transparent",
                         )}
                       >
                         {canDrag ? (
                           <span
-                            className="-ml-1 flex h-[20px] shrink-0 cursor-grab items-center text-[#C4CAD2] active:cursor-grabbing"
-                            aria-hidden
+                            draggable
+                            title="끌어다 놓아 순위 변경"
+                            aria-label="끌어다 놓아 순위 변경"
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                task.id,
+                              );
+                              event.dataTransfer.effectAllowed = "move";
+                              const row = event.currentTarget.closest("li");
+                              if (row instanceof HTMLElement) {
+                                event.dataTransfer.setDragImage(row, 20, 16);
+                              }
+                              setDragId(task.id);
+                            }}
+                            onDragEnd={() => setDragId(null)}
+                            className="-ml-1 flex h-[20px] shrink-0 cursor-grab items-center text-[#C4CAD2] active:cursor-grabbing dark:text-[#6E7785]"
                           >
                             <GripVertical className="size-3.5" />
                           </span>
