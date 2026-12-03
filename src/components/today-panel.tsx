@@ -178,6 +178,23 @@ function isTaskInProgressNow(
   return nowHm >= task.scheduledTime && nowHm < task.scheduledEndTime;
 }
 
+/** 오늘 탭 표기용 시각 — 있으면 시간순 정렬, 없으면 하단 수동 순위 그룹 */
+function taskDisplayTimeKey(task: Task, viewDay: string): string | null {
+  if (task.scheduledDate === viewDay && task.scheduledTime) {
+    return task.scheduledTime;
+  }
+  if (task.dueDate === viewDay && task.time) {
+    return task.time;
+  }
+  if (task.scheduledTime) return task.scheduledTime;
+  if (task.time) return task.time;
+  return null;
+}
+
+function taskTimeBucketKey(task: Task, viewDay: string): string {
+  return taskDisplayTimeKey(task, viewDay) ?? "__none__";
+}
+
 type LeaveStep = "root" | "sub" | "slot";
 
 function nextStatus(status: TaskStatus): TaskStatus {
@@ -419,7 +436,18 @@ export function TodayPanel({
       };
       const bySection = sectionRank[secA] - sectionRank[secB];
       if (bySection !== 0) return bySection;
-      // 드래그로 정한 표기 순위가 섹션 안에서 최우선 (중요도·시간보다 앞)
+
+      // 1) 시간 있는 할 일 맨 위 + 시간순 항시
+      const timeA = taskDisplayTimeKey(a, day.date);
+      const timeB = taskDisplayTimeKey(b, day.date);
+      const timedA = timeA != null;
+      const timedB = timeB != null;
+      if (timedA !== timedB) return timedA ? -1 : 1;
+      if (timedA && timedB && timeA !== timeB) {
+        return timeA!.localeCompare(timeB!);
+      }
+
+      // 2) 같은 시각(또는 둘 다 시간 없음) 안에서는 드래그 수동 순위
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
@@ -731,6 +759,13 @@ export function TodayPanel({
     const targetSection = sectionForTask(targetTask, day.date);
     // 섹션(고정/지난/할 일/완료)을 넘나드는 드롭은 무시 — 같은 목록 안에서만 순위 변경
     if (dragSection !== targetSection) {
+      setDragId(null);
+      return;
+    }
+    // 시간순이 최우선이라, 다른 시각 그룹으로의 드롭은 무시 (같은 시각·무시간끼리만 수동 순위)
+    const dragBucket = taskTimeBucketKey(dragTask, day.date);
+    const targetBucket = taskTimeBucketKey(targetTask, day.date);
+    if (dragBucket !== targetBucket) {
       setDragId(null);
       return;
     }
@@ -1813,7 +1848,9 @@ export function TodayPanel({
                       dragId !== task.id &&
                       canDrag &&
                       sectionForTask(dragSource!, day.date) ===
-                        sectionForTask(task, day.date);
+                        sectionForTask(task, day.date) &&
+                      taskTimeBucketKey(dragSource!, day.date) ===
+                        taskTimeBucketKey(task, day.date);
 
                     return (
                       <li
