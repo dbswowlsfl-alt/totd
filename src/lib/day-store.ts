@@ -1,6 +1,7 @@
 import { DEFAULT_CHECKLIST_TEMPLATES, checklistCheckKey } from "@/lib/checklist";
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
+import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
 import { buildClockOutSummary, todayKeyKst } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
 import type {
@@ -1135,13 +1136,62 @@ export async function addTask(
     await ensureDay(ownerSub, stage, taskDay);
   }
 
-  const maxRows = await sql<{ n: number | string }>(
-    `select coalesce(max(sort_order), 0)::int as n
+  const newTimeKey = taskTimeKey(
+    {
+      scheduledDate,
+      scheduledTime,
+      dueDate,
+      time: dueTime,
+    },
+    taskDay,
+  );
+  const openPeers = await sql<{
+    sort_order: number | string;
+    scheduled_date: string | Date | null;
+    scheduled_time: string | null;
+    due_date: string | Date | null;
+    time: string | null;
+  }>(
+    `select sort_order, scheduled_date, scheduled_time, due_date, time
      from tasks
-     where owner_sub = $1 and stage = $2 and day = $3::date`,
+     where owner_sub = $1 and stage = $2 and day = $3::date and status <> 'done'
+     order by sort_order asc, created_at asc`,
     [ownerSub, stage, taskDay],
   );
-  const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+  const peerKeys = openPeers.map((row) => ({
+    sortOrder: Number(row.sort_order ?? 0),
+    timeKey: taskTimeKey(
+      {
+        scheduledDate: row.scheduled_date
+          ? String(row.scheduled_date).slice(0, 10)
+          : null,
+        scheduledTime: row.scheduled_time,
+        dueDate: row.due_date ? String(row.due_date).slice(0, 10) : null,
+        time: row.time,
+      },
+      taskDay,
+    ),
+  }));
+  const insertAt = findTimeInsertIndex(peerKeys, newTimeKey);
+  let nextOrder: number;
+  if (insertAt >= peerKeys.length) {
+    const maxRows = await sql<{ n: number | string }>(
+      `select coalesce(max(sort_order), 0)::int as n
+       from tasks
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, taskDay],
+    );
+    nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+  } else {
+    nextOrder = peerKeys[insertAt]!.sortOrder;
+    await sql(
+      `update tasks
+       set sort_order = sort_order + 1
+       where owner_sub = $1 and stage = $2 and day = $3::date
+         and sort_order >= $4`,
+      [ownerSub, stage, taskDay, nextOrder],
+    );
+  }
   await sql(
     `insert into tasks (
        id, owner_sub, stage, day, title, time, status, category,
