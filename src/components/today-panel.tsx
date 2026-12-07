@@ -253,6 +253,8 @@ export function TodayPanel({
   const [editLinkMemo, setEditLinkMemo] = useState("");
   const [showLinkMemo, setShowLinkMemo] = useState(false);
   const [linkMemo, setLinkMemo] = useState("");
+  const [memoDraftTaskId, setMemoDraftTaskId] = useState<string | null>(null);
+  const [memoDraft, setMemoDraft] = useState("");
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mode, setMode] = useState<"work" | "leave">(
@@ -372,6 +374,8 @@ export function TodayPanel({
     setDueTime("");
     setShowLinkMemo(false);
     setLinkMemo("");
+    setMemoDraftTaskId(null);
+    setMemoDraft("");
     setEditingTaskId(null);
     setRolloverPromptOpen(false);
     setRoutineAlert(null);
@@ -499,6 +503,8 @@ export function TodayPanel({
   }
 
   function startEditTask(task: Task) {
+    setMemoDraftTaskId(null);
+    setMemoDraft("");
     setEditingTaskId(task.id);
     setEditTitle(task.title);
     setEditScheduledDate(task.scheduledDate ?? "");
@@ -522,6 +528,27 @@ export function TodayPanel({
     } catch {
       setError("클립보드에 복사하지 못했어요.");
     }
+  }
+
+  function startInlineMemo(task: Task) {
+    if (day.clockOutAt || task.id.startsWith("optimistic-")) return;
+    setEditingTaskId(null);
+    setMemoDraftTaskId(task.id);
+    setMemoDraft(task.linkMemo ?? "");
+  }
+
+  function cancelInlineMemo() {
+    setMemoDraftTaskId(null);
+    setMemoDraft("");
+  }
+
+  function saveInlineMemo(taskId: string) {
+    const nextMemo = memoDraft.trim().slice(0, 2000);
+    setMemoDraftTaskId(null);
+    setMemoDraft("");
+    void run(() =>
+      updateTaskDetails(taskId, { linkMemo: nextMemo }, day.date),
+    );
   }
 
   function applyQuickShiftInEdit(targetDate: string) {
@@ -2196,18 +2223,68 @@ export function TodayPanel({
                               ) : null}
                             </div>
                           </div>
-                          {(task.linkMemo ?? "").trim() ? (
+                          {memoDraftTaskId === task.id ? (
+                            <div className="mt-1.5 flex items-center gap-1 rounded-lg bg-[#ECFDF5] px-1.5 py-1 dark:bg-[#14241F]">
+                              <Link2 className="size-3 shrink-0 text-[#0F766E] dark:text-[#5EEAD4]" />
+                              <Input
+                                autoFocus
+                                value={memoDraft}
+                                onChange={(event) =>
+                                  setMemoDraft(event.target.value)
+                                }
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    saveInlineMemo(task.id);
+                                  } else if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    cancelInlineMemo();
+                                  }
+                                }}
+                                maxLength={2000}
+                                placeholder="링크나 메모 붙여넣기"
+                                aria-label={`${task.title} 링크/메모`}
+                                className="h-7 min-w-0 flex-1 rounded-md border-0 bg-white px-1.5 text-[11px] shadow-none dark:bg-[#1A2A25] dark:text-[#E8ECF2]"
+                              />
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => saveInlineMemo(task.id)}
+                                className="inline-flex h-6 shrink-0 items-center rounded-md bg-[#0F766E] px-1.5 text-[10px] font-bold text-white hover:bg-[#0D9488] disabled:opacity-50"
+                              >
+                                저장
+                              </button>
+                              <button
+                                type="button"
+                                onClick={cancelInlineMemo}
+                                className="grid size-6 shrink-0 place-items-center rounded-md text-[#8B95A1] hover:bg-white hover:text-[#191F28] dark:hover:bg-[#1A2A25]"
+                                aria-label="링크/메모 편집 취소"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </div>
+                          ) : (task.linkMemo ?? "").trim() ? (
                             <div className="mt-1 flex min-w-0 items-center gap-1">
-                              <p
-                                className="min-w-0 flex-1 truncate text-[11px] leading-4 text-[#0F766E] dark:text-[#5EEAD4]"
-                                title={task.linkMemo}
+                              <button
+                                type="button"
+                                onClick={() => startInlineMemo(task)}
+                                disabled={
+                                  isOptimistic ||
+                                  busy ||
+                                  Boolean(day.clockOutAt)
+                                }
+                                className="min-w-0 flex-1 truncate text-left text-[11px] leading-4 text-[#0F766E] hover:underline disabled:hover:no-underline dark:text-[#5EEAD4]"
+                                title="탭해서 링크/메모 수정"
                               >
                                 {task.linkMemo}
-                              </p>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  void copyTaskLinkMemo(task.id, task.linkMemo)
+                                  void copyTaskLinkMemo(
+                                    task.id,
+                                    task.linkMemo,
+                                  )
                                 }
                                 className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-[#ECFDF5] px-1.5 text-[10px] font-bold text-[#0F766E] hover:bg-[#D1FAE5] dark:bg-[#14241F] dark:text-[#5EEAD4] dark:hover:bg-[#1A2A25]"
                                 title="링크/메모 복사"
@@ -2221,6 +2298,17 @@ export function TodayPanel({
                                 {copiedTaskId === task.id ? "복사됨" : "복사"}
                               </button>
                             </div>
+                          ) : !day.clockOutAt && !isOptimistic ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => startInlineMemo(task)}
+                              className="mt-1 inline-flex h-6 items-center gap-1 rounded-md px-1 text-[10.5px] font-semibold text-[#8B95A1] hover:bg-[#ECFDF5] hover:text-[#0F766E] dark:hover:bg-[#14241F] dark:hover:text-[#5EEAD4]"
+                              title="이 할 일에 링크/메모 추가"
+                            >
+                              <Link2 className="size-3" />
+                              링크/메모
+                            </button>
                           ) : null}
                           <div className="mt-1.5 flex items-center justify-between gap-2">
                             <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px] dark:bg-white/[0.06]">
