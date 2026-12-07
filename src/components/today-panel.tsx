@@ -5,8 +5,10 @@ import {
   CalendarDays,
   Check,
   Clock,
+  Copy,
   Flag,
   GripVertical,
+  Link2,
   Pencil,
   Pin,
   Plus,
@@ -248,6 +250,11 @@ export function TodayPanel({
   const [editDueTime, setEditDueTime] = useState("");
   const [editPriority, setEditPriority] = useState<TaskPriority>("normal");
   const [editPinned, setEditPinned] = useState(false);
+  const [editLinkMemo, setEditLinkMemo] = useState("");
+  const [showLinkMemo, setShowLinkMemo] = useState(false);
+  const [linkMemo, setLinkMemo] = useState("");
+  const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
   );
@@ -363,6 +370,8 @@ export function TodayPanel({
     setShowDuePicker(false);
     setDueDate("");
     setDueTime("");
+    setShowLinkMemo(false);
+    setLinkMemo("");
     setEditingTaskId(null);
     setRolloverPromptOpen(false);
     setRoutineAlert(null);
@@ -499,6 +508,20 @@ export function TodayPanel({
     setEditDueTime(task.time ?? "");
     setEditPriority(task.priority ?? "normal");
     setEditPinned(Boolean(task.pinned));
+    setEditLinkMemo(task.linkMemo ?? "");
+  }
+
+  async function copyTaskLinkMemo(taskId: string, value: string) {
+    const text = value.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      setCopiedTaskId(taskId);
+      copiedTimerRef.current = setTimeout(() => setCopiedTaskId(null), 1400);
+    } catch {
+      setError("클립보드에 복사하지 못했어요.");
+    }
   }
 
   function applyQuickShiftInEdit(targetDate: string) {
@@ -555,6 +578,7 @@ export function TodayPanel({
       scheduledDate?: string | null;
       scheduledTime?: string;
       scheduledEndTime?: string;
+      linkMemo?: string;
     },
   ) {
     const trimmed = taskTitle.trim();
@@ -566,6 +590,7 @@ export function TodayPanel({
     const schedTimeVal = schedDateVal ? opts?.scheduledTime ?? "" : "";
     const schedEndVal =
       schedDateVal && schedTimeVal ? opts?.scheduledEndTime ?? "" : "";
+    const linkMemoVal = (opts?.linkMemo ?? "").trim().slice(0, 2000);
 
     const belongsOnCurrentDay =
       !schedDateVal || schedDateVal === targetDate || Boolean(dueDateVal);
@@ -623,6 +648,7 @@ export function TodayPanel({
         pinned: false,
         priority: "normal",
         day: targetDate,
+        linkMemo: linkMemoVal,
         sortOrder: insertOrder,
         createdAt: Date.now(),
       };
@@ -643,6 +669,7 @@ export function TodayPanel({
           date: targetDate,
           title: trimmed,
           time: dueTimeVal,
+          linkMemo: linkMemoVal,
           ...(FEATURE_TASK_WORK_DESK
             ? {
                 category: "work" as const,
@@ -1252,6 +1279,7 @@ export function TodayPanel({
               showScheduledPicker && scheduledTime ? scheduledEndTime : "";
             const pickedDueDate = showDuePicker ? dueDate : "";
             const pickedDueTime = showDuePicker ? dueTime : "";
+            const pickedLinkMemo = showLinkMemo ? linkMemo : "";
             setTitle("");
             setScheduledDate("");
             setScheduledTime("");
@@ -1260,6 +1288,8 @@ export function TodayPanel({
             setDueDate("");
             setDueTime("");
             setShowDuePicker(false);
+            setLinkMemo("");
+            setShowLinkMemo(false);
             setDismissedShortcutKey(null);
             addTaskOptimistic(trimmed, {
               dueDate: pickedDueDate || null,
@@ -1268,6 +1298,7 @@ export function TodayPanel({
               scheduledTime: pickedSchedDate ? pickedSchedTime : "",
               scheduledEndTime:
                 pickedSchedDate && pickedSchedTime ? pickedSchedEndTime : "",
+              linkMemo: pickedLinkMemo,
             });
             if (pickedSchedDate) {
               void checkAndAlertConflict(
@@ -1384,8 +1415,53 @@ export function TodayPanel({
                 >
                   <Flag className="size-4" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showLinkMemo) {
+                      setShowLinkMemo(false);
+                      setLinkMemo("");
+                    } else {
+                      setShowLinkMemo(true);
+                    }
+                  }}
+                  aria-pressed={showLinkMemo}
+                  aria-label="링크/메모 토글"
+                  title={showLinkMemo ? "링크/메모 해제" : "링크/메모 추가"}
+                  className={cn(
+                    "grid size-9 place-items-center rounded-xl transition-colors",
+                    showLinkMemo
+                      ? "bg-[#0F766E] text-white shadow-xs"
+                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                  )}
+                >
+                  <Link2 className="size-4" />
+                </button>
               </div>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (showLinkMemo) {
+                    setShowLinkMemo(false);
+                    setLinkMemo("");
+                  } else {
+                    setShowLinkMemo(true);
+                  }
+                }}
+                aria-pressed={showLinkMemo}
+                aria-label="링크/메모 토글"
+                title={showLinkMemo ? "링크/메모 해제" : "링크/메모 추가"}
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-xl transition-colors",
+                  showLinkMemo
+                    ? "bg-[#0F766E] text-white shadow-xs"
+                    : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                )}
+              >
+                <Link2 className="size-4" />
+              </button>
+            )}
             <Input
               value={title}
               onChange={(event) => {
@@ -1519,6 +1595,31 @@ export function TodayPanel({
               </button>
             </div>
           ) : null}
+
+          {showLinkMemo ? (
+            <div className="flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-2.5 py-1.5 dark:bg-[#14241F]">
+              <Link2 className="size-3.5 shrink-0 text-[#0F766E] dark:text-[#5EEAD4]" />
+              <Input
+                value={linkMemo}
+                onChange={(event) => setLinkMemo(event.target.value)}
+                maxLength={2000}
+                placeholder="링크나 메모를 붙여넣으세요 (자동 연결 없음)"
+                aria-label="링크/메모"
+                className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-white px-2 text-[12px] text-[#191F28] shadow-none placeholder:text-[#8B95A1] focus-visible:ring-[#0F766E]/30 dark:bg-[#1A2A25] dark:text-[#E8ECF2]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setLinkMemo("");
+                  setShowLinkMemo(false);
+                }}
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-[#8B95A1] hover:bg-white hover:text-[#191F28] dark:hover:bg-[#243530]"
+                aria-label="링크/메모 지우기"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          ) : null}
         </form>
       ) : null}
 
@@ -1635,6 +1736,7 @@ export function TodayPanel({
                                     time: editDueDate ? editDueTime : "",
                                     priority: editPriority,
                                     pinned: editPinned,
+                                    linkMemo: editLinkMemo,
                                   },
                                   day.date,
                                 );
@@ -1658,6 +1760,37 @@ export function TodayPanel({
                               className="h-9 rounded-xl border-0 bg-white px-2.5 text-[14px] font-medium text-[#191F28] shadow-none"
                               aria-label="업무 제목 수정"
                             />
+                            <div className="flex items-center gap-1.5 rounded-xl bg-[#ECFDF5] px-2 py-1.5 dark:bg-[#14241F]">
+                              <Link2 className="size-3.5 shrink-0 text-[#0F766E] dark:text-[#5EEAD4]" />
+                              <Input
+                                value={editLinkMemo}
+                                onChange={(e) => setEditLinkMemo(e.target.value)}
+                                maxLength={2000}
+                                placeholder="링크/메모 (복붙용, 자동 연결 없음)"
+                                aria-label="링크/메모 수정"
+                                className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-white px-2 text-[12px] shadow-none dark:bg-[#1A2A25] dark:text-[#E8ECF2]"
+                              />
+                              {editLinkMemo.trim() ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void copyTaskLinkMemo(
+                                      task.id,
+                                      editLinkMemo,
+                                    )
+                                  }
+                                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-white px-2 text-[10.5px] font-bold text-[#0F766E] hover:bg-[#D1FAE5] dark:bg-[#1A2A25] dark:text-[#5EEAD4]"
+                                  title="링크/메모 복사"
+                                >
+                                  {copiedTaskId === task.id ? (
+                                    <Check className="size-3" />
+                                  ) : (
+                                    <Copy className="size-3" />
+                                  )}
+                                  {copiedTaskId === task.id ? "복사됨" : "복사"}
+                                </button>
+                              ) : null}
+                            </div>
                             <div className="flex flex-wrap items-center gap-1.5">
                               {PRIORITY_CYCLE.map((prio) => (
                                 <button
@@ -2063,6 +2196,32 @@ export function TodayPanel({
                               ) : null}
                             </div>
                           </div>
+                          {(task.linkMemo ?? "").trim() ? (
+                            <div className="mt-1 flex min-w-0 items-center gap-1">
+                              <p
+                                className="min-w-0 flex-1 truncate text-[11px] leading-4 text-[#0F766E] dark:text-[#5EEAD4]"
+                                title={task.linkMemo}
+                              >
+                                {task.linkMemo}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void copyTaskLinkMemo(task.id, task.linkMemo)
+                                }
+                                className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-[#ECFDF5] px-1.5 text-[10px] font-bold text-[#0F766E] hover:bg-[#D1FAE5] dark:bg-[#14241F] dark:text-[#5EEAD4] dark:hover:bg-[#1A2A25]"
+                                title="링크/메모 복사"
+                                aria-label="링크/메모 복사"
+                              >
+                                {copiedTaskId === task.id ? (
+                                  <Check className="size-2.5" />
+                                ) : (
+                                  <Copy className="size-2.5" />
+                                )}
+                                {copiedTaskId === task.id ? "복사됨" : "복사"}
+                              </button>
+                            </div>
+                          ) : null}
                           <div className="mt-1.5 flex items-center justify-between gap-2">
                             <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px] dark:bg-white/[0.06]">
                               {STATUS_CYCLE.map((status) => {

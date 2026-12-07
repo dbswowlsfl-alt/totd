@@ -132,6 +132,7 @@ export async function updateTaskDetails(
     scheduledEndTime?: string;
     pinned?: boolean;
     priority?: TaskPriority;
+    linkMemo?: string;
   },
   viewDate?: string,
 ): Promise<DayLog> {

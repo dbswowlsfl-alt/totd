@@ -28,6 +28,8 @@ export type Task = {
   priority: TaskPriority;
   /** 할 일이 속한 day_logs 날짜 (생성일) */
   day?: string;
+  /** 링크·메모 평문 (클릭 링크/크롤링 없음, 복붙용) */
+  linkMemo: string;
   sortOrder: number;
   createdAt: number;
 };
