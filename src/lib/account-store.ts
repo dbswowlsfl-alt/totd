@@ -406,6 +406,81 @@ export async function adminSetPassword(
   );
 }
 
+/** Publish Secrets의 ACCOUNT_RECOVERY_CODE가 있으면 비밀번호 재설정 가능 */
+export function recoveryConfigured(): boolean {
+  return Boolean(process.env.ACCOUNT_RECOVERY_CODE?.trim());
+}
+
+function recoveryCodeMatches(raw: string): boolean {
+  const expected = process.env.ACCOUNT_RECOVERY_CODE?.trim() ?? "";
+  if (!expected || !raw) return false;
+  const a = Buffer.from(raw);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * 복구 코드로 비밀번호 재설정. 성공 시 로그인에 쓸 계정 반환.
+ * 아이디/코드 불일치는 같은 메시지로 숨김.
+ */
+export async function recoverPasswordWithCode(
+  usernameRaw: string,
+  recoveryCode: string,
+  newPassword: string,
+): Promise<
+  | { ok: true; account: Account }
+  | { ok: false; message: string; status: number }
+> {
+  if (!recoveryConfigured()) {
+    return {
+      ok: false,
+      status: 503,
+      message: "복구 코드가 아직 설정되지 않았어요. Secrets에 ACCOUNT_RECOVERY_CODE를 넣어 주세요.",
+    };
+  }
+
+  const passwordError = validatePassword(newPassword);
+  if (passwordError) {
+    return { ok: false, status: 400, message: passwordError };
+  }
+
+  const username = normalizeUsername(usernameRaw);
+  if (!username || !recoveryCodeMatches(recoveryCode)) {
+    return {
+      ok: false,
+      status: 401,
+      message: "아이디 또는 복구 코드가 달라요.",
+    };
+  }
+
+  const row = await findAccountRow(username);
+  if (!row || !row.approved) {
+    return {
+      ok: false,
+      status: 401,
+      message: "아이디 또는 복구 코드가 달라요.",
+    };
+  }
+
+  await adminSetPassword(row.id, newPassword);
+  await pushAdminAlert("password_recovered", `${row.username} 비밀번호를 복구 코드로 바꿨어요.`, {
+    accountId: row.id,
+    username: row.username,
+  });
+
+  return {
+    ok: true,
+    account: {
+      id: row.id,
+      username: row.username,
+      displayName: row.display_name || row.username,
+      isAdmin: Boolean(row.is_admin),
+      approved: true,
+    },
+  };
+}
+
 export async function listAdminAlerts(limit = 30): Promise<AdminAlert[]> {
   const rows = await sql<{
     id: string;

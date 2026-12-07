@@ -11,9 +11,10 @@ type Me = {
   name?: string;
   provider?: "account" | "cursor";
   registrationOpen?: boolean;
+  recoveryOpen?: boolean;
 };
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "recover";
 
 type Props = {
   children: React.ReactNode;
@@ -25,6 +26,7 @@ export function AuthGate({ children, framed }: Props) {
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,22 +54,27 @@ export function AuthGate({ children, framed }: Props) {
     setError(null);
     setInfo(null);
     try {
-      const res = await fetch(
-        mode === "login" ? "/api/auth/login" : "/api/auth/register",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            username,
-            password,
-            displayName: displayName || undefined,
-          }),
-        },
-      );
+      const endpoint =
+        mode === "login"
+          ? "/api/auth/login"
+          : mode === "register"
+            ? "/api/auth/register"
+            : "/api/auth/recover";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          username,
+          password,
+          displayName: displayName || undefined,
+          recoveryCode: mode === "recover" ? recoveryCode : undefined,
+        }),
+      });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         pending?: boolean;
         message?: string;
+        passwordChanged?: boolean;
       };
       if (!res.ok) {
         setError(
@@ -76,6 +83,10 @@ export function AuthGate({ children, framed }: Props) {
               ? "서버 오류가 발생했어요. 잠시 뒤에 다시 해 주세요."
               : "실패했어요."),
         );
+        if (data.passwordChanged) {
+          setMode("login");
+          setRecoveryCode("");
+        }
         return;
       }
       if (mode === "register" && data.pending) {
@@ -113,6 +124,7 @@ export function AuthGate({ children, framed }: Props) {
   }
 
   const canRegister = me.registrationOpen !== false;
+  const canRecover = Boolean(me.recoveryOpen);
 
   return (
     <div
@@ -128,10 +140,12 @@ export function AuthGate({ children, framed }: Props) {
         <p className="mt-2 text-[14px] leading-relaxed text-[#4E5968]">
           {mode === "register"
             ? "가입 후 관리자 승인이 끝나면 로그인할 수 있어요."
-            : "아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요."}
+            : mode === "recover"
+              ? "아이디 + 복구 코드로 새 비밀번호를 설정하면 바로 들어가요."
+              : "아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요."}
         </p>
 
-        {canRegister ? (
+        {canRegister && mode !== "recover" ? (
           <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
             <button
               type="button"
@@ -186,16 +200,31 @@ export function AuthGate({ children, framed }: Props) {
             autoComplete="username"
             required
           />
+          {mode === "recover" ? (
+            <Input
+              type="password"
+              value={recoveryCode}
+              onChange={(e) => setRecoveryCode(e.target.value)}
+              placeholder="복구 코드 (Secrets에 넣은 값)"
+              className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+              autoComplete="off"
+              required
+            />
+          ) : null}
           <Input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={
-              mode === "register" ? "비밀번호 (8자 이상)" : "비밀번호"
+              mode === "register"
+                ? "비밀번호 (8자 이상)"
+                : mode === "recover"
+                  ? "새 비밀번호 (8자 이상)"
+                  : "비밀번호"
             }
             className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
             autoComplete={
-              mode === "register" ? "new-password" : "current-password"
+              mode === "login" ? "current-password" : "new-password"
             }
             required
           />
@@ -214,11 +243,47 @@ export function AuthGate({ children, framed }: Props) {
               <Loader2 className="size-4 animate-spin" />
             ) : mode === "login" ? (
               "로그인"
+            ) : mode === "recover" ? (
+              "새 비밀번호로 들어가기"
             ) : (
               "가입 신청"
             )}
           </Button>
         </form>
+
+        {mode !== "recover" ? (
+          <button
+            type="button"
+            className="mt-4 w-full text-center text-[12px] font-medium text-[#8B95A1] underline-offset-2 hover:text-[#4E5968] hover:underline"
+            onClick={() => {
+              setMode("recover");
+              setError(null);
+              setInfo(
+                canRecover
+                  ? null
+                  : "아직 복구 코드가 없어요. Secrets에 ACCOUNT_RECOVERY_CODE를 넣고 Publish 한 뒤 다시 열어 주세요.",
+              );
+              setPassword("");
+              setRecoveryCode("");
+            }}
+          >
+            비밀번호를 잊었어요
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="mt-4 w-full text-center text-[12px] font-medium text-[#8B95A1] underline-offset-2 hover:text-[#4E5968] hover:underline"
+            onClick={() => {
+              setMode("login");
+              setError(null);
+              setInfo(null);
+              setRecoveryCode("");
+              setPassword("");
+            }}
+          >
+            로그인으로 돌아가기
+          </button>
+        )}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@ import { getIdentity } from "../../../../../cursor/identity";
 import {
   accountIdFromSub,
   getAccountById,
+  recoveryConfigured,
   registrationOpen,
   unreadAlertCount,
 } from "@/lib/account-store";
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
   } catch {
     canRegister = false;
   }
+  const canRecover = recoveryConfigured();
 
   const session = readSessionFromRequest(request);
   if (session) {
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
         unreadAlerts,
         authMode: "password",
         registrationOpen: canRegister,
+        recoveryOpen: canRecover,
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -47,6 +50,7 @@ export async function GET(request: Request) {
         authenticated: false,
         authMode: "password",
         registrationOpen: canRegister,
+        recoveryOpen: canRecover,
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -62,6 +66,7 @@ export async function GET(request: Request) {
         name: identity.name || "totd",
         authMode: "password",
         registrationOpen: canRegister,
+        recoveryOpen: canRecover,
       },
       { headers: { "cache-control": "private, no-store" } },
     );
@@ -72,6 +77,7 @@ export async function GET(request: Request) {
       authenticated: false,
       authMode: "password",
       registrationOpen: canRegister,
+      recoveryOpen: canRecover,
     },
     { headers: { "cache-control": "private, no-store" } },
   );
