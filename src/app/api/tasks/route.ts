@@ -60,6 +60,7 @@ export async function PATCH(request: Request) {
     scheduledEndTime?: string;
     pinned?: boolean;
     priority?: TaskPriority;
+    linkMemo?: string;
   };
 
   if (body.action === "reorder") {
@@ -111,6 +112,7 @@ export async function PATCH(request: Request) {
           scheduledEndTime: body.scheduledEndTime,
           pinned: body.pinned,
           priority: body.priority,
+          linkMemo: body.linkMemo,
         },
         body.viewDate,
       );
