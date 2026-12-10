@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,6 +11,7 @@ import {
   Flag,
   GripVertical,
   List,
+  Pencil,
   Plus,
   X,
 } from "lucide-react";
@@ -23,6 +25,7 @@ import {
   patchTask,
   postDay,
   reorderDayTasks,
+  updateTaskDetails,
 } from "@/lib/client-api";
 import { taskScheduleConflict } from "@/lib/conflicts";
 import {
@@ -191,6 +194,13 @@ export function TodayDueSheet({
     string | null
   >(null);
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editScheduledDate, setEditScheduledDate] = useState("");
+  const [editScheduledTime, setEditScheduledTime] = useState("");
+  const [editScheduledEndTime, setEditScheduledEndTime] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editDueTime, setEditDueTime] = useState("");
 
   useEffect(() => {
     setShortcuts(loadShortcuts());
@@ -608,12 +618,73 @@ export function TodayDueSheet({
     }
   }
 
+  function startEditTask(task: Task) {
+    setEditingTaskId(task.id);
+    setEditTitle(task.title);
+    setEditScheduledDate(task.scheduledDate ?? "");
+    setEditScheduledTime(task.scheduledTime ?? "");
+    setEditScheduledEndTime(task.scheduledEndTime ?? "");
+    setEditDueDate(task.dueDate ?? "");
+    setEditDueTime(task.time ?? "");
+  }
+
+  function cancelEditTask() {
+    setEditingTaskId(null);
+    setEditTitle("");
+    setEditScheduledDate("");
+    setEditScheduledTime("");
+    setEditScheduledEndTime("");
+    setEditDueDate("");
+    setEditDueTime("");
+  }
+
+  async function saveEditTask(task: Task) {
+    const trimmed = editTitle.trim();
+    if (!trimmed || saving) return;
+    setSaving(true);
+    try {
+      const nextDay = await updateTaskDetails(
+        task.id,
+        {
+          title: trimmed,
+          scheduledDate: editScheduledDate || null,
+          scheduledTime: editScheduledDate ? editScheduledTime : "",
+          scheduledEndTime:
+            editScheduledDate && editScheduledTime ? editScheduledEndTime : "",
+          dueDate: editDueDate || null,
+          time: editDueDate ? editDueTime : "",
+        },
+        viewDate || peekDate,
+      );
+      if (editScheduledDate) {
+        const msg = taskScheduleConflict(editScheduledDate, editScheduledTime, {
+          scheduledEndTime: editScheduledEndTime,
+          ignoreTaskId: task.id,
+          dayEvents: events.filter((e) => e.date === editScheduledDate),
+          existingTasks: tasks,
+        });
+        if (msg) setConflictAlert(msg);
+      }
+      cancelEditTask();
+      await reload();
+      onTasksMutated(nextDay);
+      setToast("할 일을 수정했어요");
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "할 일을 수정하지 못했어요.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function renderDraggableTaskRow(
     task: Task,
     contextDate: string,
     siblingList: Task[],
   ) {
     const checked = task.status === "done";
+    const isEditing = editingTaskId === task.id;
     const isDragging = dragTask?.id === task.id;
     const isDropTarget =
       dropTaskHover === task.id && dragTask != null && dragTask.id !== task.id;
@@ -640,6 +711,106 @@ export function TodayDueSheet({
           : hasDue
             ? "bg-[#4B8BF4]"
             : "bg-[#22956C]";
+
+    if (isEditing) {
+      return (
+        <li
+          key={`${contextDate}-${task.id}`}
+          className="space-y-1.5 rounded-[8px] bg-[#F2F8FF] px-2 py-2 ring-1 ring-[#3182F6]/25"
+        >
+          <Input
+            autoFocus
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void saveEditTask(task);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                cancelEditTask();
+              }
+            }}
+            className="h-8 rounded-lg border-0 bg-white px-2 text-[12px] font-medium shadow-none"
+            aria-label="할 일 제목 수정"
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-bold text-[#6E44FF]">일시</span>
+            <Input
+              type="date"
+              value={editScheduledDate}
+              onChange={(e) => {
+                setEditScheduledDate(e.target.value);
+                if (!e.target.value) {
+                  setEditScheduledTime("");
+                  setEditScheduledEndTime("");
+                }
+              }}
+              className="h-7 w-[8.2rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none"
+            />
+            <Input
+              type="time"
+              value={editScheduledTime}
+              disabled={!editScheduledDate}
+              onChange={(e) => setEditScheduledTime(e.target.value)}
+              step={60}
+              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+            />
+            <span className="text-[10px] text-[#9B8AFB]">~</span>
+            <Input
+              type="time"
+              value={editScheduledEndTime}
+              disabled={!editScheduledTime}
+              onChange={(e) => setEditScheduledEndTime(e.target.value)}
+              step={60}
+              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[10px] font-bold text-[#1B64DA]">마감</span>
+            <Input
+              type="date"
+              value={editDueDate}
+              onChange={(e) => {
+                setEditDueDate(e.target.value);
+                if (!e.target.value) setEditDueTime("");
+              }}
+              className="h-7 w-[8.2rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none"
+            />
+            <Input
+              type="time"
+              value={editDueTime}
+              disabled={!editDueDate}
+              onChange={(e) => setEditDueTime(e.target.value)}
+              step={60}
+              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+            />
+            <div className="ml-auto flex items-center gap-0.5">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => void saveEditTask(task)}
+                className="grid size-6 place-items-center rounded-md text-[#3182F6] hover:bg-white"
+                aria-label="저장"
+                title="저장"
+              >
+                <Check className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={cancelEditTask}
+                className="grid size-6 place-items-center rounded-md text-[#8B95A1] hover:bg-white"
+                aria-label="취소"
+                title="취소"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+    }
+
     return (
       <li
         key={`${contextDate}-${task.id}`}
@@ -745,6 +916,16 @@ export function TodayDueSheet({
             </span>
           ) : null}
         </button>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => startEditTask(task)}
+          className="grid size-5 shrink-0 place-items-center rounded-[5px] text-[#B0B8C1] hover:bg-white/80 hover:text-[#3182F6]"
+          aria-label="할 일 수정"
+          title="수정"
+        >
+          <Pencil className="size-3" />
+        </button>
       </li>
     );
   }
@@ -770,8 +951,8 @@ export function TodayDueSheet({
             <p className="text-[15px] font-bold text-[#191F28]">미니 캘린더</p>
             <p className="mt-0.5 text-[11px] text-[#8B95A1]">
               {sheetMode === "list" && FEATURE_DIARY_MINI_LIST
-                ? "할 일을 클릭하면 바로 완료 처리돼요"
-                : "클릭으로 완료 · 드래그로 날짜·순서를 옮겨요"}
+                ? "연필로 수정 · 클릭으로 완료 · 날짜 탭하면 그 날로 이동"
+                : "연필로 수정 · 클릭 완료 · 드래그로 날짜·순서 이동"}
             </p>
           </div>
           <div className="flex items-center gap-1.5">

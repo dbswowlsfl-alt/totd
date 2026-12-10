@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   GripHorizontal,
   Minus,
   Pin,
@@ -45,7 +47,11 @@ import {
   setAlwaysOnTopEnabled,
   SETTINGS_EVENT,
 } from "@/lib/settings";
-import { isFullDayLeave } from "@/lib/schedule";
+import {
+  isFullDayLeave,
+  nextDateKey,
+  previousDateKey,
+} from "@/lib/schedule";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -387,10 +393,38 @@ export function TotdApp() {
                     Task of the Day
                   </p>
                 </div>
-                <div className="mt-2 flex items-center gap-1.5">
-                  <p className="text-[13px] font-medium text-[#8B95A1]">
+                <div className="mt-2 flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={busy || !activeDate}
+                    onClick={() => {
+                      if (!activeDate) return;
+                      setViewDate(previousDateKey(activeDate));
+                      setTab("today");
+                    }}
+                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="이전 날"
+                    title="이전 날"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                  </button>
+                  <p className="min-w-0 text-[13px] font-medium text-[#8B95A1]">
                     {activeDate ? formatKoreanDate(activeDate) : "…"}
                   </p>
+                  <button
+                    type="button"
+                    disabled={busy || !activeDate}
+                    onClick={() => {
+                      if (!activeDate) return;
+                      setViewDate(nextDateKey(activeDate));
+                      setTab("today");
+                    }}
+                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="다음 날"
+                    title="다음 날"
+                  >
+                    <ChevronRight className="size-3.5" />
+                  </button>
                   <button
                     type="button"
                     disabled={busy}
@@ -411,7 +445,10 @@ export function TotdApp() {
                     <button
                       type="button"
                       className="app-no-drag text-[12px] font-medium text-[#3182F6]"
-                      onClick={() => setViewDate(today)}
+                      onClick={() => {
+                        setViewDate(today);
+                        setTab("today");
+                      }}
                     >
                       오늘로
                     </button>

@@ -880,7 +880,12 @@ export function TodayPanel({
       (workForm === "sub_full" && leaveStep === "sub") ||
       (needsLeaveSlot(workForm) && leaveSlot != null));
 
-  if (!day.clockInAt) {
+  const viewingToday = day.date === todayKeyKst();
+  /** 오늘만 출근 게이트. 과거·미래는 미리보기/계획 모드로 할 일 편집 가능 */
+  const isPlanningDay = !day.clockInAt && !viewingToday;
+  const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
+
+  if (!day.clockInAt && viewingToday) {
     if (FEATURE_TOSS_CLOCKIN_FLOW) {
       return (
         <ClockInFlow
@@ -1163,8 +1168,8 @@ export function TodayPanel({
     );
   }
 
-  // 연차 · 대체휴무 → zzz 쉬는 화면
-  if (isFullDayLeave(day.workForm)) {
+  // 연차 · 대체휴무 → zzz 쉬는 화면 (실제로 휴무로 출근 기록된 날만)
+  if (day.clockInAt && isFullDayLeave(day.workForm)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
         <p
@@ -1184,37 +1189,113 @@ export function TodayPanel({
         <p className="mt-4 text-[12px] text-[#B0B8C1]">
           {formatKoreanDate(day.date)}
         </p>
-        <Button
-          type="button"
-          className="mt-8 h-12 w-full max-w-[280px] rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
-          onClick={() => onGoToDate(nextDateKey(day.date))}
-        >
-          다음 날로 가기
-        </Button>
+        <div className="mt-8 flex w-full max-w-[280px] flex-col gap-2">
+          <Button
+            type="button"
+            className="h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
+            onClick={() => onGoToDate(nextDateKey(day.date))}
+          >
+            다음 날로 가기
+          </Button>
+          {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPeekDate(day.date);
+                setDueSheetOpen(true);
+              }}
+              className="text-[13px] font-semibold text-[#3182F6]"
+            >
+              미니달력에서 할 일 보기
+            </button>
+          ) : null}
+        </div>
+        {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+          <TodayDueSheet
+            open={dueSheetOpen}
+            onClose={() => setDueSheetOpen(false)}
+            peekDate={peekDate}
+            viewDate={day.date}
+            onPeekDateChange={(date) => {
+              setPeekDate(date);
+              onGoToDate(date);
+            }}
+            onTasksMutated={(nextDay) => {
+              if (nextDay && nextDay.date === day.date) {
+                onChange(nextDay);
+              } else {
+                void fetchDay(day.date).then(onChange).catch(() => undefined);
+              }
+            }}
+            setError={setError}
+          />
+        ) : null}
       </div>
     );
   }
 
-  // 근무 · 반차/반반차/대체반차 → 할 일 페이지
+  // 근무 · 반차 → 할 일 페이지 (미래·과거는 출근 전 미리보기)
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="px-5 pt-1 pb-3">
-        <CheerCard
-          refreshKey={cheerKey}
-          rightSlot={stickyNoteSlot}
-          note={isPartialLeave(day.workForm) ? "반차 출근" : null}
-          meta={`${
-            day.workForm === "other" && day.workNote
-              ? `기타 · ${day.workNote}`
-              : (WORK_FORM_LABEL[day.workForm] ?? "일근")
-          }${
-            day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
-          } · ${formatKstDateTime(day.clockInAt)}`}
-        />
+        {isPlanningDay ? (
+          <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
+                  {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
+                </p>
+                <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
+                  {formatKoreanDate(day.date)}
+                </p>
+                <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
+                  출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽 화살표나
+                  미니달력으로 옮기세요.
+                </p>
+              </div>
+              {stickyNoteSlot}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onGoToDate(todayKeyKst())}
+                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
+              >
+                오늘로
+              </button>
+              {FEATURE_TODAY_DUE_SHEET ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeekDate(day.date);
+                    setDueSheetOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
+                >
+                  <CalendarDays className="size-3" />
+                  미니달력
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <CheerCard
+            refreshKey={cheerKey}
+            rightSlot={stickyNoteSlot}
+            note={isPartialLeave(day.workForm) ? "반차 출근" : null}
+            meta={`${
+              day.workForm === "other" && day.workNote
+                ? `기타 · ${day.workNote}`
+                : (WORK_FORM_LABEL[day.workForm] ?? "일근")
+            }${
+              day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
+            } · ${formatKstDateTime(day.clockInAt)}`}
+          />
+        )}
       </div>
 
-      {routines.length > 0 ? (
+      {!isPlanningDay && routines.length > 0 ? (
         <div
           className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
           aria-label="출퇴근 반복 루틴"
@@ -1255,7 +1336,7 @@ export function TodayPanel({
         </div>
       ) : null}
 
-      {!day.clockOutAt ? (
+      {canEditTasks ? (
         <QuickTaskPresets
           todayTasks={day.tasks}
           templates={day.checklistTemplates ?? []}
@@ -1288,7 +1369,7 @@ export function TodayPanel({
         />
       ) : null}
 
-      {!day.clockOutAt ? (
+      {canEditTasks ? (
         <form
           className="space-y-1.5 px-5 pb-3"
           onSubmit={(event) => {
@@ -1730,7 +1811,7 @@ export function TodayPanel({
                     const canDrag =
                       !isOptimistic &&
                       !isEditing &&
-                      !day.clockOutAt &&
+                      canEditTasks &&
                       !busy &&
                       (task.day ?? day.date) === day.date;
 
@@ -2072,7 +2153,7 @@ export function TodayPanel({
                         ) : null}
                         <Checkbox
                           checked={checked}
-                          disabled={isOptimistic || busy || Boolean(day.clockOutAt)}
+                          disabled={isOptimistic || busy || !canEditTasks}
                           onCheckedChange={() =>
                             void run(() =>
                               patchTask(
@@ -2089,7 +2170,7 @@ export function TodayPanel({
                             <button
                               type="button"
                               className="min-w-0 flex-1 text-left"
-                              disabled={isOptimistic || busy || Boolean(day.clockOutAt)}
+                              disabled={isOptimistic || busy || !canEditTasks}
                               onClick={() =>
                                 void run(() =>
                                   patchTask(
@@ -2145,7 +2226,7 @@ export function TodayPanel({
                                   {dueLabel}
                                 </span>
                               ) : null}
-                              {!day.clockOutAt ? (
+                              {canEditTasks ? (
                                 <div
                                   className={cn(
                                     "items-center gap-0.5",
@@ -2233,9 +2314,7 @@ export function TodayPanel({
                                       key={status}
                                       type="button"
                                       disabled={
-                                        isOptimistic ||
-                                        busy ||
-                                        Boolean(day.clockOutAt)
+                                        isOptimistic || busy || !canEditTasks
                                       }
                                       onClick={() =>
                                         void run(() =>
@@ -2261,7 +2340,7 @@ export function TodayPanel({
                               {!isOptimistic ? (
                                 <button
                                   type="button"
-                                  disabled={busy || Boolean(day.clockOutAt)}
+                                  disabled={busy || !canEditTasks}
                                   onClick={() => {
                                     if (memoDraftTaskId === task.id) {
                                       cancelInlineMemo();
@@ -2312,7 +2391,7 @@ export function TodayPanel({
                                 </button>
                               ) : null}
                             </div>
-                            {!day.clockOutAt && !checked ? (
+                            {canEditTasks && !checked ? (
                               <button
                                 type="button"
                                 disabled={busy}
@@ -2443,6 +2522,7 @@ export function TodayPanel({
                     type="button"
                     onClick={() => {
                       setPeekDate(targetPeek);
+                      onGoToDate(targetPeek);
                       setDueSheetOpen(true);
                     }}
                     className={cn(
@@ -2480,7 +2560,11 @@ export function TodayPanel({
       </div>
 
       <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
-        {day.clockOutAt ? (
+        {isPlanningDay ? (
+          <p className="text-center text-[12px] text-[#8B95A1]">
+            미리보기 모드 · 위 화살표로 날짜를 옮길 수 있어요
+          </p>
+        ) : day.clockOutAt ? (
           <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
             <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
               {day.clockOutSummary}
@@ -2616,7 +2700,10 @@ export function TodayPanel({
           onClose={() => setDueSheetOpen(false)}
           peekDate={peekDate}
           viewDate={day.date}
-          onPeekDateChange={setPeekDate}
+          onPeekDateChange={(date) => {
+            setPeekDate(date);
+            onGoToDate(date);
+          }}
           onTasksMutated={(nextDay) => {
             if (nextDay && nextDay.date === day.date) {
               onChange(nextDay);
