@@ -393,43 +393,45 @@ export function TotdApp() {
                     Task of the Day
                   </p>
                 </div>
-                <div className="mt-2 flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={busy || !activeDate}
-                    onClick={() => {
-                      if (!activeDate) return;
-                      setViewDate(previousDateKey(activeDate));
-                      setTab("today");
-                    }}
-                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
-                    aria-label="이전 날"
-                    title="이전 날"
-                  >
-                    <ChevronLeft className="size-3.5" />
-                  </button>
-                  <p className="min-w-0 text-[13px] font-medium text-[#8B95A1]">
-                    {activeDate ? formatKoreanDate(activeDate) : "…"}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy || !activeDate}
-                    onClick={() => {
-                      if (!activeDate) return;
-                      setViewDate(nextDateKey(activeDate));
-                      setTab("today");
-                    }}
-                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
-                    aria-label="다음 날"
-                    title="다음 날"
-                  >
-                    <ChevronRight className="size-3.5" />
-                  </button>
+                <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
+                  <div className="flex min-w-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      disabled={busy || !activeDate}
+                      onClick={() => {
+                        if (!activeDate) return;
+                        setViewDate(previousDateKey(activeDate));
+                        setTab("today");
+                      }}
+                      className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                      aria-label="이전 날"
+                      title="이전 날"
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </button>
+                    <p className="truncate text-[13px] font-medium whitespace-nowrap text-[#8B95A1]">
+                      {activeDate ? formatKoreanDate(activeDate) : "…"}
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy || !activeDate}
+                      onClick={() => {
+                        if (!activeDate) return;
+                        setViewDate(nextDateKey(activeDate));
+                        setTab("today");
+                      }}
+                      className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                      aria-label="다음 날"
+                      title="다음 날"
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </button>
+                  </div>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => void handleRefresh()}
-                    className="app-no-drag grid size-6 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
                     aria-label="새로고침"
                     title={
                       day?.clockInAt
@@ -444,7 +446,7 @@ export function TotdApp() {
                   {today && activeDate && activeDate !== today ? (
                     <button
                       type="button"
-                      className="app-no-drag text-[12px] font-medium text-[#3182F6]"
+                      className="app-no-drag shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#3182F6]"
                       onClick={() => {
                         setViewDate(today);
                         setTab("today");

@@ -716,24 +716,48 @@ export function TodayDueSheet({
       return (
         <li
           key={`${contextDate}-${task.id}`}
-          className="space-y-1.5 rounded-[8px] bg-[#F2F8FF] px-2 py-2 ring-1 ring-[#3182F6]/25"
+          ref={(node) => {
+            node?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          }}
+          className="space-y-1 rounded-[8px] bg-[#F2F8FF] px-2 py-1.5 ring-1 ring-[#3182F6]/25"
         >
-          <Input
-            autoFocus
-            value={editTitle}
-            onChange={(e) => setEditTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void saveEditTask(task);
-              } else if (e.key === "Escape") {
-                e.preventDefault();
-                cancelEditTask();
-              }
-            }}
-            className="h-8 rounded-lg border-0 bg-white px-2 text-[12px] font-medium shadow-none"
-            aria-label="할 일 제목 수정"
-          />
+          <div className="flex items-center gap-1">
+            <Input
+              autoFocus
+              value={editTitle}
+              onChange={(e) => setEditTitle(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void saveEditTask(task);
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  cancelEditTask();
+                }
+              }}
+              className="h-7 min-w-0 flex-1 rounded-md border-0 bg-white px-2 text-[12px] font-medium shadow-none"
+              aria-label="할 일 제목 수정"
+            />
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void saveEditTask(task)}
+              className="grid size-6 shrink-0 place-items-center rounded-md text-[#3182F6] hover:bg-white"
+              aria-label="저장"
+              title="저장"
+            >
+              <Check className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={cancelEditTask}
+              className="grid size-6 shrink-0 place-items-center rounded-md text-[#8B95A1] hover:bg-white"
+              aria-label="취소"
+              title="취소"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[10px] font-bold text-[#6E44FF]">일시</span>
             <Input
@@ -746,7 +770,7 @@ export function TodayDueSheet({
                   setEditScheduledEndTime("");
                 }
               }}
-              className="h-7 w-[8.2rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none"
+              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none"
             />
             <Input
               type="time"
@@ -754,7 +778,7 @@ export function TodayDueSheet({
               disabled={!editScheduledDate}
               onChange={(e) => setEditScheduledTime(e.target.value)}
               step={60}
-              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
             />
             <span className="text-[10px] text-[#9B8AFB]">~</span>
             <Input
@@ -763,7 +787,7 @@ export function TodayDueSheet({
               disabled={!editScheduledTime}
               onChange={(e) => setEditScheduledEndTime(e.target.value)}
               step={60}
-              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -775,7 +799,7 @@ export function TodayDueSheet({
                 setEditDueDate(e.target.value);
                 if (!e.target.value) setEditDueTime("");
               }}
-              className="h-7 w-[8.2rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none"
+              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none"
             />
             <Input
               type="time"
@@ -783,29 +807,8 @@ export function TodayDueSheet({
               disabled={!editDueDate}
               onChange={(e) => setEditDueTime(e.target.value)}
               step={60}
-              className="h-7 w-[5.6rem] rounded-md border-0 bg-white px-1.5 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
             />
-            <div className="ml-auto flex items-center gap-0.5">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void saveEditTask(task)}
-                className="grid size-6 place-items-center rounded-md text-[#3182F6] hover:bg-white"
-                aria-label="저장"
-                title="저장"
-              >
-                <Check className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={cancelEditTask}
-                className="grid size-6 place-items-center rounded-md text-[#8B95A1] hover:bg-white"
-                aria-label="취소"
-                title="취소"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
           </div>
         </li>
       );
