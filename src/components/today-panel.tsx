@@ -196,6 +196,8 @@ type Props = {
   busy: boolean;
   setBusy: (busy: boolean) => void;
   setError: (message: string | null) => void;
+  /** 헤더 날짜 클릭 등으로 미니달력 열기 요청(증가할 때마다 오픈) */
+  miniCalOpenRequest?: number;
   stickyNoteSlot?: ReactNode;
 };
 
@@ -207,6 +209,7 @@ export function TodayPanel({
   busy,
   setBusy,
   setError,
+  miniCalOpenRequest = 0,
   stickyNoteSlot,
 }: Props) {
   const [title, setTitle] = useState("");
@@ -268,6 +271,15 @@ export function TodayPanel({
     day.leaveSlot ?? null,
   );
   const [leaveStep, setLeaveStep] = useState<LeaveStep>("root");
+  const dueSheetEnabled = FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET;
+
+  useEffect(() => {
+    if (!miniCalOpenRequest || !dueSheetEnabled) return;
+    setPeekDate(day.date);
+    setDueSheetOpen(true);
+    // 날짜 화살표 이동 때 재오픈되지 않도록 request 신호만 구독
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- day.date is intentionally sampled at request time
+  }, [miniCalOpenRequest, dueSheetEnabled]);
 
   const workPlan = useMemo(
     () => workChoicesForDay(day.date, prevForm),
@@ -885,29 +897,54 @@ export function TodayPanel({
   const isPlanningDay = !day.clockInAt && !viewingToday;
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
 
+  const dueSheet = dueSheetEnabled ? (
+    <TodayDueSheet
+      open={dueSheetOpen}
+      onClose={() => setDueSheetOpen(false)}
+      peekDate={peekDate}
+      viewDate={day.date}
+      onPeekDateChange={(date) => {
+        setPeekDate(date);
+        onGoToDate(date);
+      }}
+      onTasksMutated={(nextDay) => {
+        if (nextDay && nextDay.date === day.date) {
+          onChange(nextDay);
+        } else {
+          void fetchDay(day.date).then(onChange).catch(() => undefined);
+        }
+      }}
+      setError={setError}
+    />
+  ) : null;
+
   if (!day.clockInAt && viewingToday) {
     if (FEATURE_TOSS_CLOCKIN_FLOW) {
       return (
-        <ClockInFlow
-          date={day.date}
-          prevWorkForm={prevForm}
-          busy={busy}
-          onClockIn={({ workForm: chosenForm, workNote, clockInTime }) =>
-            void run(() =>
-              postDay({
-                action: "clock_in",
-                date: day.date,
-                workForm: chosenForm,
-                workNote,
-                clockInTime,
-              }),
-            )
-          }
-        />
+        <>
+          <ClockInFlow
+            date={day.date}
+            prevWorkForm={prevForm}
+            busy={busy}
+            onClockIn={({ workForm: chosenForm, workNote, clockInTime }) =>
+              void run(() =>
+                postDay({
+                  action: "clock_in",
+                  date: day.date,
+                  workForm: chosenForm,
+                  workNote,
+                  clockInTime,
+                }),
+              )
+            }
+          />
+          {dueSheet}
+        </>
       );
     }
 
     return (
+      <>
       <div className="flex flex-1 flex-col px-5 py-6">
         <div className="text-center">
           <p className="text-[28px] font-extrabold tracking-tight text-[#191F28]">
@@ -1165,6 +1202,8 @@ export function TodayPanel({
             : "출근하기"}
         </Button>
       </div>
+      {dueSheet}
+      </>
     );
   }
 
@@ -1197,7 +1236,7 @@ export function TodayPanel({
           >
             다음 날로 가기
           </Button>
-          {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
+          {dueSheetEnabled ? (
             <button
               type="button"
               onClick={() => {
@@ -1210,26 +1249,7 @@ export function TodayPanel({
             </button>
           ) : null}
         </div>
-        {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
-          <TodayDueSheet
-            open={dueSheetOpen}
-            onClose={() => setDueSheetOpen(false)}
-            peekDate={peekDate}
-            viewDate={day.date}
-            onPeekDateChange={(date) => {
-              setPeekDate(date);
-              onGoToDate(date);
-            }}
-            onTasksMutated={(nextDay) => {
-              if (nextDay && nextDay.date === day.date) {
-                onChange(nextDay);
-              } else {
-                void fetchDay(day.date).then(onChange).catch(() => undefined);
-              }
-            }}
-            setError={setError}
-          />
-        ) : null}
+        {dueSheet}
       </div>
     );
   }
@@ -2694,26 +2714,7 @@ export function TodayPanel({
         }}
       />
 
-      {FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
-        <TodayDueSheet
-          open={dueSheetOpen}
-          onClose={() => setDueSheetOpen(false)}
-          peekDate={peekDate}
-          viewDate={day.date}
-          onPeekDateChange={(date) => {
-            setPeekDate(date);
-            onGoToDate(date);
-          }}
-          onTasksMutated={(nextDay) => {
-            if (nextDay && nextDay.date === day.date) {
-              onChange(nextDay);
-            } else {
-              void fetchDay(day.date).then(onChange).catch(() => undefined);
-            }
-          }}
-          setError={setError}
-        />
-      ) : null}
+      {dueSheet}
 
       <ConflictAlertDialog
         message={conflictAlert}

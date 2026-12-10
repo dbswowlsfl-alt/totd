@@ -90,6 +90,7 @@ export function TotdApp() {
   const [stickyOpen, setStickyOpen] = useState(false);
   const [stickyText, setStickyText] = useState("");
   const [alwaysOnTop, setAlwaysOnTopState] = useState(false);
+  const [miniCalOpenRequest, setMiniCalOpenRequest] = useState(0);
 
   const activeDate = viewDate ?? today;
 
@@ -393,40 +394,48 @@ export function TotdApp() {
                     Task of the Day
                   </p>
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-1">
-                  <div className="flex min-w-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      disabled={busy || !activeDate}
-                      onClick={() => {
-                        if (!activeDate) return;
-                        setViewDate(previousDateKey(activeDate));
-                        setTab("today");
-                      }}
-                      className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
-                      aria-label="이전 날"
-                      title="이전 날"
-                    >
-                      <ChevronLeft className="size-3.5" />
-                    </button>
-                    <p className="truncate text-[13px] font-medium whitespace-nowrap text-[#8B95A1]">
-                      {activeDate ? formatKoreanDate(activeDate) : "…"}
-                    </p>
-                    <button
-                      type="button"
-                      disabled={busy || !activeDate}
-                      onClick={() => {
-                        if (!activeDate) return;
-                        setViewDate(nextDateKey(activeDate));
-                        setTab("today");
-                      }}
-                      className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
-                      aria-label="다음 날"
-                      title="다음 날"
-                    >
-                      <ChevronRight className="size-3.5" />
-                    </button>
-                  </div>
+                <div className="mt-2 flex items-center gap-0.5 overflow-hidden">
+                  <button
+                    type="button"
+                    disabled={busy || !activeDate}
+                    onClick={() => {
+                      if (!activeDate) return;
+                      setViewDate(previousDateKey(activeDate));
+                      setTab("today");
+                    }}
+                    className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="이전 날"
+                    title="이전 날"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!activeDate}
+                    onClick={() => {
+                      setTab("today");
+                      setMiniCalOpenRequest((n) => n + 1);
+                    }}
+                    className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="미니달력에서 날짜 고르기"
+                    title="눌러서 미니달력 열기"
+                  >
+                    {activeDate ? formatKoreanDate(activeDate) : "…"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !activeDate}
+                    onClick={() => {
+                      if (!activeDate) return;
+                      setViewDate(nextDateKey(activeDate));
+                      setTab("today");
+                    }}
+                    className="app-no-drag grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+                    aria-label="다음 날"
+                    title="다음 날"
+                  >
+                    <ChevronRight className="size-3.5" />
+                  </button>
                   <button
                     type="button"
                     disabled={busy}
@@ -580,6 +589,7 @@ export function TotdApp() {
                 busy={busy}
                 setBusy={setBusy}
                 setError={setError}
+                miniCalOpenRequest={miniCalOpenRequest}
                 stickyNoteSlot={
                   stickyInToday && stickyOpen ? stickyNoteElement : null
                 }
