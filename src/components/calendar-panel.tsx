@@ -211,6 +211,7 @@ function flowBarsForWeek(
   dates: (string | null)[],
   byDate: Map<string, { work: CalendarEvent[]; tasks: Task[] }>,
   labelById: Map<string, { color: string; name: string }>,
+  maxLanes = 3,
 ): FlowBar[] {
   const seeds: {
     col: number;
@@ -296,7 +297,7 @@ function flowBarsForWeek(
     } else {
       laneEnds[lane] = bar.start + bar.span - 1;
     }
-    if (lane > 2) continue;
+    if (lane >= maxLanes) continue;
     placed.push({ ...bar, lane });
   }
   return placed;
@@ -974,10 +975,12 @@ export function CalendarPanel({ setError }: Props) {
   }, [taskLabels]);
 
   const timelineRows = useMemo(() => {
-    const rangeStart = layout === "schedule" ? monthFrom : isWeekScope && activeWeekKeys.length === 7
+    const rangeStart =
+      isWeekScope && activeWeekKeys.length === 7
         ? activeWeekKeys[0]!
         : monthFrom;
-    const rangeEnd = layout === "schedule" ? monthTo : isWeekScope && activeWeekKeys.length === 7
+    const rangeEnd =
+      isWeekScope && activeWeekKeys.length === 7
         ? activeWeekKeys[6]!
         : monthTo;
     if (!rangeStart || !rangeEnd) {
@@ -1006,7 +1009,7 @@ export function CalendarPanel({ setError }: Props) {
     }
 
     const dates: string[] =
-      layout !== "schedule" && isWeekScope && activeWeekKeys.length === 7
+      isWeekScope && activeWeekKeys.length === 7
         ? [...activeWeekKeys]
         : (() => {
             const out: string[] = [];
@@ -1051,7 +1054,6 @@ export function CalendarPanel({ setError }: Props) {
     activeWeekKeys,
     monthFrom,
     monthTo,
-    layout,
   ]);
 
   function shiftMonth(delta: number) {
@@ -1315,7 +1317,6 @@ export function CalendarPanel({ setError }: Props) {
                   type="button"
                   onClick={() => {
                     setLayout(tab.id);
-                    if (tab.id === "schedule") setCalScope("month");
                     if (tab.id !== "calendar" && bulkMode) exitBulkMode();
                   }}
                   aria-pressed={layout === tab.id}
@@ -1881,15 +1882,23 @@ export function CalendarPanel({ setError }: Props) {
                       </div>
                     ))}
                   </div>
-                  {Array.from({ length: Math.ceil(cells.length / 7) }, (_, week) => {
-                    const slice = cells.slice(week * 7, week * 7 + 7);
+                  {(() => {
+                    const weeks: (string | null)[][] =
+                      isWeekScope && activeWeekKeys.length === 7
+                        ? [activeWeekKeys]
+                        : Array.from(
+                            { length: Math.ceil(cells.length / 7) },
+                            (_, week) => cells.slice(week * 7, week * 7 + 7),
+                          );
+                    const laneCap = weeks.length === 1 ? 8 : 3;
+                    return weeks.map((slice, week) => {
                     const byDate = new Map(
                       timelineRows.map((row) => [row.date, row] as const),
                     );
-                    const bars = flowBarsForWeek(slice, byDate, labelById);
+                    const bars = flowBarsForWeek(slice, byDate, labelById, laneCap);
                     const lanes = bars.reduce((max, bar) => Math.max(max, bar.lane), -1) + 1;
                     return (
-                      <div key={`flow-week-${week}`} className="mb-2">
+                      <div key={`flow-week-${slice[0] ?? week}`} className="mb-2">
                         <div className="grid grid-cols-7">
                           {slice.map((date, index) => {
                             if (!date) {
@@ -1906,7 +1915,7 @@ export function CalendarPanel({ setError }: Props) {
                                 onClick={() => openWeek(date)}
                                 className={cn(
                                   "flex h-7 items-start justify-center pt-0.5",
-                                  !inMonth && "opacity-35",
+                                  !inMonth && !isWeekScope && "opacity-35",
                                 )}
                               >
                                 <span
@@ -1955,7 +1964,8 @@ export function CalendarPanel({ setError }: Props) {
                         </div>
                       </div>
                     );
-                  })}
+                    });
+                  })()}
                 </div>
                 </div>
               )
