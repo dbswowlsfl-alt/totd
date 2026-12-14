@@ -16,9 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
-import { ClockOutWonpilCheer } from "@/components/clock-out-wonpil-cheer";
+import {
+  ClockOutBubbleReview,
+  type ClockOutBubbleItem,
+} from "@/components/clock-out-bubble-review";
 import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
+import { WonpilCheerModal } from "@/components/wonpil-cheer-modal";
 import { NextDayNoticeModal } from "@/components/next-day-notice-modal";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
@@ -256,7 +260,18 @@ export function TodayPanel({
   } | null>(null);
   const [rolloverPromptOpen, setRolloverPromptOpen] = useState(false);
   const [nextDayModalOpen, setNextDayModalOpen] = useState(false);
-  const prevClockOutRef = useRef<string | null>(day.clockOutAt);
+  const [bubbleReviewOpen, setBubbleReviewOpen] = useState(false);
+  const [wonpilModalOpen, setWonpilModalOpen] = useState(false);
+  const [clockOutDoneCountSnapshot, setClockOutDoneCountSnapshot] =
+    useState(0);
+  const pendingClockOutOptsRef = useRef<
+    | {
+        rollover?: boolean;
+        rolloverTo?: string;
+        completeOpen?: boolean;
+      }
+    | undefined
+  >(undefined);
   const [tomorrowEvents, setTomorrowEvents] = useState<CalendarEvent[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -960,13 +975,44 @@ export function TodayPanel({
   /** 오늘만 출근 게이트. 과거·미래는 미리보기/계획 모드로 할 일 편집 가능 */
   const isPlanningDay = !day.clockInAt && !viewingToday;
 
-  useEffect(() => {
-    const prev = prevClockOutRef.current;
-    prevClockOutRef.current = day.clockOutAt;
-    if (!prev && day.clockOutAt) {
+  const clockOutBubbleItems = useMemo<ClockOutBubbleItem[]>(
+    () =>
+      day.tasks
+        .filter((task) => task.status === "done")
+        .map((task) => ({ id: task.id, title: task.title })),
+    [day.tasks],
+  );
+
+  function beginClockOutFlow(
+    opts?: {
+      rollover?: boolean;
+      rolloverTo?: string;
+      completeOpen?: boolean;
+    },
+    log: DayLog = dayRef.current ?? day,
+  ) {
+    pendingClockOutOptsRef.current = opts;
+    setClockOutDoneCountSnapshot(
+      log.tasks.filter((task) => task.status === "done").length,
+    );
+    setBubbleReviewOpen(true);
+  }
+
+  function finishClockOutAfterWonpil() {
+    setWonpilModalOpen(false);
+    const opts = pendingClockOutOptsRef.current;
+    pendingClockOutOptsRef.current = undefined;
+    void run(async () => {
+      const next = await postDay({
+        action: "clock_out",
+        date: day.date,
+        ...opts,
+      });
       setNextDayModalOpen(true);
-    }
-  }, [day.clockOutAt]);
+      return next;
+    });
+  }
+
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
 
   const dueSheet = dueSheetEnabled ? (
@@ -2695,24 +2741,10 @@ export function TodayPanel({
             미리보기 모드 · 위 화살표로 날짜를 옮길 수 있어요
           </p>
         ) : day.clockOutAt ? (
-          <div className="space-y-2.5">
-            <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3 dark:bg-[#1E2228]">
-              <p className="text-[15px] leading-6 font-semibold text-[#191F28] dark:text-[#F2F4F6]">
-                {day.clockOutSummary}
-              </p>
-              <p className="mt-2 text-[12px] text-[#8B95A1]">
-                퇴근 {formatKstDateTime(day.clockOutAt)}
-                {day.clockInAt
-                  ? ` · 출근 ${formatKstClock(day.clockInAt)}`
-                  : null}
-              </p>
-            </div>
-            <ClockOutWonpilCheer
-              doneCount={
-                day.tasks.filter((task) => task.status === "done").length
-              }
-            />
-          </div>
+          <p className="text-center text-[12px] text-[#8B95A1]">
+            퇴근 {formatKstDateTime(day.clockOutAt)}
+            {day.clockInAt ? ` · 출근 ${formatKstClock(day.clockInAt)}` : null}
+          </p>
         ) : (
           <Button
             type="button"
@@ -2739,7 +2771,7 @@ export function TodayPanel({
                 setRolloverPromptOpen(true);
                 return;
               }
-              void run(() => postDay({ action: "clock_out", date: day.date }));
+              beginClockOutFlow();
             }}
           >
             퇴근하기
@@ -2781,7 +2813,8 @@ export function TodayPanel({
                 setRolloverPromptOpen(true);
                 return latest;
               }
-              return postDay({ action: "clock_out", date: day.date });
+              beginClockOutFlow(undefined, latest);
+              return latest;
             });
             return;
           }
@@ -2804,9 +2837,7 @@ export function TodayPanel({
                   setRolloverPromptOpen(true);
                   return;
                 }
-                void run(() =>
-                  postDay({ action: "clock_out", date: day.date }),
-                );
+                beginClockOutFlow();
               }
             : undefined
         }
@@ -2821,13 +2852,7 @@ export function TodayPanel({
         onClose={() => setRolloverPromptOpen(false)}
         onClockOut={(opts) => {
           setRolloverPromptOpen(false);
-          void run(() =>
-            postDay({
-              action: "clock_out",
-              date: day.date,
-              ...opts,
-            }),
-          );
+          beginClockOutFlow(opts);
         }}
       />
 
@@ -2836,6 +2861,22 @@ export function TodayPanel({
       <ConflictAlertDialog
         message={conflictAlert}
         onClose={() => setConflictAlert(null)}
+      />
+
+      <ClockOutBubbleReview
+        open={bubbleReviewOpen}
+        items={clockOutBubbleItems}
+        onComplete={() => {
+          setBubbleReviewOpen(false);
+          setWonpilModalOpen(true);
+        }}
+      />
+
+      <WonpilCheerModal
+        open={wonpilModalOpen}
+        doneCount={clockOutDoneCountSnapshot}
+        busy={busy}
+        onConfirm={finishClockOutAfterWonpil}
       />
 
       <NextDayNoticeModal
