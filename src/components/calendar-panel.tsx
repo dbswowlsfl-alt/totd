@@ -201,38 +201,56 @@ const WORK_BAR: Record<CalendarEventKind, string> = {
   personal: "#D1D6DB",
 };
 
-/** 월 타임라인에서 날짜 옆에 붙는 근무 버블. 야출은 야와 겹치지 않게 얓. */
+/** 월 타임라인 날짜를 칠하는 근무 색. 글자 없이 막대만 깐다. */
 const WORK_DATE_BUBBLE: Partial<
   Record<
     CalendarEventKind,
-    { glyph: string; bg: string; text: string; label: string }
+    { glyph: string; bg: string; text: string; ink: string; label: string }
   >
 > = {
   work_day: {
     glyph: "일",
     bg: WORK_BAR.work_day,
     text: "#083322",
+    ink: "#0B6B45",
     label: "일근",
   },
   work_night: {
     glyph: "야",
     bg: WORK_BAR.work_night,
     text: "#ffffff",
+    ink: "#1B64DA",
     label: "야근",
   },
   work_night_out: {
     glyph: "얓",
     bg: WORK_BAR.work_night_out,
     text: "#ffffff",
+    ink: "#E84B8A",
     label: "야출",
+  },
+  work_exam: {
+    glyph: "시",
+    bg: WORK_BAR.work_exam,
+    text: "#ffffff",
+    ink: "#6E44FF",
+    label: "시험일",
   },
 };
 
 const WORK_BUBBLE_ORDER: CalendarEventKind[] = [
   "work_night_out",
+  "work_exam",
   "work_night",
   "work_day",
 ];
+
+/** 여러 날에 걸친 기간만 막대로 잇는다. 일근처럼 날마다 등록한 근무는 잇지 않는다. */
+const SPAN_WORK_KINDS = new Set<CalendarEventKind>([
+  "holiday",
+  "annual_leave",
+  "substitute_holiday",
+]);
 
 function workDateBubble(events: CalendarEvent[] | undefined) {
   if (!events) return null;
@@ -272,11 +290,13 @@ function flowBarsForWeek(
     const row = byDate.get(date);
     if (!row) return;
     for (const event of row.work) {
-      // 일근·야근·야출은 날짜 옆 버블. 막대로 이어 붙이지 않는다.
       if (WORK_DATE_BUBBLE[event.kind]) continue;
+      const spans = SPAN_WORK_KINDS.has(event.kind);
       seeds.push({
         col,
-        key: `w:${event.kind}:${event.leaveSlot ?? ""}`,
+        key: spans
+          ? `w:${event.kind}:${event.leaveSlot ?? ""}`
+          : `w:${event.id}`,
         label: `${KIND_SHORT[event.kind]}${
           event.leaveSlot ? ` ${SLOT_LABEL[event.leaveSlot]}` : ""
         }`,
@@ -288,7 +308,7 @@ function flowBarsForWeek(
       const named = task.labelId ? labelById.get(task.labelId) : undefined;
       seeds.push({
         col,
-        key: `t:${task.title}`,
+        key: `t:${task.id}`,
         label: task.title,
         bg: named?.color ?? "#8B95A1",
         date,
@@ -1921,6 +1941,12 @@ export function CalendarPanel({ setError }: Props) {
                       const row = timelineRows.find((item) => item.date === date);
                       const work = row?.work ?? [];
                       const tasks = row?.tasks ?? [];
+                      const shift = workDateBubble(work);
+                      const otherWork = work.filter(
+                        (event) => !WORK_DATE_BUBBLE[event.kind],
+                      );
+                      const empty =
+                        !shift && otherWork.length === 0 && tasks.length === 0;
                       const isToday = date === today;
                       const isSun = idx === 0;
                       const isSat = idx === 6;
@@ -1932,19 +1958,15 @@ export function CalendarPanel({ setError }: Props) {
                           className={cn(
                             "flex w-full items-stretch text-left transition-colors hover:bg-[#F7F8FA]",
                             isToday && "bg-[#F7FAFF]",
+                            empty ? "min-h-8" : "min-h-11",
                           )}
                         >
-                          <div
-                            className={cn(
-                              "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-2",
-                              isToday && "border-r-[#DCEBFF]",
-                            )}
-                          >
+                          <div className="flex w-12 shrink-0 flex-col items-center justify-center py-1">
                             <span
                               className={cn(
-                                "grid size-[22px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
+                                "grid size-5 place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
                                 isToday
-                                  ? "bg-[#3182F6] text-white"
+                                  ? "bg-[#F04452] text-white"
                                   : isSun
                                     ? "text-[#F04452] dark:text-[#FF6B78]"
                                     : isSat
@@ -1956,9 +1978,9 @@ export function CalendarPanel({ setError }: Props) {
                             </span>
                             <span
                               className={cn(
-                                "text-[10px] font-semibold leading-none",
+                                "mt-0.5 text-[10px] font-semibold leading-none",
                                 isToday
-                                  ? "text-[#3182F6]"
+                                  ? "text-[#F04452]"
                                   : isSun
                                     ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                     : isSat
@@ -1968,68 +1990,59 @@ export function CalendarPanel({ setError }: Props) {
                             >
                               {WEEKDAYS[idx]}
                             </span>
-                          </div>
-                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-1.5">
-                            {work.length === 0 && tasks.length === 0 ? (
-                              <span className="text-[11px] text-[#C4CAD2]">
-                                일정 없음
+                            {shift ? (
+                              <span
+                                className="mt-0.5 text-[10px] leading-none font-bold"
+                                style={{ color: shift.ink }}
+                              >
+                                {shift.label}
                               </span>
-                            ) : (
-                              <>
-                                {work.map((event) => (
-                                  <div
-                                    key={event.id}
-                                    className={cn(
-                                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold",
-                                      agendaRowClass(event.kind),
-                                    )}
-                                  >
-                                    <span className="truncate">
-                                      {KIND_SHORT[event.kind]}
-                                      {event.leaveSlot
-                                        ? ` · ${SLOT_LABEL[event.leaveSlot]}`
-                                        : ""}
-                                    </span>
-                                  </div>
-                                ))}
-                                {tasks.map((task) => {
-                                  const label = task.labelId
-                                    ? labelById.get(task.labelId)
-                                    : undefined;
-                                  const when =
-                                    task.scheduledTime ||
-                                    (task.dueDate === date && task.time
-                                      ? task.time
-                                      : "");
-                                  return (
-                                    <div
-                                      key={task.id}
-                                      className={cn(
-                                        "flex items-center gap-1.5 rounded-lg bg-[#F7F8FA] px-2 py-1 text-[12px] font-semibold text-[#191F28]",
-                                        task.status === "done" &&
-                                          "text-[#8B95A1] line-through opacity-60",
-                                      )}
-                                      style={
-                                        label
-                                          ? {
-                                              borderLeft: `3px solid ${label.color}`,
-                                            }
-                                          : undefined
-                                      }
-                                    >
-                                      {when ? (
-                                        <span className="shrink-0 tabular-nums text-[#8B95A1]">
-                                          {formatHm(when)}
-                                        </span>
-                                      ) : null}
-                                      <span className="min-w-0 truncate">
-                                        {task.title}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </>
-                            )}
+                            ) : null}
+                            {otherWork.map((event) => (
+                              <span
+                                key={event.id}
+                                className="mt-0.5 max-w-full truncate px-0.5 text-[10px] leading-none font-bold text-[#4E5968]"
+                              >
+                                {KIND_SHORT[event.kind]}
+                                {event.leaveSlot
+                                  ? SLOT_LABEL[event.leaveSlot]
+                                  : ""}
+                              </span>
+                            ))}
+                          </div>
+                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-2">
+                            {tasks.map((task) => {
+                              const label = task.labelId
+                                ? labelById.get(task.labelId)
+                                : undefined;
+                              const when =
+                                task.scheduledTime ||
+                                (task.dueDate === date && task.time
+                                  ? task.time
+                                  : "");
+                              return (
+                                <div
+                                  key={task.id}
+                                  className={cn(
+                                    "flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#191F28]",
+                                    task.status === "done" &&
+                                      "text-[#8B95A1] line-through opacity-60",
+                                  )}
+                                  style={
+                                    label
+                                      ? { borderLeft: `2px solid ${label.color}` }
+                                      : undefined
+                                  }
+                                >
+                                  <span className="w-10 shrink-0 text-[11px] tabular-nums text-[#8B95A1]">
+                                    {when ? formatHm(when) : ""}
+                                  </span>
+                                  <span className="min-w-0 truncate">
+                                    {task.title}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
                         </button>
                       );
@@ -2054,6 +2067,24 @@ export function CalendarPanel({ setError }: Props) {
                       </div>
                     ))}
                   </div>
+                  <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
+                    {(["work_day", "work_night", "work_night_out", "work_exam"] as const).map((kind) => {
+                      const chip = WORK_DATE_BUBBLE[kind];
+                      if (!chip) return null;
+                      return (
+                        <span
+                          key={kind}
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#8B95A1]"
+                        >
+                          <span
+                            className="h-2 w-3.5 rounded-[3px]"
+                            style={{ backgroundColor: chip.bg }}
+                          />
+                          {chip.label}
+                        </span>
+                      );
+                    })}
+                  </div>
                   {(() => {
                     const weeks: (string | null)[][] =
                       isWeekScope && activeWeekKeys.length === 7
@@ -2074,49 +2105,54 @@ export function CalendarPanel({ setError }: Props) {
                         <div className="grid grid-cols-7">
                           {slice.map((date, index) => {
                             if (!date) {
-                              return <div key={`flow-blank-${week}-${index}`} className="h-8" />;
+                              return <div key={`flow-blank-${week}-${index}`} className="h-9" />;
                             }
                             const inMonth = date.slice(0, 7) === (monthFrom ?? "").slice(0, 7);
                             const isSun = index === 0;
                             const isSat = index === 6;
                             const isToday = date === today;
-                            const bubble = workDateBubble(byDate.get(date)?.work);
+                            const shift = workDateBubble(byDate.get(date)?.work);
                             return (
                               <button
                                 key={date}
                                 type="button"
                                 onClick={() => openWeek(date)}
+                                title={shift?.label}
                                 className={cn(
-                                  "flex h-8 items-center justify-center gap-0.5",
+                                  "flex h-9 w-full items-center justify-center px-0.5",
                                   !inMonth && !isWeekScope && "opacity-35",
                                 )}
                               >
                                 <span
-                                  className={cn(
-                                    "grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold tabular-nums leading-none",
-                                    isToday
-                                      ? "bg-[#F04452] text-white"
-                                      : isSun
-                                        ? "text-[#F04452]"
-                                        : isSat
-                                          ? "text-[#3182F6]"
-                                          : "text-[#191F28]",
-                                  )}
+                                  className="flex h-7 w-full items-center justify-center rounded-[7px]"
+                                  style={
+                                    shift
+                                      ? { backgroundColor: shift.bg }
+                                      : undefined
+                                  }
                                 >
-                                  {Number(date.slice(8))}
-                                </span>
-                                {bubble ? (
                                   <span
-                                    className="grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] font-bold leading-none"
-                                    style={{
-                                      backgroundColor: bubble.bg,
-                                      color: bubble.text,
-                                    }}
-                                    title={bubble.label}
+                                    className={cn(
+                                      "grid size-6 place-items-center rounded-full text-[13px] font-bold tabular-nums leading-none",
+                                      isToday
+                                        ? "bg-[#F04452] text-white"
+                                        : shift
+                                          ? ""
+                                          : isSun
+                                            ? "text-[#F04452]"
+                                            : isSat
+                                              ? "text-[#3182F6]"
+                                              : "text-[#191F28]",
+                                    )}
+                                    style={
+                                      !isToday && shift
+                                        ? { color: shift.text }
+                                        : undefined
+                                    }
                                   >
-                                    {bubble.glyph}
+                                    {Number(date.slice(8))}
                                   </span>
-                                ) : null}
+                                </span>
                               </button>
                             );
                           })}
