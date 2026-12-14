@@ -1,33 +1,40 @@
-import {
-  accountSub,
-  recoverPasswordWithCode,
-} from "@/lib/account-store";
+import { recoverPasswordWithCode } from "@/lib/account-store";
 import { clientKey, consumeRateLimit } from "@/lib/auth-rate-limit";
-import { mintSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
   const ip = clientKey(request);
-  const limited = await consumeRateLimit(`recover:${ip}`, 8, 15 * 60_000);
-  if (!limited.ok) {
+  const body = (await request.json().catch(() => ({}))) as {
+    username?: string;
+    recoveryCode?: string;
+    password?: string;
+  };
+  const normalizedUser = (body.username ?? "").trim().toLowerCase().slice(0, 64);
+
+  const [ipLimit, userLimit] = await Promise.all([
+    consumeRateLimit(`recover:${ip}`, 5, 15 * 60_000),
+    normalizedUser
+      ? consumeRateLimit(`recover-user:${normalizedUser}`, 3, 60 * 60_000)
+      : Promise.resolve({ ok: true as const }),
+  ]);
+  const blocked = !ipLimit.ok
+    ? ipLimit
+    : !userLimit.ok
+      ? userLimit
+      : null;
+  if (blocked) {
     return Response.json(
       {
-        error: `너무 많이 시도했어요. ${Math.ceil(limited.retryAfterSec / 60)}분 뒤에 다시 해 주세요.`,
+        error: `너무 많이 시도했어요. ${Math.ceil(blocked.retryAfterSec / 60)}분 뒤에 다시 해 주세요.`,
       },
       {
         status: 429,
         headers: {
           "cache-control": "private, no-store",
-          "retry-after": String(limited.retryAfterSec),
+          "retry-after": String(blocked.retryAfterSec),
         },
       },
     );
   }
-
-  const body = (await request.json()) as {
-    username?: string;
-    recoveryCode?: string;
-    password?: string;
-  };
 
   const result = await recoverPasswordWithCode(
     body.username ?? "",
@@ -45,35 +52,14 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    const cookie = mintSessionCookie({
-      sub: accountSub(result.account.id),
-      name: result.account.displayName,
-    });
-    return Response.json(
-      {
-        ok: true,
-        user: {
-          username: result.account.username,
-          name: result.account.displayName,
-          isAdmin: result.account.isAdmin,
-        },
-      },
-      {
-        headers: {
-          "Set-Cookie": cookie,
-          "cache-control": "private, no-store",
-        },
-      },
-    );
-  } catch (error) {
-    const message =
-      error instanceof Error && error.message === "SESSION_SECRET_required"
-        ? "SESSION_SECRET이 필요해요. 시크릿에 넣어 주세요."
-        : "비밀번호는 바뀌었지만 로그인 처리에 실패했어요. 새 비밀번호로 로그인하세요.";
-    return Response.json(
-      { error: message, passwordChanged: true },
-      { status: 503, headers: { "cache-control": "private, no-store" } },
-    );
-  }
+  // 세션은 발급하지 않음 — 탈취된 복구 코드로 즉시 로그인되는 경로를 막음
+  return Response.json(
+    {
+      ok: true,
+      passwordChanged: true,
+      message: "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.",
+      username: result.username,
+    },
+    { headers: { "cache-control": "private, no-store" } },
+  );
 }

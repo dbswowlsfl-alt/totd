@@ -98,6 +98,16 @@ export function AuthGate({ children, framed }: Props) {
         setPassword("");
         return;
       }
+      if (mode === "recover" && data.passwordChanged) {
+        setInfo(
+          data.message ??
+            "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.",
+        );
+        setMode("login");
+        setRecoveryCode("");
+        setPassword("");
+        return;
+      }
       await loadMe();
     } catch {
       setError("네트워크 오류예요.");
@@ -141,7 +151,7 @@ export function AuthGate({ children, framed }: Props) {
           {mode === "register"
             ? "가입 후 관리자 승인이 끝나면 로그인할 수 있어요."
             : mode === "recover"
-              ? "아이디 + 복구 코드로 새 비밀번호를 설정하면 바로 들어가요."
+              ? "아이디 + 복구 코드로 새 비밀번호를 만든 뒤, 다시 로그인해 주세요."
               : "아이디로 로그인하면 PC·exe·웹에서 같은 데이터가 이어져요."}
         </p>
 
@@ -244,7 +254,7 @@ export function AuthGate({ children, framed }: Props) {
             ) : mode === "login" ? (
               "로그인"
             ) : mode === "recover" ? (
-              "새 비밀번호로 들어가기"
+              "새 비밀번호 설정"
             ) : (
               "가입 신청"
             )}

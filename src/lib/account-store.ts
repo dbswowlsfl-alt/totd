@@ -421,22 +421,25 @@ function recoveryCodeMatches(raw: string): boolean {
 }
 
 /**
- * 복구 코드로 비밀번호 재설정. 성공 시 로그인에 쓸 계정 반환.
- * 아이디/코드 불일치는 같은 메시지로 숨김.
+ * 복구 코드로 비밀번호 재설정.
+ * 공유 코드가 모든 계정의 마스터 키가 되지 않도록:
+ * 승인된 계정이 1명뿐일 때, 또는 대상이 관리자일 때만 허용.
+ * 세션은 발급하지 않음 — 새 비밀번호로 다시 로그인해야 함.
  */
 export async function recoverPasswordWithCode(
   usernameRaw: string,
   recoveryCode: string,
   newPassword: string,
 ): Promise<
-  | { ok: true; account: Account }
+  | { ok: true; username: string }
   | { ok: false; message: string; status: number }
 > {
   if (!recoveryConfigured()) {
     return {
       ok: false,
       status: 503,
-      message: "복구 코드가 아직 설정되지 않았어요. Secrets에 ACCOUNT_RECOVERY_CODE를 넣어 주세요.",
+      message:
+        "복구 코드가 아직 설정되지 않았어요. Secrets에 ACCOUNT_RECOVERY_CODE를 넣어 주세요.",
     };
   }
 
@@ -463,22 +466,27 @@ export async function recoverPasswordWithCode(
     };
   }
 
-  await adminSetPassword(row.id, newPassword);
-  await pushAdminAlert("password_recovered", `${row.username} 비밀번호를 복구 코드로 바꿨어요.`, {
-    accountId: row.id,
-    username: row.username,
-  });
+  const approved = await sql<{ n: string }>(
+    `select count(*)::text as n from accounts where coalesce(approved, false) = true`,
+  );
+  const approvedCount = Number(approved[0]?.n ?? 0);
+  const allowed = Boolean(row.is_admin) || approvedCount === 1;
+  if (!allowed) {
+    return {
+      ok: false,
+      status: 403,
+      message: "이 계정은 복구 코드로 비밀번호를 바꿀 수 없어요.",
+    };
+  }
 
-  return {
-    ok: true,
-    account: {
-      id: row.id,
-      username: row.username,
-      displayName: row.display_name || row.username,
-      isAdmin: Boolean(row.is_admin),
-      approved: true,
-    },
-  };
+  await adminSetPassword(row.id, newPassword);
+  await pushAdminAlert(
+    "password_recovered",
+    `${row.username} 비밀번호를 복구 코드로 바꿨어요.`,
+    { accountId: row.id, username: row.username },
+  );
+
+  return { ok: true, username: row.username };
 }
 
 export async function listAdminAlerts(limit = 30): Promise<AdminAlert[]> {
