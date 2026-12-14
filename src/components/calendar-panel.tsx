@@ -535,7 +535,9 @@ export function CalendarPanel({ setError }: Props) {
     const work = events.find(
       (e) =>
         e.date === selected &&
-        (e.kind === "work_day" || e.kind === "work_night"),
+        (e.kind === "work_day" ||
+          e.kind === "work_night" ||
+          e.kind === "work_exam"),
     );
     if (!work) return false;
     const form = eventKindToWorkForm(work.kind, selected);
@@ -2010,7 +2012,7 @@ export function CalendarPanel({ setError }: Props) {
                               </span>
                             ))}
                           </div>
-                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-2">
+                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-2 pl-1">
                             {tasks.map((task) => {
                               const label = task.labelId
                                 ? labelById.get(task.labelId)
@@ -2024,19 +2026,19 @@ export function CalendarPanel({ setError }: Props) {
                                 <div
                                   key={task.id}
                                   className={cn(
-                                    "flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#191F28]",
+                                    "flex min-w-0 items-center gap-1.5 border-l-2 pl-1.5 text-[12px] font-semibold text-[#191F28]",
                                     task.status === "done" &&
                                       "text-[#8B95A1] line-through opacity-60",
                                   )}
-                                  style={
-                                    label
-                                      ? { borderLeft: `2px solid ${label.color}` }
-                                      : undefined
-                                  }
+                                  style={{
+                                    borderLeftColor: label?.color ?? "transparent",
+                                  }}
                                 >
-                                  <span className="w-10 shrink-0 text-[11px] tabular-nums text-[#8B95A1]">
-                                    {when ? formatHm(when) : ""}
-                                  </span>
+                                  {when ? (
+                                    <span className="shrink-0 text-[11px] tabular-nums text-[#8B95A1]">
+                                      {formatHm(when)}
+                                    </span>
+                                  ) : null}
                                   <span className="min-w-0 truncate">
                                     {task.title}
                                   </span>

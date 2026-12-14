@@ -362,7 +362,8 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
       : "야출 13:30–17:30 · 이후 반차/대체반차 사용 불가";
   }
   if (form === "exam_day") {
-    return "시험일 근무";
+    if (weekend) return "주말 시험일 09:00–17:00 · 8H → 대체휴무 1건";
+    return "시험일 근무 · 일근과 같은 시간";
   }
   if (form === "night_remote") {
     if (weekend) return "주말 야근 17:00–25:00 재택 · 8H → 대체휴무 1건";

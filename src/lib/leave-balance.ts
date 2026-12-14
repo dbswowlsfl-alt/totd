@@ -80,6 +80,15 @@ function addSub(a: SubBuckets, b: SubBuckets): SubBuckets {
   };
 }
 
+function earnsFullSubstitute(form: WorkForm): boolean {
+  return (
+    form === "day_remote" ||
+    form === "day_office" ||
+    form === "night_remote" ||
+    form === "exam_day"
+  );
+}
+
 function workFormFromEventKind(kind: CalendarEventKind): WorkForm | null {
   switch (kind) {
     case "work_day":
@@ -88,6 +97,8 @@ function workFormFromEventKind(kind: CalendarEventKind): WorkForm | null {
       return "night_remote";
     case "work_night_out":
       return "night_out";
+    case "work_exam":
+      return "exam_day";
     default:
       return null;
   }
@@ -95,7 +106,7 @@ function workFormFromEventKind(kind: CalendarEventKind): WorkForm | null {
 
 /**
  * 근무 1건 → 대체 발생 건수
- * 주말·공휴일 일근/야근 8H → 대체휴무 1
+ * 주말·공휴일 일근/야근/시험일 8H → 대체휴무 1
  * 금요일 야근 → 대체반차 1 (4H)
  * (2H 근무는 별도 입력 시 확장 — 기본 스케줄엔 8H/4H만)
  */
@@ -108,11 +119,7 @@ export function substituteEarnedForWork(
   const holidayLike = isWeekendKst(dateKey) || Boolean(opts?.isPublicHoliday);
 
   if (holidayLike) {
-    if (
-      form === "day_remote" ||
-      form === "day_office" ||
-      form === "night_remote"
-    ) {
+    if (earnsFullSubstitute(form)) {
       earned.full = 1; // 8H
     }
     return earned;
@@ -166,7 +173,8 @@ export function validateSubstituteStreak(
             isWeekendKst(d) &&
             (workByDate.get(d) === "day_remote" ||
               workByDate.get(d) === "day_office" ||
-              workByDate.get(d) === "night_remote"),
+              workByDate.get(d) === "night_remote" ||
+              workByDate.get(d) === "exam_day"),
         );
         // also check adjacent weekend day not in streak
         const neighbors = [
@@ -177,7 +185,10 @@ export function validateSubstituteStreak(
           if (!isWeekendKst(d)) return false;
           const f = workByDate.get(d);
           return (
-            f === "day_remote" || f === "day_office" || f === "night_remote"
+            f === "day_remote" ||
+            f === "day_office" ||
+            f === "night_remote" ||
+            f === "exam_day"
           );
         });
         if (!weekendWorked && !neighborWeekendWork) {

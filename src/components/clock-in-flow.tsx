@@ -191,7 +191,9 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
       hoursLabel: holidaySchedule
         ? `${SCHEDULE_HOURS.weekend.day.start} – ${SCHEDULE_HOURS.weekend.day.end} (8H)`
         : `${SCHEDULE_HOURS.weekday.day.start} – ${SCHEDULE_HOURS.weekday.day.end} (8H)`,
-      detailNote: "시험일 근무 · 일근과 같은 시간",
+      detailNote: holidaySchedule
+        ? "주말·공휴일 시험일 · 8H → 대체휴무 1건"
+        : "시험일 근무 · 일근과 같은 시간",
       defaultStart: holidaySchedule
         ? SCHEDULE_HOURS.weekend.day.start
         : SCHEDULE_HOURS.weekday.day.start,
