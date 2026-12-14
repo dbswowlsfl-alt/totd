@@ -68,7 +68,7 @@ export function WonpilCheerModal({ open, doneCount, busy, onConfirm }: Props) {
           className="mt-4 h-[52px] w-full rounded-2xl bg-[#F25C9B] text-[16px] font-bold text-white hover:bg-[#E04A89]"
         >
           <Check className="mr-1.5 size-4 stroke-[2.5]" />
-          고마워 원필이!
+          {"앙!🍓<"}
         </Button>
       </div>
     </div>
