@@ -214,18 +214,20 @@ JSON만 출력하세요. 설명 금지.
     `data:${input.mimeType};base64,${input.imageBase64}`;
   input.imageBase64 = "";
 
-  try {
-    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+  const callOpenAi = async (payload: string) => {
+    // gpt-4o-mini + detail:high 는 비전 토큰이 비정상적으로 커져 429가 잦음.
+    // 표 읽기는 gpt-4o + high, 이미지는 미리 축소해서 보낸다.
+    return fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(50_000),
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: "gpt-4o",
         temperature: 0,
-        max_tokens: 2500,
+        max_tokens: 2200,
         response_format: { type: "json_object" },
         messages: [
           {
@@ -234,29 +236,60 @@ JSON만 출력하세요. 설명 금지.
               { type: "text", text: prompt },
               {
                 type: "image_url",
-                image_url: { url: imagePayload, detail: "high" },
+                image_url: { url: payload, detail: "high" },
               },
             ],
           },
         ],
       }),
     });
+  };
+
+  const hintForOpenAiError = (status: number, errText: string): string => {
+    if (status === 401 || status === 403) {
+      return "OpenAI 키가 유효한지 Apps > App Secrets에서 확인해 주세요.";
+    }
+    if (status === 429) {
+      const lower = errText.toLowerCase();
+      if (
+        lower.includes("insufficient_quota") ||
+        lower.includes("billing") ||
+        lower.includes("exceeded your current quota")
+      ) {
+        return "OpenAI 계정 사용량/결제 한도가 비었어요. platform.openai.com 에서 요금·사용량을 확인한 뒤 다시 시도해 주세요.";
+      }
+      return "OpenAI 요청이 잠깐 몰렸어요. 1~2분 뒤 다시 시도해 주세요.";
+    }
+    return errText.slice(0, 120) || "알 수 없는 오류예요.";
+  };
+
+  try {
+    let res = await callOpenAi(imagePayload);
+    // 분당 한도(rate)면 한 번만 짧게 재시도
+    if (res.status === 429) {
+      const peek = await res.clone().text().catch(() => "");
+      const isQuota =
+        /insufficient_quota|exceeded your current quota|billing/i.test(peek);
+      if (!isQuota) {
+        const retryAfter = Number(res.headers.get("retry-after") || "2");
+        await new Promise((r) =>
+          setTimeout(r, Math.min(8_000, Math.max(1_500, retryAfter * 1000))),
+        );
+        if (imagePayload) res = await callOpenAi(imagePayload);
+      }
+    }
     imagePayload = null;
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
-      const hint =
-        res.status === 401 || res.status === 403
-          ? "OpenAI 키가 유효한지 Apps > App Secrets에서 확인해 주세요."
-          : res.status === 429
-            ? "OpenAI 사용량 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요."
-            : errText.slice(0, 80);
       return {
         year: input.year,
         month: input.month,
         person,
         entries: [],
-        warnings: [`사진 인식에 실패했어요 (${res.status}). ${hint}`],
+        warnings: [
+          `사진 인식에 실패했어요 (${res.status}). ${hintForOpenAiError(res.status, errText)}`,
+        ],
         usedAi: true,
       };
     }

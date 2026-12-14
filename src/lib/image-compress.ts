@@ -63,8 +63,9 @@ export async function compressFoodPhoto(file: File): Promise<string> {
   return dataUrl;
 }
 
-const SCHEDULE_MAX_EDGE = 1600;
-const SCHEDULE_MAX_DATA_URL_LEN = 3_500_000;
+/** OpenAI vision 타일·요금 폭주를 막기 위해 긴 변을 적당히 자른다. */
+const SCHEDULE_MAX_EDGE = 1280;
+const SCHEDULE_MAX_DATA_URL_LEN = 1_800_000;
 
 /**
  * 근무표 사진 → JPEG/WebP base64.
@@ -91,12 +92,12 @@ export async function compressSchedulePhoto(
     );
   }
 
-  let dataUrl = renderDataUrl(img, SCHEDULE_MAX_EDGE, 0.82);
+  let dataUrl = renderDataUrl(img, SCHEDULE_MAX_EDGE, 0.78);
   if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
-    dataUrl = renderDataUrl(img, 1280, 0.75);
+    dataUrl = renderDataUrl(img, 1024, 0.72);
   }
   if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
-    dataUrl = renderDataUrl(img, 1024, 0.68);
+    dataUrl = renderDataUrl(img, 900, 0.65);
   }
   if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
     throw new Error("사진이 너무 커요. 더 작게 찍거나 JPG로 줄여 주세요.");
