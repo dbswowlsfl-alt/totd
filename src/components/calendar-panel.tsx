@@ -258,6 +258,7 @@ export function CalendarPanel({ setError }: Props) {
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [duePeekTasks, setDuePeekTasks] = useState<Task[]>([]);
   const [dueOpen, setDueOpen] = useState(false);
+  const [dayEventsOpen, setDayEventsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
@@ -624,6 +625,7 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveSlot(null);
     setSourceDay("");
     setDueOpen(false);
+    setDayEventsOpen(false);
     setFormOpen(false);
   }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
 
@@ -1932,94 +1934,108 @@ export function CalendarPanel({ setError }: Props) {
                 {(() => {
                   const dueBySelected = duePeekTasks;
                   return (
-                    <div className="mt-2 rounded-xl bg-white/80 px-3 py-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setDueOpen((v) => !v)}
-                        className="flex w-full items-center justify-between gap-2 text-left"
-                      >
-                        <span className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
-                          이날까지 할 일
-                          {dueBySelected.length > 0
-                            ? ` · ${dueBySelected.length}건`
-                            : ""}
-                        </span>
-                        <ChevronDown
-                          className={cn(
-                            "size-3.5 shrink-0 text-[#8B95A1] transition-transform",
-                            dueOpen && "rotate-180",
-                          )}
-                        />
-                      </button>
-                      {dueOpen ? (
-                        dueBySelected.length === 0 ? (
-                          <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
-                            마감 업무 없어요
-                            {(selectedMeta?.taskCount ?? 0) > 0
-                              ? ` · 기록된 할 일 ${selectedMeta?.taskCount}개`
-                              : ""}
-                          </p>
-                        ) : (
-                          <ul className="mt-1.5 space-y-1">
-                            {dueBySelected.map((task) => (
-                              <li
-                                key={task.id}
-                                className="flex items-baseline gap-2 text-[12px]"
-                              >
-                                <span
-                                  className={cn(
-                                    "shrink-0 font-bold tabular-nums",
-                                    task.dueDate && task.dueDate < selected
-                                      ? "text-[#F04452]"
-                                      : "text-[#3182F6]",
-                                  )}
+                    <div className="mt-2 space-y-1">
+                      <div className="rounded-xl bg-white/80 px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => setDueOpen((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 text-left"
+                          aria-expanded={dueOpen}
+                        >
+                          <span className="text-[12px] font-semibold text-[#4E5968]">
+                            이날까지 할 일
+                            <span className="ml-1 tabular-nums text-[#8B95A1]">
+                              {dueBySelected.length}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-4 shrink-0 text-[#B0B8C1] transition-transform",
+                              dueOpen && "rotate-180",
+                            )}
+                          />
+                        </button>
+                        {dueOpen ? (
+                          dueBySelected.length === 0 ? (
+                            <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
+                              마감 업무 없어요
+                            </p>
+                          ) : (
+                            <ul className="mt-1.5 space-y-1">
+                              {dueBySelected.map((task) => (
+                                <li
+                                  key={task.id}
+                                  className="flex items-baseline gap-2 text-[12px]"
                                 >
-                                  {task.dueDate === selected
-                                    ? task.time
-                                      ? `오늘 ${task.time}`
-                                      : "오늘"
-                                    : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
-                                        task.time ? ` ${task.time}` : ""
-                                      }`}
-                                </span>
-                                <span className="min-w-0 truncate font-medium text-[#191F28]">
-                                  {task.title}
-                                </span>
-                              </li>
-                            ))}
-                          </ul>
-                        )
-                      ) : (
-                        <p className="mt-1 text-[11px] text-[#B0B8C1]">
-                          {dueBySelected.length === 0
-                            ? "눌러서 확인"
-                            : "눌러서 목록 보기"}
-                        </p>
-                      )}
-                      <p className="mt-2.5 text-[10px] font-bold tracking-wide text-[#8B95A1]">
-                        이날 일정
-                      </p>
-                      {selectedEvents.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-[#B0B8C1]">
-                          등록된 일정 없어요
-                        </p>
-                      ) : (
-                        <ul className="mt-1 space-y-1">
-                          {selectedEvents.map((event) => (
-                            <li
-                              key={`sum-${event.id}`}
-                              className="truncate text-[12px] font-medium text-[#191F28]"
-                            >
-                              {event.startTime ? (
-                                <span className="mr-1.5 tabular-nums text-[#8B95A1]">
-                                  {formatHm(event.startTime)}
-                                </span>
-                              ) : null}
-                              {eventLabel(event)}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                                  <span
+                                    className={cn(
+                                      "shrink-0 font-bold tabular-nums",
+                                      task.dueDate && task.dueDate < selected
+                                        ? "text-[#F04452]"
+                                        : "text-[#3182F6]",
+                                    )}
+                                  >
+                                    {task.dueDate === selected
+                                      ? task.time
+                                        ? `오늘 ${task.time}`
+                                        : "오늘"
+                                      : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
+                                          task.time ? ` ${task.time}` : ""
+                                        }`}
+                                  </span>
+                                  <span className="min-w-0 truncate font-medium text-[#191F28]">
+                                    {task.title}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        ) : null}
+                      </div>
+                      <div className="rounded-xl bg-white/80 px-3 py-2">
+                        <button
+                          type="button"
+                          onClick={() => setDayEventsOpen((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 text-left"
+                          aria-expanded={dayEventsOpen}
+                        >
+                          <span className="text-[12px] font-semibold text-[#4E5968]">
+                            이날 일정
+                            <span className="ml-1 tabular-nums text-[#8B95A1]">
+                              {selectedEvents.length}
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={cn(
+                              "size-4 shrink-0 text-[#B0B8C1] transition-transform",
+                              dayEventsOpen && "rotate-180",
+                            )}
+                          />
+                        </button>
+                        {dayEventsOpen ? (
+                          selectedEvents.length === 0 ? (
+                            <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
+                              등록된 일정 없어요
+                            </p>
+                          ) : (
+                            <ul className="mt-1.5 space-y-1">
+                              {selectedEvents.map((event) => (
+                                <li
+                                  key={`sum-${event.id}`}
+                                  className="truncate text-[12px] font-medium text-[#191F28]"
+                                >
+                                  {event.startTime ? (
+                                    <span className="mr-1.5 tabular-nums text-[#8B95A1]">
+                                      {formatHm(event.startTime)}
+                                    </span>
+                                  ) : null}
+                                  {eventLabel(event)}
+                                </li>
+                              ))}
+                            </ul>
+                          )
+                        ) : null}
+                      </div>
                     </div>
                   );
                 })()}
