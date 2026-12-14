@@ -4,6 +4,7 @@ import {
   nextDateKey,
   previousDateKey,
   weekdayKeysInSameMonth,
+  weekdayKst,
 } from "@/lib/schedule";
 import type { CalendarEvent } from "@/lib/types";
 
@@ -47,9 +48,9 @@ function subStreakAround(
 
 /**
  * 주말·공휴일 근무 1건에 대한 대체휴무 후보 추천.
- * 팀 규정만 반영: 평일 / 기존 휴무 제외 / 연속 최대 2일 /
- * 공휴일·이슈일 인접 감점 / 원근무일과 가까운 날 우선.
- * (요일 선호 같은 임의 규칙은 넣지 않음)
+ * - 평일만 / 기존 휴무 제외 / 연속 최대 2일
+ * - 월·금이 최우선 (주말과 붙여 쓰기 좋음)
+ * - 그다음 근무일 거리, 공휴일·이슈 인접 감점
  */
 export function suggestSubstituteLeaveDays(
   sourceWorkDate: string,
@@ -67,14 +68,24 @@ export function suggestSubstituteLeaveDays(
     if (before + after + 1 > 2) continue;
 
     const reasons: string[] = [];
-    let score = 50;
+    let score = 40;
+
+    const w = weekdayKst(date);
+    if (w === 1 || w === 5) {
+      score += 40;
+      reasons.push(w === 1 ? "월요일" : "금요일");
+    } else if (w === 2 || w === 4) {
+      score += 8;
+    } else {
+      score += 4;
+    }
 
     const dist = Math.abs(
       Date.parse(`${date}T12:00:00Z`) -
         Date.parse(`${sourceWorkDate}T12:00:00Z`),
     );
     const dayDist = Math.round(dist / 86_400_000);
-    score += Math.max(0, 24 - dayDist * 2);
+    score += Math.max(0, 20 - dayDist * 2);
     if (dayDist <= 3) reasons.push("근무일과 가까움");
 
     // ⓒ 주말과 함께 2일 연속이면 주말 근무가 있는 편이 맞음
@@ -86,12 +97,12 @@ export function suggestSubstituteLeaveDays(
         isWeekendKst(previousDateKey(neighbor)) ||
         isWeekendKst(nextDateKey(neighbor));
       if (touchesWeekend) {
-        score += 8;
+        score += 10;
         reasons.push("주말과 이어짐");
       }
     }
 
-    // ⓑ 공휴일 전후 휴무는 공휴일 근무자만 — 인접하면 주의 표시
+    // ⓑ 공휴일 전후 휴무는 공휴일 근무자만 — 인접하면 주의
     const nearHoliday = events.some(
       (e) =>
         e.kind === "holiday" &&
