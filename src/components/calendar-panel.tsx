@@ -1174,6 +1174,10 @@ export function CalendarPanel({ setError }: Props) {
                   type="button"
                   onClick={() => {
                     setLayout(tab.id);
+                    if (tab.id === "schedule" && FEATURE_CALENDAR_WEEK_VIEW) {
+                      setCalScope("week");
+                      if (today) setWeekAnchor(today);
+                    }
                     if (tab.id !== "calendar" && bulkMode) exitBulkMode();
                   }}
                   aria-pressed={layout === tab.id}
@@ -1647,20 +1651,32 @@ export function CalendarPanel({ setError }: Props) {
 
           <div
             className={cn(
-              "mx-4 mb-3 space-y-1",
-              layout === "calendar" ? "mt-1" : "mt-0",
+              "mb-3 space-y-1",
+              layout === "calendar" ? "mx-4 mt-1" : "mx-3 mt-0",
             )}
           >
             {layout === "schedule" ? (
               timelineRows.length === 0 ? (
-                <p className="px-1 py-8 text-center text-[12px] text-[#8B95A1]">
+                <p className="px-1 py-8 text-center text-[13px] text-[#8B95A1]">
                   {isWeekScope
                     ? "이번 주 근무·할 일 흐름이 없어요."
                     : "이번 달 근무·할 일 흐름이 없어요."}
                 </p>
               ) : (
-                <div className="-mx-1 overflow-x-auto pb-2">
-                  <div className="flex min-w-max gap-2 px-1">
+                <div
+                  className={cn(
+                    isWeekScope
+                      ? "grid grid-cols-7 gap-1.5"
+                      : "-mx-0.5 overflow-x-auto pb-3",
+                  )}
+                >
+                  <div
+                    className={cn(
+                      isWeekScope
+                        ? "contents"
+                        : "flex min-w-max gap-2 px-0.5",
+                    )}
+                  >
                     {timelineRows.map(({ date, work, tasks }) => {
                       const dow = new Date(
                         Date.UTC(
@@ -1673,28 +1689,35 @@ export function CalendarPanel({ setError }: Props) {
                       const isSun = dow === 0;
                       const isSat = dow === 6;
                       const isTodayCol = date === today;
+                      const openTasks = tasks.filter((t) => t.status !== "done");
                       return (
                         <section
                           key={date}
                           className={cn(
-                            "flex w-[9.5rem] shrink-0 flex-col rounded-2xl border px-1.5 pb-2 pt-1.5",
+                            "flex min-h-[220px] flex-col rounded-2xl border bg-white",
+                            isWeekScope ? "min-w-0" : "w-[7.75rem] shrink-0",
                             isTodayCol
-                              ? "border-[#3182F6]/35 bg-[#F7FAFF]"
-                              : "border-[#EEF0F3] bg-white",
+                              ? "border-[#3182F6] shadow-[0_0_0_1px_rgba(49,130,246,0.15)]"
+                              : "border-[#E5E8EB]",
                           )}
                         >
                           <button
                             type="button"
                             onClick={() => openWeek(date)}
-                            className="mb-1.5 flex w-full flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-center hover:bg-black/[0.03]"
+                            className={cn(
+                              "sticky top-0 z-[1] flex w-full flex-col items-center gap-0.5 rounded-t-2xl border-b px-1 py-2 text-center",
+                              isTodayCol
+                                ? "border-[#DCEBFF] bg-[#F0F6FF]"
+                                : "border-[#F2F4F6] bg-[#FAFBFC]",
+                            )}
                           >
                             <span
                               className={cn(
-                                "text-[10px] font-semibold",
+                                "text-[11px] font-bold leading-none",
                                 isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[#F04452]"
                                   : isSat
-                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                    ? "text-[#3182F6]"
                                     : "text-[#8B95A1]",
                               )}
                             >
@@ -1702,126 +1725,107 @@ export function CalendarPanel({ setError }: Props) {
                             </span>
                             <span
                               className={cn(
-                                "grid size-7 place-items-center rounded-full text-[13px] font-bold tabular-nums",
+                                "mt-1 grid size-8 place-items-center rounded-full text-[15px] font-extrabold tabular-nums leading-none",
                                 isTodayCol
                                   ? "bg-[#3182F6] text-white"
                                   : isSun
-                                    ? "text-[#F04452] dark:text-[#FF6B78]"
+                                    ? "text-[#F04452]"
                                     : isSat
-                                      ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                      ? "text-[#3182F6]"
                                       : "text-[#191F28]",
                               )}
                             >
                               {Number(date.slice(8))}
                             </span>
+                            <span className="mt-1 flex h-2 items-center gap-0.5">
+                              {work.length > 0 ? (
+                                <span className="size-1.5 rounded-full bg-[#3182F6]" />
+                              ) : null}
+                              {openTasks.length > 0 ? (
+                                <span className="size-1.5 rounded-full bg-[#0B9B6B]" />
+                              ) : null}
+                            </span>
                           </button>
 
-                          <div className="mb-1 px-0.5">
-                            <p className="mb-1 text-[9px] font-bold tracking-wide text-[#8B95A1]">
-                              근무
-                            </p>
-                            <ul className="space-y-1">
-                              {work.length === 0 ? (
-                                <li className="rounded-lg px-1.5 py-1 text-[10px] text-[#C4CAD2]">
-                                  —
-                                </li>
-                              ) : (
-                                work.map((event) => (
-                                  <li key={event.id}>
-                                    <button
-                                      type="button"
-                                      onClick={() => openWeek(event.date)}
-                                      className={cn(
-                                        "flex w-full flex-col gap-0.5 rounded-lg px-1.5 py-1 text-left transition-transform active:scale-[0.99]",
-                                        agendaRowClass(event.kind),
-                                      )}
-                                    >
-                                      <span className="text-[9.5px] font-bold tabular-nums opacity-75">
-                                        {event.startTime
-                                          ? formatHm(event.startTime)
-                                          : "종일"}
-                                      </span>
-                                      <span className="break-words text-[11px] font-medium leading-snug">
-                                        {calendarEventLabel(event)}
-                                      </span>
-                                    </button>
-                                  </li>
-                                ))
-                              )}
-                            </ul>
-                          </div>
+                          <div className="flex flex-1 flex-col gap-1.5 p-1.5">
+                            {work.map((event) => (
+                              <button
+                                key={event.id}
+                                type="button"
+                                onClick={() => openWeek(event.date)}
+                                className={cn(
+                                  "w-full rounded-xl px-1.5 py-1.5 text-left active:scale-[0.98]",
+                                  agendaRowClass(event.kind),
+                                )}
+                              >
+                                <span className="block text-[12px] font-extrabold leading-tight">
+                                  {KIND_SHORT[event.kind]}
+                                  {event.leaveSlot
+                                    ? `·${SLOT_LABEL[event.leaveSlot]}`
+                                    : ""}
+                                </span>
+                              </button>
+                            ))}
 
-                          <div className="mt-auto border-t border-[#F2F4F6] px-0.5 pt-1.5">
-                            <p className="mb-1 text-[9px] font-bold tracking-wide text-[#8B95A1]">
-                              할 일
-                            </p>
-                            <ul className="space-y-1">
-                              {tasks.length === 0 ? (
-                                <li className="rounded-lg px-1.5 py-1 text-[10px] text-[#C4CAD2]">
-                                  —
-                                </li>
-                              ) : (
-                                tasks.map((task) => {
-                                  const label = task.labelId
-                                    ? labelById.get(task.labelId)
-                                    : undefined;
-                                  const when =
-                                    task.scheduledTime ||
-                                    (task.dueDate === date && task.time
-                                      ? task.time
-                                      : "");
-                                  return (
-                                    <li key={task.id}>
-                                      <button
-                                        type="button"
-                                        onClick={() => openWeek(date)}
-                                        className={cn(
-                                          "flex w-full flex-col gap-0.5 rounded-lg bg-[#F7F8FA] px-1.5 py-1 text-left transition-transform active:scale-[0.99]",
-                                          task.status === "done" &&
-                                            "opacity-55",
-                                        )}
-                                      >
-                                        <span className="flex items-start gap-1">
-                                          <span
-                                            className="mt-[3px] size-1.5 shrink-0 rounded-full"
-                                            style={{
-                                              backgroundColor:
-                                                label?.color ?? "#D1D6DB",
-                                            }}
-                                          />
-                                          <span
-                                            className={cn(
-                                              "min-w-0 break-words text-[11px] font-medium leading-snug text-[#191F28]",
-                                              task.status === "done" &&
-                                                "line-through text-[#8B95A1]",
-                                            )}
-                                          >
-                                            {task.title}
-                                          </span>
-                                        </span>
-                                        <span className="flex flex-wrap items-center gap-1 pl-2.5 text-[9px] font-semibold text-[#8B95A1]">
-                                          {when ? (
-                                            <span className="tabular-nums">
-                                              {formatHm(when)}
-                                            </span>
-                                          ) : null}
-                                          {label ? (
-                                            <span
-                                              className="rounded px-1 py-px text-[8px] font-bold text-white"
-                                              style={{
-                                                backgroundColor: label.color,
-                                              }}
-                                            >
-                                              {label.name}
-                                            </span>
-                                          ) : null}
-                                        </span>
-                                      </button>
-                                    </li>
-                                  );
-                                })
-                              )}
-                            </ul>
+                            {work.length > 0 && tasks.length > 0 ? (
+                              <div className="mx-0.5 h-px bg-[#EEF0F3]" />
+                            ) : null}
+
+                            {tasks.map((task) => {
+                              const label = task.labelId
+                                ? labelById.get(task.labelId)
+                                : undefined;
+                              const when =
+                                task.scheduledTime ||
+                                (task.dueDate === date && task.time
+                                  ? task.time
+                                  : "");
+                              return (
+                                <button
+                                  key={task.id}
+                                  type="button"
+                                  onClick={() => openWeek(date)}
+                                  className={cn(
+                                    "w-full rounded-xl border border-[#EEF0F3] bg-[#F7F8FA] px-1.5 py-1.5 text-left active:scale-[0.98]",
+                                    task.status === "done" && "opacity-45",
+                                  )}
+                                  style={
+                                    label
+                                      ? {
+                                          borderLeftWidth: 3,
+                                          borderLeftColor: label.color,
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  <span
+                                    className={cn(
+                                      "block text-[12px] font-bold leading-snug text-[#191F28] break-words",
+                                      task.status === "done" &&
+                                        "line-through text-[#8B95A1]",
+                                    )}
+                                  >
+                                    {task.title}
+                                  </span>
+                                  {when || label ? (
+                                    <span className="mt-0.5 block text-[10px] font-semibold text-[#8B95A1]">
+                                      {[
+                                        when ? formatHm(when) : null,
+                                        label?.name ?? null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+
+                            {work.length === 0 && tasks.length === 0 ? (
+                              <p className="px-1 py-3 text-center text-[11px] text-[#C4CAD2]">
+                                비움
+                              </p>
+                            ) : null}
                           </div>
                         </section>
                       );
