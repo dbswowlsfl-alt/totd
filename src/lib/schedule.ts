@@ -9,6 +9,7 @@ export const WORK_FORM_OPTIONS: {
   { id: "day_remote", label: "일근", group: "work" },
   { id: "night_remote", label: "야근", group: "work" },
   { id: "night_out", label: "야출", group: "work" },
+  { id: "exam_day", label: "시험일", group: "work" },
   { id: "other", label: "기타", group: "work" },
   { id: "annual", label: "연차", group: "leave" },
   { id: "half", label: "반차", group: "leave" },
@@ -45,6 +46,7 @@ export const WORK_FORM_LABEL: Record<WorkForm, string> = {
   day_remote: "일근·재택",
   night_remote: "야근·재택",
   night_out: "야출",
+  exam_day: "시험일",
   other: "기타",
   annual: "연차",
   half: "반차",
@@ -246,6 +248,7 @@ export function workChoicesForDay(
       choices: [
         { id: "day_remote", label: "일근" },
         { id: "night_remote", label: "야근" },
+        { id: "exam_day", label: "시험일" },
         { id: "other", label: "기타" },
       ],
       locked: false,
@@ -258,6 +261,7 @@ export function workChoicesForDay(
     choices: [
       { id: "day_office", label: "일근" },
       { id: "night_remote", label: "야근" },
+      { id: "exam_day", label: "시험일" },
       { id: "other", label: "기타" },
     ],
     locked: false,
@@ -277,6 +281,8 @@ export function workFormToEventKind(form: WorkForm): CalendarEventKind {
       return "work_night";
     case "night_out":
       return "work_night_out";
+    case "exam_day":
+      return "work_exam";
     case "other":
       return "other";
     case "annual":
@@ -305,6 +311,7 @@ export function eventKindToWorkForm(
   }
   if (kind === "work_night") return "night_remote";
   if (kind === "work_night_out") return "night_out";
+  if (kind === "work_exam") return "exam_day";
   if (kind === "other") return "other";
   if (kind === "annual_leave") return "annual";
   if (kind === "half_day") return "half";
@@ -353,6 +360,9 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
     return afterSundayNight || weekend
       ? "야출 12:00–17:30 (일요일 야근 후)"
       : "야출 13:30–17:30 · 이후 반차/대체반차 사용 불가";
+  }
+  if (form === "exam_day") {
+    return "시험일 근무";
   }
   if (form === "night_remote") {
     if (weekend) return "주말 야근 17:00–25:00 재택 · 8H → 대체휴무 1건";

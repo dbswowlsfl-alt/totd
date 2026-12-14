@@ -41,6 +41,7 @@ export type WorkForm =
   | "day_remote"
   | "night_remote"
   | "night_out"
+  | "exam_day"
   | "other"
   | "annual"
   | "half"
@@ -144,6 +145,7 @@ export type CalendarEventKind =
   | "work_day"
   | "work_night"
   | "work_night_out"
+  | "work_exam"
   | "holiday"
   | "annual_leave"
   | "substitute_holiday"
@@ -170,6 +172,7 @@ export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
   work_day: "일근",
   work_night: "야근",
   work_night_out: "야출",
+  work_exam: "시험일",
   holiday: "휴무",
   annual_leave: "연차",
   substitute_holiday: "대체휴무",
@@ -185,6 +188,7 @@ export const WORK_EVENT_KINDS: CalendarEventKind[] = [
   "work_day",
   "work_night",
   "work_night_out",
+  "work_exam",
   "holiday",
   "annual_leave",
   "substitute_holiday",

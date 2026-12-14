@@ -99,7 +99,8 @@ export function workEventStartHm(event: CalendarEvent): string | null {
   if (
     event.kind === "work_day" ||
     event.kind === "work_night" ||
-    event.kind === "work_night_out"
+    event.kind === "work_night_out" ||
+    event.kind === "work_exam"
   ) {
     const busy = workBusyWindow(event.date, event.kind, event.leaveSlot);
     if (!busy || busy.allDay) return null;

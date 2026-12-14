@@ -12,6 +12,7 @@ const KINDS: CalendarEventKind[] = [
   "work_day",
   "work_night",
   "work_night_out",
+  "work_exam",
   "holiday",
   "annual_leave",
   "substitute_holiday",

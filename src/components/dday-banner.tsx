@@ -54,6 +54,7 @@ export function DdayBanner({ onGoToDate }: Props) {
         (e.kind === "work_day" ||
           e.kind === "work_night" ||
           e.kind === "work_night_out" ||
+          e.kind === "work_exam" ||
           e.kind === "annual_leave" ||
           e.kind === "substitute_holiday" ||
           e.kind === "half_day" ||

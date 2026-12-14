@@ -148,7 +148,7 @@ export function workBusyWindow(
     };
   }
 
-  // 일근
+  // 일근 · 시험일
   const hours = weekend
     ? SCHEDULE_HOURS.weekend.day
     : SCHEDULE_HOURS.weekday.day;
@@ -156,7 +156,10 @@ export function workBusyWindow(
     allDay: false,
     start: hmToMinutes(hours.start) ?? 8 * 60 + 30,
     end: hmToMinutes(hours.end) ?? 17 * 60 + 30,
-    label: EVENT_KIND_LABEL.work_day,
+    label:
+      form === "exam_day"
+        ? EVENT_KIND_LABEL.work_exam
+        : EVENT_KIND_LABEL.work_day,
   };
 }
 

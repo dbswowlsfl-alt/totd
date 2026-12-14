@@ -99,6 +99,7 @@ const KIND_TONE: Record<CalendarEventKind, string> = {
   work_day: "bg-[#E6F7F1] text-[#0B9B6B]",
   work_night: "bg-[#E8F3FF] text-[#1B64DA]",
   work_night_out: "bg-[#FFE4EF] text-[#E84B8A]",
+  work_exam: "bg-[#F3EEFF] text-[#6E44FF]",
   holiday: "bg-[#EEF0F3] text-[#6B7684]",
   annual_leave: "bg-[#FFF1E0] text-[#D97706]",
   substitute_holiday: "bg-[#E4F6FB] text-[#0B8FB8]",
@@ -114,6 +115,7 @@ const KIND_SHORT: Record<CalendarEventKind, string> = {
   work_day: "일근",
   work_night: "야근",
   work_night_out: "야출",
+  work_exam: "시험일",
   holiday: "휴무",
   annual_leave: "연차",
   substitute_holiday: "대휴",
@@ -127,6 +129,7 @@ const KIND_SHORT: Record<CalendarEventKind, string> = {
 
 const KIND_PRIORITY: CalendarEventKind[] = [
   "work_night_out",
+  "work_exam",
   "work_night",
   "substitute_holiday",
   "substitute_half",
@@ -186,6 +189,7 @@ const WORK_BAR: Record<CalendarEventKind, string> = {
   work_day: "#3DDC97",
   work_night: "#5B8DEF",
   work_night_out: "#F25C9B",
+  work_exam: "#6E44FF",
   holiday: "#C5CDD6",
   annual_leave: "#F5B942",
   substitute_holiday: "#3EC6E0",
@@ -319,10 +323,11 @@ type LayoutMode = "calendar" | "schedule";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
 type ComposeChip = "work" | "leave";
-type BulkWorkKind = "day" | "night" | "other";
+type BulkWorkKind = "day" | "night" | "exam" | "other";
 
 function bulkFormForDate(dateKey: string, kind: BulkWorkKind): WorkForm {
   if (kind === "night") return "night_remote";
+  if (kind === "exam") return "exam_day";
   if (kind === "other") return "other";
   return isWeekendKst(dateKey) ? "day_remote" : "day_office";
 }
@@ -1496,6 +1501,7 @@ export function CalendarPanel({ setError }: Props) {
                       [
                         { id: "day" as const, label: "일근" },
                         { id: "night" as const, label: "야근" },
+                        { id: "exam" as const, label: "시험일" },
                         { id: "other" as const, label: "기타" },
                       ] as const
                     ).map((opt) => (

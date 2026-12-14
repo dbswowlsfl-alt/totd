@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ChevronRight,
   Clock,
+  GraduationCap,
   Moon,
   Sparkles,
   Sun,
@@ -37,7 +38,7 @@ type ShiftOption = {
   hoursLabel: string;
   detailNote: string;
   defaultStart: string;
-  tone: "day" | "night" | "night_out";
+  tone: "day" | "night" | "night_out" | "exam";
   calendarMatch?: boolean;
 };
 
@@ -123,7 +124,8 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
         (e) =>
           e.kind === "work_day" ||
           e.kind === "work_night" ||
-          e.kind === "work_night_out",
+          e.kind === "work_night_out" ||
+          e.kind === "work_exam",
       ) ?? null,
     [todayEvents],
   );
@@ -182,6 +184,21 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
           calendarMatch: scheduledWorkEvent?.kind === "work_night",
         };
 
+    const examOption: ShiftOption = {
+      id: "exam_day",
+      title: "시험일",
+      badge: "시험일 근무",
+      hoursLabel: holidaySchedule
+        ? `${SCHEDULE_HOURS.weekend.day.start} – ${SCHEDULE_HOURS.weekend.day.end} (8H)`
+        : `${SCHEDULE_HOURS.weekday.day.start} – ${SCHEDULE_HOURS.weekday.day.end} (8H)`,
+      detailNote: "시험일 근무 · 일근과 같은 시간",
+      defaultStart: holidaySchedule
+        ? SCHEDULE_HOURS.weekend.day.start
+        : SCHEDULE_HOURS.weekday.day.start,
+      tone: "exam",
+      calendarMatch: scheduledWorkEvent?.kind === "work_exam",
+    };
+
     const list: ShiftOption[] = [];
     if (suggestNightOut) {
       const start = prevWasSunday
@@ -203,7 +220,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
         calendarMatch: scheduledWorkEvent?.kind === "work_night_out",
       });
     }
-    list.push(dayOption, nightOption);
+    list.push(dayOption, nightOption, examOption);
     return list;
   }, [
     date,
@@ -295,7 +312,9 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                   ? Sun
                   : opt.tone === "night"
                     ? Moon
-                    : Clock;
+                    : opt.tone === "exam"
+                      ? GraduationCap
+                      : Clock;
               return (
                 <button
                   key={opt.id}
@@ -315,7 +334,9 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                         ? "bg-[#E8F3FF] text-[#3182F6]"
                         : opt.tone === "night"
                           ? "bg-[#F3EEFF] text-[#6E44FF]"
-                          : "bg-[#FFF4E5] text-[#D97706]",
+                          : opt.tone === "exam"
+                            ? "bg-[#FFF0E8] text-[#F15A22]"
+                            : "bg-[#FFF4E5] text-[#D97706]",
                     )}
                   >
                     <Icon className="size-5" />

@@ -37,6 +37,7 @@ const CATEGORY_MAP: Record<string, CalendarEventKind> = {
   야근: "work_night",
   일근: "work_day",
   야출: "work_night_out",
+  시험일: "work_exam",
   대체휴무: "substitute_holiday",
   대체반차: "substitute_half",
   대체반반차: "substitute_quarter",
