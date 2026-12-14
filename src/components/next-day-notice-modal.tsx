@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   buildWonpilNextDayCopy,
@@ -14,6 +13,7 @@ import {
   WORK_SHIFT_COLORS_EVENT,
   type WorkShiftColorKey,
 } from "@/lib/work-shift-colors";
+
 type Props = {
   open: boolean;
   notice: NextDayNotice | null;
@@ -58,7 +58,6 @@ export function NextDayNoticeModal({
   notice,
   busy,
   onClose,
-  onGoToTomorrow,
 }: Props) {
   const [rendered, setRendered] = useState<NextDayNotice | null>(notice);
   const [visible, setVisible] = useState(false);
@@ -124,134 +123,82 @@ export function NextDayNoticeModal({
   return (
     <div
       className={cn(
-        "fixed inset-0 z-[75] flex items-end justify-center p-4 pb-8 sm:items-center sm:pb-4",
-        "transition-all duration-220 ease-out",
-        visible ? "pointer-events-auto" : "pointer-events-none",
+        "fixed inset-0 z-[75] flex items-center justify-center p-5",
+        "transition-opacity duration-200 ease-out",
+        visible ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0",
       )}
     >
-      <button
-        type="button"
+      <div
         className={cn(
-          "absolute inset-0 transition-colors duration-220",
-          visible ? "bg-[#191F28]/45 backdrop-blur-[6px]" : "bg-transparent",
+          "absolute inset-0 bg-[#191F28]/40 backdrop-blur-[3px] transition-opacity duration-200",
+          visible ? "opacity-100" : "opacity-0",
         )}
-        aria-label="내일 안내 닫기"
-        onClick={onClose}
+        aria-hidden
       />
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="wonpil-next-day-message"
         className={cn(
-          "relative z-[1] w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(0,0,0,0.14)]",
-          "transition-all duration-220 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
-          "dark:bg-[#1B1F26]",
-          visible
-            ? "translate-y-0 opacity-100 sm:scale-100"
-            : "translate-y-6 opacity-0 sm:translate-y-2 sm:scale-[0.98]",
+          "relative z-[1] w-full max-w-[340px] rounded-[20px] bg-white px-6 py-7 text-center shadow-[0_12px_40px_rgba(0,0,0,0.12)]",
+          "transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
+          "dark:bg-[#1B1F26] dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+          visible ? "scale-100 opacity-100" : "scale-[0.97] opacity-0",
         )}
       >
-        <div className="px-6 pt-6 pb-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[15px] font-extrabold text-[#F25C9B]">
-                원필이가 알려줄게 🍓
-              </p>
-              <p className="mt-1 text-[13px] font-medium text-[#8B95A1]">
-                {formatKoreanDateShort(rendered.tomorrowKey)} · 내일 일정
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="닫기"
-              className="grid size-9 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F2F4F6] hover:text-[#4E5968] dark:hover:bg-[#2A303C] dark:hover:text-[#E5E8EB]"
+        <p className="text-[14px] font-bold tracking-tight text-[#8B95A1] dark:text-[#A3AEB9]">
+          앙딱정오브투마로우...
+        </p>
+        <p className="mt-1 text-[11px] font-medium tabular-nums text-[#B0B8C1]">
+          {formatKoreanDateShort(rendered.tomorrowKey)}
+        </p>
+
+        <div
+          id="wonpil-next-day-message"
+          className="mt-6 space-y-4 text-[16px] leading-snug font-bold text-[#6B7684] dark:text-[#A3AEB9]"
+        >
+          <p>{copy.intro}</p>
+
+          {copy.shiftLabel ? (
+            <p
+              className="text-[28px] leading-tight font-extrabold tracking-tight"
+              style={{ color: shiftColor }}
             >
-              <X className="size-[18px]" />
-            </button>
-          </div>
+              {copy.shiftLabel}
+            </p>
+          ) : null}
 
-          <div
-            id="wonpil-next-day-message"
-            className="mt-5 rounded-[22px] bg-gradient-to-b from-[#FFF8FC] to-[#FFF5F8] px-5 py-6 text-center ring-1 ring-[#FFD6E4]/70 dark:from-[#2A1A22] dark:to-[#22141C] dark:ring-[#5C3048]/40"
-          >
-            <div className="space-y-3.5 text-[17px] leading-relaxed font-bold text-[#4E5968] dark:text-[#C9CDD2]">
-              <p>{copy.intro}</p>
+          {copy.clockInTime ? (
+            <p className="text-[17px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
+              <span className="tabular-nums" style={{ color: clockInColor }}>
+                {copy.clockInTime}
+              </span>{" "}
+              출근해서
+            </p>
+          ) : null}
 
-              {copy.shiftLabel ? (
-                <p
-                  className="text-[30px] leading-tight font-extrabold tracking-tight"
-                  style={{ color: shiftColor }}
-                >
-                  {copy.shiftLabel}
-                </p>
-              ) : null}
+          {copy.clockOutTime ? (
+            <p className="text-[17px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
+              <span className="tabular-nums" style={{ color: clockOutColor }}>
+                {copy.clockOutTime}
+              </span>{" "}
+              퇴근이야!
+            </p>
+          ) : null}
 
-              {copy.clockInTime ? (
-                <p className="text-[18px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
-                  <span
-                    className="tabular-nums"
-                    style={{ color: clockInColor }}
-                  >
-                    {copy.clockInTime}
-                  </span>{" "}
-                  출근해서
-                </p>
-              ) : null}
-
-              {copy.clockOutTime ? (
-                <p className="text-[18px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
-                  <span
-                    className="tabular-nums"
-                    style={{ color: clockOutColor }}
-                  >
-                    {copy.clockOutTime}
-                  </span>{" "}
-                  퇴근이야!
-                </p>
-              ) : null}
-
-              {copy.middleLine ? (
-                <p className="text-[17px] font-bold text-[#6B7684] dark:text-[#A3AEB9]">
-                  {copy.middleLine}
-                </p>
-              ) : null}
-
-              <p className="pt-1 text-[18px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
-                {copy.closing}{" "}
-                <span className="inline-block" aria-hidden>
-                  {copy.closingEmoji}
-                </span>
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-col gap-2.5">
-            {onGoToTomorrow ? (
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  onGoToTomorrow(rendered.tomorrowKey);
-                  onClose();
-                }}
-                className="h-[52px] w-full rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA] active:scale-[0.99]"
-              >
-                <CalendarDays className="mr-1.5 size-4 stroke-[2.25]" />
-                내일 일정 보기
-              </Button>
-            ) : null}
-            <button
-              type="button"
-              disabled={busy}
-              onClick={onClose}
-              className="flex h-11 w-full items-center justify-center gap-1.5 rounded-2xl text-[15px] font-semibold text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#191F28] disabled:opacity-40 dark:text-[#A3AEB9] dark:hover:bg-[#2A303C] dark:hover:text-[#F2F4F6]"
-            >
-              <Check className="size-4 stroke-[2.5]" />
-              확인했어요
-            </button>
-          </div>
+          {copy.middleLine ? (
+            <p className="text-[16px] font-bold">{copy.middleLine}</p>
+          ) : null}
         </div>
+
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={onClose}
+          className="mt-8 h-12 w-full rounded-2xl bg-[#191F28] text-[15px] font-bold text-white hover:bg-[#333D4B] dark:bg-[#F2F4F6] dark:text-[#191F28] dark:hover:bg-white"
+        >
+          네알겟어요
+        </Button>
       </div>
     </div>
   );
