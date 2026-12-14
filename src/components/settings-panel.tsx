@@ -78,6 +78,17 @@ import {
   setWorkRemindersEnabled,
   type ThemeMode,
 } from "@/lib/settings";
+import {
+  DEFAULT_WORK_SHIFT_COLORS,
+  getWorkShiftColors,
+  normalizeHexColor,
+  resetWorkShiftColors,
+  setWorkShiftColors,
+  WORK_SHIFT_COLOR_LABEL,
+  WORK_SHIFT_COLOR_ORDER,
+  WORK_SHIFT_COLORS_EVENT,
+  type WorkShiftColors,
+} from "@/lib/work-shift-colors";
 import { TRIGGER_TEST_REMINDER_EVENT } from "@/components/work-reminders";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -120,6 +131,11 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
   const [labelsSaved, setLabelsSaved] = useState(false);
+  const [shiftColorsOpen, setShiftColorsOpen] = useState(false);
+  const [shiftColorDraft, setShiftColorDraft] = useState<WorkShiftColors>(() =>
+    getWorkShiftColors(),
+  );
+  const [shiftColorsSaved, setShiftColorsSaved] = useState(true);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
   const [routines, setRoutines] = useState<DailyRoutine[]>([]);
@@ -170,6 +186,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     const onRt = () => setRoutines(loadRoutines());
     window.addEventListener(SHORTCUTS_EVENT, onSc);
     window.addEventListener(ROUTINES_EVENT, onRt);
+    const onShiftColors = () => setShiftColorDraft(getWorkShiftColors());
+    window.addEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
     void fetchTaskLabels()
@@ -238,6 +256,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
       window.removeEventListener(CHEER_LIBRARY_EVENT, onLib);
       window.removeEventListener(SHORTCUTS_EVENT, onSc);
       window.removeEventListener(ROUTINES_EVENT, onRt);
+      window.removeEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
     };
   }, []);
 
@@ -322,6 +341,31 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function onSaveShiftColors() {
+    setError(null);
+    const next = { ...DEFAULT_WORK_SHIFT_COLORS };
+    for (const key of WORK_SHIFT_COLOR_ORDER) {
+      const hex = normalizeHexColor(shiftColorDraft[key]);
+      if (!hex) {
+        setError(
+          `${WORK_SHIFT_COLOR_LABEL[key]} 색은 #RRGGBB 형식이어야 해요. 예: #3DDC97`,
+        );
+        return;
+      }
+      next[key] = hex;
+    }
+    setWorkShiftColors(next);
+    setShiftColorDraft(next);
+    setShiftColorsSaved(true);
+  }
+
+  function onResetShiftColors() {
+    resetWorkShiftColors();
+    setShiftColorDraft({ ...DEFAULT_WORK_SHIFT_COLORS });
+    setShiftColorsSaved(true);
+    setError(null);
   }
 
   async function onSaveTaskLabels() {
@@ -1041,6 +1085,103 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             >
               {labelsSaved ? "저장됨" : "카테고리 저장"}
             </Button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => setShiftColorsOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={shiftColorsOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            타임라인 근무 색
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              shiftColorsOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {shiftColorsOpen ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              캘린더 · 타임라인 월 뷰에서 일근·야근·야출·시험일 날짜 막대 색이에요.
+              HEX로 입력해요.
+            </p>
+            {WORK_SHIFT_COLOR_ORDER.map((key) => {
+              const preview =
+                normalizeHexColor(shiftColorDraft[key]) ?? "#E5E8EB";
+              return (
+                <div
+                  key={key}
+                  className="flex items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2"
+                >
+                  <span
+                    className="h-4 w-8 shrink-0 rounded-[4px] ring-1 ring-black/[0.06]"
+                    style={{ backgroundColor: preview }}
+                    aria-hidden
+                  />
+                  <span className="w-11 shrink-0 text-[12px] font-bold text-[#4E5968]">
+                    {WORK_SHIFT_COLOR_LABEL[key]}
+                  </span>
+                  <Input
+                    value={shiftColorDraft[key]}
+                    onChange={(e) => {
+                      setShiftColorDraft((prev) => ({
+                        ...prev,
+                        [key]: e.target.value,
+                      }));
+                      setShiftColorsSaved(false);
+                    }}
+                    className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-white font-mono text-[13px] shadow-none uppercase"
+                    placeholder="#3DDC97"
+                    aria-label={`${WORK_SHIFT_COLOR_LABEL[key]} 색 코드`}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                  />
+                  <input
+                    type="color"
+                    value={
+                      normalizeHexColor(shiftColorDraft[key])?.toLowerCase() ??
+                      DEFAULT_WORK_SHIFT_COLORS[key].toLowerCase()
+                    }
+                    onChange={(e) => {
+                      const picked = normalizeHexColor(e.target.value);
+                      if (!picked) return;
+                      setShiftColorDraft((prev) => ({
+                        ...prev,
+                        [key]: picked,
+                      }));
+                      setShiftColorsSaved(false);
+                    }}
+                    className="size-9 shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                    aria-label={`${WORK_SHIFT_COLOR_LABEL[key]} 색 고르기`}
+                  />
+                </div>
+              );
+            })}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-10 flex-1 rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+                onClick={onResetShiftColors}
+              >
+                <RotateCcw className="mr-1 size-3.5" />
+                기본값
+              </Button>
+              <Button
+                type="button"
+                className="h-10 flex-1 rounded-xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
+                onClick={onSaveShiftColors}
+              >
+                {shiftColorsSaved ? "저장됨" : "색 저장"}
+              </Button>
+            </div>
           </div>
         ) : null}
       </section>

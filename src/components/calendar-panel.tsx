@@ -39,6 +39,18 @@ import {
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
 import {
+  buildWorkShiftBubbles,
+  DEFAULT_WORK_SHIFT_COLORS,
+  getWorkShiftColors,
+  isWorkShiftSurfaceKind,
+  textColorOnBar,
+  WORK_SHIFT_COLOR_ORDER,
+  WORK_SHIFT_COLORS_EVENT,
+  type WorkShiftBubble,
+  type WorkShiftColorKey,
+  type WorkShiftColors,
+} from "@/lib/work-shift-colors";
+import {
   formatLeaveDays,
   formatSubBuckets,
   substituteEarnedForWork,
@@ -174,17 +186,6 @@ function dayCellTags(
     });
 }
 
-function barTextColor(hex: string): string {
-  const raw = hex.replace("#", "");
-  if (raw.length !== 6) return "#191F28";
-  const n = Number.parseInt(raw, 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luma > 0.72 ? "#191F28" : "#ffffff";
-}
-
 const WORK_BAR: Record<CalendarEventKind, string> = {
   work_day: "#3DDC97",
   work_night: "#5B8DEF",
@@ -201,44 +202,7 @@ const WORK_BAR: Record<CalendarEventKind, string> = {
   personal: "#D1D6DB",
 };
 
-/** 월 타임라인 날짜를 칠하는 근무 색. 글자 없이 막대만 깐다. */
-const WORK_DATE_BUBBLE: Partial<
-  Record<
-    CalendarEventKind,
-    { glyph: string; bg: string; text: string; ink: string; label: string }
-  >
-> = {
-  work_day: {
-    glyph: "일",
-    bg: WORK_BAR.work_day,
-    text: "#083322",
-    ink: "#0B6B45",
-    label: "일근",
-  },
-  work_night: {
-    glyph: "야",
-    bg: WORK_BAR.work_night,
-    text: "#ffffff",
-    ink: "#1B64DA",
-    label: "야근",
-  },
-  work_night_out: {
-    glyph: "얓",
-    bg: WORK_BAR.work_night_out,
-    text: "#ffffff",
-    ink: "#E84B8A",
-    label: "야출",
-  },
-  work_exam: {
-    glyph: "시",
-    bg: WORK_BAR.work_exam,
-    text: "#ffffff",
-    ink: "#6E44FF",
-    label: "시험일",
-  },
-};
-
-const WORK_BUBBLE_ORDER: CalendarEventKind[] = [
+const WORK_BUBBLE_ORDER: WorkShiftColorKey[] = [
   "work_night_out",
   "work_exam",
   "work_night",
@@ -252,11 +216,14 @@ const SPAN_WORK_KINDS = new Set<CalendarEventKind>([
   "substitute_holiday",
 ]);
 
-function workDateBubble(events: CalendarEvent[] | undefined) {
+function workDateBubble(
+  events: CalendarEvent[] | undefined,
+  bubbles: Partial<Record<WorkShiftColorKey, WorkShiftBubble>>,
+) {
   if (!events) return null;
   for (const kind of WORK_BUBBLE_ORDER) {
     if (events.some((event) => event.kind === kind)) {
-      return WORK_DATE_BUBBLE[kind] ?? null;
+      return bubbles[kind] ?? null;
     }
   }
   return null;
@@ -290,7 +257,7 @@ function flowBarsForWeek(
     const row = byDate.get(date);
     if (!row) return;
     for (const event of row.work) {
-      if (WORK_DATE_BUBBLE[event.kind]) continue;
+      if (isWorkShiftSurfaceKind(event.kind)) continue;
       const spans = SPAN_WORK_KINDS.has(event.kind);
       seeds.push({
         col,
@@ -468,6 +435,16 @@ export function CalendarPanel({ setError }: Props) {
     "all" | "none" | string
   >("all");
   const [loading, setLoading] = useState(true);
+  const [workShiftColors, setWorkShiftColorsState] = useState<WorkShiftColors>(
+    () =>
+      typeof window === "undefined"
+        ? { ...DEFAULT_WORK_SHIFT_COLORS }
+        : getWorkShiftColors(),
+  );
+  const workShiftBubbles = useMemo(
+    () => buildWorkShiftBubbles(workShiftColors),
+    [workShiftColors],
+  );
   const [showBottomList, setShowBottomList] = useState(false);
   const [showLeaveBalance, setShowLeaveBalance] = useState(false);
   const [bulkMode, setBulkMode] = useState(false);
@@ -692,6 +669,12 @@ export function CalendarPanel({ setError }: Props) {
     } catch {
       /* ignore */
     }
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setWorkShiftColorsState(getWorkShiftColors());
+    window.addEventListener(WORK_SHIFT_COLORS_EVENT, sync);
+    return () => window.removeEventListener(WORK_SHIFT_COLORS_EVENT, sync);
   }, []);
 
   function openWeek(date: string) {
@@ -1943,9 +1926,9 @@ export function CalendarPanel({ setError }: Props) {
                       const row = timelineRows.find((item) => item.date === date);
                       const work = row?.work ?? [];
                       const tasks = row?.tasks ?? [];
-                      const shift = workDateBubble(work);
+                      const shift = workDateBubble(work, workShiftBubbles);
                       const otherWork = work.filter(
-                        (event) => !WORK_DATE_BUBBLE[event.kind],
+                        (event) => !isWorkShiftSurfaceKind(event.kind),
                       );
                       const empty =
                         !shift && otherWork.length === 0 && tasks.length === 0;
@@ -2053,8 +2036,8 @@ export function CalendarPanel({ setError }: Props) {
                 ) : (
                 <div className="overflow-hidden">
                   <div className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
-                    {(["work_day", "work_night", "work_night_out", "work_exam"] as const).map((kind) => {
-                      const chip = WORK_DATE_BUBBLE[kind];
+                    {WORK_SHIFT_COLOR_ORDER.map((kind) => {
+                      const chip = workShiftBubbles[kind];
                       if (!chip) return null;
                       return (
                         <span
@@ -2113,7 +2096,10 @@ export function CalendarPanel({ setError }: Props) {
                             const isSun = index === 0;
                             const isSat = index === 6;
                             const isToday = date === today;
-                            const shift = workDateBubble(byDate.get(date)?.work);
+                            const shift = workDateBubble(
+                              byDate.get(date)?.work,
+                              workShiftBubbles,
+                            );
                             return (
                               <button
                                 key={date}
@@ -2176,7 +2162,7 @@ export function CalendarPanel({ setError }: Props) {
                                 top: bar.lane * 18,
                                 height: 16,
                                 backgroundColor: bar.bg,
-                                color: barTextColor(bar.bg),
+                                color: textColorOnBar(bar.bg),
                               }}
                             >
                               {bar.span === 1 && bar.label.length > 6
