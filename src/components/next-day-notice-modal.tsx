@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Briefcase, CalendarDays, Check, Moon, Sparkles, X } from "lucide-react";
+import { CalendarDays, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { NextDayNotice } from "@/lib/next-day-notice";
+import {
+  buildWonpilNextDayCopy,
+  type NextDayNotice,
+} from "@/lib/next-day-notice";
 import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import {
   getWorkShiftColors,
   WORK_SHIFT_COLORS_EVENT,
-  WORK_SHIFT_COLOR_LABEL,
   type WorkShiftColorKey,
 } from "@/lib/work-shift-colors";
-import type { WorkForm } from "@/lib/types";
-
 type Props = {
   open: boolean;
   notice: NextDayNotice | null;
@@ -21,69 +21,6 @@ type Props = {
   onClose: () => void;
   onGoToTomorrow?: (date: string) => void;
 };
-
-function toneStyle(notice: NextDayNotice): {
-  chip: string;
-  chipText: string;
-  surface: string;
-  ring: string;
-  iconWrap: string;
-  icon: string;
-} {
-  switch (notice.tone) {
-    case "rest":
-      return {
-        chip: "bg-[#E8F8F0] text-[#027A48] dark:bg-[#123A28] dark:text-[#6CE9A6]",
-        chipText: "쉬는 날",
-        surface: "bg-[#F0FAF6] dark:bg-[#152218]",
-        ring: "ring-[#D1F0E0]/80 dark:ring-[#1E3D2E]",
-        iconWrap: "bg-[#D1F0E0] text-[#027A48] dark:bg-[#1E3D2E] dark:text-[#6CE9A6]",
-        icon: "moon",
-      };
-    case "partial":
-      return {
-        chip: "bg-[#FFF4E5] text-[#B45309] dark:bg-[#3A2A14] dark:text-[#FCD34D]",
-        chipText: "짧은 하루",
-        surface: "bg-[#FFFAF2] dark:bg-[#2A2214]",
-        ring: "ring-[#FFE4B8]/90 dark:ring-[#4A3818]",
-        iconWrap: "bg-[#FFE4B8] text-[#B45309] dark:bg-[#4A3818] dark:text-[#FCD34D]",
-        icon: "sparkles",
-      };
-    case "work":
-      return {
-        chip: "bg-[#E8F3FF] text-[#1B64DA] dark:bg-[#1A2740] dark:text-[#8EB6FF]",
-        chipText: "근무",
-        surface: "bg-[#F2F8FF] dark:bg-[#151D2E]",
-        ring: "ring-[#D4E7FF]/90 dark:ring-[#243552]",
-        iconWrap: "bg-[#D4E7FF] text-[#1B64DA] dark:bg-[#243552] dark:text-[#8EB6FF]",
-        icon: "briefcase",
-      };
-    default:
-      return {
-        chip: "bg-[#F2F4F6] text-[#4E5968] dark:bg-[#2A303C] dark:text-[#C9CDD2]",
-        chipText: "일정",
-        surface: "bg-[#F9FAFB] dark:bg-[#1C1F24]",
-        ring: "ring-[#E5E8EB] dark:ring-[#343A44]",
-        iconWrap: "bg-[#E5E8EB] text-[#4E5968] dark:bg-[#343A44] dark:text-[#C9CDD2]",
-        icon: "calendar",
-      };
-  }
-}
-
-function shiftLabelForForm(form: WorkForm | null): string | null {
-  if (!form) return null;
-  const key: WorkShiftColorKey | null =
-    form === "day_remote" || form === "day_office"
-      ? "work_day"
-      : form === "night_remote"
-        ? "work_night"
-        : form === "night_out"
-          ? "work_night_out"
-          : form === "exam_day"
-            ? "work_exam"
-            : null;
-  return key ? WORK_SHIFT_COLOR_LABEL[key] : null;
-}
 
 function barColorForForm(
   form: NextDayNotice["form"],
@@ -100,14 +37,20 @@ function barColorForForm(
             ? "work_exam"
             : null;
   if (key) return colors[key];
-  return "#3182F6";
+  if (form && form !== "other") return "#3DDC97";
+  return "#8B95A1";
 }
 
-function ToneIcon({ kind, className }: { kind: string; className?: string }) {
-  if (kind === "moon") return <Moon className={className} />;
-  if (kind === "sparkles") return <Sparkles className={className} />;
-  if (kind === "briefcase") return <Briefcase className={className} />;
-  return <CalendarDays className={className} />;
+function shiftColorForNotice(
+  notice: NextDayNotice,
+  colors: ReturnType<typeof getWorkShiftColors>,
+): string {
+  if (notice.tone === "work" && notice.form) {
+    return barColorForForm(notice.form, colors);
+  }
+  if (notice.tone === "rest") return "#3DDC97";
+  if (notice.tone === "partial") return "#F6C945";
+  return "#8B95A1";
 }
 
 export function NextDayNoticeModal({
@@ -163,24 +106,20 @@ export function NextDayNoticeModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  const accent = useMemo(
-    () => (rendered ? toneStyle(rendered) : null),
+  const copy = useMemo(
+    () => (rendered ? buildWonpilNextDayCopy(rendered) : null),
     [rendered],
   );
 
-  const shiftBar = useMemo(() => {
-    if (!rendered || !accent) return "#3182F6";
-    if (rendered.tone === "work" && rendered.form) {
-      return barColorForForm(rendered.form, shiftColors);
-    }
-    if (rendered.tone === "rest") return shiftColors.work_day;
-    if (rendered.tone === "partial") return "#F6C945";
-    return "#8B95A1";
-  }, [rendered, accent, shiftColors]);
+  const shiftColor = useMemo(() => {
+    if (!rendered) return "#3182F6";
+    return shiftColorForNotice(rendered, shiftColors);
+  }, [rendered, shiftColors]);
 
-  if (!rendered || !accent) return null;
+  if (!rendered || !copy) return null;
 
-  const workShiftLabel = shiftLabelForForm(rendered.form);
+  const clockInColor = "#3182F6";
+  const clockOutColor = "#F25C9B";
 
   return (
     <div
@@ -202,7 +141,7 @@ export function NextDayNoticeModal({
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="next-day-notice-headline"
+        aria-labelledby="wonpil-next-day-message"
         className={cn(
           "relative z-[1] w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(0,0,0,0.14)]",
           "transition-all duration-220 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
@@ -215,11 +154,11 @@ export function NextDayNoticeModal({
         <div className="px-6 pt-6 pb-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[15px] font-bold text-[#191F28] dark:text-[#F2F4F6]">
-                퇴근했어요
+              <p className="text-[15px] font-extrabold text-[#F25C9B]">
+                원필이가 알려줄게 🍓
               </p>
-              <p className="mt-1 text-[13px] font-medium leading-snug text-[#8B95A1]">
-                내일 일정을 미리 확인해 보세요
+              <p className="mt-1 text-[13px] font-medium text-[#8B95A1]">
+                {formatKoreanDateShort(rendered.tomorrowKey)} · 내일 일정
               </p>
             </div>
             <button
@@ -233,68 +172,57 @@ export function NextDayNoticeModal({
           </div>
 
           <div
-            className={cn(
-              "mt-5 rounded-[20px] p-4 ring-1 ring-inset",
-              accent.surface,
-              accent.ring,
-              rendered.tone === "work" ? "border-l-4" : "",
-            )}
-            style={
-              rendered.tone === "work"
-                ? { borderLeftColor: shiftBar }
-                : undefined
-            }
+            id="wonpil-next-day-message"
+            className="mt-5 rounded-[22px] bg-gradient-to-b from-[#FFF8FC] to-[#FFF5F8] px-5 py-6 text-center ring-1 ring-[#FFD6E4]/70 dark:from-[#2A1A22] dark:to-[#22141C] dark:ring-[#5C3048]/40"
           >
-            <div className="flex items-start gap-3.5">
-              <div
-                className={cn(
-                  "grid size-11 shrink-0 place-items-center rounded-2xl",
-                  accent.iconWrap,
-                )}
-              >
-                <ToneIcon
-                  kind={accent.icon}
-                  className="size-5 stroke-[2.25]"
-                />
-              </div>
-              <div className="min-w-0 flex-1 pt-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-semibold tabular-nums text-[#6B7684] dark:text-[#A3AEB9]">
-                    내일 · {formatKoreanDateShort(rendered.tomorrowKey)}
-                  </span>
-                  <span
-                    className={cn(
-                      "inline-flex rounded-md px-2 py-0.5 text-[11px] font-bold tracking-tight",
-                      accent.chip,
-                    )}
-                  >
-                    {accent.chipText}
-                  </span>
-                </div>
+            <div className="space-y-3.5 text-[17px] leading-relaxed font-bold text-[#4E5968] dark:text-[#C9CDD2]">
+              <p>{copy.intro}</p>
+
+              {copy.shiftLabel ? (
                 <p
-                  id="next-day-notice-headline"
-                  className="mt-2 text-[24px] leading-[1.32] font-extrabold tracking-tight break-keep text-[#191F28] dark:text-[#F2F4F6] sm:text-[26px]"
+                  className="text-[30px] leading-tight font-extrabold tracking-tight"
+                  style={{ color: shiftColor }}
                 >
-                  {rendered.headline}
+                  {copy.shiftLabel}
                 </p>
-                {rendered.detail ? (
-                  <p className="mt-2 text-[14px] leading-relaxed font-medium text-[#6B7684] dark:text-[#A3AEB9]">
-                    {rendered.detail}
-                  </p>
-                ) : null}
-                {workShiftLabel ? (
+              ) : null}
+
+              {copy.clockInTime ? (
+                <p className="text-[18px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
                   <span
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/90 px-2.5 py-1 text-[12px] font-bold text-[#191F28] dark:bg-[#141820]/80 dark:text-[#E5E8EB]"
+                    className="tabular-nums"
+                    style={{ color: clockInColor }}
                   >
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ backgroundColor: shiftBar }}
-                      aria-hidden
-                    />
-                    {workShiftLabel}
-                  </span>
-                ) : null}
-              </div>
+                    {copy.clockInTime}
+                  </span>{" "}
+                  출근해서
+                </p>
+              ) : null}
+
+              {copy.clockOutTime ? (
+                <p className="text-[18px] font-extrabold text-[#333D4B] dark:text-[#E5E8EB]">
+                  <span
+                    className="tabular-nums"
+                    style={{ color: clockOutColor }}
+                  >
+                    {copy.clockOutTime}
+                  </span>{" "}
+                  퇴근이야!
+                </p>
+              ) : null}
+
+              {copy.middleLine ? (
+                <p className="text-[17px] font-bold text-[#6B7684] dark:text-[#A3AEB9]">
+                  {copy.middleLine}
+                </p>
+              ) : null}
+
+              <p className="pt-1 text-[18px] font-extrabold text-[#191F28] dark:text-[#F2F4F6]">
+                {copy.closing}{" "}
+                <span className="inline-block" aria-hidden>
+                  {copy.closingEmoji}
+                </span>
+              </p>
             </div>
           </div>
 
@@ -309,6 +237,7 @@ export function NextDayNoticeModal({
                 }}
                 className="h-[52px] w-full rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA] active:scale-[0.99]"
               >
+                <CalendarDays className="mr-1.5 size-4 stroke-[2.25]" />
                 내일 일정 보기
               </Button>
             ) : null}

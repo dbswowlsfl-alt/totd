@@ -282,3 +282,108 @@ export function buildNextDayNotice(input: {
 export function nextDayWorkLabel(form: WorkForm): string {
   return shortLabel(form);
 }
+
+export type WonpilNextDayCopy = {
+  intro: string;
+  shiftLabel: string | null;
+  clockInTime: string | null;
+  clockOutTime: string | null;
+  middleLine: string | null;
+  closing: string;
+  closingEmoji: string;
+};
+
+function formatClockHm(hhmm: string): string {
+  const [hs, ms = "00"] = hhmm.split(":");
+  return `${Number(hs)}:${ms.padStart(2, "0")}`;
+}
+
+function labelFromRestHeadline(headline: string): string {
+  const match = headline.match(/^내일은 (.+?)예요/);
+  return match?.[1]?.trim() ?? "쉬는 날";
+}
+
+/** 원필이가 짤랑이에게 말해 주는 내일 안내 문장 (줄바꿈용) */
+export function buildWonpilNextDayCopy(notice: NextDayNotice): WonpilNextDayCopy {
+  const closing = "짤랑이 파이팅";
+
+  if (notice.tone === "rest") {
+    return {
+      intro: "내일은...",
+      shiftLabel: labelFromRestHeadline(notice.headline),
+      clockInTime: null,
+      clockOutTime: null,
+      middleLine: "푹 쉬는 날이야!",
+      closing,
+      closingEmoji: "🌙💤🫶",
+    };
+  }
+
+  if (notice.tone === "partial") {
+    const shiftLabel = labelFromRestHeadline(notice.headline);
+    const hours =
+      notice.form != null
+        ? workHoursForForm(notice.form, notice.tomorrowKey)
+        : null;
+    if (hours) {
+      return {
+        intro: "내일은...",
+        shiftLabel,
+        clockInTime: formatClockHm(hours.start),
+        clockOutTime: formatClockHm(hours.end),
+        middleLine: null,
+        closing,
+        closingEmoji: "🫶✨",
+      };
+    }
+    return {
+      intro: "내일은...",
+      shiftLabel,
+      clockInTime: null,
+      clockOutTime: null,
+      middleLine: "무리하지 마!",
+      closing,
+      closingEmoji: "🫶💛",
+    };
+  }
+
+  if (notice.tone === "work" && notice.form) {
+    const shiftLabel =
+      notice.form === "other"
+        ? (notice.headline.replace(/^내일은\s*/, "").replace(/\s*입니다\.?$/, "") ||
+          "기타 근무")
+        : shortLabel(notice.form);
+    const hours = workHoursForForm(notice.form, notice.tomorrowKey);
+    if (hours) {
+      return {
+        intro: "내일은...",
+        shiftLabel,
+        clockInTime: formatClockHm(hours.start),
+        clockOutTime: formatClockHm(hours.end),
+        middleLine: null,
+        closing,
+        closingEmoji: "💪🍓✨",
+      };
+    }
+    return {
+      intro: "내일은...",
+      shiftLabel,
+      clockInTime: null,
+      clockOutTime: null,
+      middleLine: notice.detail ?? "시간은 캘린더를 봐줘!",
+      closing,
+      closingEmoji: "✨🫶",
+    };
+  }
+
+  return {
+    intro: "내일은...",
+    shiftLabel: null,
+    clockInTime: null,
+    clockOutTime: null,
+    middleLine:
+      notice.headline.replace(/^내일\s*/, "").trim() || "일정을 확인해 줘!",
+    closing,
+    closingEmoji: "🥺💙",
+  };
+}
