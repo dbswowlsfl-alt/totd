@@ -1384,25 +1384,6 @@ export function TodayPanel({
         </div>
       ) : null}
 
-      {canEditTasks &&
-      FEATURE_TASK_WORK_DESK &&
-      FEATURE_TODAY_DUE_SHEET ? (
-        <div className="flex justify-end px-5 pb-2">
-          <button
-            type="button"
-            onClick={() => {
-              setPeekDate(day.date);
-              setDueSheetOpen(true);
-            }}
-            aria-label="미니 달력 열기"
-            title="미니 달력"
-            className="grid size-7 shrink-0 place-items-center rounded-lg text-[#3182F6] transition-colors hover:bg-[#EDF5FF] hover:text-[#1B64DA] active:scale-95"
-          >
-            <CalendarDays className="size-4" />
-          </button>
-        </div>
-      ) : null}
-
       {canEditTasks ? (
         <form
           className="space-y-1.5 px-5 pb-3"
@@ -1503,12 +1484,13 @@ export function TodayPanel({
           ) : null}
 
           {taskLabels.length > 0 ? (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-[#8B95A1]">분류</span>
               <button
                 type="button"
                 onClick={() => setSelectedLabelId(null)}
                 className={cn(
-                  "rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors",
+                  "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                   selectedLabelId == null
                     ? "bg-[#191F28] text-white"
                     : "bg-[#F2F4F6] text-[#8B95A1]",
@@ -1526,7 +1508,7 @@ export function TodayPanel({
                     )
                   }
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors",
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                     selectedLabelId === label.id
                       ? "text-white"
                       : "bg-[#F2F4F6] text-[#4E5968]",
@@ -1625,6 +1607,20 @@ export function TodayPanel({
                 >
                   <Link2 className="size-4" />
                 </button>
+                {FEATURE_TODAY_DUE_SHEET ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPeekDate(day.date);
+                      setDueSheetOpen(true);
+                    }}
+                    aria-label="미니 달력 열기"
+                    title="미니 달력"
+                    className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6] text-[#8B95A1] transition-colors hover:bg-[#E5E8EB] hover:text-[#4E5968]"
+                  >
+                    <CalendarDays className="size-4" />
+                  </button>
+                ) : null}
               </div>
             ) : (
               <button

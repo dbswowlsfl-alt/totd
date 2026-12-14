@@ -258,9 +258,13 @@ export function CalendarPanel({ setError }: Props) {
   const [dayEventsOpen, setDayEventsOpen] = useState(false);
   /** 대휴 검토용: 그주 마감 할 일 */
   const [weekDueRef, setWeekDueRef] = useState<Task[]>([]);
-  /** 타임라인 우측: 오늘 탭 할 일 흐름 */
+  /** 타임라인: 오늘 탭 할 일 흐름 */
   const [timelineTasks, setTimelineTasks] = useState<Task[]>([]);
   const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
+  /** 타임라인 할 일 카테고리 필터: all | none(미분류) | labelId */
+  const [timelineLabelFilter, setTimelineLabelFilter] = useState<
+    "all" | "none" | string
+  >("all");
   const [loading, setLoading] = useState(true);
   const [showBottomList, setShowBottomList] = useState(false);
   const [showLeaveBalance, setShowLeaveBalance] = useState(false);
@@ -889,24 +893,31 @@ export function CalendarPanel({ setError }: Props) {
       const work = [...(workMap.get(date) ?? [])].sort((a, b) =>
         (a.startTime || "").localeCompare(b.startTime || ""),
       );
-      const tasks = [...(taskMap.get(date) ?? [])].sort((a, b) => {
-        const ta =
-          a.scheduledTime ||
-          a.time ||
-          (a.status === "done" ? "99:99" : "00:00");
-        const tb =
-          b.scheduledTime ||
-          b.time ||
-          (b.status === "done" ? "99:99" : "00:00");
-        const byTime = ta.localeCompare(tb);
-        if (byTime !== 0) return byTime;
-        return a.sortOrder - b.sortOrder;
-      });
+      const tasks = [...(taskMap.get(date) ?? [])]
+        .filter((task) => {
+          if (timelineLabelFilter === "all") return true;
+          if (timelineLabelFilter === "none") return !task.labelId;
+          return task.labelId === timelineLabelFilter;
+        })
+        .sort((a, b) => {
+          const ta =
+            a.scheduledTime ||
+            a.time ||
+            (a.status === "done" ? "99:99" : "00:00");
+          const tb =
+            b.scheduledTime ||
+            b.time ||
+            (b.status === "done" ? "99:99" : "00:00");
+          const byTime = ta.localeCompare(tb);
+          if (byTime !== 0) return byTime;
+          return a.sortOrder - b.sortOrder;
+        });
       return { date, work, tasks };
     });
   }, [
     monthAgenda,
     timelineTasks,
+    timelineLabelFilter,
     isWeekScope,
     activeWeekKeys,
     monthFrom,
@@ -1663,6 +1674,70 @@ export function CalendarPanel({ setError }: Props) {
                     : "이번 달 근무·할 일 흐름이 없어요."}
                 </p>
               ) : (
+                <div className="space-y-2">
+                {taskLabels.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+                    <span className="text-[11px] font-bold text-[#8B95A1]">
+                      할 일
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTimelineLabelFilter("all")}
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        timelineLabelFilter === "all"
+                          ? "bg-[#191F28] text-white"
+                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                      )}
+                    >
+                      전체
+                    </button>
+                    {taskLabels.map((label) => (
+                      <button
+                        key={label.id}
+                        type="button"
+                        onClick={() =>
+                          setTimelineLabelFilter((prev) =>
+                            prev === label.id ? "all" : label.id,
+                          )
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                          timelineLabelFilter === label.id
+                            ? "text-white"
+                            : "bg-[#F2F4F6] text-[#4E5968]",
+                        )}
+                        style={
+                          timelineLabelFilter === label.id
+                            ? { backgroundColor: label.color }
+                            : undefined
+                        }
+                      >
+                        <span
+                          className="size-1.5 rounded-full"
+                          style={{ backgroundColor: label.color }}
+                        />
+                        {label.name}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setTimelineLabelFilter((prev) =>
+                          prev === "none" ? "all" : "none",
+                        )
+                      }
+                      className={cn(
+                        "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        timelineLabelFilter === "none"
+                          ? "bg-[#4E5968] text-white"
+                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                      )}
+                    >
+                      미분류
+                    </button>
+                  </div>
+                ) : null}
                 <div
                   className={cn(
                     isWeekScope
@@ -1831,6 +1906,7 @@ export function CalendarPanel({ setError }: Props) {
                       );
                     })}
                   </div>
+                </div>
                 </div>
               )
             ) : isWeekScope && activeWeekKeys.length === 7 ? (
