@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { CheerCard } from "@/components/cheer-card";
+import { ClockOutWonpilCheer } from "@/components/clock-out-wonpil-cheer";
 import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { NextDayNoticeModal } from "@/components/next-day-notice-modal";
@@ -2695,8 +2696,8 @@ export function TodayPanel({
           </p>
         ) : day.clockOutAt ? (
           <div className="space-y-2.5">
-            <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
-              <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
+            <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3 dark:bg-[#1E2228]">
+              <p className="text-[15px] leading-6 font-semibold text-[#191F28] dark:text-[#F2F4F6]">
                 {day.clockOutSummary}
               </p>
               <p className="mt-2 text-[12px] text-[#8B95A1]">
@@ -2706,6 +2707,11 @@ export function TodayPanel({
                   : null}
               </p>
             </div>
+            <ClockOutWonpilCheer
+              doneCount={
+                day.tasks.filter((task) => task.status === "done").length
+              }
+            />
           </div>
         ) : (
           <Button
