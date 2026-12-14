@@ -1,4 +1,3 @@
-import { APPLICANT_NAME } from "@/lib/leave-forms";
 import type { CalendarEventKind, LeaveSlot } from "@/lib/types";
 
 export type ScheduleImportEntry = {
@@ -166,7 +165,7 @@ export async function parseScheduleImage(input: {
   month: number;
   person?: string;
 }): Promise<ScheduleImportResult> {
-  const person = input.person?.trim() || APPLICANT_NAME;
+  const person = input.person?.trim() || "본인";
   const key = process.env.OPENAI_API_KEY?.trim();
   if (!key) {
     return {

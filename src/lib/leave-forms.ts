@@ -1,8 +1,5 @@
 import type { CalendarEventKind, LeaveSlot, WorkForm } from "@/lib/types";
 
-/** 신청 양식에 찍히는 이름 */
-export const APPLICANT_NAME = "송용주";
-
 const WEEKDAY_KO = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
 export function formatFormDate(dateKey: string): string {
@@ -61,9 +58,10 @@ export function buildLeaveApplicationForm(input: {
   /** 근무 변경 상대 이름 */
   swapWith?: string | null;
   leaveSlot?: LeaveSlot | null;
+  /** 신청자 표시 이름 (없으면 자리표시자) */
   name?: string;
 }): string {
-  const name = input.name ?? APPLICANT_NAME;
+  const name = (input.name ?? "").trim() || "이름";
   const apply = formatFormDate(input.applyDate);
   const slot = slotSuffix(input.leaveSlot);
   const partner = (input.swapWith ?? "").trim() || "대체자 이름";
@@ -72,67 +70,73 @@ export function buildLeaveApplicationForm(input: {
     : "월/일 (요일)";
 
   if (input.kind === "work_swap") {
-    return `[${name}]
-평일/주말 근무 변경 신청합니다.
+    return `근무 변경\t [${name}]
+ 평일/주말 근무 변경 신청합니다.
 
-${apply} ${name}(담당업무)
-↔ ${partnerDay} ${partner}(담당업무)
+ ${apply} ${name}(담당업무)
+ ↔ ${partnerDay} ${partner}(담당업무)
 
-변경 요청 사유 :
-대체자 확인 여부 : ${partner}님과 커뮤니케이션완료`;
+ 변경 요청 사유 :
+ 대체자 확인 여부 : ${partner}님과 커뮤니케이션완료`;
   }
 
   if (input.kind === "sub_full") {
     const work = input.sourceDate
       ? formatFormDate(input.sourceDate)
       : "N월 N일 (요일)";
-    return `[${name}]
-대체휴무 신청합니다.
+    return `대체휴무
+신청양식\t [${name}]
+ 대체휴무 신청합니다.
 
-근무일 : ${work}
-대체휴무신청일 : ${apply}`;
+ 근무일 : ${work}
+ 대체휴무신청일 : ${apply}`;
   }
 
   if (input.kind === "sub_half") {
     const work = input.sourceDate
       ? formatFormDate(input.sourceDate)
       : "N월 N일 (요일)";
-    return `[${name}]
-대체반차 신청합니다.
+    return `대체반차
+신청양식\t [${name}]
+ 대체반차 신청합니다.
 
-근무일 : ${work}
-대체반차신청일 : ${apply}${slot}`;
+ 근무일 : ${work}
+ 대체반차신청일 : ${apply}${slot}`;
   }
 
   if (input.kind === "sub_quarter") {
     const work = input.sourceDate
       ? formatFormDate(input.sourceDate)
       : "N월 N일 (요일)";
-    return `[${name}]
-대체반반차 신청합니다.
+    return `대체반반차
+신청양식\t [${name}]
+ 대체반반차 신청합니다.
 
-근무일 : ${work}
-대체반반차신청일 : ${apply}${slot}`;
+ 근무일 : ${work}
+ 대체반반차신청일 : ${apply}${slot}`;
   }
 
   if (input.kind === "half") {
-    return `[${name}]
-반차 신청합니다.
+    return `반차
+신청양식\t [${name}]
+ 반차 신청합니다.
 
-반차 신청일 : ${apply}${slot}`;
+ 반차 신청일 : ${apply}${slot}`;
   }
 
   if (input.kind === "quarter") {
-    return `[${name}]
-반반차 신청합니다.
+    return `반반차
+신청양식\t [${name}]
+ 반반차 신청합니다.
 
-반반차 신청일 : ${apply}${slot}`;
+ 반반차 신청일 : ${apply}${slot}`;
   }
 
-  return `[${name}]
-연차신청합니다.
+  return `연차
+신청양식\t [${name}]
+ 연차신청합니다.
 
-연차 신청일 : ${apply}`;
+ 연차 신청일 : ${apply}`;
 }
 
 export function leaveFormTitle(kind: LeaveFormKind): string {

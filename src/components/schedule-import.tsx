@@ -12,13 +12,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createEvent } from "@/lib/client-api";
 import { compressSchedulePhoto } from "@/lib/image-compress";
-import { APPLICANT_NAME } from "@/lib/leave-forms";
 import type {
   ScheduleImportEntry,
   ScheduleImportResult,
 } from "@/lib/schedule-import";
 import { EVENT_KIND_LABEL, type CalendarEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const PERSON_NAME_KEY = "totd-schedule-person-name";
+
+function loadSavedPersonName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return localStorage.getItem(PERSON_NAME_KEY)?.trim() ?? "";
+  } catch {
+    return "";
+  }
+}
 
 type UseArgs = {
   year: number;
@@ -43,7 +53,7 @@ export function useScheduleImport({
   const [busy, setBusy] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
-  const [personName, setPersonName] = useState(APPLICANT_NAME);
+  const [personName, setPersonName] = useState(loadSavedPersonName);
   const [draft, setDraft] = useState<ScheduleImportResult | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
@@ -57,7 +67,7 @@ export function useScheduleImport({
       setError(null);
       setDraft(null);
       setConsentChecked(false);
-      setPersonName(APPLICANT_NAME);
+      setPersonName(loadSavedPersonName());
       setPendingFile(file);
       if (inputRef.current) inputRef.current.value = "";
     },
@@ -71,7 +81,12 @@ export function useScheduleImport({
 
   const confirmAndAnalyze = useCallback(async () => {
     if (!pendingFile || !consentChecked) return;
-    const person = personName.trim() || APPLICANT_NAME;
+    const person = personName.trim() || "본인";
+    try {
+      localStorage.setItem(PERSON_NAME_KEY, personName.trim());
+    } catch {
+      /* ignore */
+    }
     const file = pendingFile;
     setBusy(true);
     setError(null);

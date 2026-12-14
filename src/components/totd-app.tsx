@@ -14,7 +14,6 @@ import {
   Settings,
   StickyNote,
   SunMedium,
-  Wallet,
   X,
 } from "lucide-react";
 import { CalendarPanel } from "@/components/calendar-panel";
@@ -22,7 +21,6 @@ import { DdayBanner } from "@/components/dday-banner";
 import { InstallHint } from "@/components/install-hint";
 import { AuthGate } from "@/components/auth-gate";
 import { HeaderClock } from "@/components/header-clock";
-import { LedgerPanel } from "@/components/ledger-panel";
 import {
   hasCompletedOnboarding,
   OnboardingGuide,
@@ -56,7 +54,7 @@ import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-type Tab = "today" | "calendar" | "ledger" | "settings";
+type Tab = "today" | "calendar" | "settings";
 
 /** 설치된 앱이거나, window.open 팝업 창이면 여백 없이 꽉 채움 */
 function detectFramedApp(): boolean {
@@ -81,7 +79,6 @@ export function TotdApp() {
   const [day, setDay] = useState<DayLog | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [ledgerKey, setLedgerKey] = useState(0);
   const [cheerKey, setCheerKey] = useState(0);
   const [today, setToday] = useState<string | null>(null);
   const [viewDate, setViewDate] = useState<string | null>(null);
@@ -596,9 +593,6 @@ export function TotdApp() {
               />
             ) : null}
             {tab === "calendar" ? <CalendarPanel setError={setError} /> : null}
-            {tab === "ledger" ? (
-              <LedgerPanel refreshKey={ledgerKey} setError={setError} />
-            ) : null}
             {tab === "settings" ? (
               <SettingsPanel
                 day={day}
@@ -610,12 +604,11 @@ export function TotdApp() {
           </div>
 
           <nav className="shrink-0 border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
-            <div className="mx-auto grid w-full max-w-[560px] grid-cols-4">
+            <div className="mx-auto grid w-full max-w-[560px] grid-cols-3">
               {(
                 [
                   { id: "today", label: "오늘", icon: SunMedium },
                   { id: "calendar", label: "캘린더", icon: CalendarDays },
-                  { id: "ledger", label: "가계부", icon: Wallet },
                   { id: "settings", label: "설정", icon: Settings },
                 ] as const
               ).map((item) => {
@@ -625,10 +618,7 @@ export function TotdApp() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      if (item.id === "ledger") setLedgerKey((v) => v + 1);
-                    }}
+                    onClick={() => setTab(item.id)}
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold tracking-tight transition-colors duration-150",
                       active ? "text-[#3182F6]" : "text-[#B0B8C1]",

@@ -40,6 +40,7 @@ import {
   substituteEarnedForWork,
 } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
+import { suggestSubstituteLeaveDays } from "@/lib/leave-suggest";
 import {
   LEAVE_ROOT_OPTIONS,
   SUB_LEAVE_OPTIONS,
@@ -52,9 +53,9 @@ import {
   shiftDateKey,
   shortWeekdayLabel,
   weekKeysFor,
-  weekdayKeysInSameMonth,
   workChoicesForDay,
   workFormToEventKind,
+  eventKindToWorkForm,
 } from "@/lib/schedule";
 import {
   formatHm,
@@ -256,6 +257,7 @@ export function CalendarPanel({ setError }: Props) {
   const [layout, setLayout] = useState<LayoutMode>("calendar");
   const [detail, setDetail] = useState<DayLog | null>(null);
   const [duePeekTasks, setDuePeekTasks] = useState<Task[]>([]);
+  const [dueOpen, setDueOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
@@ -271,8 +273,10 @@ export function CalendarPanel({ setError }: Props) {
   const [title, setTitle] = useState("");
   const [startTime, setStartTime] = useState("");
   const [sourceDay, setSourceDay] = useState("");
-  /** 주말근무 등록 시 같이 넣을 대체휴무 평일 */
-  const [compOffDay, setCompOffDay] = useState("");
+  /** 대휴 추가: 원근무일을 고른 뒤 달력에서 대체일 선택 */
+  const [compOffPickSource, setCompOffPickSource] = useState<string | null>(
+    null,
+  );
   const [swapWith, setSwapWith] = useState("");
   const [swapDate, setSwapDate] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -324,61 +328,49 @@ export function CalendarPanel({ setError }: Props) {
 
   const needsSource = isSubstituteEventKind(activeKind);
 
-  const activeWorkForm: WorkForm =
-    activeCompose === "work" && workMode === "work" && workPlan.locked
-      ? "night_out"
-      : workForm;
-
-  const earnsCompOff = useMemo(() => {
-    if (
-      !selected ||
-      activeCompose !== "work" ||
-      workMode !== "work" ||
-      activeWorkForm === "other" ||
-      activeWorkForm === "night_out"
-    ) {
-      return false;
-    }
-    const isHol = events.some(
-      (e) => e.date === selected && e.kind === "holiday",
-    );
-    return (
-      substituteEarnedForWork(selected, activeWorkForm, {
-        isPublicHoliday: isHol,
-      }).full >= 1
-    );
-  }, [activeCompose, activeWorkForm, events, selected, workMode]);
-
-  const monthWeekdays = useMemo(
-    () => (selected ? weekdayKeysInSameMonth(selected) : []),
-    [selected],
+  const holidayDates = useMemo(
+    () =>
+      new Set(events.filter((e) => e.kind === "holiday").map((e) => e.date)),
+    [events],
   );
 
-  const occupiedLeaveDays = useMemo(() => {
-    const set = new Set<string>();
-    for (const e of events) {
-      if (
-        e.kind === "substitute_holiday" ||
-        e.kind === "annual_leave" ||
-        e.kind === "holiday" ||
-        e.kind === "half_day" ||
-        e.kind === "quarter_day" ||
-        e.kind === "substitute_half" ||
-        e.kind === "substitute_quarter"
-      ) {
-        set.add(e.date);
-      }
-    }
-    return set;
-  }, [events]);
+  /** 선택일이 주말·공휴일 근무로 대체휴무 1건을 벌었고, 아직 연결된 대휴가 없을 때 */
+  const canAddCompOffForSelected = useMemo(() => {
+    if (!selected) return false;
+    const work = events.find(
+      (e) =>
+        e.date === selected &&
+        (e.kind === "work_day" || e.kind === "work_night"),
+    );
+    if (!work) return false;
+    const form = eventKindToWorkForm(work.kind, selected);
+    if (!form) return false;
+    const earned = substituteEarnedForWork(selected, form, {
+      isPublicHoliday: holidayDates.has(selected),
+    });
+    if (earned.full < 1) return false;
+    const already = events.some(
+      (e) =>
+        e.kind === "substitute_holiday" && e.sourceDay === selected,
+    );
+    return !already;
+  }, [events, holidayDates, selected]);
+
+  const suggestedCompOff = useMemo(() => {
+    const source = compOffPickSource ?? selected;
+    if (!source) return [] as ReturnType<typeof suggestSubstituteLeaveDays>;
+    return suggestSubstituteLeaveDays(source, events, 3);
+  }, [compOffPickSource, events, selected]);
+
+  const suggestedCompOffSet = useMemo(
+    () => new Set(suggestedCompOff.map((s) => s.date)),
+    [suggestedCompOff],
+  );
 
   /** 휴무 탭에서 고를 원근무일: 이 달 주말·공휴일 근무 */
   const sourceWorkOptions = useMemo(() => {
     if (!selected) return [] as string[];
     const month = selected.slice(0, 7);
-    const holidayDates = new Set(
-      events.filter((e) => e.kind === "holiday").map((e) => e.date),
-    );
     const keys = new Set<string>();
     for (const e of events) {
       if (e.date.slice(0, 7) !== month) continue;
@@ -388,7 +380,7 @@ export function CalendarPanel({ setError }: Props) {
       }
     }
     return [...keys].sort();
-  }, [events, selected]);
+  }, [events, holidayDates, selected]);
 
   const canAddLeave =
     workMode === "leave" &&
@@ -401,7 +393,6 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveSlot(null);
     setWorkForm("annual");
     setSourceDay("");
-    setCompOffDay("");
   }
 
   function resetWorkPicker() {
@@ -410,7 +401,51 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveStep("root");
     setLeaveSlot(null);
     setSourceDay("");
-    setCompOffDay("");
+  }
+
+  function startCompOffPick(sourceDate: string) {
+    setCompOffPickSource(sourceDate);
+    setError(null);
+    setBulkMode(false);
+    setLayout("calendar");
+    setView("month");
+    const [y, m] = sourceDate.split("-").map(Number);
+    if (y && m) setCursor({ year: y, month: m - 1 });
+  }
+
+  function cancelCompOffPick() {
+    setCompOffPickSource(null);
+  }
+
+  async function registerCompOff(leaveDate: string, sourceDate: string) {
+    if (!from || !to) return;
+    if (isWeekendKst(leaveDate)) {
+      setError("대체휴무는 평일만 고를 수 있어요.");
+      return;
+    }
+    const rule = guardLeaveRules(leaveDate, "substitute_holiday", events);
+    if (rule) {
+      setError(rule);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { event, followUps } = await createEvent({
+        date: leaveDate,
+        kind: "substitute_holiday",
+        title: EVENT_KIND_LABEL.substitute_holiday,
+        sourceDay: sourceDate,
+      });
+      setEvents((prev) => [...prev, event, ...followUps]);
+      setCompOffPickSource(null);
+      setSelected(leaveDate);
+      await reloadBalance(from, to);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "대체휴무 추가 실패");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function setComposeChip(chip: ComposeChip) {
@@ -428,7 +463,6 @@ export function CalendarPanel({ setError }: Props) {
       setLeaveStep("root");
       setLeaveSlot(null);
       setSourceDay("");
-      setCompOffDay("");
       leaveHeightReady.current = false;
       setLeaveHeight(null);
       return;
@@ -490,7 +524,6 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveStep("root");
     setLeaveSlot(null);
     setSourceDay("");
-    setCompOffDay("");
     setTitle("");
     setStartTime("");
     setFormOpen(false);
@@ -515,6 +548,10 @@ export function CalendarPanel({ setError }: Props) {
   }
 
   function onDayPress(date: string) {
+    if (compOffPickSource) {
+      void registerCompOff(date, compOffPickSource);
+      return;
+    }
     if (!bulkMode) {
       openWeek(date);
       return;
@@ -585,8 +622,8 @@ export function CalendarPanel({ setError }: Props) {
     setWorkMode("work");
     setLeaveStep("root");
     setLeaveSlot(null);
-    setCompOffDay("");
     setSourceDay("");
+    setDueOpen(false);
     setFormOpen(false);
   }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
 
@@ -857,10 +894,6 @@ export function CalendarPanel({ setError }: Props) {
       setError("어느 날 근무의 대체휴무인지 날짜를 골라 주세요.");
       return;
     }
-    if (earnsCompOff && !compOffDay) {
-      setError("대체휴무로 쓸 평일을 골라 주세요.");
-      return;
-    }
     const nextKind =
       activeCompose === "personal" ? ("personal" as const) : activeKind;
     const nextForm =
@@ -877,13 +910,6 @@ export function CalendarPanel({ setError }: Props) {
           );
     if (activeCompose === "work" && workMode === "leave") {
       const rule = guardLeaveRules(selected, kindToSave, events);
-      if (rule) {
-        setError(rule);
-        return;
-      }
-    }
-    if (earnsCompOff && compOffDay) {
-      const rule = guardLeaveRules(compOffDay, "substitute_holiday", events);
       if (rule) {
         setError(rule);
         return;
@@ -909,21 +935,10 @@ export function CalendarPanel({ setError }: Props) {
             ? leaveSlot
             : null,
       });
-      const created = [event, ...followUps];
-      if (earnsCompOff && compOffDay) {
-        const { event: subEvent, followUps: subFollow } = await createEvent({
-          date: compOffDay,
-          kind: "substitute_holiday",
-          title: EVENT_KIND_LABEL.substitute_holiday,
-          sourceDay: selected,
-        });
-        created.push(subEvent, ...subFollow);
-      }
-      setEvents((prev) => [...prev, ...created]);
+      setEvents((prev) => [...prev, event, ...followUps]);
       setTitle("");
       setStartTime("");
       setSourceDay("");
-      setCompOffDay("");
       setLeaveSlot(null);
       await reloadBalance(from, to);
       setView("month");
@@ -1138,6 +1153,49 @@ export function CalendarPanel({ setError }: Props) {
           ))}
         </div>
       </div>
+
+      {compOffPickSource ? (
+        <div className="mx-4 mb-2 rounded-2xl bg-[#E4F6FB] px-3 py-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[12px] font-bold text-[#0B8FB8]">
+                대체휴무 날짜 고르기
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#4E5968]">
+                {shortWeekdayLabel(compOffPickSource)} 근무 대체 · 평일을
+                달력에서 눌러 주세요
+                {suggestedCompOff[0]
+                  ? ` · 추천 ${shortWeekdayLabel(suggestedCompOff[0].date)}`
+                  : ""}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={cancelCompOffPick}
+              className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#8B95A1]"
+            >
+              취소
+            </button>
+          </div>
+          {suggestedCompOff.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {suggestedCompOff.map((s) => (
+                <button
+                  key={s.date}
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void registerCompOff(s.date, compOffPickSource)
+                  }
+                  className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B8FB8]"
+                >
+                  추천 {shortWeekdayLabel(s.date)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {view === "month" ? (
         <div
@@ -1417,14 +1475,24 @@ export function CalendarPanel({ setError }: Props) {
                       const col = index % 7;
                       const isSun = col === 0;
                       const isSat = col === 6;
+                      const isCompSuggest =
+                        Boolean(compOffPickSource) &&
+                        suggestedCompOffSet.has(date);
+                      const isCompPickMode = Boolean(compOffPickSource);
+                      const isCompWeekendBlocked =
+                        isCompPickMode && isWeekendKst(date);
                       return (
                         <button
                           key={date}
                           type="button"
                           onClick={() => onDayPress(date)}
+                          disabled={busy && isCompPickMode}
                           className={cn(
                             "relative flex h-[clamp(50px,12vw,60px)] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 pb-0.5 transition-colors hover:bg-[#F7F8FA] active:scale-95",
                             isBulkPick && "bg-[#F2F4F6] ring-1 ring-[#191F28]/30",
+                            isCompSuggest &&
+                              "bg-[#E4F6FB] ring-1 ring-[#0B8FB8]/40",
+                            isCompWeekendBlocked && "opacity-30",
                             !inMonth && "opacity-35",
                           )}
                         >
@@ -1433,25 +1501,27 @@ export function CalendarPanel({ setError }: Props) {
                               "grid size-[24px] shrink-0 place-items-center rounded-full text-[12.5px] leading-none tabular-nums transition-colors",
                               isBulkPick
                                 ? "bg-[#191F28] font-bold text-white"
-                                : isToday
-                                  ? "bg-[#3182F6] font-bold text-white"
-                                  : hasAny
-                                    ? cn(
-                                        "font-bold",
-                                        isSun
-                                          ? "text-[#F04452] dark:text-[#FF6B78]"
-                                          : isSat
-                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
-                                            : "text-[#191F28]",
-                                      )
-                                    : cn(
-                                        "font-medium",
-                                        isSun
-                                          ? "text-[#F04452] dark:text-[#FF6B78]"
-                                          : isSat
-                                            ? "text-[#3182F6] dark:text-[#60A5FA]"
-                                            : "text-[#4E5968]",
-                                      ),
+                                : isCompSuggest
+                                  ? "bg-[#0B8FB8] font-bold text-white"
+                                  : isToday
+                                    ? "bg-[#3182F6] font-bold text-white"
+                                    : hasAny
+                                      ? cn(
+                                          "font-bold",
+                                          isSun
+                                            ? "text-[#F04452] dark:text-[#FF6B78]"
+                                            : isSat
+                                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                              : "text-[#191F28]",
+                                        )
+                                      : cn(
+                                          "font-medium",
+                                          isSun
+                                            ? "text-[#F04452] dark:text-[#FF6B78]"
+                                            : isSat
+                                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                              : "text-[#4E5968]",
+                                        ),
                             )}
                           >
                             {Number(date.slice(8))}
@@ -1863,45 +1933,68 @@ export function CalendarPanel({ setError }: Props) {
                   const dueBySelected = duePeekTasks;
                   return (
                     <div className="mt-2 rounded-xl bg-white/80 px-3 py-2.5">
-                      <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
-                        이날까지 할 일
-                      </p>
-                      {dueBySelected.length === 0 ? (
-                        <p className="mt-1 text-[12px] text-[#B0B8C1]">
-                          마감 업무 없어요
-                          {(selectedMeta?.taskCount ?? 0) > 0
-                            ? ` · 기록된 할 일 ${selectedMeta?.taskCount}개`
+                      <button
+                        type="button"
+                        onClick={() => setDueOpen((v) => !v)}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
+                        <span className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                          이날까지 할 일
+                          {dueBySelected.length > 0
+                            ? ` · ${dueBySelected.length}건`
                             : ""}
-                        </p>
-                      ) : (
-                        <ul className="mt-1.5 space-y-1">
-                          {dueBySelected.map((task) => (
-                            <li
-                              key={task.id}
-                              className="flex items-baseline gap-2 text-[12px]"
-                            >
-                              <span
-                                className={cn(
-                                  "shrink-0 font-bold tabular-nums",
-                                  task.dueDate && task.dueDate < selected
-                                    ? "text-[#F04452]"
-                                    : "text-[#3182F6]",
-                                )}
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 shrink-0 text-[#8B95A1] transition-transform",
+                            dueOpen && "rotate-180",
+                          )}
+                        />
+                      </button>
+                      {dueOpen ? (
+                        dueBySelected.length === 0 ? (
+                          <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
+                            마감 업무 없어요
+                            {(selectedMeta?.taskCount ?? 0) > 0
+                              ? ` · 기록된 할 일 ${selectedMeta?.taskCount}개`
+                              : ""}
+                          </p>
+                        ) : (
+                          <ul className="mt-1.5 space-y-1">
+                            {dueBySelected.map((task) => (
+                              <li
+                                key={task.id}
+                                className="flex items-baseline gap-2 text-[12px]"
                               >
-                                {task.dueDate === selected
-                                  ? task.time
-                                    ? `오늘 ${task.time}`
-                                    : "오늘"
-                                  : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
-                                      task.time ? ` ${task.time}` : ""
-                                    }`}
-                              </span>
-                              <span className="min-w-0 truncate font-medium text-[#191F28]">
-                                {task.title}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                                <span
+                                  className={cn(
+                                    "shrink-0 font-bold tabular-nums",
+                                    task.dueDate && task.dueDate < selected
+                                      ? "text-[#F04452]"
+                                      : "text-[#3182F6]",
+                                  )}
+                                >
+                                  {task.dueDate === selected
+                                    ? task.time
+                                      ? `오늘 ${task.time}`
+                                      : "오늘"
+                                    : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
+                                        task.time ? ` ${task.time}` : ""
+                                      }`}
+                                </span>
+                                <span className="min-w-0 truncate font-medium text-[#191F28]">
+                                  {task.title}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )
+                      ) : (
+                        <p className="mt-1 text-[11px] text-[#B0B8C1]">
+                          {dueBySelected.length === 0
+                            ? "눌러서 확인"
+                            : "눌러서 목록 보기"}
+                        </p>
                       )}
                       <p className="mt-2.5 text-[10px] font-bold tracking-wide text-[#8B95A1]">
                         이날 일정
@@ -1970,10 +2063,7 @@ export function CalendarPanel({ setError }: Props) {
                           key={opt.id}
                           type="button"
                           disabled={workPlan.locked}
-                          onClick={() => {
-                            setWorkForm(opt.id);
-                            setCompOffDay("");
-                          }}
+                          onClick={() => setWorkForm(opt.id)}
                           className={cn(
                             "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40",
                             workForm === opt.id
@@ -1984,6 +2074,16 @@ export function CalendarPanel({ setError }: Props) {
                           {opt.label}
                         </button>
                       ))}
+                      {canAddCompOffForSelected ? (
+                        <button
+                          type="button"
+                          disabled={busy || Boolean(compOffPickSource)}
+                          onClick={() => startCompOffPick(selected)}
+                          className="rounded-full bg-[#E4F6FB] px-3 py-1.5 text-[12px] font-semibold text-[#0B8FB8] transition-colors hover:bg-[#D3F0F8] disabled:opacity-40"
+                        >
+                          대휴 추가
+                        </button>
+                      ) : null}
                     </div>
                     <p className="mt-1.5 text-[11px] text-[#8B95A1]">
                       {formatScheduleHint(
@@ -1991,46 +2091,20 @@ export function CalendarPanel({ setError }: Props) {
                         selected,
                       )}
                     </p>
-                    {earnsCompOff ? (
-                      <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
-                        <p className="mb-1.5 text-[11px] font-semibold text-[#8B95A1]">
-                          대체휴무 날짜 · 이 달 평일
-                        </p>
-                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-                          {monthWeekdays.map((day) => {
-                            const taken = occupiedLeaveDays.has(day);
-                            const blocked = Boolean(
-                              guardLeaveRules(
-                                day,
-                                "substitute_holiday",
-                                events,
-                              ),
-                            );
-                            const disabled = taken || blocked;
-                            return (
-                              <button
-                                key={day}
-                                type="button"
-                                disabled={disabled}
-                                onClick={() => setCompOffDay(day)}
-                                className={cn(
-                                  "rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors disabled:opacity-35",
-                                  compOffDay === day
-                                    ? "bg-[#0B8FB8] text-white"
-                                    : "bg-[#F2F4F6] text-[#4E5968]",
-                                )}
-                              >
-                                {shortWeekdayLabel(day)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {!compOffDay ? (
-                          <p className="mt-1.5 text-[10px] text-[#8B95A1]">
-                            쓸 평일을 고르면 근무와 함께 등록돼요.
-                          </p>
-                        ) : null}
-                      </div>
+                    {canAddCompOffForSelected && suggestedCompOff[0] ? (
+                      <p className="mt-1 text-[10px] leading-snug text-[#8B95A1]">
+                        추천 휴무일{" "}
+                        <button
+                          type="button"
+                          className="font-bold text-[#0B8FB8] underline-offset-2 hover:underline"
+                          onClick={() => startCompOffPick(selected)}
+                        >
+                          {shortWeekdayLabel(suggestedCompOff[0].date)}
+                        </button>
+                        {suggestedCompOff[0].reasons[0]
+                          ? ` · ${suggestedCompOff[0].reasons[0]}`
+                          : ""}
+                      </p>
                     ) : null}
                     <div className="mt-2">
                       <button
@@ -2074,17 +2148,11 @@ export function CalendarPanel({ setError }: Props) {
                       />
                       <Button
                         type="button"
-                        disabled={
-                          busy ||
-                          (workForm === "other" && !title.trim()) ||
-                          (earnsCompOff && !compOffDay)
-                        }
+                        disabled={busy || (workForm === "other" && !title.trim())}
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
-                        {earnsCompOff && !compOffDay
-                          ? "대체일 선택"
-                          : "추가"}
+                        추가
                       </Button>
                     </div>
                   </>

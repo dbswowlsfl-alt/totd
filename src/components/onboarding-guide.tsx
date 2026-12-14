@@ -7,7 +7,6 @@ import {
   Moon,
   SunMedium,
   Settings,
-  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -17,7 +16,7 @@ const STORAGE_KEY = "totd-onboarding-done";
 const PAGES = [
   {
     title: "하단 탭으로 이동해요",
-    body: "앱 아래 네 탭으로 하루·일정·가계부·설정을 오가요.",
+    body: "앱 아래 세 탭으로 하루·일정·설정을 오가요.",
     items: [
       {
         icon: SunMedium,
@@ -30,9 +29,9 @@ const PAGES = [
         desc: "근무·휴무·개인 일정 관리, 근무표 사진으로 일정 넣기",
       },
       {
-        icon: Wallet,
-        label: "가계부",
-        desc: "지출·수입·점심 리뷰 기록, 뭐 먹지 룰렛, 엑셀 저장",
+        icon: Settings,
+        label: "설정",
+        desc: "나이트모드·응원 사진·연차 기초값",
       },
     ],
   },
