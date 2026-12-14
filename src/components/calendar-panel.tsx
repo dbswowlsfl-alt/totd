@@ -203,11 +203,29 @@ const WORK_BAR: Record<CalendarEventKind, string> = {
 
 /** 월 타임라인에서 날짜 옆에 붙는 근무 버블. 야출은 야와 겹치지 않게 얓. */
 const WORK_DATE_BUBBLE: Partial<
-  Record<CalendarEventKind, { glyph: string; bg: string; label: string }>
+  Record<
+    CalendarEventKind,
+    { glyph: string; bg: string; text: string; label: string }
+  >
 > = {
-  work_day: { glyph: "일", bg: WORK_BAR.work_day, label: "일근" },
-  work_night: { glyph: "야", bg: WORK_BAR.work_night, label: "야근" },
-  work_night_out: { glyph: "얓", bg: WORK_BAR.work_night_out, label: "야출" },
+  work_day: {
+    glyph: "일",
+    bg: WORK_BAR.work_day,
+    text: "#083322",
+    label: "일근",
+  },
+  work_night: {
+    glyph: "야",
+    bg: WORK_BAR.work_night,
+    text: "#ffffff",
+    label: "야근",
+  },
+  work_night_out: {
+    glyph: "얓",
+    bg: WORK_BAR.work_night_out,
+    text: "#ffffff",
+    label: "야출",
+  },
 };
 
 const WORK_BUBBLE_ORDER: CalendarEventKind[] = [
@@ -254,6 +272,7 @@ function flowBarsForWeek(
     const row = byDate.get(date);
     if (!row) return;
     for (const event of row.work) {
+      // 일근·야근·야출은 날짜 옆 버블. 막대로 이어 붙이지 않는다.
       if (WORK_DATE_BUBBLE[event.kind]) continue;
       seeds.push({
         col,
@@ -2055,7 +2074,7 @@ export function CalendarPanel({ setError }: Props) {
                         <div className="grid grid-cols-7">
                           {slice.map((date, index) => {
                             if (!date) {
-                              return <div key={`flow-blank-${week}-${index}`} className="h-7" />;
+                              return <div key={`flow-blank-${week}-${index}`} className="h-8" />;
                             }
                             const inMonth = date.slice(0, 7) === (monthFrom ?? "").slice(0, 7);
                             const isSun = index === 0;
@@ -2068,13 +2087,13 @@ export function CalendarPanel({ setError }: Props) {
                                 type="button"
                                 onClick={() => openWeek(date)}
                                 className={cn(
-                                  "relative flex h-7 items-start justify-center pt-0.5",
+                                  "flex h-8 items-center justify-center gap-0.5",
                                   !inMonth && !isWeekScope && "opacity-35",
                                 )}
                               >
                                 <span
                                   className={cn(
-                                    "grid size-6 place-items-center rounded-full text-[13px] font-bold tabular-nums leading-none",
+                                    "grid size-6 shrink-0 place-items-center rounded-full text-[13px] font-bold tabular-nums leading-none",
                                     isToday
                                       ? "bg-[#F04452] text-white"
                                       : isSun
@@ -2088,10 +2107,10 @@ export function CalendarPanel({ setError }: Props) {
                                 </span>
                                 {bubble ? (
                                   <span
-                                    className="absolute top-1 left-[calc(50%+8px)] grid size-[15px] place-items-center rounded-full text-[9px] font-bold leading-none"
+                                    className="grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] font-bold leading-none"
                                     style={{
                                       backgroundColor: bubble.bg,
-                                      color: barTextColor(bubble.bg),
+                                      color: bubble.text,
                                     }}
                                     title={bubble.label}
                                   >
