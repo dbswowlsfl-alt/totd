@@ -1485,7 +1485,6 @@ export function TodayPanel({
 
           {taskLabels.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-[#8B95A1]">분류</span>
               <button
                 type="button"
                 onClick={() => setSelectedLabelId(null)}
