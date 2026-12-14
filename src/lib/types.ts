@@ -30,6 +30,8 @@ export type Task = {
   day?: string;
   /** 링크·메모 평문 (클릭 링크/크롤링 없음, 복붙용) */
   linkMemo: string;
+  /** 설정에서 만든 할 일 카테고리(라벨) id */
+  labelId: string | null;
   sortOrder: number;
   createdAt: number;
 };

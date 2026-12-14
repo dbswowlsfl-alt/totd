@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import {
   fetchDay,
   fetchEvents,
+  fetchTaskLabels,
   fetchUpcomingDueTasks,
   patchTask,
   postDay,
@@ -225,6 +226,10 @@ export function TodayPanel({
   const [dueDate, setDueDate] = useState("");
   const [dueTime, setDueTime] = useState("");
   const [upcoming, setUpcoming] = useState<Task[]>([]);
+  const [taskLabels, setTaskLabels] = useState<
+    { id: string; name: string; color: string }[]
+  >([]);
+  const [selectedLabelId, setSelectedLabelId] = useState<string | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [peekDate, setPeekDate] = useState(day.date);
@@ -433,6 +438,26 @@ export function TodayPanel({
     };
   }, [day.clockInAt, day.tasks]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchTaskLabels()
+      .then((labels) => {
+        if (!cancelled) setTaskLabels(labels);
+      })
+      .catch(() => {
+        if (!cancelled) setTaskLabels([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const labelById = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>();
+    for (const label of taskLabels) map.set(label.id, label);
+    return map;
+  }, [taskLabels]);
+
   const sortedTasks = useMemo(() => {
     return [...day.tasks].sort((a, b) => {
       const secA = sectionForTask(a, day.date);
@@ -618,6 +643,7 @@ export function TodayPanel({
       scheduledTime?: string;
       scheduledEndTime?: string;
       linkMemo?: string;
+      labelId?: string | null;
     },
   ) {
     const trimmed = taskTitle.trim();
@@ -630,6 +656,7 @@ export function TodayPanel({
     const schedEndVal =
       schedDateVal && schedTimeVal ? opts?.scheduledEndTime ?? "" : "";
     const linkMemoVal = (opts?.linkMemo ?? "").trim().slice(0, 2000);
+    const labelIdVal = opts?.labelId ?? selectedLabelId;
 
     const belongsOnCurrentDay =
       !schedDateVal || schedDateVal === targetDate || Boolean(dueDateVal);
@@ -688,6 +715,7 @@ export function TodayPanel({
         priority: "normal",
         day: targetDate,
         linkMemo: linkMemoVal,
+        labelId: labelIdVal,
         sortOrder: insertOrder,
         createdAt: Date.now(),
       };
@@ -709,6 +737,7 @@ export function TodayPanel({
           title: trimmed,
           time: dueTimeVal,
           linkMemo: linkMemoVal,
+          labelId: labelIdVal,
           ...(FEATURE_TASK_WORK_DESK
             ? {
                 category: "work" as const,
@@ -1427,6 +1456,7 @@ export function TodayPanel({
               scheduledEndTime:
                 pickedSchedDate && pickedSchedTime ? pickedSchedEndTime : "",
               linkMemo: pickedLinkMemo,
+              labelId: selectedLabelId,
             });
             if (pickedSchedDate) {
               void checkAndAlertConflict(
@@ -1484,6 +1514,51 @@ export function TodayPanel({
               >
                 <X className="size-3.5" />
               </button>
+            </div>
+          ) : null}
+
+          {taskLabels.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedLabelId(null)}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors",
+                  selectedLabelId == null
+                    ? "bg-[#191F28] text-white"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                없음
+              </button>
+              {taskLabels.map((label) => (
+                <button
+                  key={label.id}
+                  type="button"
+                  onClick={() =>
+                    setSelectedLabelId((prev) =>
+                      prev === label.id ? null : label.id,
+                    )
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition-colors",
+                    selectedLabelId === label.id
+                      ? "text-white"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                  )}
+                  style={
+                    selectedLabelId === label.id
+                      ? { backgroundColor: label.color }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: label.color }}
+                  />
+                  {label.name}
+                </button>
+              ))}
             </div>
           ) : null}
 
@@ -2203,11 +2278,22 @@ export function TodayPanel({
                             >
                               <p
                                 className={cn(
-                                  "text-[13.5px] leading-[20px] font-medium break-words text-[#191F28]",
+                                  "flex items-start gap-1.5 text-[13.5px] leading-[20px] font-medium break-words text-[#191F28]",
                                   checked && "text-[#8B95A1] line-through",
                                 )}
                               >
-                                {task.title}
+                                {task.labelId && labelById.get(task.labelId) ? (
+                                  <span
+                                    className="mt-[5px] size-2 shrink-0 rounded-full"
+                                    style={{
+                                      backgroundColor: labelById.get(
+                                        task.labelId,
+                                      )!.color,
+                                    }}
+                                    title={labelById.get(task.labelId)!.name}
+                                  />
+                                ) : null}
+                                <span className="min-w-0">{task.title}</span>
                               </p>
                             </button>
                             <div className="flex h-[20px] shrink-0 items-center gap-1">

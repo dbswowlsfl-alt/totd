@@ -62,6 +62,7 @@ export async function POST(request: Request) {
     scheduledTime?: string;
     scheduledEndTime?: string;
     linkMemo?: string;
+    labelId?: string | null;
     learned?: string;
     learningId?: string;
     workForm?: WorkForm;
@@ -354,6 +355,7 @@ export async function POST(request: Request) {
           scheduledTime: body.scheduledTime,
           scheduledEndTime: body.scheduledEndTime,
           linkMemo: body.linkMemo,
+          labelId: body.labelId,
         },
       );
       return Response.json(log, {

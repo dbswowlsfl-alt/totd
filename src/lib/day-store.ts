@@ -70,6 +70,7 @@ type TaskRow = {
   priority: string | null;
   day: string | Date;
   link_memo: string | null;
+  label_id: string | null;
   sort_order: number | string | null;
   created_at: string | Date;
 };
@@ -140,6 +141,7 @@ function mapTask(row: TaskRow): Task {
     priority: mapPriority(row.priority),
     day: toDateKey(row.day),
     linkMemo: row.link_memo ?? "",
+    labelId: row.label_id ? String(row.label_id) : null,
     sortOrder: Number(row.sort_order ?? 0),
     createdAt:
       row.created_at instanceof Date
@@ -149,7 +151,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, sort_order, created_at";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -1118,6 +1120,7 @@ export async function addTask(
     scheduledTime?: string | null;
     scheduledEndTime?: string | null;
     linkMemo?: string | null;
+    labelId?: string | null;
   },
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
@@ -1138,6 +1141,9 @@ export async function addTask(
   const scheduledEndTime =
     rawSchedEnd && rawSchedEnd !== scheduledTime ? rawSchedEnd : "";
   const linkMemo = normalizeLinkMemo(options?.linkMemo);
+  const labelRaw = options?.labelId?.trim() ?? "";
+  const labelId =
+    labelRaw && /^[0-9a-f-]{36}$/i.test(labelRaw) ? labelRaw : null;
 
   // 마감일 없이 다른 날 일시(회의·미팅 등)만 잡으면 해당 날짜 소속으로 저장
   const taskDay = !dueDate && scheduledDate ? scheduledDate : day;
@@ -1204,9 +1210,9 @@ export async function addTask(
   await sql(
     `insert into tasks (
        id, owner_sub, stage, day, title, time, status, category,
-       due_date, scheduled_date, scheduled_time, scheduled_end_time, link_memo, sort_order
+       due_date, scheduled_date, scheduled_time, scheduled_end_time, link_memo, label_id, sort_order
      )
-     values ($13::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date, $8::date, $9, $10, $11, $12)`,
+     values ($14::uuid, $1, $2, $3::date, $4, $5, 'todo', $6, $7::date, $8::date, $9, $10, $11, $12::uuid, $13)`,
     [
       ownerSub,
       stage,
@@ -1219,6 +1225,7 @@ export async function addTask(
       scheduledTime,
       scheduledEndTime,
       linkMemo,
+      labelId,
       nextOrder,
       crypto.randomUUID(),
     ],
@@ -1418,6 +1425,7 @@ export async function updateTask(
     pinned?: boolean;
     priority?: TaskPriority;
     linkMemo?: string;
+    labelId?: string | null;
   },
   viewDate?: string | null,
 ): Promise<DayLog | null> {
@@ -1481,6 +1489,14 @@ export async function updateTask(
     patch.linkMemo !== undefined
       ? normalizeLinkMemo(patch.linkMemo)
       : current.link_memo ?? "";
+  const nextLabelId =
+    patch.labelId !== undefined
+      ? patch.labelId && /^[0-9a-f-]{36}$/i.test(patch.labelId.trim())
+        ? patch.labelId.trim()
+        : null
+      : current.label_id
+        ? String(current.label_id)
+        : null;
 
   const currentDay = toDateKey(current.day);
   const nextDay = !nextDue && nextSched ? nextSched : currentDay;
@@ -1499,7 +1515,8 @@ export async function updateTask(
          pinned = $10,
          priority = $11,
          day = $12::date,
-         link_memo = $13
+         link_memo = $13,
+         label_id = $14::uuid
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -1515,6 +1532,7 @@ export async function updateTask(
       nextPriority,
       nextDay,
       nextLinkMemo,
+      nextLabelId,
     ],
   );
 

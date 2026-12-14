@@ -87,6 +87,33 @@ export async function fetchUpcomingDueTasks(): Promise<Task[]> {
   return data.tasks;
 }
 
+export type TaskLabelDto = {
+  id: string;
+  name: string;
+  color: string;
+  sortOrder: number;
+};
+
+export async function fetchTaskLabels(): Promise<TaskLabelDto[]> {
+  const data = await parse<{ labels: TaskLabelDto[] }>(
+    await fetch("/api/task-labels"),
+  );
+  return data.labels;
+}
+
+export async function saveTaskLabels(
+  labels: { id?: string; name: string; color: string }[],
+): Promise<TaskLabelDto[]> {
+  const data = await parse<{ labels: TaskLabelDto[] }>(
+    await fetch("/api/task-labels", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ labels }),
+    }),
+  );
+  return data.labels;
+}
+
 export async function fetchTasksInRange(
   from: string,
   to: string,

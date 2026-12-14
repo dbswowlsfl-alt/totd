@@ -27,9 +27,11 @@ import {
   fetchDay,
   fetchEvents,
   fetchLeaveBalance,
+  fetchTaskLabels,
   fetchTasksInRange,
   fetchUpcomingDueTasks,
   removeEvent,
+  type TaskLabelDto,
 } from "@/lib/client-api";
 import {
   guardLeaveRules,
@@ -262,6 +264,9 @@ export function CalendarPanel({ setError }: Props) {
   const [dayEventsOpen, setDayEventsOpen] = useState(false);
   /** 대휴 검토용: 그주 마감 할 일 */
   const [weekDueRef, setWeekDueRef] = useState<Task[]>([]);
+  /** 타임라인 우측: 오늘 탭 할 일 흐름 */
+  const [timelineTasks, setTimelineTasks] = useState<Task[]>([]);
+  const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
@@ -702,11 +707,15 @@ export function CalendarPanel({ setError }: Props) {
       fetchCalendar(from, to),
       fetchEvents(from, to),
       fetchLeaveBalance(from, to),
+      fetchTasksInRange(from, to),
+      fetchTaskLabels().catch(() => [] as TaskLabelDto[]),
     ])
-      .then(([dayRows, eventRows, leave]) => {
+      .then(([dayRows, eventRows, leave, tasks, labels]) => {
         if (cancelled) return;
         setDays(dayRows);
         setEvents(eventRows);
+        setTimelineTasks(tasks);
+        setTaskLabels(labels);
         setBalance({
           remaining: leave.report.remaining,
           earned: leave.report.earned,
@@ -839,15 +848,71 @@ export function CalendarPanel({ setError }: Props) {
       });
   }, [visibleEvents, cursor, isWeekScope, activeWeekKeys]);
 
-  const agendaByDate = useMemo(() => {
-    const map = new Map<string, CalendarEvent[]>();
+  const labelById = useMemo(() => {
+    const map = new Map<string, TaskLabelDto>();
+    for (const label of taskLabels) map.set(label.id, label);
+    return map;
+  }, [taskLabels]);
+
+  const timelineRows = useMemo(() => {
+    const rangeStart =
+      isWeekScope && activeWeekKeys.length === 7
+        ? activeWeekKeys[0]!
+        : monthFrom;
+    const rangeEnd =
+      isWeekScope && activeWeekKeys.length === 7
+        ? activeWeekKeys[6]!
+        : monthTo;
+    if (!rangeStart || !rangeEnd) return [] as {
+      date: string;
+      work: CalendarEvent[];
+      tasks: Task[];
+    }[];
+
+    const workMap = new Map<string, CalendarEvent[]>();
     for (const event of monthAgenda) {
-      const list = map.get(event.date) ?? [];
+      if (eventCategory(event.kind) !== "work") continue;
+      const list = workMap.get(event.date) ?? [];
       list.push(event);
-      map.set(event.date, list);
+      workMap.set(event.date, list);
     }
-    return [...map.entries()];
-  }, [monthAgenda]);
+
+    const taskMap = new Map<string, Task[]>();
+    for (const task of timelineTasks) {
+      const date =
+        task.scheduledDate || task.dueDate || task.day || null;
+      if (!date || date < rangeStart || date > rangeEnd) continue;
+      const list = taskMap.get(date) ?? [];
+      list.push(task);
+      taskMap.set(date, list);
+    }
+
+    const dates = new Set<string>([...workMap.keys(), ...taskMap.keys()]);
+    return [...dates]
+      .sort((a, b) => a.localeCompare(b))
+      .map((date) => {
+        const work = [...(workMap.get(date) ?? [])].sort((a, b) =>
+          (a.startTime || "").localeCompare(b.startTime || ""),
+        );
+        const tasks = [...(taskMap.get(date) ?? [])].sort((a, b) => {
+          const ta =
+            a.scheduledTime || a.time || (a.status === "done" ? "99:99" : "00:00");
+          const tb =
+            b.scheduledTime || b.time || (b.status === "done" ? "99:99" : "00:00");
+          const byTime = ta.localeCompare(tb);
+          if (byTime !== 0) return byTime;
+          return a.sortOrder - b.sortOrder;
+        });
+        return { date, work, tasks };
+      });
+  }, [
+    monthAgenda,
+    timelineTasks,
+    isWeekScope,
+    activeWeekKeys,
+    monthFrom,
+    monthTo,
+  ]);
 
   function shiftMonth(delta: number) {
     if (!cursor) return;
@@ -1625,19 +1690,23 @@ export function CalendarPanel({ setError }: Props) {
             )}
           >
             {layout === "schedule" ? (
-              agendaByDate.length === 0 ? (
+              timelineRows.length === 0 ? (
                 <p className="px-1 py-8 text-center text-[12px] text-[#8B95A1]">
                   {isWeekScope
-                    ? filter === "work"
-                      ? "이번 주 근무 일정이 없어요."
-                      : "이번 주 일정이 없어요."
-                    : filter === "work"
-                      ? "이번 달 근무 일정이 없어요."
-                      : "이번 달 일정이 없어요."}
+                    ? "이번 주 근무·할 일 흐름이 없어요."
+                    : "이번 달 근무·할 일 흐름이 없어요."}
                 </p>
               ) : (
                 <div className="space-y-4">
-                  {agendaByDate.map(([date, dayEvents]) => {
+                  <div className="sticky top-0 z-[1] -mx-1 grid grid-cols-2 gap-2 bg-white/95 px-1 py-1 backdrop-blur-sm dark:bg-[#191F28]/95">
+                    <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                      근무
+                    </p>
+                    <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                      할 일
+                    </p>
+                  </div>
+                  {timelineRows.map(({ date, work, tasks }) => {
                     const dow = new Date(
                       Date.UTC(
                         Number(date.slice(0, 4)),
@@ -1685,36 +1754,121 @@ export function CalendarPanel({ setError }: Props) {
                             추가
                           </span>
                         </button>
-                        <ul className="space-y-1">
-                          {dayEvents.map((event) => {
-                            const label = calendarEventLabel(event);
-                            return (
-                              <li key={event.id}>
-                                <button
-                                  type="button"
-                                  onClick={() => openWeek(event.date)}
-                                  className={cn(
-                                    "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-transform active:scale-[0.99]",
-                                    agendaRowClass(event.kind),
-                                  )}
-                                >
-                                  {event.startTime ? (
-                                    <span className="w-11 shrink-0 text-[11.5px] font-bold tabular-nums opacity-80">
-                                      {formatHm(event.startTime)}
-                                    </span>
-                                  ) : (
-                                    <span className="w-11 shrink-0 text-[10.5px] font-semibold opacity-50">
-                                      종일
-                                    </span>
-                                  )}
-                                  <span className="min-w-0 truncate text-[12.5px] font-medium">
-                                    {label}
-                                  </span>
-                                </button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <ul className="min-w-0 space-y-1 border-r border-[#EEF0F3] pr-2">
+                            {work.length === 0 ? (
+                              <li className="px-1 py-1.5 text-[11px] text-[#C4CAD2]">
+                                —
                               </li>
-                            );
-                          })}
-                        </ul>
+                            ) : (
+                              work.map((event) => {
+                                const label = calendarEventLabel(event);
+                                return (
+                                  <li key={event.id}>
+                                    <button
+                                      type="button"
+                                      onClick={() => openWeek(event.date)}
+                                      className={cn(
+                                        "flex w-full items-start gap-1.5 rounded-lg px-2 py-1.5 text-left transition-transform active:scale-[0.99]",
+                                        agendaRowClass(event.kind),
+                                      )}
+                                    >
+                                      {event.startTime ? (
+                                        <span className="shrink-0 text-[10.5px] font-bold tabular-nums opacity-80">
+                                          {formatHm(event.startTime)}
+                                        </span>
+                                      ) : (
+                                        <span className="shrink-0 text-[10px] font-semibold opacity-50">
+                                          종일
+                                        </span>
+                                      )}
+                                      <span className="min-w-0 break-words text-[11.5px] font-medium leading-snug">
+                                        {label}
+                                      </span>
+                                    </button>
+                                  </li>
+                                );
+                              })
+                            )}
+                          </ul>
+                          <ul className="min-w-0 space-y-1 pl-0.5">
+                            {tasks.length === 0 ? (
+                              <li className="px-1 py-1.5 text-[11px] text-[#C4CAD2]">
+                                —
+                              </li>
+                            ) : (
+                              tasks.map((task) => {
+                                const label = task.labelId
+                                  ? labelById.get(task.labelId)
+                                  : undefined;
+                                const when =
+                                  task.scheduledTime ||
+                                  (task.dueDate === date && task.time
+                                    ? task.time
+                                    : "");
+                                return (
+                                  <li key={task.id}>
+                                    <button
+                                      type="button"
+                                      onClick={() => openWeek(date)}
+                                      className={cn(
+                                        "flex w-full items-start gap-1.5 rounded-lg bg-[#F7F8FA] px-2 py-1.5 text-left transition-transform active:scale-[0.99]",
+                                        task.status === "done" && "opacity-55",
+                                      )}
+                                    >
+                                      {label ? (
+                                        <span
+                                          className="mt-[3px] size-2 shrink-0 rounded-full"
+                                          style={{
+                                            backgroundColor: label.color,
+                                          }}
+                                          title={label.name}
+                                        />
+                                      ) : (
+                                        <span className="mt-[3px] size-2 shrink-0 rounded-full bg-[#D1D6DB]" />
+                                      )}
+                                      <span className="min-w-0 flex-1">
+                                        <span
+                                          className={cn(
+                                            "block break-words text-[11.5px] font-medium leading-snug text-[#191F28]",
+                                            task.status === "done" &&
+                                              "line-through text-[#8B95A1]",
+                                          )}
+                                        >
+                                          {task.title}
+                                        </span>
+                                        <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold text-[#8B95A1]">
+                                          {when ? (
+                                            <span className="tabular-nums">
+                                              {formatHm(when)}
+                                            </span>
+                                          ) : null}
+                                          {label ? (
+                                            <span
+                                              className="rounded px-1 py-px text-[9px] font-bold text-white"
+                                              style={{
+                                                backgroundColor: label.color,
+                                              }}
+                                            >
+                                              {label.name}
+                                            </span>
+                                          ) : null}
+                                          {task.scheduledDate === date ? (
+                                            <span>일정</span>
+                                          ) : task.dueDate === date ? (
+                                            <span>마감</span>
+                                          ) : (
+                                            <span>작성</span>
+                                          )}
+                                        </span>
+                                      </span>
+                                    </button>
+                                  </li>
+                                );
+                              })
+                            )}
+                          </ul>
+                        </div>
                       </section>
                     );
                   })}

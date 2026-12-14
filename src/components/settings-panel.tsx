@@ -24,7 +24,13 @@ import { SettingsQuickTasks } from "@/components/settings-quick-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
-import { fetchLeaveBalance, saveLeaveBalance } from "@/lib/client-api";
+import {
+  fetchLeaveBalance,
+  fetchTaskLabels,
+  saveLeaveBalance,
+  saveTaskLabels,
+  type TaskLabelDto,
+} from "@/lib/client-api";
 import {
   getDesktopAutoLaunch,
   hasDesktopNativeControls,
@@ -76,6 +82,17 @@ import { TRIGGER_TEST_REMINDER_EVENT } from "@/components/work-reminders";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+const LABEL_COLORS = [
+  "#3182F6",
+  "#0B9B6B",
+  "#D97706",
+  "#E84B8A",
+  "#6E44FF",
+  "#0B8FB8",
+  "#F04452",
+  "#8B95A1",
+] as const;
+
 type Props = {
   day: DayLog | null;
   onDayChange: (next: DayLog) => void;
@@ -100,6 +117,9 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
+  const [labelsSaved, setLabelsSaved] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [cheersOpen, setCheersOpen] = useState(false);
   const [routines, setRoutines] = useState<DailyRoutine[]>([]);
@@ -152,6 +172,9 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     window.addEventListener(ROUTINES_EVENT, onRt);
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
+    void fetchTaskLabels()
+      .then(setTaskLabels)
+      .catch(() => setTaskLabels([]));
     void fetch("/api/auth/me")
       .then((r) => r.json())
       .then(
@@ -296,6 +319,27 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
       setLeaveSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "연차 설정 저장 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveTaskLabels() {
+    setBusy(true);
+    setLabelsSaved(false);
+    setError(null);
+    try {
+      const saved = await saveTaskLabels(
+        taskLabels.map((l) => ({
+          id: l.id,
+          name: l.name,
+          color: l.color,
+        })),
+      );
+      setTaskLabels(saved);
+      setLabelsSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "카테고리 저장 실패");
     } finally {
       setBusy(false);
     }
@@ -881,6 +925,121 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               onClick={() => void onSaveLeaveSettings()}
             >
               {leaveSaved ? "저장됨" : "연차 설정 저장"}
+            </Button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => setLabelsOpen((v) => !v)}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={labelsOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            할 일 카테고리
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              labelsOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {labelsOpen ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              오늘 탭·타임라인에서 쓸 분류와 색을 정해요.
+            </p>
+            {taskLabels.map((label, index) => (
+              <div
+                key={label.id}
+                className="flex items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2"
+              >
+                <span
+                  className="size-3 shrink-0 rounded-full"
+                  style={{ backgroundColor: label.color }}
+                />
+                <Input
+                  value={label.name}
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    setTaskLabels((prev) =>
+                      prev.map((row, i) =>
+                        i === index ? { ...row, name } : row,
+                      ),
+                    );
+                    setLabelsSaved(false);
+                  }}
+                  className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                  placeholder="카테고리 이름"
+                />
+                <div className="flex shrink-0 gap-1">
+                  {LABEL_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => {
+                        setTaskLabels((prev) =>
+                          prev.map((row, i) =>
+                            i === index ? { ...row, color } : row,
+                          ),
+                        );
+                        setLabelsSaved(false);
+                      }}
+                      className={cn(
+                        "size-4 rounded-full ring-offset-1",
+                        label.color === color && "ring-2 ring-[#191F28]",
+                      )}
+                      style={{ backgroundColor: color }}
+                      aria-label={`색 ${color}`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTaskLabels((prev) =>
+                      prev.filter((_, i) => i !== index),
+                    );
+                    setLabelsSaved(false);
+                  }}
+                  className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
+                  aria-label="카테고리 삭제"
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={busy || taskLabels.length >= 20}
+              className="h-9 w-full rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+              onClick={() => {
+                setTaskLabels((prev) => [
+                  ...prev,
+                  {
+                    id: crypto.randomUUID(),
+                    name: "",
+                    color: LABEL_COLORS[prev.length % LABEL_COLORS.length]!,
+                    sortOrder: prev.length,
+                  },
+                ]);
+                setLabelsSaved(false);
+              }}
+            >
+              <Plus className="mr-1 size-3.5" />
+              카테고리 추가
+            </Button>
+            <Button
+              type="button"
+              disabled={busy}
+              className="h-10 w-full rounded-xl bg-[#191F28] text-[13px] font-semibold text-white hover:bg-[#333D4B]"
+              onClick={() => void onSaveTaskLabels()}
+            >
+              {labelsSaved ? "저장됨" : "카테고리 저장"}
             </Button>
           </div>
         ) : null}
