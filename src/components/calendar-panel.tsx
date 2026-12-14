@@ -201,6 +201,31 @@ const WORK_BAR: Record<CalendarEventKind, string> = {
   personal: "#D1D6DB",
 };
 
+/** 월 타임라인에서 날짜 옆에 붙는 근무 버블. 야출은 야와 겹치지 않게 얓. */
+const WORK_DATE_BUBBLE: Partial<
+  Record<CalendarEventKind, { glyph: string; bg: string; label: string }>
+> = {
+  work_day: { glyph: "일", bg: WORK_BAR.work_day, label: "일근" },
+  work_night: { glyph: "야", bg: WORK_BAR.work_night, label: "야근" },
+  work_night_out: { glyph: "얓", bg: WORK_BAR.work_night_out, label: "야출" },
+};
+
+const WORK_BUBBLE_ORDER: CalendarEventKind[] = [
+  "work_night_out",
+  "work_night",
+  "work_day",
+];
+
+function workDateBubble(events: CalendarEvent[] | undefined) {
+  if (!events) return null;
+  for (const kind of WORK_BUBBLE_ORDER) {
+    if (events.some((event) => event.kind === kind)) {
+      return WORK_DATE_BUBBLE[kind] ?? null;
+    }
+  }
+  return null;
+}
+
 type FlowBar = {
   id: string;
   start: number;
@@ -229,6 +254,7 @@ function flowBarsForWeek(
     const row = byDate.get(date);
     if (!row) return;
     for (const event of row.work) {
+      if (WORK_DATE_BUBBLE[event.kind]) continue;
       seeds.push({
         col,
         key: `w:${event.kind}:${event.leaveSlot ?? ""}`,
@@ -2035,13 +2061,14 @@ export function CalendarPanel({ setError }: Props) {
                             const isSun = index === 0;
                             const isSat = index === 6;
                             const isToday = date === today;
+                            const bubble = workDateBubble(byDate.get(date)?.work);
                             return (
                               <button
                                 key={date}
                                 type="button"
                                 onClick={() => openWeek(date)}
                                 className={cn(
-                                  "flex h-7 items-start justify-center pt-0.5",
+                                  "relative flex h-7 items-start justify-center pt-0.5",
                                   !inMonth && !isWeekScope && "opacity-35",
                                 )}
                               >
@@ -2059,6 +2086,18 @@ export function CalendarPanel({ setError }: Props) {
                                 >
                                   {Number(date.slice(8))}
                                 </span>
+                                {bubble ? (
+                                  <span
+                                    className="absolute top-1 left-[calc(50%+8px)] grid size-[15px] place-items-center rounded-full text-[9px] font-bold leading-none"
+                                    style={{
+                                      backgroundColor: bubble.bg,
+                                      color: barTextColor(bubble.bg),
+                                    }}
+                                    title={bubble.label}
+                                  >
+                                    {bubble.glyph}
+                                  </span>
+                                ) : null}
                               </button>
                             );
                           })}
