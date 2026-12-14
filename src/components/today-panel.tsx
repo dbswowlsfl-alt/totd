@@ -19,7 +19,6 @@ import { CheerCard } from "@/components/cheer-card";
 import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
-import { QuickTaskPresets } from "@/components/quick-task-presets";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
 import { TodayDueSheet } from "@/components/today-due-sheet";
 import { Button } from "@/components/ui/button";
@@ -1385,37 +1384,23 @@ export function TodayPanel({
         </div>
       ) : null}
 
-      {canEditTasks ? (
-        <QuickTaskPresets
-          todayTasks={day.tasks}
-          templates={day.checklistTemplates ?? []}
-          onQuickAdd={({ title: quickTitle, startTime, endTime }) => {
-            addTaskOptimistic(quickTitle, {
-              scheduledDate: startTime ? day.date : null,
-              scheduledTime: startTime,
-              scheduledEndTime: endTime,
-            });
-            if (startTime) {
-              void checkAndAlertConflict(day.date, startTime, endTime);
-            }
-          }}
-          trailingAction={
-            FEATURE_TASK_WORK_DESK && FEATURE_TODAY_DUE_SHEET ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPeekDate(day.date);
-                  setDueSheetOpen(true);
-                }}
-                aria-label="미니 달력 열기"
-                title="미니 달력"
-                className="grid size-7 shrink-0 place-items-center rounded-lg text-[#3182F6] transition-colors hover:bg-[#EDF5FF] hover:text-[#1B64DA] active:scale-95"
-              >
-                <CalendarDays className="size-4" />
-              </button>
-            ) : null
-          }
-        />
+      {canEditTasks &&
+      FEATURE_TASK_WORK_DESK &&
+      FEATURE_TODAY_DUE_SHEET ? (
+        <div className="flex justify-end px-5 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPeekDate(day.date);
+              setDueSheetOpen(true);
+            }}
+            aria-label="미니 달력 열기"
+            title="미니 달력"
+            className="grid size-7 shrink-0 place-items-center rounded-lg text-[#3182F6] transition-colors hover:bg-[#EDF5FF] hover:text-[#1B64DA] active:scale-95"
+          >
+            <CalendarDays className="size-4" />
+          </button>
+        </div>
       ) : null}
 
       {canEditTasks ? (

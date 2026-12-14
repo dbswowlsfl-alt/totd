@@ -1,6 +1,13 @@
-import { DEFAULT_CHECKLIST_TEMPLATES, checklistCheckKey } from "@/lib/checklist";
+import {
+  AUTO_TASK_CHANNEL_TITLE,
+  AUTO_TASK_FEEDBACK_TITLE,
+  AUTO_TASK_OPTALK_TITLE,
+  DEFAULT_CHECKLIST_TEMPLATES,
+  checklistCheckKey,
+} from "@/lib/checklist";
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
+import { isFullDayLeave } from "@/lib/schedule";
 import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
 import { buildClockOutSummary, todayKeyKst } from "@/lib/time";
 import { pickRandom, CLOCK_IN_MESSAGES, CLOCK_OUT_MESSAGES } from "@/lib/messages";
@@ -303,6 +310,10 @@ export async function getDayLog(
   const row = days[0];
   await migrateLegacyLearned(ownerSub, stage, day, row?.learned ?? "");
   await materializeRecurringTasksForDay(ownerSub, stage, day);
+  await ensureAutoDeskTasks(ownerSub, stage, day, {
+    workForm: (row?.work_form as WorkForm | null) ?? null,
+    clockedIn: Boolean(row?.clock_in_at),
+  });
 
   const dayTasks = await sql<TaskRow>(
     `select ${TASK_SELECT}
@@ -708,6 +719,91 @@ async function listRecurringTasks(
   return rows.map(mapRecurringTask);
 }
 
+async function dayHasTaskTitle(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  title: string,
+): Promise<boolean> {
+  const rows = await sql<{ n: number | string }>(
+    `select count(*)::int as n
+     from tasks
+     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
+    [ownerSub, stage, day, title],
+  );
+  return Number(rows[0]?.n ?? 0) > 0;
+}
+
+async function insertSimpleDayTask(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  title: string,
+  options?: {
+    scheduledTime?: string;
+    scheduledEndTime?: string;
+  },
+): Promise<void> {
+  if (await dayHasTaskTitle(ownerSub, stage, day, title)) return;
+
+  const maxRows = await sql<{ n: number | string }>(
+    `select coalesce(max(sort_order), 0)::int as n
+     from tasks
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+  const scheduledTime = normalizeHm(options?.scheduledTime);
+  const rawEnd = scheduledTime ? normalizeHm(options?.scheduledEndTime) : "";
+  const scheduledEndTime =
+    rawEnd && rawEnd > scheduledTime ? rawEnd : "";
+  const scheduledDate = scheduledTime ? day : null;
+
+  await sql(
+    `insert into tasks (
+       id, owner_sub, stage, day, title, time, status, category,
+       due_date, scheduled_date, scheduled_time, scheduled_end_time, sort_order
+     )
+     values ($9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8)`,
+    [
+      ownerSub,
+      stage,
+      day,
+      title,
+      scheduledDate,
+      scheduledTime,
+      scheduledEndTime,
+      nextOrder,
+      crypto.randomUUID(),
+    ],
+  );
+}
+
+/**
+ * - 출근한 근무일 → 옵카 자동
+ * - 채널관리 있는 날 → 피드백 자동
+ */
+async function ensureAutoDeskTasks(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  opts?: { workForm?: WorkForm | null; clockedIn?: boolean },
+): Promise<void> {
+  const workForm = opts?.workForm;
+  const clockedIn = opts?.clockedIn ?? false;
+  if (
+    clockedIn &&
+    workForm &&
+    !isFullDayLeave(workForm)
+  ) {
+    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_OPTALK_TITLE);
+  }
+
+  if (await dayHasTaskTitle(ownerSub, stage, day, AUTO_TASK_CHANNEL_TITLE)) {
+    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_FEEDBACK_TITLE);
+  }
+}
+
 async function materializeRecurringTasksForDay(
   ownerSub: string,
   stage: string,
@@ -1005,7 +1101,10 @@ export async function clockIn(
       [ownerSub, stage, day, message, leaveSlot ?? null, workNote],
     );
   }
-  return getDayLog(ownerSub, stage, day);
+
+  const after = await getDayLog(ownerSub, stage, day);
+  // getDayLog already ensures 옵카/피드백; keep explicit for clock-in path clarity
+  return after;
 }
 
 export async function clockOut(
@@ -1303,6 +1402,17 @@ export async function addTasksBatch(
         crypto.randomUUID(),
       ],
     );
+
+    if (title === AUTO_TASK_CHANNEL_TITLE) {
+      await insertSimpleDayTask(
+        ownerSub,
+        stage,
+        targetDay,
+        AUTO_TASK_FEEDBACK_TITLE,
+      );
+      const afterFeedback = nextOrderByDay.get(targetDay) ?? nextOrder + 1;
+      nextOrderByDay.set(targetDay, afterFeedback + 1);
+    }
   }
 
   return getDayLog(ownerSub, stage, viewDay);
