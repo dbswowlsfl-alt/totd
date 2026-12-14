@@ -124,6 +124,26 @@ export function isWeekendKst(dateKey: string): boolean {
   return w === 0 || w === 6;
 }
 
+/** 해당 날짜가 속한 달의 평일(월~금) 날짜 키 */
+export function weekdayKeysInSameMonth(dateKey: string): string[] {
+  const [y, m] = dateKey.split("-").map(Number);
+  if (!y || !m) return [];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const month = String(m).padStart(2, "0");
+  const keys: string[] = [];
+  for (let d = 1; d <= last; d++) {
+    const key = `${y}-${month}-${String(d).padStart(2, "0")}`;
+    if (!isWeekendKst(key)) keys.push(key);
+  }
+  return keys;
+}
+
+/** 짧은 요일+일 라벨 (예: 월 15) */
+export function shortWeekdayLabel(dateKey: string): string {
+  const names = ["일", "월", "화", "수", "목", "금", "토"];
+  return `${names[weekdayKst(dateKey)]!} ${Number(dateKey.slice(8))}`;
+}
+
 export function isFridayKst(dateKey: string): boolean {
   return weekdayKst(dateKey) === 5;
 }

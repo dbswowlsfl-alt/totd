@@ -34,7 +34,11 @@ import {
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
-import { formatLeaveDays, formatSubBuckets } from "@/lib/leave-balance";
+import {
+  formatLeaveDays,
+  formatSubBuckets,
+  substituteEarnedForWork,
+} from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
 import {
   LEAVE_ROOT_OPTIONS,
@@ -46,7 +50,9 @@ import {
   needsLeaveSlot,
   previousWorkFormFromEvents,
   shiftDateKey,
+  shortWeekdayLabel,
   weekKeysFor,
+  weekdayKeysInSameMonth,
   workChoicesForDay,
   workFormToEventKind,
 } from "@/lib/schedule";
@@ -265,6 +271,8 @@ export function CalendarPanel({ setError }: Props) {
   const [title, setTitle] = useState("");
   const [startTime, setStartTime] = useState("");
   const [sourceDay, setSourceDay] = useState("");
+  /** 주말근무 등록 시 같이 넣을 대체휴무 평일 */
+  const [compOffDay, setCompOffDay] = useState("");
   const [swapWith, setSwapWith] = useState("");
   const [swapDate, setSwapDate] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -316,6 +324,72 @@ export function CalendarPanel({ setError }: Props) {
 
   const needsSource = isSubstituteEventKind(activeKind);
 
+  const activeWorkForm: WorkForm =
+    activeCompose === "work" && workMode === "work" && workPlan.locked
+      ? "night_out"
+      : workForm;
+
+  const earnsCompOff = useMemo(() => {
+    if (
+      !selected ||
+      activeCompose !== "work" ||
+      workMode !== "work" ||
+      activeWorkForm === "other" ||
+      activeWorkForm === "night_out"
+    ) {
+      return false;
+    }
+    const isHol = events.some(
+      (e) => e.date === selected && e.kind === "holiday",
+    );
+    return (
+      substituteEarnedForWork(selected, activeWorkForm, {
+        isPublicHoliday: isHol,
+      }).full >= 1
+    );
+  }, [activeCompose, activeWorkForm, events, selected, workMode]);
+
+  const monthWeekdays = useMemo(
+    () => (selected ? weekdayKeysInSameMonth(selected) : []),
+    [selected],
+  );
+
+  const occupiedLeaveDays = useMemo(() => {
+    const set = new Set<string>();
+    for (const e of events) {
+      if (
+        e.kind === "substitute_holiday" ||
+        e.kind === "annual_leave" ||
+        e.kind === "holiday" ||
+        e.kind === "half_day" ||
+        e.kind === "quarter_day" ||
+        e.kind === "substitute_half" ||
+        e.kind === "substitute_quarter"
+      ) {
+        set.add(e.date);
+      }
+    }
+    return set;
+  }, [events]);
+
+  /** 휴무 탭에서 고를 원근무일: 이 달 주말·공휴일 근무 */
+  const sourceWorkOptions = useMemo(() => {
+    if (!selected) return [] as string[];
+    const month = selected.slice(0, 7);
+    const holidayDates = new Set(
+      events.filter((e) => e.kind === "holiday").map((e) => e.date),
+    );
+    const keys = new Set<string>();
+    for (const e of events) {
+      if (e.date.slice(0, 7) !== month) continue;
+      if (e.kind !== "work_day" && e.kind !== "work_night") continue;
+      if (isWeekendKst(e.date) || holidayDates.has(e.date)) {
+        keys.add(e.date);
+      }
+    }
+    return [...keys].sort();
+  }, [events, selected]);
+
   const canAddLeave =
     workMode === "leave" &&
     ((workForm === "annual" && leaveStep === "root") ||
@@ -327,6 +401,7 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveSlot(null);
     setWorkForm("annual");
     setSourceDay("");
+    setCompOffDay("");
   }
 
   function resetWorkPicker() {
@@ -335,6 +410,7 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveStep("root");
     setLeaveSlot(null);
     setSourceDay("");
+    setCompOffDay("");
   }
 
   function setComposeChip(chip: ComposeChip) {
@@ -352,6 +428,7 @@ export function CalendarPanel({ setError }: Props) {
       setLeaveStep("root");
       setLeaveSlot(null);
       setSourceDay("");
+      setCompOffDay("");
       leaveHeightReady.current = false;
       setLeaveHeight(null);
       return;
@@ -413,6 +490,7 @@ export function CalendarPanel({ setError }: Props) {
     setLeaveStep("root");
     setLeaveSlot(null);
     setSourceDay("");
+    setCompOffDay("");
     setTitle("");
     setStartTime("");
     setFormOpen(false);
@@ -507,6 +585,8 @@ export function CalendarPanel({ setError }: Props) {
     setWorkMode("work");
     setLeaveStep("root");
     setLeaveSlot(null);
+    setCompOffDay("");
+    setSourceDay("");
     setFormOpen(false);
   }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
 
@@ -777,6 +857,10 @@ export function CalendarPanel({ setError }: Props) {
       setError("어느 날 근무의 대체휴무인지 날짜를 골라 주세요.");
       return;
     }
+    if (earnsCompOff && !compOffDay) {
+      setError("대체휴무로 쓸 평일을 골라 주세요.");
+      return;
+    }
     const nextKind =
       activeCompose === "personal" ? ("personal" as const) : activeKind;
     const nextForm =
@@ -793,6 +877,13 @@ export function CalendarPanel({ setError }: Props) {
           );
     if (activeCompose === "work" && workMode === "leave") {
       const rule = guardLeaveRules(selected, kindToSave, events);
+      if (rule) {
+        setError(rule);
+        return;
+      }
+    }
+    if (earnsCompOff && compOffDay) {
+      const rule = guardLeaveRules(compOffDay, "substitute_holiday", events);
       if (rule) {
         setError(rule);
         return;
@@ -818,10 +909,21 @@ export function CalendarPanel({ setError }: Props) {
             ? leaveSlot
             : null,
       });
-      setEvents((prev) => [...prev, event, ...followUps]);
+      const created = [event, ...followUps];
+      if (earnsCompOff && compOffDay) {
+        const { event: subEvent, followUps: subFollow } = await createEvent({
+          date: compOffDay,
+          kind: "substitute_holiday",
+          title: EVENT_KIND_LABEL.substitute_holiday,
+          sourceDay: selected,
+        });
+        created.push(subEvent, ...subFollow);
+      }
+      setEvents((prev) => [...prev, ...created]);
       setTitle("");
       setStartTime("");
       setSourceDay("");
+      setCompOffDay("");
       setLeaveSlot(null);
       await reloadBalance(from, to);
       setView("month");
@@ -1868,7 +1970,10 @@ export function CalendarPanel({ setError }: Props) {
                           key={opt.id}
                           type="button"
                           disabled={workPlan.locked}
-                          onClick={() => setWorkForm(opt.id)}
+                          onClick={() => {
+                            setWorkForm(opt.id);
+                            setCompOffDay("");
+                          }}
                           className={cn(
                             "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40",
                             workForm === opt.id
@@ -1886,6 +1991,47 @@ export function CalendarPanel({ setError }: Props) {
                         selected,
                       )}
                     </p>
+                    {earnsCompOff ? (
+                      <div className="mt-2 rounded-xl bg-white px-3 py-2.5">
+                        <p className="mb-1.5 text-[11px] font-semibold text-[#8B95A1]">
+                          대체휴무 날짜 · 이 달 평일
+                        </p>
+                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                          {monthWeekdays.map((day) => {
+                            const taken = occupiedLeaveDays.has(day);
+                            const blocked = Boolean(
+                              guardLeaveRules(
+                                day,
+                                "substitute_holiday",
+                                events,
+                              ),
+                            );
+                            const disabled = taken || blocked;
+                            return (
+                              <button
+                                key={day}
+                                type="button"
+                                disabled={disabled}
+                                onClick={() => setCompOffDay(day)}
+                                className={cn(
+                                  "rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors disabled:opacity-35",
+                                  compOffDay === day
+                                    ? "bg-[#0B8FB8] text-white"
+                                    : "bg-[#F2F4F6] text-[#4E5968]",
+                                )}
+                              >
+                                {shortWeekdayLabel(day)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {!compOffDay ? (
+                          <p className="mt-1.5 text-[10px] text-[#8B95A1]">
+                            쓸 평일을 고르면 근무와 함께 등록돼요.
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="mt-2">
                       <button
                         type="button"
@@ -1929,12 +2075,16 @@ export function CalendarPanel({ setError }: Props) {
                       <Button
                         type="button"
                         disabled={
-                          busy || (workForm === "other" && !title.trim())
+                          busy ||
+                          (workForm === "other" && !title.trim()) ||
+                          (earnsCompOff && !compOffDay)
                         }
                         className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
-                        추가
+                        {earnsCompOff && !compOffDay
+                          ? "대체일 선택"
+                          : "추가"}
                       </Button>
                     </div>
                   </>
@@ -2087,15 +2237,30 @@ export function CalendarPanel({ setError }: Props) {
                         <p className="mb-1.5 text-[11px] font-semibold text-[#8B95A1]">
                           어느 날 근무의 대체인가요?
                         </p>
-                        <Input
-                          type="date"
-                          value={sourceDay}
-                          onChange={(event) =>
-                            setSourceDay(event.target.value)
-                          }
-                          aria-label="대체 원근무일"
-                          className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
-                        />
+                        {sourceWorkOptions.length > 0 ? (
+                          <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                            {sourceWorkOptions.map((day) => (
+                              <button
+                                key={day}
+                                type="button"
+                                onClick={() => setSourceDay(day)}
+                                className={cn(
+                                  "rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors",
+                                  sourceDay === day
+                                    ? "bg-[#0B8FB8] text-white"
+                                    : "bg-[#F2F4F6] text-[#4E5968]",
+                                )}
+                              >
+                                {shortWeekdayLabel(day)}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] leading-snug text-[#8B95A1]">
+                            이 달에 등록된 주말·공휴일 근무가 없어요. 먼저
+                            근무를 넣으면 여기서 고를 수 있어요.
+                          </p>
+                        )}
                       </div>
                     ) : null}
                     {canAddLeave ||
