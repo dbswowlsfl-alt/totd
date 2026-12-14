@@ -8,7 +8,7 @@ export const LOGIN_FAIL_LIMIT = 5;
 /** 자동 잠금은 IP+계정 조합 단위 시간제 — 타인의 오답 시도로 정상 계정이 잠기지 않는다 */
 export const LOGIN_LOCK_MINUTES = 15;
 /** 승인 대기 계정이 이 수를 넘으면 오래된 대기 계정을 정리한 뒤 제한한다 */
-export const PENDING_SIGNUP_CAP = 50;
+export const PENDING_SIGNUP_CAP = 25;
 const DUMMY_SALT_HEX = "00112233445566778899aabbccddeeff";
 const GENERIC_LOGIN_ERROR = "아이디 또는 비밀번호가 달라요.";
 
@@ -102,12 +102,12 @@ export async function createAccount(
     throw new Error("사용할 수 없는 아이디예요. 다른 아이디를 써 주세요.");
   }
 
-  // 7일 이상 승인되지 않은 오래된 대기 신청은 자동 정리해 대기열 고갈을 방지한다
+  // 24시간 넘게 대기 중인 신청은 자동 정리해 대기열 고갈·알림 스팸을 줄인다
   await sql(
     `delete from accounts
      where coalesce(approved, false) = false
        and coalesce(is_admin, false) = false
-       and created_at < now() - interval '7 days'`,
+       and created_at < now() - interval '24 hours'`,
   );
 
   const pendingRows = await sql<{ n: string }>(
@@ -145,11 +145,18 @@ export async function createAccount(
     approved: false,
   };
 
-  await pushAdminAlert(
-    "signup_pending",
-    `${username} 님이 가입 승인을 기다리고 있어요.`,
-    { accountId: id, username },
+  const recentAlert = await sql<{ n: string }>(
+    `select count(*)::text as n from admin_alerts
+     where kind = 'signup_pending'
+       and created_at > now() - interval '15 minutes'`,
   );
+  if (Number(recentAlert[0]?.n ?? 0) < 8) {
+    await pushAdminAlert(
+      "signup_pending",
+      `${username} 님이 가입 승인을 기다리고 있어요.`,
+      { accountId: id, username },
+    );
+  }
   return { status: "pending", account };
 }
 
@@ -422,8 +429,8 @@ function recoveryCodeMatches(raw: string): boolean {
 
 /**
  * 복구 코드로 비밀번호 재설정.
- * 공유 코드가 모든 계정의 마스터 키가 되지 않도록:
- * 승인된 계정이 1명뿐일 때, 또는 대상이 관리자일 때만 허용.
+ * 공유 코드로 관리자·유일한 승인 계정을 탈취하지 않도록:
+ * 승인된 일반 사용자가 2명 이상일 때만, 비관리자 계정에 한해 허용.
  * 세션은 발급하지 않음 — 새 비밀번호로 다시 로그인해야 함.
  */
 export async function recoverPasswordWithCode(
@@ -470,12 +477,25 @@ export async function recoverPasswordWithCode(
     `select count(*)::text as n from accounts where coalesce(approved, false) = true`,
   );
   const approvedCount = Number(approved[0]?.n ?? 0);
-  const allowed = Boolean(row.is_admin) || approvedCount === 1;
-  if (!allowed) {
+  const approvedNonAdmin = await sql<{ n: string }>(
+    `select count(*)::text as n from accounts
+     where coalesce(approved, false) = true
+       and coalesce(is_admin, false) = false`,
+  );
+  const teamUserCount = Number(approvedNonAdmin[0]?.n ?? 0);
+  if (row.is_admin) {
     return {
       ok: false,
       status: 403,
-      message: "이 계정은 복구 코드로 비밀번호를 바꿀 수 없어요.",
+      message: "관리자 비밀번호는 복구 코드로 바꿀 수 없어요.",
+    };
+  }
+  if (approvedCount <= 1 || teamUserCount < 2) {
+    return {
+      ok: false,
+      status: 403,
+      message:
+        "복구 코드는 팀 일반 계정이 둘 이상일 때만 쓸 수 있어요. 관리자에게 비밀번호 초기화를 요청해 주세요.",
     };
   }
 

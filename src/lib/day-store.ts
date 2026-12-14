@@ -1719,7 +1719,7 @@ export async function searchWorkspace(
   stage: string,
   query: string,
 ): Promise<{ tasks: Task[]; tips: Tip[] }> {
-  const q = query.trim();
+  const q = query.trim().slice(0, 80);
   if (!q) return { tasks: [], tips: [] };
   const pattern = `%${q}%`;
 

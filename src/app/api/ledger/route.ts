@@ -1,4 +1,5 @@
 import { requireViewer } from "@/lib/api-auth";
+import { consumeRateLimit } from "@/lib/auth-rate-limit";
 import {
   addLedgerEntry,
   deleteLedgerEntry,
@@ -79,7 +80,7 @@ function parseEntryInput(raw: Record<string, unknown>): {
   if (typeof raw.photoUrl === "string" && raw.photoUrl.trim()) {
     const candidate = raw.photoUrl.trim();
     if (
-      candidate.length > 700_000 ||
+      candidate.length > 400_000 ||
       !/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(candidate)
     ) {
       return {
@@ -148,6 +149,27 @@ export async function POST(request: Request) {
       const parsed = parseEntryInput(body);
       if (!parsed.ok) {
         return Response.json({ error: parsed.error }, { status: 400 });
+      }
+      if (parsed.data.photoUrl) {
+        const photoLimit = await consumeRateLimit(
+          `ledger:photo:d:${viewer.sub}`,
+          20,
+          24 * 60 * 60_000,
+        );
+        if (!photoLimit.ok) {
+          return Response.json(
+            {
+              error: `식사 사진 등록은 하루 20장까지예요. 내일 다시 시도해 주세요.`,
+            },
+            {
+              status: 429,
+              headers: {
+                "cache-control": "private, no-store",
+                "retry-after": String(photoLimit.retryAfterSec),
+              },
+            },
+          );
+        }
       }
       const entry = await addLedgerEntry(viewer.sub, viewer.stage, parsed.data);
       const monthKey =

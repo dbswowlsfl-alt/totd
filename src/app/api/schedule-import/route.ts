@@ -57,18 +57,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const [userHour, userDay, globalHour] = await Promise.all([
+  const [userHour, userDay] = await Promise.all([
     consumeRateLimit(`ai:schedule:user:h:${viewer.sub}`, 5, 60 * 60_000),
     consumeRateLimit(`ai:schedule:user:d:${viewer.sub}`, 15, 24 * 60 * 60_000),
-    consumeRateLimit("ai:schedule:global:h", 30, 60 * 60_000),
   ]);
-  const blocked = !userHour.ok
-    ? userHour
-    : !userDay.ok
-      ? userDay
-      : !globalHour.ok
-        ? globalHour
-        : null;
+  const blocked = !userHour.ok ? userHour : !userDay.ok ? userDay : null;
   if (blocked) {
     return Response.json(
       {

@@ -6,7 +6,7 @@ export async function GET(request: Request) {
   if (viewer instanceof Response) return viewer;
 
   const url = new URL(request.url);
-  const q = (url.searchParams.get("q") ?? "").trim();
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
   if (!q) {
     return Response.json(
       { tasks: [], tips: [] },

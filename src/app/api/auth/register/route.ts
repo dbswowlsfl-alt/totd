@@ -5,7 +5,7 @@ export async function POST(request: Request) {
   const ip = clientKey(request);
   const limited = await consumeRateLimit(
     `register:${ip}`,
-    3,
+    2,
     60 * 60_000,
   );
   if (!limited.ok) {
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   }
 
   // 분산 요청으로 승인 대기열이 한꺼번에 차는 것을 막는 전역 버스트 제한
-  const globalLimit = await consumeRateLimit("register:global", 10, 10 * 60_000);
+  const globalLimit = await consumeRateLimit("register:global", 4, 10 * 60_000);
   if (!globalLimit.ok) {
     return Response.json(
       { error: "지금은 가입 신청이 많아요. 잠시 뒤에 다시 해 주세요." },
@@ -40,7 +40,40 @@ export async function POST(request: Request) {
     username?: string;
     password?: string;
     displayName?: string;
+    website?: string;
   };
+
+  if (typeof body.website === "string" && body.website.trim()) {
+    return Response.json(
+      {
+        ok: true,
+        pending: true,
+        message: "가입 신청이 접수됐어요. 관리자 승인 후 로그인할 수 있어요.",
+      },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  const usernameKey = (body.username ?? "").trim().toLowerCase().slice(0, 32);
+  if (usernameKey) {
+    const perUser = await consumeRateLimit(
+      `register:user:${usernameKey}`,
+      2,
+      24 * 60 * 60_000,
+    );
+    if (!perUser.ok) {
+      return Response.json(
+        { error: "이 아이디로는 오늘 더 이상 가입 신청을 할 수 없어요." },
+        {
+          status: 429,
+          headers: {
+            "cache-control": "private, no-store",
+            "retry-after": String(perUser.retryAfterSec),
+          },
+        },
+      );
+    }
+  }
 
   try {
     const result = await createAccount(
