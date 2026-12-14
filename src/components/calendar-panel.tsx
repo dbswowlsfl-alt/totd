@@ -1739,19 +1739,20 @@ export function CalendarPanel({ setError }: Props) {
                   </div>
                 ) : null}
                 <div
-                  className={cn(
-                    isWeekScope
-                      ? "grid grid-cols-7 gap-1.5"
-                      : "-mx-0.5 overflow-x-auto pb-3",
-                  )}
+                  className="-mx-0.5 overflow-x-auto pb-3"
+                  ref={(node) => {
+                    if (!node || !today) return;
+                    const target = node.querySelector<HTMLElement>(
+                      `[data-timeline-date="${today}"]`,
+                    );
+                    if (!target) return;
+                    const left =
+                      target.offsetLeft -
+                      Math.max(0, (node.clientWidth - target.offsetWidth) / 2);
+                    node.scrollLeft = Math.max(0, left);
+                  }}
                 >
-                  <div
-                    className={cn(
-                      isWeekScope
-                        ? "contents"
-                        : "flex min-w-max gap-2 px-0.5",
-                    )}
-                  >
+                  <div className="flex min-w-max gap-2 px-0.5">
                     {timelineRows.map(({ date, work, tasks }) => {
                       const dow = new Date(
                         Date.UTC(
@@ -1768,9 +1769,9 @@ export function CalendarPanel({ setError }: Props) {
                       return (
                         <section
                           key={date}
+                          data-timeline-date={date}
                           className={cn(
-                            "flex min-h-[220px] flex-col rounded-2xl border bg-white",
-                            isWeekScope ? "min-w-0" : "w-[7.75rem] shrink-0",
+                            "flex w-[8.25rem] shrink-0 flex-col rounded-2xl border bg-white",
                             isTodayCol
                               ? "border-[#3182F6] shadow-[0_0_0_1px_rgba(49,130,246,0.15)]"
                               : "border-[#E5E8EB]",

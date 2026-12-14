@@ -21,6 +21,17 @@ export function formatKoreanDate(dateKey: string): string {
   }).format(utc);
 }
 
+/** 좁은 헤더용: 12.14 (월) */
+export function formatKoreanDateShort(dateKey: string): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const utc = new Date(Date.UTC(y!, m! - 1, d!, 12));
+  const weekday = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: KST,
+    weekday: "short",
+  }).format(utc);
+  return `${m}.${String(d).padStart(2, "0")} (${weekday})`;
+}
+
 export function formatKstDateTime(iso: string | null | undefined): string {
   if (!iso) return "";
   return new Intl.DateTimeFormat("ko-KR", {

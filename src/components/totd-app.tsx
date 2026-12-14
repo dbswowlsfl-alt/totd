@@ -50,7 +50,7 @@ import {
   nextDateKey,
   previousDateKey,
 } from "@/lib/schedule";
-import { formatKoreanDate, todayKeyKst } from "@/lib/time";
+import { formatKoreanDateShort, todayKeyKst } from "@/lib/time";
 import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -417,7 +417,7 @@ export function TotdApp() {
                     aria-label="미니달력에서 날짜 고르기"
                     title="눌러서 미니달력 열기"
                   >
-                    {activeDate ? formatKoreanDate(activeDate) : "…"}
+                    {activeDate ? formatKoreanDateShort(activeDate) : "…"}
                   </button>
                   <button
                     type="button"
