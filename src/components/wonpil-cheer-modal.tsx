@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ClockOutWonpilCheer } from "@/components/clock-out-wonpil-cheer";
 import { cn } from "@/lib/utils";
@@ -67,8 +66,7 @@ export function WonpilCheerModal({ open, doneCount, busy, onConfirm }: Props) {
           onClick={onConfirm}
           className="mt-4 h-[52px] w-full rounded-2xl bg-[#F25C9B] text-[16px] font-bold text-white hover:bg-[#E04A89]"
         >
-          <Check className="mr-1.5 size-4 stroke-[2.5]" />
-          {"앙!🍓<"}
+          앙!🍓
         </Button>
       </div>
     </div>
