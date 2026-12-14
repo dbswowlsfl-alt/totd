@@ -68,6 +68,10 @@ import {
   workChoicesForDay,
 } from "@/lib/schedule";
 import {
+  buildNextDayNotice,
+  type NextDayNotice,
+} from "@/lib/next-day-notice";
+import {
   FEATURE_TASK_WORK_DESK,
   FEATURE_TODAY_DUE_SHEET,
   FEATURE_TOSS_CLOCKIN_FLOW,
@@ -81,6 +85,7 @@ import {
   todayKeyKst,
 } from "@/lib/time";
 import type {
+  CalendarEvent,
   DayLog,
   LeaveSlot,
   Task,
@@ -248,6 +253,7 @@ export function TodayPanel({
     title: string;
   } | null>(null);
   const [rolloverPromptOpen, setRolloverPromptOpen] = useState(false);
+  const [tomorrowEvents, setTomorrowEvents] = useState<CalendarEvent[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editScheduledDate, setEditScheduledDate] = useState("");
@@ -303,6 +309,32 @@ export function TodayPanel({
       cancelled = true;
     };
   }, [day.date]);
+
+  // 퇴근 후 "내일은 ○○" 안내 — 내일 캘린더 일정 로드
+  useEffect(() => {
+    if (!day.clockOutAt) return;
+    const tomorrow = nextDateKey(day.date);
+    let cancelled = false;
+    fetchEvents(tomorrow, tomorrow)
+      .then((rows) => {
+        if (!cancelled) setTomorrowEvents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setTomorrowEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [day.date, day.clockOutAt]);
+
+  const nextDayNotice = useMemo<NextDayNotice | null>(() => {
+    if (!day.clockOutAt) return null;
+    return buildNextDayNotice({
+      todayKey: day.date,
+      todayWorkForm: day.workForm,
+      tomorrowEvents,
+    });
+  }, [day.clockOutAt, day.date, day.workForm, tomorrowEvents]);
 
   useEffect(() => {
     if (day.clockInAt) return;
@@ -2651,16 +2683,66 @@ export function TodayPanel({
             미리보기 모드 · 위 화살표로 날짜를 옮길 수 있어요
           </p>
         ) : day.clockOutAt ? (
-          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
-            <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
-              {day.clockOutSummary}
-            </p>
-            <p className="mt-2 text-[12px] text-[#8B95A1]">
-              퇴근 {formatKstDateTime(day.clockOutAt)}
-              {day.clockInAt
-                ? ` · 출근 ${formatKstClock(day.clockInAt)}`
-                : null}
-            </p>
+          <div className="space-y-2.5">
+            {nextDayNotice ? (
+              <div
+                className={cn(
+                  "rounded-2xl px-4 py-4",
+                  nextDayNotice.tone === "rest"
+                    ? "bg-[#E8F8F0]"
+                    : nextDayNotice.tone === "partial"
+                      ? "bg-[#FFF8E8]"
+                      : nextDayNotice.tone === "work"
+                        ? "bg-[#EBF4FF]"
+                        : "bg-[#F7F8FA]",
+                )}
+              >
+                <p
+                  className={cn(
+                    "text-[11px] font-bold tracking-wide",
+                    nextDayNotice.tone === "rest"
+                      ? "text-[#039855]"
+                      : nextDayNotice.tone === "partial"
+                        ? "text-[#C27803]"
+                        : nextDayNotice.tone === "work"
+                          ? "text-[#1B64DA]"
+                          : "text-[#8B95A1]",
+                  )}
+                >
+                  내일 근무
+                </p>
+                <p
+                  className={cn(
+                    "mt-1.5 text-[20px] leading-7 font-extrabold tracking-tight",
+                    nextDayNotice.tone === "rest"
+                      ? "text-[#027A48]"
+                      : nextDayNotice.tone === "partial"
+                        ? "text-[#9A6700]"
+                        : nextDayNotice.tone === "work"
+                          ? "text-[#191F28]"
+                          : "text-[#4E5968]",
+                  )}
+                >
+                  {nextDayNotice.headline}
+                </p>
+                {nextDayNotice.detail ? (
+                  <p className="mt-1.5 text-[12px] text-[#8B95A1]">
+                    {nextDayNotice.detail}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
+              <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
+                {day.clockOutSummary}
+              </p>
+              <p className="mt-2 text-[12px] text-[#8B95A1]">
+                퇴근 {formatKstDateTime(day.clockOutAt)}
+                {day.clockInAt
+                  ? ` · 출근 ${formatKstClock(day.clockInAt)}`
+                  : null}
+              </p>
+            </div>
           </div>
         ) : (
           <Button
