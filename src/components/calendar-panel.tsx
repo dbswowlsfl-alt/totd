@@ -2052,24 +2052,7 @@ export function CalendarPanel({ setError }: Props) {
                   </div>
                 ) : (
                 <div className="overflow-hidden">
-                  <div className="grid grid-cols-7 pb-1">
-                    {WEEKDAYS.map((day, index) => (
-                      <div
-                        key={`flow-${day}`}
-                        className={cn(
-                          "text-center text-[11px] font-bold",
-                          index === 0
-                            ? "text-[#F04452]"
-                            : index === 6
-                              ? "text-[#3182F6]"
-                              : "text-[#B0B8C1]",
-                        )}
-                      >
-                        {day}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mb-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
+                  <div className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
                     {(["work_day", "work_night", "work_night_out", "work_exam"] as const).map((kind) => {
                       const chip = WORK_DATE_BUBBLE[kind];
                       if (!chip) return null;
@@ -2086,6 +2069,23 @@ export function CalendarPanel({ setError }: Props) {
                         </span>
                       );
                     })}
+                  </div>
+                  <div className="grid grid-cols-7 pb-1">
+                    {WEEKDAYS.map((day, index) => (
+                      <div
+                        key={`flow-${day}`}
+                        className={cn(
+                          "text-center text-[11px] font-bold",
+                          index === 0
+                            ? "text-[#F04452]"
+                            : index === 6
+                              ? "text-[#3182F6]"
+                              : "text-[#B0B8C1]",
+                        )}
+                      >
+                        {day}
+                      </div>
+                    ))}
                   </div>
                   {(() => {
                     const weeks: (string | null)[][] =
@@ -2107,7 +2107,7 @@ export function CalendarPanel({ setError }: Props) {
                         <div className="grid grid-cols-7">
                           {slice.map((date, index) => {
                             if (!date) {
-                              return <div key={`flow-blank-${week}-${index}`} className="h-9" />;
+                              return <div key={`flow-blank-${week}-${index}`} className="h-7" />;
                             }
                             const inMonth = date.slice(0, 7) === (monthFrom ?? "").slice(0, 7);
                             const isSun = index === 0;
@@ -2121,12 +2121,12 @@ export function CalendarPanel({ setError }: Props) {
                                 onClick={() => openWeek(date)}
                                 title={shift?.label}
                                 className={cn(
-                                  "flex h-9 w-full items-center justify-center px-0.5",
+                                  "flex h-7 w-full items-center justify-center px-1",
                                   !inMonth && !isWeekScope && "opacity-35",
                                 )}
                               >
                                 <span
-                                  className="flex h-7 w-full items-center justify-center rounded-[7px]"
+                                  className="flex h-4 w-full items-center justify-center rounded-[4px]"
                                   style={
                                     shift
                                       ? { backgroundColor: shift.bg }
@@ -2135,7 +2135,7 @@ export function CalendarPanel({ setError }: Props) {
                                 >
                                   <span
                                     className={cn(
-                                      "grid size-6 place-items-center rounded-full text-[13px] font-bold tabular-nums leading-none",
+                                      "grid size-4 place-items-center rounded-full text-[11px] font-semibold tabular-nums leading-none",
                                       isToday
                                         ? "bg-[#F04452] text-white"
                                         : shift
