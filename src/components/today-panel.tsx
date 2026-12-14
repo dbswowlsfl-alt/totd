@@ -1286,9 +1286,107 @@ export function TodayPanel({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      <div className="px-5 pt-1 pb-3">
+        {isPlanningDay ? (
+          <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
+                  {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
+                </p>
+                <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
+                  {formatKoreanDate(day.date)}
+                </p>
+                <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
+                  출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽 화살표나
+                  미니달력으로 옮기세요.
+                </p>
+              </div>
+              {stickyNoteSlot}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onGoToDate(todayKeyKst())}
+                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
+              >
+                오늘로
+              </button>
+              {FEATURE_TODAY_DUE_SHEET ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeekDate(day.date);
+                    setDueSheetOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
+                >
+                  <CalendarDays className="size-3" />
+                  미니달력
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <CheerCard
+            refreshKey={cheerKey}
+            rightSlot={stickyNoteSlot}
+            note={isPartialLeave(day.workForm) ? "반차 출근" : null}
+            meta={`${
+              day.workForm === "other" && day.workNote
+                ? `기타 · ${day.workNote}`
+                : (WORK_FORM_LABEL[day.workForm] ?? "일근")
+            }${
+              day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
+            } · ${formatKstDateTime(day.clockInAt)}`}
+          />
+        )}
+      </div>
+
+      {!isPlanningDay && routines.length > 0 ? (
+        <div
+          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
+          aria-label="출퇴근 반복 루틴"
+        >
+          {routines.map((item) => {
+            const done = Boolean(routineChecks[item.id]);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => toggleRoutineOptimistic(item.id, !done)}
+                title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
+                className={cn(
+                  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
+                  done
+                    ? "border-[#3182F6] bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[#3182F6] dark:bg-[#3182F6] dark:text-white"
+                    : item.phase === "clock_in"
+                      ? "border-[#D4E7FF] bg-[#EDF5FF] text-[#3182F6] hover:bg-[#E1EEFF] dark:border-[#2B4160] dark:bg-[#1E2C40] dark:text-[#7BB4FF]"
+                      : "border-[#DCE7F5] bg-[#F3F7FC] text-[#5B7DA8] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:border-[#303E52] dark:bg-[#222B38] dark:text-[#98B4D4]",
+                )}
+              >
+                {done ? (
+                  <Check className="size-2.5 shrink-0 stroke-[3]" />
+                ) : (
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      item.phase === "clock_in"
+                        ? "bg-[#3182F6]/70"
+                        : "bg-[#8CB8F7]",
+                    )}
+                  />
+                )}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
       {canEditTasks ? (
         <form
-          className="sticky top-0 z-20 space-y-1.5 border-b border-[#F2F4F6] bg-white px-5 pt-1.5 pb-2.5"
+          className="space-y-1.5 px-5 pb-3"
           onSubmit={(event) => {
             event.preventDefault();
             // 아이폰 자동완성식 단축어 제안이 떠 있을 때 Enter → 단축어 먼저 적용
@@ -1382,6 +1480,51 @@ export function TodayPanel({
               >
                 <X className="size-3.5" />
               </button>
+            </div>
+          ) : null}
+
+          {taskLabels.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSelectedLabelId(null)}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                  selectedLabelId == null
+                    ? "bg-[#191F28] text-white"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                없음
+              </button>
+              {taskLabels.map((label) => (
+                <button
+                  key={label.id}
+                  type="button"
+                  onClick={() =>
+                    setSelectedLabelId((prev) =>
+                      prev === label.id ? null : label.id,
+                    )
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                    selectedLabelId === label.id
+                      ? "text-white"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                  )}
+                  style={
+                    selectedLabelId === label.id
+                      ? { backgroundColor: label.color }
+                      : undefined
+                  }
+                >
+                  <span
+                    className="size-1.5 rounded-full"
+                    style={{ backgroundColor: label.color }}
+                  />
+                  {label.name}
+                </button>
+              ))}
             </div>
           ) : null}
 
@@ -1537,51 +1680,6 @@ export function TodayPanel({
             </Button>
           </div>
 
-          {taskLabels.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedLabelId(null)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-                  selectedLabelId == null
-                    ? "bg-[#191F28] text-white"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
-                )}
-              >
-                없음
-              </button>
-              {taskLabels.map((label) => (
-                <button
-                  key={label.id}
-                  type="button"
-                  onClick={() =>
-                    setSelectedLabelId((prev) =>
-                      prev === label.id ? null : label.id,
-                    )
-                  }
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-                    selectedLabelId === label.id
-                      ? "text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
-                  )}
-                  style={
-                    selectedLabelId === label.id
-                      ? { backgroundColor: label.color }
-                      : undefined
-                  }
-                >
-                  <span
-                    className="size-1.5 rounded-full"
-                    style={{ backgroundColor: label.color }}
-                  />
-                  {label.name}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
           {FEATURE_TASK_WORK_DESK && showScheduledPicker ? (
             <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F8F5FF] px-2.5 py-1.5">
               <span className="shrink-0 text-[11px] font-bold text-[#6E44FF]">
@@ -1707,105 +1805,6 @@ export function TodayPanel({
           ) : null}
         </form>
       ) : null}
-
-      <div className="px-5 pt-1 pb-3">
-        {isPlanningDay ? (
-          <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
-                  {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
-                </p>
-                <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
-                  {formatKoreanDate(day.date)}
-                </p>
-                <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
-                  출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽 화살표나
-                  미니달력으로 옮기세요.
-                </p>
-              </div>
-              {stickyNoteSlot}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onGoToDate(todayKeyKst())}
-                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
-              >
-                오늘로
-              </button>
-              {FEATURE_TODAY_DUE_SHEET ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPeekDate(day.date);
-                    setDueSheetOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
-                >
-                  <CalendarDays className="size-3" />
-                  미니달력
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <CheerCard
-            refreshKey={cheerKey}
-            rightSlot={stickyNoteSlot}
-            note={isPartialLeave(day.workForm) ? "반차 출근" : null}
-            meta={`${
-              day.workForm === "other" && day.workNote
-                ? `기타 · ${day.workNote}`
-                : (WORK_FORM_LABEL[day.workForm] ?? "일근")
-            }${
-              day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
-            } · ${formatKstDateTime(day.clockInAt)}`}
-          />
-        )}
-      </div>
-
-      {!isPlanningDay && routines.length > 0 ? (
-        <div
-          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
-          aria-label="출퇴근 반복 루틴"
-        >
-          {routines.map((item) => {
-            const done = Boolean(routineChecks[item.id]);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => toggleRoutineOptimistic(item.id, !done)}
-                title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
-                className={cn(
-                  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
-                  done
-                    ? "border-[#3182F6] bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[#3182F6] dark:bg-[#3182F6] dark:text-white"
-                    : item.phase === "clock_in"
-                      ? "border-[#D4E7FF] bg-[#EDF5FF] text-[#3182F6] hover:bg-[#E1EEFF] dark:border-[#2B4160] dark:bg-[#1E2C40] dark:text-[#7BB4FF]"
-                      : "border-[#DCE7F5] bg-[#F3F7FC] text-[#5B7DA8] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:border-[#303E52] dark:bg-[#222B38] dark:text-[#98B4D4]",
-                )}
-              >
-                {done ? (
-                  <Check className="size-2.5 shrink-0 stroke-[3]" />
-                ) : (
-                  <span
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      item.phase === "clock_in"
-                        ? "bg-[#3182F6]/70"
-                        : "bg-[#8CB8F7]",
-                    )}
-                  />
-                )}
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-
 
       {scheduledNotice ? (
         <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F5F2FF] px-3 py-2 text-[12px] text-[#5B35D5] dark:bg-[#2A2246] dark:text-[#C5B3FF]">
