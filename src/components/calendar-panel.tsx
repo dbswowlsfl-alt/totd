@@ -1864,6 +1864,127 @@ export function CalendarPanel({ setError }: Props) {
                     </button>
                   </div>
                 ) : null}
+                {isWeekScope && activeWeekKeys.length === 7 ? (
+                  <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[#F2F4F6]">
+                    {activeWeekKeys.map((date, idx) => {
+                      const row = timelineRows.find((item) => item.date === date);
+                      const work = row?.work ?? [];
+                      const tasks = row?.tasks ?? [];
+                      const isToday = date === today;
+                      const isSun = idx === 0;
+                      const isSat = idx === 6;
+                      return (
+                        <button
+                          key={`tl-wk-${date}`}
+                          type="button"
+                          onClick={() => onDayPress(date)}
+                          className={cn(
+                            "flex w-full items-stretch text-left transition-colors hover:bg-[#F7F8FA]",
+                            isToday && "bg-[#F7FAFF]",
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-2",
+                              isToday && "border-r-[#DCEBFF]",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "grid size-[22px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
+                                isToday
+                                  ? "bg-[#3182F6] text-white"
+                                  : isSun
+                                    ? "text-[#F04452] dark:text-[#FF6B78]"
+                                    : isSat
+                                      ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                      : "text-[#191F28]",
+                              )}
+                            >
+                              {Number(date.slice(8))}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-[10px] font-semibold leading-none",
+                                isToday
+                                  ? "text-[#3182F6]"
+                                  : isSun
+                                    ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
+                                    : isSat
+                                      ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
+                                      : "text-[#8B95A1]",
+                              )}
+                            >
+                              {WEEKDAYS[idx]}
+                            </span>
+                          </div>
+                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 px-2.5 py-1.5">
+                            {work.length === 0 && tasks.length === 0 ? (
+                              <span className="text-[11px] text-[#C4CAD2]">
+                                일정 없음
+                              </span>
+                            ) : (
+                              <>
+                                {work.map((event) => (
+                                  <div
+                                    key={event.id}
+                                    className={cn(
+                                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold",
+                                      agendaRowClass(event.kind),
+                                    )}
+                                  >
+                                    <span className="truncate">
+                                      {KIND_SHORT[event.kind]}
+                                      {event.leaveSlot
+                                        ? ` · ${SLOT_LABEL[event.leaveSlot]}`
+                                        : ""}
+                                    </span>
+                                  </div>
+                                ))}
+                                {tasks.map((task) => {
+                                  const label = task.labelId
+                                    ? labelById.get(task.labelId)
+                                    : undefined;
+                                  const when =
+                                    task.scheduledTime ||
+                                    (task.dueDate === date && task.time
+                                      ? task.time
+                                      : "");
+                                  return (
+                                    <div
+                                      key={task.id}
+                                      className={cn(
+                                        "flex items-center gap-1.5 rounded-lg bg-[#F7F8FA] px-2 py-1 text-[12px] font-semibold text-[#191F28]",
+                                        task.status === "done" &&
+                                          "text-[#8B95A1] line-through opacity-60",
+                                      )}
+                                      style={
+                                        label
+                                          ? {
+                                              borderLeft: `3px solid ${label.color}`,
+                                            }
+                                          : undefined
+                                      }
+                                    >
+                                      {when ? (
+                                        <span className="shrink-0 tabular-nums text-[#8B95A1]">
+                                          {formatHm(when)}
+                                        </span>
+                                      ) : null}
+                                      <span className="min-w-0 truncate">
+                                        {task.title}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
                 <div className="overflow-hidden">
                   <div className="grid grid-cols-7 pb-1">
                     {WEEKDAYS.map((day, index) => (
@@ -1967,6 +2088,7 @@ export function CalendarPanel({ setError }: Props) {
                     });
                   })()}
                 </div>
+                )}
                 </div>
               )
             ) : isWeekScope && activeWeekKeys.length === 7 ? (
