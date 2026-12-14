@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+/* CheckSquare · List used as collapsed peek icons */
 import { CopyFormButton } from "@/components/copy-form-button";
 import {
   ScheduleImportCamButton,
@@ -26,6 +27,7 @@ import {
   fetchDay,
   fetchEvents,
   fetchLeaveBalance,
+  fetchTasksInRange,
   fetchUpcomingDueTasks,
   removeEvent,
 } from "@/lib/client-api";
@@ -178,12 +180,12 @@ function calendarEventLabel(event: CalendarEvent): string {
   return EVENT_KIND_LABEL[event.kind];
 }
 
-type FilterTab = "all" | "work" | "personal";
+type FilterTab = "all" | "work";
 type ViewMode = "month" | "week";
 type LayoutMode = "calendar" | "schedule";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
-type ComposeChip = "work" | "leave" | "personal";
+type ComposeChip = "work" | "leave";
 type BulkWorkKind = "day" | "night" | "other";
 
 function bulkFormForDate(dateKey: string, kind: BulkWorkKind): WorkForm {
@@ -220,13 +222,12 @@ function leavePaneClass(step: LeaveStep, current: LeaveStep) {
 const FILTERS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "work", label: "근무" },
-  { id: "personal", label: "개인" },
 ];
 
 const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
   [
     { id: "calendar", label: "달력", icon: CalendarDays },
-    { id: "schedule", label: "일정", icon: List },
+    { id: "schedule", label: "타임라인", icon: List },
   ];
 
 function eventLabel(event: CalendarEvent): string {
@@ -259,6 +260,8 @@ export function CalendarPanel({ setError }: Props) {
   const [duePeekTasks, setDuePeekTasks] = useState<Task[]>([]);
   const [dueOpen, setDueOpen] = useState(false);
   const [dayEventsOpen, setDayEventsOpen] = useState(false);
+  /** 대휴 검토용: 그주 마감 할 일 */
+  const [weekDueRef, setWeekDueRef] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterTab>("all");
   const [showBottomList, setShowBottomList] = useState(false);
@@ -295,18 +298,10 @@ export function CalendarPanel({ setError }: Props) {
   } | null>(null);
 
   const activeCompose: CalendarEventCategory =
-    filter === "personal"
-      ? "personal"
-      : filter === "work"
-        ? "work"
-        : compose;
+    filter === "work" ? "work" : compose;
 
   const composeChip: ComposeChip =
-    activeCompose === "personal"
-      ? "personal"
-      : workMode === "leave"
-        ? "leave"
-        : "work";
+    workMode === "leave" ? "leave" : "work";
 
   const prevForm = useMemo(
     () =>
@@ -322,10 +317,7 @@ export function CalendarPanel({ setError }: Props) {
     [selected, prevForm],
   );
 
-  const activeKind: CalendarEventKind =
-    activeCompose === "personal"
-      ? "personal"
-      : workFormToEventKind(workForm);
+  const activeKind: CalendarEventKind = workFormToEventKind(workForm);
 
   const needsSource = isSubstituteEventKind(activeKind);
 
@@ -451,12 +443,6 @@ export function CalendarPanel({ setError }: Props) {
 
   function setComposeChip(chip: ComposeChip) {
     setFormOpen(false);
-    if (chip === "personal") {
-      setCompose("personal");
-      leaveHeightReady.current = false;
-      setLeaveHeight(null);
-      return;
-    }
     setCompose("work");
     if (chip === "work") {
       setWorkMode("work");
@@ -507,12 +493,8 @@ export function CalendarPanel({ setError }: Props) {
 
   function selectFilter(next: FilterTab) {
     setFilter(next);
-    if (next === "personal") {
-      setCompose("personal");
-    } else if (next === "work") {
-      setCompose("work");
-      resetWorkPicker();
-    }
+    setCompose("work");
+    if (next === "work") resetWorkPicker();
   }
 
   function openWeek(date: string) {
@@ -628,6 +610,43 @@ export function CalendarPanel({ setError }: Props) {
     setDayEventsOpen(false);
     setFormOpen(false);
   }, [selected, view]); // eslint-disable-line react-hooks/exhaustive-deps -- reset picker when day changes
+
+  const leaveWeekAnchor =
+    compOffPickSource ||
+    (workMode === "leave" && isSubstituteEventKind(activeKind) ? selected : null);
+
+  useEffect(() => {
+    if (!leaveWeekAnchor) {
+      setWeekDueRef([]);
+      return;
+    }
+    let cancelled = false;
+    const keys = weekKeysFor(leaveWeekAnchor);
+    const fromKey = keys[0]!;
+    const toKey = keys[6]!;
+    fetchTasksInRange(fromKey, toKey)
+      .then((tasks) => {
+        if (cancelled) return;
+        const open = tasks.filter(
+          (t) =>
+            t.status !== "done" &&
+            t.dueDate &&
+            t.dueDate >= fromKey &&
+            t.dueDate <= toKey,
+        );
+        open.sort((a, b) =>
+          (a.dueDate ?? "").localeCompare(b.dueDate ?? "") ||
+          (a.time || "").localeCompare(b.time || ""),
+        );
+        setWeekDueRef(open);
+      })
+      .catch(() => {
+        if (!cancelled) setWeekDueRef([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [leaveWeekAnchor]);
 
   const isWeekScope = FEATURE_CALENDAR_WEEK_VIEW && calScope === "week";
   const activeWeekKeys = useMemo(
@@ -1136,7 +1155,7 @@ export function CalendarPanel({ setError }: Props) {
       ) : null}
 
       <div className="px-5 pb-2">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
           {FILTERS.map((tab) => (
             <button
               key={tab.id}
@@ -1196,6 +1215,31 @@ export function CalendarPanel({ setError }: Props) {
               ))}
             </div>
           ) : null}
+          <div className="mt-2 rounded-xl bg-white/90 px-2.5 py-2">
+            <p className="text-[10px] font-bold text-[#8B95A1]">
+              그주 마감 {weekDueRef.length}건
+            </p>
+            {weekDueRef.length === 0 ? (
+              <p className="mt-1 text-[11px] text-[#B0B8C1]">
+                그주에 남은 마감 없어요
+              </p>
+            ) : (
+              <ul className="mt-1 max-h-24 space-y-1 overflow-y-auto">
+                {weekDueRef.slice(0, 6).map((task) => (
+                  <li
+                    key={task.id}
+                    className="truncate text-[11px] text-[#4E5968]"
+                  >
+                    <span className="mr-1 font-bold tabular-nums text-[#3182F6]">
+                      {(task.dueDate ?? "").slice(5).replace("-", ".")}
+                      {task.time ? ` ${task.time}` : ""}
+                    </span>
+                    {task.title}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -1204,8 +1248,7 @@ export function CalendarPanel({ setError }: Props) {
           key={`month-${layout}`}
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
-          {filter !== "personal" ? (
-            <div className="shrink-0 px-4 pb-2">
+          <div className="shrink-0 px-4 pb-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1254,7 +1297,6 @@ export function CalendarPanel({ setError }: Props) {
                 </div>
               ) : null}
             </div>
-          ) : null}
 
           {layout === "calendar" ? (
             <div className="shrink-0 px-4 pb-2">
@@ -1319,7 +1361,7 @@ export function CalendarPanel({ setError }: Props) {
                     const showWorkFilter =
                       filter === "all" || filter === "work";
                     const showPersonalFilter =
-                      filter === "all" || filter === "personal";
+                      filter === "all";
                     const tags = dayCellTags(
                       dayEvents,
                       showWorkFilter,
@@ -1458,7 +1500,7 @@ export function CalendarPanel({ setError }: Props) {
                       const showWorkFilter =
                         filter === "all" || filter === "work";
                       const showPersonalFilter =
-                        filter === "all" || filter === "personal";
+                        filter === "all";
                       const tags = dayCellTags(
                         dayEvents,
                         showWorkFilter,
@@ -1586,16 +1628,12 @@ export function CalendarPanel({ setError }: Props) {
               agendaByDate.length === 0 ? (
                 <p className="px-1 py-8 text-center text-[12px] text-[#8B95A1]">
                   {isWeekScope
-                    ? filter === "personal"
-                      ? "이번 주 개인 일정이 없어요."
-                      : filter === "work"
-                        ? "이번 주 근무 일정이 없어요."
-                        : "이번 주 일정이 없어요."
-                    : filter === "personal"
-                      ? "이번 달 개인 일정이 없어요."
-                      : filter === "work"
-                        ? "이번 달 근무 일정이 없어요."
-                        : "이번 달 일정이 없어요."}
+                    ? filter === "work"
+                      ? "이번 주 근무 일정이 없어요."
+                      : "이번 주 일정이 없어요."
+                    : filter === "work"
+                      ? "이번 달 근무 일정이 없어요."
+                      : "이번 달 일정이 없어요."}
                 </p>
               ) : (
                 <div className="space-y-4">
@@ -1800,11 +1838,9 @@ export function CalendarPanel({ setError }: Props) {
                 {showBottomList ? (
                   monthAgenda.length === 0 ? (
                     <p className="px-1 py-2 text-center text-[12px] text-[#8B95A1]">
-                      {filter === "personal"
-                        ? "이번 달 개인 일정이 없어요."
-                        : filter === "work"
-                          ? "이번 달 근무 일정이 없어요."
-                          : "이번 달 일정이 없어요."}
+                      {filter === "work"
+                        ? "이번 달 근무 일정이 없어요."
+                        : "이번 달 일정이 없어요."}
                     </p>
                   ) : (
                     monthAgenda.map((event) => {
@@ -1905,7 +1941,7 @@ export function CalendarPanel({ setError }: Props) {
                         <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
                       ) : null}
                       {hasPersonal &&
-                      (filter === "all" || filter === "personal") ? (
+                      (filter === "all") ? (
                         <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
                       ) : null}
                     </span>
@@ -1922,7 +1958,7 @@ export function CalendarPanel({ setError }: Props) {
               <div
                 className={cn(
                   "rounded-2xl px-3.5 py-3",
-                  activeCompose === "personal" ? "bg-[#F2F4F6]" : "bg-[#F2F8FF]",
+                  "bg-[#F2F8FF]",
                 )}
               >
                 <p className="text-[11px] text-[#8B95A1]">
@@ -1934,34 +1970,55 @@ export function CalendarPanel({ setError }: Props) {
                 {(() => {
                   const dueBySelected = duePeekTasks;
                   return (
-                    <div className="mt-2 space-y-1">
-                      <div className="rounded-xl bg-white/80 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setDueOpen((v) => !v)}
-                          className="flex w-full items-center justify-between gap-2 text-left"
-                          aria-expanded={dueOpen}
-                        >
-                          <span className="text-[12px] font-semibold text-[#4E5968]">
-                            이날까지 할 일
-                            <span className="ml-1 tabular-nums text-[#8B95A1]">
-                              {dueBySelected.length}
-                            </span>
-                          </span>
-                          <ChevronDown
-                            className={cn(
-                              "size-4 shrink-0 text-[#B0B8C1] transition-transform",
-                              dueOpen && "rotate-180",
-                            )}
-                          />
-                        </button>
-                        {dueOpen ? (
-                          dueBySelected.length === 0 ? (
-                            <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
-                              마감 업무 없어요
-                            </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setDueOpen((v) => !v)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors",
+                          dueOpen
+                            ? "bg-[#3182F6] text-white"
+                            : "bg-white text-[#8B95A1]",
+                        )}
+                        aria-expanded={dueOpen}
+                        aria-label={`마감 ${dueBySelected.length}건`}
+                      >
+                        <CheckSquare className="size-3.5" />
+                        {dueBySelected.length}
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 transition-transform",
+                            dueOpen && "rotate-180",
+                          )}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDayEventsOpen((v) => !v)}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors",
+                          dayEventsOpen
+                            ? "bg-[#191F28] text-white"
+                            : "bg-white text-[#8B95A1]",
+                        )}
+                        aria-expanded={dayEventsOpen}
+                        aria-label={`일정 ${selectedEvents.length}건`}
+                      >
+                        <List className="size-3.5" />
+                        {selectedEvents.length}
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 transition-transform",
+                            dayEventsOpen && "rotate-180",
+                          )}
+                        />
+                      </button>
+                      {dueOpen ? (
+                        <div className="w-full rounded-xl bg-white/90 px-3 py-2">
+                          {dueBySelected.length === 0 ? (
+                            <p className="text-[12px] text-[#B0B8C1]">없음</p>
                           ) : (
-                            <ul className="mt-1.5 space-y-1">
+                            <ul className="space-y-1">
                               {dueBySelected.map((task) => (
                                 <li
                                   key={task.id}
@@ -1977,7 +2034,7 @@ export function CalendarPanel({ setError }: Props) {
                                   >
                                     {task.dueDate === selected
                                       ? task.time
-                                        ? `오늘 ${task.time}`
+                                        ? task.time
                                         : "오늘"
                                       : `${(task.dueDate ?? "").slice(5).replace("-", ".")}${
                                           task.time ? ` ${task.time}` : ""
@@ -1989,36 +2046,15 @@ export function CalendarPanel({ setError }: Props) {
                                 </li>
                               ))}
                             </ul>
-                          )
-                        ) : null}
-                      </div>
-                      <div className="rounded-xl bg-white/80 px-3 py-2">
-                        <button
-                          type="button"
-                          onClick={() => setDayEventsOpen((v) => !v)}
-                          className="flex w-full items-center justify-between gap-2 text-left"
-                          aria-expanded={dayEventsOpen}
-                        >
-                          <span className="text-[12px] font-semibold text-[#4E5968]">
-                            이날 일정
-                            <span className="ml-1 tabular-nums text-[#8B95A1]">
-                              {selectedEvents.length}
-                            </span>
-                          </span>
-                          <ChevronDown
-                            className={cn(
-                              "size-4 shrink-0 text-[#B0B8C1] transition-transform",
-                              dayEventsOpen && "rotate-180",
-                            )}
-                          />
-                        </button>
-                        {dayEventsOpen ? (
-                          selectedEvents.length === 0 ? (
-                            <p className="mt-1.5 text-[12px] text-[#B0B8C1]">
-                              등록된 일정 없어요
-                            </p>
+                          )}
+                        </div>
+                      ) : null}
+                      {dayEventsOpen ? (
+                        <div className="w-full rounded-xl bg-white/90 px-3 py-2">
+                          {selectedEvents.length === 0 ? (
+                            <p className="text-[12px] text-[#B0B8C1]">없음</p>
                           ) : (
-                            <ul className="mt-1.5 space-y-1">
+                            <ul className="space-y-1">
                               {selectedEvents.map((event) => (
                                 <li
                                   key={`sum-${event.id}`}
@@ -2033,43 +2069,35 @@ export function CalendarPanel({ setError }: Props) {
                                 </li>
                               ))}
                             </ul>
-                          )
-                        ) : null}
-                      </div>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })()}
 
-                {filter !== "personal" ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {(
-                      (filter === "all"
-                        ? [
-                            { id: "work" as const, label: "근무" },
-                            { id: "leave" as const, label: "휴무" },
-                            { id: "personal" as const, label: "개인" },
-                          ]
-                        : [
-                            { id: "work" as const, label: "근무" },
-                            { id: "leave" as const, label: "휴무" },
-                          ]) as { id: ComposeChip; label: string }[]
-                    ).map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setComposeChip(tab.id)}
-                        className={cn(
-                          "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
-                          composeChip === tab.id
-                            ? "bg-[#3182F6] text-white"
-                            : "bg-white text-[#4E5968]",
-                        )}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "work" as const, label: "근무" },
+                      { id: "leave" as const, label: "휴무" },
+                    ] as { id: ComposeChip; label: string }[]
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setComposeChip(tab.id)}
+                      className={cn(
+                        "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
+                        composeChip === tab.id
+                          ? "bg-[#3182F6] text-white"
+                          : "bg-white text-[#4E5968]",
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
                 {composeChip === "work" ? (
                   <>
@@ -2345,6 +2373,32 @@ export function CalendarPanel({ setError }: Props) {
                             근무를 넣으면 여기서 고를 수 있어요.
                           </p>
                         )}
+                        <div className="mt-2 border-t border-[#F2F4F6] pt-2">
+                          <p className="text-[10px] font-bold text-[#8B95A1]">
+                            그주 마감 {weekDueRef.length}건 · 참고
+                          </p>
+                          {weekDueRef.length === 0 ? (
+                            <p className="mt-1 text-[11px] text-[#B0B8C1]">
+                              그주 남은 마감 없어요
+                            </p>
+                          ) : (
+                            <ul className="mt-1 max-h-20 space-y-0.5 overflow-y-auto">
+                              {weekDueRef.slice(0, 5).map((task) => (
+                                <li
+                                  key={task.id}
+                                  className="truncate text-[11px] text-[#4E5968]"
+                                >
+                                  <span className="mr-1 font-bold tabular-nums text-[#3182F6]">
+                                    {(task.dueDate ?? "")
+                                      .slice(5)
+                                      .replace("-", ".")}
+                                  </span>
+                                  {task.title}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
                       </div>
                     ) : null}
                     {canAddLeave ||
@@ -2413,33 +2467,6 @@ export function CalendarPanel({ setError }: Props) {
                   </>
                 ) : null}
 
-                {composeChip === "personal" ? (
-                  <div className="mt-2 flex gap-2">
-                    <Input
-                      type="time"
-                      value={startTime}
-                      onChange={(event) => setStartTime(event.target.value)}
-                      step={60}
-                      className="h-9 w-[9.25rem] min-w-[9.25rem] shrink-0 rounded-xl border-0 bg-white px-2 text-[13px] tabular-nums shadow-none [&::-webkit-calendar-picker-indicator]:h-3.5 [&::-webkit-calendar-picker-indicator]:w-3.5 [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0 [&::-webkit-datetime-edit-hour-field]:px-0.5 [&::-webkit-datetime-edit-minute-field]:px-0.5"
-                      aria-label="시작 시간"
-                    />
-                    <Input
-                      value={title}
-                      onChange={(event) => setTitle(event.target.value)}
-                      placeholder="일정 제목"
-                      className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                    />
-                    <Button
-                      type="button"
-                      disabled={busy || !title.trim()}
-                      className="h-9 rounded-xl bg-[#4E5968] px-3 text-[12px] text-white hover:bg-[#333D4B] disabled:opacity-40"
-                      onClick={() => void onAddEvent()}
-                    >
-                      추가
-                    </Button>
-                  </div>
-                ) : null}
-
                 {selectedEvents.length > 0 ? (
                   <ul className="mt-3 space-y-1.5">
                     {selectedEvents.map((event) => {
@@ -2485,11 +2512,9 @@ export function CalendarPanel({ setError }: Props) {
                   </ul>
                 ) : (
                   <p className="mt-3 text-[12px] text-[#8B95A1]">
-                    {filter === "personal"
-                      ? "이 날 개인 일정이 없어요."
-                      : filter === "work"
-                        ? "이 날 근무·휴무 일정이 없어요."
-                        : "이 날 등록된 일정이 없어요."}
+                    {filter === "work"
+                      ? "이 날 근무·휴무 일정이 없어요."
+                      : "이 날 등록된 일정이 없어요."}
                   </p>
                 )}
 
