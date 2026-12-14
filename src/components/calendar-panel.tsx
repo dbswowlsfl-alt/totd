@@ -942,6 +942,8 @@ export function CalendarPanel({ setError }: Props) {
           fileName={scheduleImport.pendingFile.name}
           checked={scheduleImport.consentChecked}
           onCheckedChange={scheduleImport.setConsentChecked}
+          personName={scheduleImport.personName}
+          onPersonNameChange={scheduleImport.setPersonName}
           busy={scheduleImport.busy}
           onCancel={scheduleImport.cancelPending}
           onConfirm={() => void scheduleImport.confirmAndAnalyze()}

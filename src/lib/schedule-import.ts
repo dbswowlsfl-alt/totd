@@ -58,10 +58,25 @@ function parseSlot(raw: string | null | undefined, nameBlob: string): LeaveSlot 
   return null;
 }
 
+function normalizePersonToken(raw: string): string {
+  return raw
+    .replace(/\(.*?\)/g, "")
+    .replace(/\s+/g, "")
+    .replace(/[·・･]/g, "")
+    .trim();
+}
+
 function nameMatches(names: string[], person: string): boolean {
+  const target = normalizePersonToken(person);
+  if (!target) return false;
   return names.some((n) => {
-    const cleaned = n.replace(/\(.*?\)/g, "").trim();
-    return cleaned === person || cleaned.includes(person) || person.includes(cleaned);
+    const cleaned = normalizePersonToken(n);
+    if (!cleaned) return false;
+    return (
+      cleaned === target ||
+      cleaned.includes(target) ||
+      target.includes(cleaned)
+    );
   });
 }
 
@@ -202,7 +217,7 @@ JSON만 출력하세요. 설명 금지.
   try {
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(45_000),
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
@@ -219,7 +234,7 @@ JSON만 출력하세요. 설명 금지.
               { type: "text", text: prompt },
               {
                 type: "image_url",
-                image_url: { url: imagePayload },
+                image_url: { url: imagePayload, detail: "high" },
               },
             ],
           },
@@ -230,14 +245,18 @@ JSON만 출력하세요. 설명 금지.
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
+      const hint =
+        res.status === 401 || res.status === 403
+          ? "OpenAI 키가 유효한지 Apps > App Secrets에서 확인해 주세요."
+          : res.status === 429
+            ? "OpenAI 사용량 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요."
+            : errText.slice(0, 80);
       return {
         year: input.year,
         month: input.month,
         person,
         entries: [],
-        warnings: [
-          `사진 인식에 실패했어요 (${res.status}). ${errText.slice(0, 120)}`,
-        ],
+        warnings: [`사진 인식에 실패했어요 (${res.status}). ${hint}`],
         usedAi: true,
       };
     }
@@ -261,6 +280,24 @@ JSON만 출력하세요. 설명 금지.
     }
 
     return visionToEntries(payload, person, input.year, input.month);
+  } catch (error) {
+    const timedOut =
+      error instanceof Error &&
+      (error.name === "TimeoutError" ||
+        error.name === "AbortError" ||
+        /aborted|timeout/i.test(error.message));
+    return {
+      year: input.year,
+      month: input.month,
+      person,
+      entries: [],
+      warnings: [
+        timedOut
+          ? "인식 시간이 초과됐어요. 표가 잘 보이게 다시 찍거나, 잠시 뒤 다시 시도해 주세요."
+          : "OpenAI에 연결하지 못했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.",
+      ],
+      usedAi: true,
+    };
   } finally {
     imagePayload = null;
   }

@@ -62,3 +62,53 @@ export async function compressFoodPhoto(file: File): Promise<string> {
   }
   return dataUrl;
 }
+
+const SCHEDULE_MAX_EDGE = 1600;
+const SCHEDULE_MAX_DATA_URL_LEN = 3_500_000;
+
+/**
+ * 근무표 사진 → JPEG/WebP base64.
+ * iPhone HEIC 등 서버가 안 받는 포맷도 브라우저가 디코딩되면 변환한다.
+ */
+export async function compressSchedulePhoto(
+  file: File,
+): Promise<{ base64: string; mime: string }> {
+  const type = (file.type || "").toLowerCase();
+  if (
+    type &&
+    !type.startsWith("image/") &&
+    type !== "application/octet-stream"
+  ) {
+    throw new Error("이미지 파일만 올릴 수 있어요.");
+  }
+
+  let img: HTMLImageElement;
+  try {
+    img = await loadImage(file);
+  } catch {
+    throw new Error(
+      "이 사진을 열 수 없어요. iPhone이면 사진을 ‘JPG로 저장’하거나 PNG/JPG로 다시 올려 주세요.",
+    );
+  }
+
+  let dataUrl = renderDataUrl(img, SCHEDULE_MAX_EDGE, 0.82);
+  if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
+    dataUrl = renderDataUrl(img, 1280, 0.75);
+  }
+  if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
+    dataUrl = renderDataUrl(img, 1024, 0.68);
+  }
+  if (dataUrl.length > SCHEDULE_MAX_DATA_URL_LEN) {
+    throw new Error("사진이 너무 커요. 더 작게 찍거나 JPG로 줄여 주세요.");
+  }
+
+  const comma = dataUrl.indexOf(",");
+  if (comma < 0) throw new Error("이미지 변환에 실패했어요.");
+  const header = dataUrl.slice(0, comma);
+  const mime = header.includes("image/webp")
+    ? "image/webp"
+    : header.includes("image/jpeg")
+      ? "image/jpeg"
+      : "image/png";
+  return { base64: dataUrl.slice(comma + 1), mime };
+}

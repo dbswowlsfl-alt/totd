@@ -9,7 +9,9 @@ import {
 } from "react";
 import { Camera, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { createEvent } from "@/lib/client-api";
+import { compressSchedulePhoto } from "@/lib/image-compress";
 import { APPLICANT_NAME } from "@/lib/leave-forms";
 import type {
   ScheduleImportEntry,
@@ -31,16 +33,6 @@ function labelOf(e: ScheduleImportEntry): string {
   return `${e.date.slice(5).replace("-", ".")} ${EVENT_KIND_LABEL[e.kind]}${slot}`;
 }
 
-async function fileToBase64(
-  file: File,
-): Promise<{ base64: string; mime: string }> {
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
-  return { base64: btoa(binary), mime: file.type || "image/png" };
-}
-
 export function useScheduleImport({
   year,
   monthIndex,
@@ -51,6 +43,7 @@ export function useScheduleImport({
   const [busy, setBusy] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [personName, setPersonName] = useState(APPLICANT_NAME);
   const [draft, setDraft] = useState<ScheduleImportResult | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
@@ -64,6 +57,7 @@ export function useScheduleImport({
       setError(null);
       setDraft(null);
       setConsentChecked(false);
+      setPersonName(APPLICANT_NAME);
       setPendingFile(file);
       if (inputRef.current) inputRef.current.value = "";
     },
@@ -77,13 +71,14 @@ export function useScheduleImport({
 
   const confirmAndAnalyze = useCallback(async () => {
     if (!pendingFile || !consentChecked) return;
+    const person = personName.trim() || APPLICANT_NAME;
     const file = pendingFile;
     setBusy(true);
     setError(null);
     setDraft(null);
     let base64 = "";
     try {
-      const encoded = await fileToBase64(file);
+      const encoded = await compressSchedulePhoto(file);
       base64 = encoded.base64;
       const res = await fetch("/api/schedule-import", {
         method: "POST",
@@ -93,7 +88,7 @@ export function useScheduleImport({
           mimeType: encoded.mime,
           year,
           month: monthIndex + 1,
-          person: APPLICANT_NAME,
+          person,
           consentOpenAi: true,
         }),
       });
@@ -121,7 +116,7 @@ export function useScheduleImport({
       base64 = "";
       setBusy(false);
     }
-  }, [consentChecked, monthIndex, pendingFile, setError, year]);
+  }, [consentChecked, monthIndex, pendingFile, personName, setError, year]);
 
   const applySelected = useCallback(async () => {
     if (!draft) return;
@@ -170,6 +165,8 @@ export function useScheduleImport({
     pendingFile,
     consentChecked,
     setConsentChecked,
+    personName,
+    setPersonName,
     cancelPending,
     confirmAndAnalyze,
     draft,
@@ -186,6 +183,8 @@ export function ScheduleImportConsent({
   fileName,
   checked,
   onCheckedChange,
+  personName,
+  onPersonNameChange,
   busy,
   onCancel,
   onConfirm,
@@ -193,6 +192,8 @@ export function ScheduleImportConsent({
   fileName: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  personName: string;
+  onPersonNameChange: (name: string) => void;
   busy: boolean;
   onCancel: () => void;
   onConfirm: () => void;
@@ -206,7 +207,18 @@ export function ScheduleImportConsent({
         선택한 사진(<span className="font-medium">{fileName}</span>)을 분석하기
         위해 이미지가 OpenAI(외부 AI 서비스)로 전송돼요. 사진에 포함된 동료
         이름 등도 함께 전달되며, 분석 직후 서버에 저장하지 않고 바로 폐기해요.
+        iPhone HEIC도 가능하면 JPG로 바꿔서 올려요.
       </p>
+      <label className="mt-2.5 block text-[11px] font-semibold text-[#4E5968]">
+        근무표에서 찾을 내 이름
+        <Input
+          value={personName}
+          disabled={busy}
+          onChange={(e) => onPersonNameChange(e.target.value)}
+          placeholder="예: 송용주"
+          className="mt-1 h-8 rounded-lg border-0 bg-white px-2.5 text-[12px] font-medium text-[#191F28] shadow-none"
+        />
+      </label>
       <label className="mt-2.5 flex cursor-pointer items-start gap-2 text-[11.5px] font-medium text-[#191F28]">
         <input
           type="checkbox"
@@ -229,7 +241,7 @@ export function ScheduleImportConsent({
         </Button>
         <Button
           type="button"
-          disabled={busy || !checked}
+          disabled={busy || !checked || !personName.trim()}
           className="h-8 flex-1 rounded-xl bg-[#3182F6] text-[12px] text-white hover:bg-[#1B64DA]"
           onClick={onConfirm}
         >

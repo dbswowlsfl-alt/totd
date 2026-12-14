@@ -96,6 +96,16 @@ export async function POST(request: Request) {
     return Response.json(result, {
       headers: { "cache-control": "private, no-store" },
     });
+  } catch (error) {
+    return Response.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : "근무표 인식 중 오류가 났어요.",
+      },
+      { status: 500, headers: { "cache-control": "private, no-store" } },
+    );
   } finally {
     // 요청 본문의 사진 바이트 즉시 파기
     body.imageBase64 = "";
