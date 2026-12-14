@@ -18,6 +18,7 @@ import {
 import { CheerCard } from "@/components/cheer-card";
 import { ClockInFlow } from "@/components/clock-in-flow";
 import { ClockOutSheet } from "@/components/clock-out-sheet";
+import { NextDayNoticeModal } from "@/components/next-day-notice-modal";
 import { ConflictAlertDialog } from "@/components/conflict-alert-dialog";
 import { RoutineReminderDialog } from "@/components/routine-reminder-dialog";
 import { TodayDueSheet } from "@/components/today-due-sheet";
@@ -253,6 +254,8 @@ export function TodayPanel({
     title: string;
   } | null>(null);
   const [rolloverPromptOpen, setRolloverPromptOpen] = useState(false);
+  const [nextDayModalOpen, setNextDayModalOpen] = useState(false);
+  const prevClockOutRef = useRef<string | null>(day.clockOutAt);
   const [tomorrowEvents, setTomorrowEvents] = useState<CalendarEvent[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -955,6 +958,14 @@ export function TodayPanel({
   const viewingToday = day.date === todayKeyKst();
   /** 오늘만 출근 게이트. 과거·미래는 미리보기/계획 모드로 할 일 편집 가능 */
   const isPlanningDay = !day.clockInAt && !viewingToday;
+
+  useEffect(() => {
+    const prev = prevClockOutRef.current;
+    prevClockOutRef.current = day.clockOutAt;
+    if (!prev && day.clockOutAt) {
+      setNextDayModalOpen(true);
+    }
+  }, [day.clockOutAt]);
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
 
   const dueSheet = dueSheetEnabled ? (
@@ -2684,54 +2695,6 @@ export function TodayPanel({
           </p>
         ) : day.clockOutAt ? (
           <div className="space-y-2.5">
-            {nextDayNotice ? (
-              <div
-                className={cn(
-                  "rounded-2xl px-4 py-4",
-                  nextDayNotice.tone === "rest"
-                    ? "bg-[#E8F8F0]"
-                    : nextDayNotice.tone === "partial"
-                      ? "bg-[#FFF8E8]"
-                      : nextDayNotice.tone === "work"
-                        ? "bg-[#EBF4FF]"
-                        : "bg-[#F7F8FA]",
-                )}
-              >
-                <p
-                  className={cn(
-                    "text-[11px] font-bold tracking-wide",
-                    nextDayNotice.tone === "rest"
-                      ? "text-[#039855]"
-                      : nextDayNotice.tone === "partial"
-                        ? "text-[#C27803]"
-                        : nextDayNotice.tone === "work"
-                          ? "text-[#1B64DA]"
-                          : "text-[#8B95A1]",
-                  )}
-                >
-                  내일 근무
-                </p>
-                <p
-                  className={cn(
-                    "mt-1.5 text-[20px] leading-7 font-extrabold tracking-tight",
-                    nextDayNotice.tone === "rest"
-                      ? "text-[#027A48]"
-                      : nextDayNotice.tone === "partial"
-                        ? "text-[#9A6700]"
-                        : nextDayNotice.tone === "work"
-                          ? "text-[#191F28]"
-                          : "text-[#4E5968]",
-                  )}
-                >
-                  {nextDayNotice.headline}
-                </p>
-                {nextDayNotice.detail ? (
-                  <p className="mt-1.5 text-[12px] text-[#8B95A1]">
-                    {nextDayNotice.detail}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
             <div className="rounded-2xl bg-[#F7F8FA] px-4 py-3">
               <p className="text-[15px] leading-6 font-semibold text-[#191F28]">
                 {day.clockOutSummary}
@@ -2867,6 +2830,14 @@ export function TodayPanel({
       <ConflictAlertDialog
         message={conflictAlert}
         onClose={() => setConflictAlert(null)}
+      />
+
+      <NextDayNoticeModal
+        open={nextDayModalOpen && nextDayNotice !== null}
+        notice={nextDayNotice}
+        busy={busy}
+        onClose={() => setNextDayModalOpen(false)}
+        onGoToTomorrow={onGoToDate}
       />
     </div>
   );
