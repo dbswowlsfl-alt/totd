@@ -1,4 +1,5 @@
 import { getIdentity, requireIdentity } from "../../cursor/identity";
+import { isSessionVersionValid } from "@/lib/account-store";
 import { readSessionFromRequest } from "@/lib/session";
 
 export type Viewer = {
@@ -19,7 +20,7 @@ export async function requireViewer(
   request: Request,
 ): Promise<Viewer | Response> {
   const session = readSessionFromRequest(request);
-  if (session) {
+  if (session && (await isSessionVersionValid(session))) {
     return { sub: session.sub, stage: "production", provider: "account" };
   }
 
@@ -45,7 +46,7 @@ export async function optionalViewer(
   request: Request,
 ): Promise<Viewer | null> {
   const session = readSessionFromRequest(request);
-  if (session) {
+  if (session && (await isSessionVersionValid(session))) {
     return { sub: session.sub, stage: "production", provider: "account" };
   }
   if (isPublishedHost()) return null;

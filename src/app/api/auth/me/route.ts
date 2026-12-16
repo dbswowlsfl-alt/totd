@@ -2,6 +2,7 @@ import { getIdentity } from "../../../../../cursor/identity";
 import {
   accountIdFromSub,
   getAccountById,
+  isSessionVersionValid,
   recoveryConfigured,
   registrationOpen,
   unreadAlertCount,
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
   const canRecover = recoveryConfigured();
 
   const session = readSessionFromRequest(request);
-  if (session) {
+  if (session && (await isSessionVersionValid(session))) {
     const id = accountIdFromSub(session.sub);
     const account = id ? await getAccountById(id).catch(() => null) : null;
     const isAdmin = Boolean(account?.isAdmin);

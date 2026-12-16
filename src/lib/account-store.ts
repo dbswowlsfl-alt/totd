@@ -407,10 +407,36 @@ export async function adminSetPassword(
   const passwordHash = await hashPassword(password, salt);
   await sql(
     `update accounts
-     set password_hash = $2, salt = $3, failed_attempts = 0, locked_until = null
+     set password_hash = $2,
+         salt = $3,
+         failed_attempts = 0,
+         locked_until = null,
+         session_version = coalesce(session_version, 0) + 1
      where id = $1::uuid`,
     [accountId, passwordHash, salt],
   );
+}
+
+export async function getSessionVersion(accountId: string): Promise<number> {
+  const rows = await sql<{ v: string }>(
+    `select coalesce(session_version, 0)::bigint::text as v
+     from accounts where id = $1::uuid limit 1`,
+    [accountId],
+  );
+  return Number(rows[0]?.v ?? 0);
+}
+
+export async function isSessionVersionValid(session: {
+  sub: string;
+  sv?: number;
+}): Promise<boolean> {
+  const accountId = accountIdFromSub(session.sub);
+  if (!accountId) return false;
+  if (typeof session.sv !== "number" || !Number.isFinite(session.sv)) {
+    return false;
+  }
+  const current = await getSessionVersion(accountId);
+  return Math.floor(session.sv) === current;
 }
 
 /** Publish Secrets의 ACCOUNT_RECOVERY_CODE가 있으면 비밀번호 재설정 가능 */

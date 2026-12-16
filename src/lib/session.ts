@@ -11,6 +11,8 @@ export type AppSession = {
   sub: string;
   name: string;
   exp: number;
+  /** accounts.session_version — 비밀번호 변경 시 무효화 */
+  sv: number;
 };
 
 function isPublishedHost(): boolean {
@@ -50,10 +52,13 @@ function sign(payloadB64: string): string {
   );
 }
 
-export function mintSessionCookie(session: Omit<AppSession, "exp">): string {
+export function mintSessionCookie(
+  session: Omit<AppSession, "exp"> & { sv: number },
+): string {
   const body: AppSession = {
     ...session,
     exp: Math.floor(Date.now() / 1000) + MAX_AGE_SEC,
+    sv: Math.floor(session.sv),
   };
   const payload = b64url(JSON.stringify(body));
   const token = `${payload}.${sign(payload)}`;

@@ -1,5 +1,6 @@
 import {
   accountSub,
+  getSessionVersion,
   LOGIN_FAIL_LIMIT,
   LOGIN_LOCK_MINUTES,
   verifyAccount,
@@ -68,9 +69,11 @@ export async function POST(request: Request) {
     await clearRateLimit(`login-pair:${ip}:${normalizedUser}`);
   }
   try {
+    const sv = await getSessionVersion(account.id);
     const cookie = mintSessionCookie({
       sub: accountSub(account.id),
       name: account.displayName,
+      sv,
     });
     return Response.json(
       {
