@@ -283,6 +283,7 @@ export function TodayPanel({
   const [editPriority, setEditPriority] = useState<TaskPriority>("normal");
   const [editPinned, setEditPinned] = useState(false);
   const [editLinkMemo, setEditLinkMemo] = useState("");
+  const [editLabelId, setEditLabelId] = useState<string | null>(null);
   const [showLinkMemo, setShowLinkMemo] = useState(false);
   const [linkMemo, setLinkMemo] = useState("");
   const [memoDraftTaskId, setMemoDraftTaskId] = useState<string | null>(null);
@@ -602,6 +603,7 @@ export function TodayPanel({
     setEditPriority(task.priority ?? "normal");
     setEditPinned(Boolean(task.pinned));
     setEditLinkMemo(task.linkMemo ?? "");
+    setEditLabelId(task.labelId ?? null);
   }
 
   async function copyTaskLinkMemo(taskId: string, value: string) {
@@ -2010,6 +2012,7 @@ export function TodayPanel({
                                     priority: editPriority,
                                     pinned: editPinned,
                                     linkMemo: editLinkMemo,
+                                    labelId: editLabelId,
                                   },
                                   day.date,
                                 );
@@ -2098,6 +2101,56 @@ export function TodayPanel({
                                 {editPinned ? "고정됨" : "상단 고정"}
                               </button>
                             </div>
+
+                            {taskLabels.length > 0 ? (
+                              <div className="space-y-1.5">
+                                <span className="text-[11px] font-bold text-[#4E5968]">
+                                  카테고리
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditLabelId(null)}
+                                    className={cn(
+                                      "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                                      editLabelId == null
+                                        ? "bg-[#191F28] text-white"
+                                        : "bg-white text-[#8B95A1]",
+                                    )}
+                                  >
+                                    없음
+                                  </button>
+                                  {taskLabels.map((label) => (
+                                    <button
+                                      key={label.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setEditLabelId((prev) =>
+                                          prev === label.id ? null : label.id,
+                                        )
+                                      }
+                                      className={cn(
+                                        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
+                                        editLabelId === label.id
+                                          ? "text-white"
+                                          : "bg-white text-[#4E5968]",
+                                      )}
+                                      style={
+                                        editLabelId === label.id
+                                          ? { backgroundColor: label.color }
+                                          : undefined
+                                      }
+                                    >
+                                      <span
+                                        className="size-1.5 rounded-full"
+                                        style={{ backgroundColor: label.color }}
+                                      />
+                                      {label.name}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
 
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="w-7 text-[11px] font-bold text-[#6E44FF]">

@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin-panel";
+import { AutoTaskLabelSettings } from "@/components/auto-task-label-settings";
 import { SettingsQuickTasks } from "@/components/settings-quick-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -373,13 +374,16 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     setLabelsSaved(false);
     setError(null);
     try {
-      const saved = await saveTaskLabels(
-        taskLabels.map((l) => ({
-          id: l.id,
-          name: l.name,
-          color: l.color,
-        })),
-      );
+      const normalized = taskLabels.map((l) => {
+        const hex = normalizeHexColor(l.color);
+        if (!hex) {
+          throw new Error(
+            `「${l.name || "카테고리"}」 색은 #RRGGBB 형식이어야 해요.`,
+          );
+        }
+        return { id: l.id, name: l.name, color: hex };
+      });
+      const saved = await saveTaskLabels(normalized);
       setTaskLabels(saved);
       setLabelsSaved(true);
     } catch (e) {
@@ -475,6 +479,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
           </button>
         </div>
       </section>
+
+      <AutoTaskLabelSettings taskLabels={taskLabels} setError={setError} />
 
       <SettingsQuickTasks
         day={day}
@@ -994,68 +1000,84 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
         {labelsOpen ? (
           <div className="mt-3 space-y-2">
             <p className="text-[12px] leading-snug text-[#8B95A1]">
-              오늘 탭·타임라인에서 쓸 분류와 색을 정해요.
+              오늘 탭·타임라인에서 쓸 분류 이름과 HEX 색을 정해요.
             </p>
-            {taskLabels.map((label, index) => (
-              <div
-                key={label.id}
-                className="flex items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2"
-              >
-                <span
-                  className="size-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: label.color }}
-                />
-                <Input
-                  value={label.name}
-                  onChange={(e) => {
-                    const name = e.target.value;
-                    setTaskLabels((prev) =>
-                      prev.map((row, i) =>
-                        i === index ? { ...row, name } : row,
-                      ),
-                    );
-                    setLabelsSaved(false);
-                  }}
-                  className="h-9 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
-                  placeholder="카테고리 이름"
-                />
-                <div className="flex shrink-0 gap-1">
-                  {LABEL_COLORS.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => {
-                        setTaskLabels((prev) =>
-                          prev.map((row, i) =>
-                            i === index ? { ...row, color } : row,
-                          ),
-                        );
-                        setLabelsSaved(false);
-                      }}
-                      className={cn(
-                        "size-4 rounded-full ring-offset-1",
-                        label.color === color && "ring-2 ring-[#191F28]",
-                      )}
-                      style={{ backgroundColor: color }}
-                      aria-label={`색 ${color}`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTaskLabels((prev) =>
-                      prev.filter((_, i) => i !== index),
-                    );
-                    setLabelsSaved(false);
-                  }}
-                  className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
-                  aria-label="카테고리 삭제"
+            {taskLabels.map((label, index) => {
+              const preview =
+                normalizeHexColor(label.color) ?? "#E5E8EB";
+              return (
+                <div
+                  key={label.id}
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2 sm:flex-nowrap"
                 >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            ))}
+                  <span
+                    className="h-4 w-8 shrink-0 rounded-[4px] ring-1 ring-black/[0.06]"
+                    style={{ backgroundColor: preview }}
+                    aria-hidden
+                  />
+                  <Input
+                    value={label.name}
+                    onChange={(e) => {
+                      const name = e.target.value;
+                      setTaskLabels((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, name } : row,
+                        ),
+                      );
+                      setLabelsSaved(false);
+                    }}
+                    className="h-9 min-w-[5.5rem] flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                    placeholder="카테고리 이름"
+                  />
+                  <Input
+                    value={label.color}
+                    onChange={(e) => {
+                      const color = e.target.value;
+                      setTaskLabels((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, color } : row,
+                        ),
+                      );
+                      setLabelsSaved(false);
+                    }}
+                    className="h-9 w-[6.75rem] shrink-0 rounded-xl border-0 bg-white font-mono text-[12px] shadow-none uppercase sm:w-[7.25rem]"
+                    placeholder="#3182F6"
+                    aria-label={`${label.name || "카테고리"} 색 코드`}
+                    spellCheck={false}
+                    autoCapitalize="off"
+                  />
+                  <input
+                    type="color"
+                    value={preview.toLowerCase()}
+                    onChange={(e) => {
+                      const picked = normalizeHexColor(e.target.value);
+                      if (!picked) return;
+                      setTaskLabels((prev) =>
+                        prev.map((row, i) =>
+                          i === index ? { ...row, color: picked } : row,
+                        ),
+                      );
+                      setLabelsSaved(false);
+                    }}
+                    className="size-9 shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+                    aria-label={`${label.name || "카테고리"} 색 고르기`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTaskLabels((prev) =>
+                        prev.filter((_, i) => i !== index),
+                      );
+                      setLabelsSaved(false);
+                    }}
+                    className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
+                    aria-label="카테고리 삭제"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              );
+            })}
             <Button
               type="button"
               variant="ghost"

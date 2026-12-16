@@ -5,6 +5,11 @@ import {
   DEFAULT_CHECKLIST_TEMPLATES,
   checklistCheckKey,
 } from "@/lib/checklist";
+import {
+  getAutoTaskLabelPrefs,
+  labelIdForTaskTitle,
+  type AutoTaskLabelPrefs,
+} from "@/lib/auto-task-label-store";
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
 import { isFullDayLeave } from "@/lib/schedule";
@@ -742,6 +747,8 @@ async function insertSimpleDayTask(
   options?: {
     scheduledTime?: string;
     scheduledEndTime?: string;
+    labelId?: string | null;
+    autoLabelPrefs?: AutoTaskLabelPrefs;
   },
 ): Promise<void> {
   if (await dayHasTaskTitle(ownerSub, stage, day, title)) return;
@@ -758,13 +765,19 @@ async function insertSimpleDayTask(
   const scheduledEndTime =
     rawEnd && rawEnd > scheduledTime ? rawEnd : "";
   const scheduledDate = scheduledTime ? day : null;
+  const labelId =
+    options?.labelId !== undefined
+      ? options.labelId
+      : options?.autoLabelPrefs
+        ? labelIdForTaskTitle(options.autoLabelPrefs, title)
+        : null;
 
   await sql(
     `insert into tasks (
        id, owner_sub, stage, day, title, time, status, category,
-       due_date, scheduled_date, scheduled_time, scheduled_end_time, sort_order
+       due_date, scheduled_date, scheduled_time, scheduled_end_time, label_id, sort_order
      )
-     values ($9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8)`,
+     values ($10::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8::uuid, $9)`,
     [
       ownerSub,
       stage,
@@ -773,6 +786,7 @@ async function insertSimpleDayTask(
       scheduledDate,
       scheduledTime,
       scheduledEndTime,
+      labelId,
       nextOrder,
       crypto.randomUUID(),
     ],
@@ -791,16 +805,21 @@ async function ensureAutoDeskTasks(
 ): Promise<void> {
   const workForm = opts?.workForm;
   const clockedIn = opts?.clockedIn ?? false;
+  const autoLabelPrefs = await getAutoTaskLabelPrefs(ownerSub, stage);
   if (
     clockedIn &&
     workForm &&
     !isFullDayLeave(workForm)
   ) {
-    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_OPTALK_TITLE);
+    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_OPTALK_TITLE, {
+      autoLabelPrefs,
+    });
   }
 
   if (await dayHasTaskTitle(ownerSub, stage, day, AUTO_TASK_CHANNEL_TITLE)) {
-    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_FEEDBACK_TITLE);
+    await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_FEEDBACK_TITLE, {
+      autoLabelPrefs,
+    });
   }
 }
 
@@ -1351,6 +1370,7 @@ export async function addTasksBatch(
   }
   await ensureDay(ownerSub, stage, viewDay);
 
+  const autoLabelPrefs = await getAutoTaskLabelPrefs(ownerSub, stage);
   const ensuredDays = new Set<string>([viewDay]);
   const nextOrderByDay = new Map<string, number>();
 
@@ -1384,12 +1404,14 @@ export async function addTasksBatch(
       rawEnd && rawEnd > scheduledTime ? rawEnd : "";
     const scheduledDate = scheduledTime ? targetDay : null;
 
+    const batchLabelId = labelIdForTaskTitle(autoLabelPrefs, title);
+
     await sql(
       `insert into tasks (
          id, owner_sub, stage, day, title, time, status, category,
-         due_date, scheduled_date, scheduled_time, scheduled_end_time, sort_order
+         due_date, scheduled_date, scheduled_time, scheduled_end_time, label_id, sort_order
        )
-       values ($9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8)`,
+       values ($10::uuid, $1, $2, $3::date, $4, '', 'todo', 'work', null, $5::date, $6, $7, $8::uuid, $9)`,
       [
         ownerSub,
         stage,
@@ -1398,6 +1420,7 @@ export async function addTasksBatch(
         scheduledDate,
         scheduledTime,
         scheduledEndTime,
+        batchLabelId,
         nextOrder,
         crypto.randomUUID(),
       ],
@@ -1409,6 +1432,7 @@ export async function addTasksBatch(
         stage,
         targetDay,
         AUTO_TASK_FEEDBACK_TITLE,
+        { autoLabelPrefs },
       );
       const afterFeedback = nextOrderByDay.get(targetDay) ?? nextOrder + 1;
       nextOrderByDay.set(targetDay, afterFeedback + 1);

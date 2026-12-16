@@ -101,6 +101,32 @@ export async function fetchTaskLabels(): Promise<TaskLabelDto[]> {
   return data.labels;
 }
 
+export type AutoTaskLabelPrefsDto = {
+  optalk: string | null;
+  channel: string | null;
+  feedback: string | null;
+};
+
+export async function fetchAutoTaskLabelPrefs(): Promise<AutoTaskLabelPrefsDto> {
+  const data = await parse<{ prefs: AutoTaskLabelPrefsDto }>(
+    await fetch("/api/auto-task-labels"),
+  );
+  return data.prefs;
+}
+
+export async function saveAutoTaskLabelPrefs(
+  prefs: AutoTaskLabelPrefsDto,
+): Promise<AutoTaskLabelPrefsDto> {
+  const data = await parse<{ prefs: AutoTaskLabelPrefsDto }>(
+    await fetch("/api/auto-task-labels", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prefs }),
+    }),
+  );
+  return data.prefs;
+}
+
 export async function saveTaskLabels(
   labels: { id?: string; name: string; color: string }[],
 ): Promise<TaskLabelDto[]> {
@@ -160,6 +186,7 @@ export async function updateTaskDetails(
     pinned?: boolean;
     priority?: TaskPriority;
     linkMemo?: string;
+    labelId?: string | null;
   },
   viewDate?: string,
 ): Promise<DayLog> {
