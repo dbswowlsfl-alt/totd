@@ -287,7 +287,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   if (!bundle) {
     return (
-      <div className="flex flex-1 items-center justify-center px-6 py-12 text-[13px] text-[#8B95A1]">
+      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-12 text-[13px] text-[#8B95A1]">
         불러오는 중…
       </div>
     );
@@ -295,7 +295,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   if (bundle.programs.length === 0 && !draft?.programId) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto overscroll-contain px-6 py-12 text-center">
         <p className="text-[15px] font-bold text-[#191F28]">
           시험 일정을 등록해 보세요
         </p>
@@ -324,8 +324,8 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="shrink-0 space-y-3 px-4 pt-2 pb-3">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      <div className="space-y-3 px-4 pt-2 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="exam-program">
             시험 프로그램
@@ -437,7 +437,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden px-3 pb-4">
+      <div className="px-3 pb-6">
         {!occurrence ? (
           <p className="px-2 py-8 text-center text-[12px] text-[#8B95A1]">
             시험 회차를 선택해 주세요.
@@ -448,7 +448,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             템플릿을 할 일로 만들어 보세요.
           </p>
         ) : (
-          <div className="flex h-full min-h-[280px] gap-2">
+          <div className="-mx-1 flex min-h-[240px] gap-2 overflow-x-auto pb-1">
             {columns.map((col) => (
               <div
                 key={col.id ?? col.name}
@@ -460,7 +460,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     {col.tasks.length}
                   </span>
                 </p>
-                <ul className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+                <ul className="flex flex-col gap-1.5">
                   {col.tasks.map((task) => (
                     <li
                       key={task.id}
