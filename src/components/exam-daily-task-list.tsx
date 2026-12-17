@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { GripVertical } from "lucide-react";
-import { ExamTaskStatusStrip } from "@/components/exam-task-status-strip";
+import {
+  ExamTaskRecordCurrentPill,
+  ExamTaskRecordHistory,
+  ExamTaskRecordRoot,
+  ExamTaskRecordStatusAddon,
+} from "@/components/exam-task-record";
 import { Checkbox } from "@/components/ui/checkbox";
 import { patchTask } from "@/lib/client-api";
 import type { Task, TaskStatus } from "@/lib/types";
@@ -179,68 +184,126 @@ export function ExamDailyTaskList({
                   className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-start gap-2">
-                    <button
-                      type="button"
-                      disabled={busy || moveMode}
-                      onClick={() =>
-                        void patchTask(
-                          task.id,
-                          nextStatus(task.status),
-                          viewDate,
-                        ).then(onRefresh)
-                      }
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p
-                        className={cn(
-                          "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
-                          checked && "text-[#8B95A1] line-through",
-                        )}
-                      >
-                        {task.title}
-                      </p>
-                    </button>
-                    <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
-                      {STATUS_CYCLE.map((status) => {
-                        const active = task.status === status;
-                        return (
-                          <button
-                            key={status}
-                            type="button"
-                            disabled={busy || moveMode}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void patchTask(task.id, status, viewDate).then(
-                                onRefresh,
-                              );
-                            }}
-                            className={cn(
-                              "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
-                              active
-                                ? status === "done"
-                                  ? "bg-[#E8F6F0] text-[#1D8560]"
-                                  : status === "doing"
-                                    ? "bg-[#E9F2FF] text-[#2A6FE0]"
-                                    : "bg-white text-[#333D4B] shadow-sm"
-                                : "text-[#9AA3AE]",
-                            )}
-                          >
-                            {STATUS_LABEL[status]}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
                   {hasStatusExtra(task) ? (
-                    <ExamTaskStatusStrip
+                    <ExamTaskRecordRoot
                       task={task}
                       statusChips={statusChips}
                       chipNameById={chipNameById}
                       disabled={busy || moveMode}
                       onUpdated={onRefresh}
-                    />
-                  ) : null}
+                    >
+                      <div className="flex items-start gap-2">
+                        <button
+                          type="button"
+                          disabled={busy || moveMode}
+                          onClick={() =>
+                            void patchTask(
+                              task.id,
+                              nextStatus(task.status),
+                              viewDate,
+                            ).then(onRefresh)
+                          }
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <p
+                            className={cn(
+                              "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
+                              checked && "text-[#8B95A1] line-through",
+                            )}
+                          >
+                            {task.title}
+                          </p>
+                        </button>
+                        <div className="inline-flex shrink-0 items-center rounded-[6px] bg-[#F2F4F6] p-px">
+                          {STATUS_CYCLE.map((status) => {
+                            const active = task.status === status;
+                            return (
+                              <button
+                                key={status}
+                                type="button"
+                                disabled={busy || moveMode}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void patchTask(task.id, status, viewDate).then(
+                                    onRefresh,
+                                  );
+                                }}
+                                className={cn(
+                                  "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
+                                  active
+                                    ? status === "done"
+                                      ? "bg-[#E8F6F0] text-[#1D8560]"
+                                      : status === "doing"
+                                        ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                                        : "bg-white text-[#333D4B] shadow-sm"
+                                    : "text-[#9AA3AE]",
+                                )}
+                              >
+                                {STATUS_LABEL[status]}
+                              </button>
+                            );
+                          })}
+                          <ExamTaskRecordStatusAddon />
+                        </div>
+                      </div>
+                      <ExamTaskRecordCurrentPill />
+                      <ExamTaskRecordHistory />
+                    </ExamTaskRecordRoot>
+                  ) : (
+                    <div className="flex items-start gap-2">
+                      <button
+                        type="button"
+                        disabled={busy || moveMode}
+                        onClick={() =>
+                          void patchTask(
+                            task.id,
+                            nextStatus(task.status),
+                            viewDate,
+                          ).then(onRefresh)
+                        }
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p
+                          className={cn(
+                            "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
+                            checked && "text-[#8B95A1] line-through",
+                          )}
+                        >
+                          {task.title}
+                        </p>
+                      </button>
+                      <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
+                        {STATUS_CYCLE.map((status) => {
+                          const active = task.status === status;
+                          return (
+                            <button
+                              key={status}
+                              type="button"
+                              disabled={busy || moveMode}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void patchTask(task.id, status, viewDate).then(
+                                  onRefresh,
+                                );
+                              }}
+                              className={cn(
+                                "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
+                                active
+                                  ? status === "done"
+                                    ? "bg-[#E8F6F0] text-[#1D8560]"
+                                    : status === "doing"
+                                      ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                                      : "bg-white text-[#333D4B] shadow-sm"
+                                  : "text-[#9AA3AE]",
+                              )}
+                            >
+                              {STATUS_LABEL[status]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </li>
