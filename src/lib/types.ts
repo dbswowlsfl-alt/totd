@@ -37,6 +37,8 @@ export type Task = {
   listRank?: number | null;
   /** 실행 계획 블록 수 (30분=1, 15분=0.5) */
   planBlocks?: number | null;
+  /** 실행 계획 시작 시각 HH:mm (당일) */
+  planStartTime?: string | null;
   createdAt: number;
   examProgramId?: string | null;
   examOccurrenceDate?: string | null;

@@ -87,6 +87,7 @@ type TaskRow = {
   sort_order: number | string | null;
   list_rank: number | string | null;
   plan_blocks: number | string | null;
+  plan_start_time: string | null;
   created_at: string | Date;
   exam_program_id?: string | null;
   exam_occurrence_date?: string | Date | null;
@@ -171,6 +172,9 @@ function mapTask(row: TaskRow): Task {
       row.plan_blocks == null || row.plan_blocks === ""
         ? null
         : Number(row.plan_blocks),
+    planStartTime: row.plan_start_time
+      ? normalizeHm(row.plan_start_time)
+      : null,
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
@@ -190,7 +194,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, plan_blocks, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, plan_blocks, plan_start_time, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -1625,6 +1629,7 @@ export async function updateTask(
     labelId?: string | null;
     listRank?: number | null;
     planBlocks?: number | null;
+    planStartTime?: string | null;
   },
   viewDate?: string | null,
 ): Promise<DayLog | null> {
@@ -1712,6 +1717,14 @@ export async function updateTask(
       : current.plan_blocks == null || current.plan_blocks === ""
         ? null
         : Number(current.plan_blocks);
+  const nextPlanStart =
+    patch.planStartTime !== undefined
+      ? patch.planStartTime
+        ? normalizeHm(patch.planStartTime)
+        : null
+      : current.plan_start_time
+        ? normalizeHm(current.plan_start_time)
+        : null;
 
   const currentDay = toDateKey(current.day);
   const nextDay = !nextDue && nextSched ? nextSched : currentDay;
@@ -1733,7 +1746,8 @@ export async function updateTask(
          link_memo = $13,
          label_id = $14::uuid,
          list_rank = $15,
-         plan_blocks = $16
+         plan_blocks = $16,
+         plan_start_time = $17
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -1752,6 +1766,7 @@ export async function updateTask(
       nextLabelId,
       nextListRank,
       nextPlanBlocks,
+      nextPlanStart,
     ],
   );
 

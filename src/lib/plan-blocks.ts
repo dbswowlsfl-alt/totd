@@ -3,7 +3,8 @@ import type { Task } from "@/lib/types";
 
 export const DEFAULT_PLAN_DAY_START = "08:30";
 export const PLAN_SLOT_MINUTES = 30;
-export const PLAN_TIMELINE_END = "22:00";
+/** 실행 블록 타임라인 표시 끝 (스크롤 과다 방지) */
+export const PLAN_TIMELINE_END = "18:30";
 
 export const PLAN_BLOCK_PRESETS: { label: string; blocks: number }[] = [
   { label: "15분", blocks: 0.5 },
@@ -28,10 +29,37 @@ export function formatPlanRange(startHm: string, endHm: string): string {
   return `${startHm}–${endHm}`;
 }
 
-type FixedSpan = { start: number; end: number; taskId: string; title: string };
+export function planEndHmFrom(startHm: string, blocks: number): string {
+  return minutesToHm(hmToMinutes(startHm) + blocks * PLAN_SLOT_MINUTES);
+}
 
-function fixedSpansForDay(tasks: Task[], viewDay: string): FixedSpan[] {
-  const spans: FixedSpan[] = [];
+export function snapYToStartHm(
+  offsetY: number,
+  dayStartHm = DEFAULT_PLAN_DAY_START,
+  pxPerSlot = 28,
+): string {
+  const dayStart = hmToMinutes(dayStartHm);
+  const slot = Math.max(0, Math.round(offsetY / pxPerSlot));
+  return minutesToHm(dayStart + slot * PLAN_SLOT_MINUTES);
+}
+
+export function blocksFromHeightPx(heightPx: number, pxPerSlot = 28): number {
+  const raw = heightPx / pxPerSlot;
+  return Math.max(0.5, Math.min(24, Math.round(raw * 2) / 2));
+}
+
+export type PlanFixedSpan = {
+  start: number;
+  end: number;
+  taskId: string;
+  title: string;
+};
+
+export function fixedSpansForDay(
+  tasks: Task[],
+  viewDay: string,
+): PlanFixedSpan[] {
+  const spans: PlanFixedSpan[] = [];
   for (const t of tasks) {
     if (t.scheduledDate !== viewDay || !t.scheduledTime) continue;
     const start = hmToMinutes(t.scheduledTime);
@@ -48,11 +76,15 @@ function fixedSpansForDay(tasks: Task[], viewDay: string): FixedSpan[] {
   return spans.sort((a, b) => a.start - b.start);
 }
 
-function overlapsFixed(cursor: number, end: number, fixed: FixedSpan[]): boolean {
+function overlapsFixed(
+  cursor: number,
+  end: number,
+  fixed: PlanFixedSpan[],
+): boolean {
   return fixed.some((f) => cursor < f.end && end > f.start);
 }
 
-function bumpPastFixed(cursor: number, fixed: FixedSpan[]): number {
+function bumpPastFixed(cursor: number, fixed: PlanFixedSpan[]): number {
   let c = cursor;
   for (const f of fixed) {
     if (c >= f.start && c < f.end) c = f.end;
@@ -67,14 +99,72 @@ export type PlanPlacement = {
   startHm: string;
   endHm: string;
   listRank?: number | null;
+  /** 사용자가 실행 블록에서 시작 시각을 지정함 */
+  manual?: boolean;
 };
 
-/** 고정 일정을 비키며 순위→시간 순으로 블록 자동 배치 */
+type MinuteSpan = { start: number; end: number };
+
+function placementToSpan(p: PlanPlacement): MinuteSpan {
+  return { start: hmToMinutes(p.startHm), end: hmToMinutes(p.endHm) };
+}
+
+function overlapsAny(start: number, end: number, spans: MinuteSpan[]): boolean {
+  return spans.some((s) => start < s.end && end > s.start);
+}
+
+function bumpPastSpans(cursor: number, spans: MinuteSpan[]): number {
+  let c = cursor;
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (const s of spans) {
+      if (c >= s.start && c < s.end) {
+        c = s.end;
+        moved = true;
+      }
+    }
+  }
+  return c;
+}
+
+/** 회의·교육 등 일정 구간과 겹치지 않게 스냅 */
+export function resolvePlanStartMinutes(
+  desiredStart: number,
+  durationMin: number,
+  fixed: PlanFixedSpan[],
+  placements: PlanPlacement[],
+  excludeTaskId?: string,
+): number | null {
+  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
+  const others = placements
+    .filter((p) => p.taskId !== excludeTaskId)
+    .map(placementToSpan);
+  let start = desiredStart;
+  for (let i = 0; i < 48; i++) {
+    start = bumpPastFixed(start, fixed);
+    start = bumpPastSpans(start, others);
+    const end = start + durationMin;
+    if (end > endLimit) return null;
+    if (!overlapsFixed(start, end, fixed) && !overlapsAny(start, end, others)) {
+      return start;
+    }
+    const block = [
+      ...fixed.filter((f) => start < f.end && end > f.start),
+      ...others.filter((o) => start < o.end && end > o.start),
+    ].sort((a, b) => a.end - b.end)[0];
+    if (!block) return null;
+    start = block.end;
+  }
+  return null;
+}
+
+/** 수동 시작 시각 + 나머지 자동 배치 */
 export function autoPlacePlanBlocks(
   tasks: Task[],
   viewDay: string,
   dayStartHm = DEFAULT_PLAN_DAY_START,
-): { placements: PlanPlacement[]; fixed: FixedSpan[] } {
+): { placements: PlanPlacement[]; fixed: PlanFixedSpan[] } {
   const fixed = fixedSpansForDay(tasks, viewDay);
   const endLimit = hmToMinutes(PLAN_TIMELINE_END);
 
@@ -82,26 +172,22 @@ export function autoPlacePlanBlocks(
     .filter((t) => t.status !== "done" && (t.planBlocks ?? 0) > 0)
     .sort((a, b) => compareTasksForList(a, b, viewDay));
 
-  let cursor = hmToMinutes(dayStartHm);
   const placements: PlanPlacement[] = [];
 
   for (const task of planTasks) {
+    if (!task.planStartTime) continue;
     const blocks = Number(task.planBlocks);
     if (!blocks || blocks <= 0) continue;
     const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
-    cursor = bumpPastFixed(cursor, fixed);
-    let start = cursor;
-    let end = start + durationMin;
-
-    while (overlapsFixed(start, end, fixed)) {
-      const blocker = fixed.find((f) => start < f.end && end > f.start);
-      if (!blocker) break;
-      start = blocker.end;
-      end = start + durationMin;
+    const start = hmToMinutes(task.planStartTime);
+    const end = start + durationMin;
+    if (end > endLimit) continue;
+    if (overlapsFixed(start, end, fixed)) continue;
+    if (
+      overlapsAny(start, end, placements.map(placementToSpan))
+    ) {
+      continue;
     }
-
-    if (end > endLimit) break;
-
     placements.push({
       taskId: task.id,
       title: task.title,
@@ -109,7 +195,51 @@ export function autoPlacePlanBlocks(
       startHm: minutesToHm(start),
       endHm: minutesToHm(end),
       listRank: task.listRank,
+      manual: true,
     });
+  }
+
+  const occupied = placements.map(placementToSpan);
+  let cursor = hmToMinutes(dayStartHm);
+
+  for (const task of planTasks) {
+    if (task.planStartTime) continue;
+    const blocks = Number(task.planBlocks);
+    if (!blocks || blocks <= 0) continue;
+    const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
+
+    cursor = bumpPastFixed(cursor, fixed);
+    cursor = bumpPastSpans(cursor, occupied);
+    let start = cursor;
+    let end = start + durationMin;
+
+    while (
+      overlapsFixed(start, end, fixed) ||
+      overlapsAny(start, end, occupied)
+    ) {
+      const candidates = [
+        ...fixed.filter((f) => start < f.end && end > f.start),
+        ...occupied.filter((o) => start < o.end && end > o.start),
+      ].sort((a, b) => a.end - b.end);
+      const blocker = candidates[0];
+      if (!blocker) break;
+      start = blocker.end;
+      end = start + durationMin;
+    }
+
+    if (end > endLimit) break;
+
+    const placement: PlanPlacement = {
+      taskId: task.id,
+      title: task.title,
+      blocks,
+      startHm: minutesToHm(start),
+      endHm: minutesToHm(end),
+      listRank: task.listRank,
+      manual: false,
+    };
+    placements.push(placement);
+    occupied.push(placementToSpan(placement));
     cursor = end;
   }
 

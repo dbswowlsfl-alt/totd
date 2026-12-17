@@ -359,6 +359,7 @@ export async function updateTaskDetails(
     labelId?: string | null;
     listRank?: number | null;
     planBlocks?: number | null;
+    planStartTime?: string | null;
   },
   viewDate?: string,
 ): Promise<DayLog> {

@@ -1,151 +1,392 @@
 "use client";
 
-import { useMemo } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_SLOT_MINUTES,
   PLAN_TIMELINE_END,
   autoPlacePlanBlocks,
+  blocksFromHeightPx,
   hmToMinutes,
   minutesToHm,
+  planEndHmFrom,
+  resolvePlanStartMinutes,
+  snapYToStartHm,
   timelineTicks,
+  type PlanPlacement,
 } from "@/lib/plan-blocks";
 import type { Task } from "@/lib/types";
+import { compareTasksForList } from "@/lib/task-order";
 import { cn } from "@/lib/utils";
-import { PlanBlockChips } from "@/components/task-plan-block-picker";
 
-const PX_PER_SLOT = 28;
+const TIMELINE_START = DEFAULT_PLAN_DAY_START;
+const MIN_PX_PER_SLOT = 13;
 
 type Props = {
   tasks: Task[];
   viewDay: string;
+  canEdit: boolean;
+  onPlanChange: (
+    taskId: string,
+    patch: { planStartTime?: string | null; planBlocks?: number | null },
+  ) => void | Promise<void>;
 };
 
-export function TodayPlanBlocksPanel({ tasks, viewDay }: Props) {
+const DRAG_TASK_MIME = "application/x-totd-plan-task";
+
+export function TodayPlanBlocksPanel({
+  tasks,
+  viewDay,
+  canEdit,
+  onPlanChange,
+}: Props) {
+  const timelineWrapRef = useRef<HTMLDivElement>(null);
+  const timelineLaneRef = useRef<HTMLDivElement>(null);
+  const [pxPerSlot, setPxPerSlot] = useState(20);
+
   const { placements, fixed } = useMemo(
     () => autoPlacePlanBlocks(tasks, viewDay),
     [tasks, viewDay],
   );
 
-  const dayStart = hmToMinutes(DEFAULT_PLAN_DAY_START);
+  const placementById = useMemo(
+    () => new Map(placements.map((p) => [p.taskId, p])),
+    [placements],
+  );
+
+  const poolTasks = useMemo(() => {
+    return tasks
+      .filter((t) => t.status !== "done" && !t.planStartTime)
+      .filter((t) => {
+        if (t.scheduledDate === viewDay && t.scheduledTime) return false;
+        return true;
+      })
+      .sort((a, b) => compareTasksForList(a, b, viewDay));
+  }, [tasks, viewDay]);
+
+  const dayStart = hmToMinutes(TIMELINE_START);
   const dayEnd = hmToMinutes(PLAN_TIMELINE_END);
-  const ticks = timelineTicks(DEFAULT_PLAN_DAY_START, "13:00");
-  const laneHeight =
-    ((dayEnd - dayStart) / PLAN_SLOT_MINUTES) * PX_PER_SLOT;
+  const slotCount = (dayEnd - dayStart) / PLAN_SLOT_MINUTES;
+  const laneHeight = slotCount * pxPerSlot;
+  const ticks = timelineTicks(TIMELINE_START, PLAN_TIMELINE_END);
 
-  function topForHm(hm: string): number {
-    return ((hmToMinutes(hm) - dayStart) / PLAN_SLOT_MINUTES) * PX_PER_SLOT;
-  }
+  useLayoutEffect(() => {
+    const el = timelineWrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = el.clientHeight;
+      if (h < 40) return;
+      const next = Math.max(
+        MIN_PX_PER_SLOT,
+        Math.floor(h / Math.max(1, slotCount)),
+      );
+      setPxPerSlot(next);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [slotCount]);
 
-  function heightForBlocks(blocks: number): number {
-    return blocks * PX_PER_SLOT;
-  }
+  const topForHm = useCallback(
+    (hm: string) =>
+      ((hmToMinutes(hm) - dayStart) / PLAN_SLOT_MINUTES) * pxPerSlot,
+    [dayStart, pxPerSlot],
+  );
 
-  if (placements.length === 0 && fixed.length === 0) {
+  const heightForBlocks = useCallback(
+    (blocks: number) => blocks * pxPerSlot,
+    [pxPerSlot],
+  );
+
+  const offsetYFromEvent = useCallback(
+    (clientY: number) => {
+      const lane = timelineLaneRef.current;
+      if (!lane) return 0;
+      const rect = lane.getBoundingClientRect();
+      return Math.max(0, Math.min(laneHeight, clientY - rect.top));
+    },
+    [laneHeight],
+  );
+
+  const commitDrop = useCallback(
+    (taskId: string, offsetY: number, blocksHint?: number) => {
+      const task = tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const blocks =
+        blocksHint ??
+        (task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1);
+      const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
+      const desired = hmToMinutes(
+        snapYToStartHm(offsetY, TIMELINE_START, pxPerSlot),
+      );
+      const resolved = resolvePlanStartMinutes(
+        desired,
+        durationMin,
+        fixed,
+        placements,
+        taskId,
+      );
+      if (resolved == null) return;
+      void onPlanChange(taskId, {
+        planBlocks: blocks,
+        planStartTime: minutesToHm(resolved),
+      });
+    },
+    [fixed, onPlanChange, placements, pxPerSlot, tasks],
+  );
+
+  const [resizeState, setResizeState] = useState<{
+    taskId: string;
+    startY: number;
+    startBlocks: number;
+  } | null>(null);
+  const [resizePreviewBlocks, setResizePreviewBlocks] = useState<number | null>(
+    null,
+  );
+
+  const onResizePointerDown = useCallback(
+    (taskId: string, blocks: number, event: ReactPointerEvent) => {
+      if (!canEdit) return;
+      event.preventDefault();
+      event.stopPropagation();
+      (event.target as HTMLElement).setPointerCapture(event.pointerId);
+      setResizeState({ taskId, startY: event.clientY, startBlocks: blocks });
+      setResizePreviewBlocks(blocks);
+    },
+    [canEdit],
+  );
+
+  const onResizePointerMove = useCallback(
+    (event: ReactPointerEvent) => {
+      if (!resizeState) return;
+      const delta = event.clientY - resizeState.startY;
+      const next = blocksFromHeightPx(
+        resizeState.startBlocks * pxPerSlot + delta,
+        pxPerSlot,
+      );
+      setResizePreviewBlocks(next);
+    },
+    [pxPerSlot, resizeState],
+  );
+
+  const finishResize = useCallback(() => {
+    if (!resizeState || resizePreviewBlocks == null) {
+      setResizeState(null);
+      setResizePreviewBlocks(null);
+      return;
+    }
+    if (resizePreviewBlocks !== resizeState.startBlocks) {
+      void onPlanChange(resizeState.taskId, {
+        planBlocks: resizePreviewBlocks,
+      });
+    }
+    setResizeState(null);
+    setResizePreviewBlocks(null);
+  }, [onPlanChange, resizePreviewBlocks, resizeState]);
+
+  const renderBlock = (p: PlanPlacement) => {
+    const blocks =
+      resizeState?.taskId === p.taskId && resizePreviewBlocks != null
+        ? resizePreviewBlocks
+        : p.blocks;
+    const endHm = planEndHmFrom(p.startHm, blocks);
+    const half = blocks % 1 >= 0.5 && blocks < 1;
+    const auto = !p.manual;
+
     return (
-      <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
-        <p className="text-[14px] font-semibold text-[#191F28]">
-          실행 블록이 없어요
-        </p>
-        <p className="mt-1 text-[12px] leading-relaxed text-[#8B95A1]">
-          <strong className="font-semibold text-[#4E5968]">리스트</strong> 탭에서
-          할 일을 적고 시계 아이콘으로
-          <br />
-          15·30·45·60분을 넣으면 {DEFAULT_PLAN_DAY_START}부터 배치돼요.
-        </p>
+      <div
+        key={p.taskId}
+        draggable={canEdit && resizeState?.taskId !== p.taskId}
+        onDragStart={(e) => {
+          e.dataTransfer.setData(DRAG_TASK_MIME, p.taskId);
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        className={cn(
+          "group absolute right-0.5 left-0.5 flex flex-col overflow-hidden rounded-md border px-1.5 py-0.5 text-[10px] font-semibold text-[#1B3A66]",
+          auto
+            ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95"
+            : half && blocks < 1
+              ? "border-dashed border-[#C5DCFF] bg-[#EDF5FF]"
+              : "border-[#C5DCFF] bg-[#DCEBFF]",
+        )}
+        style={{
+          top: topForHm(p.startHm),
+          height: Math.max(MIN_PX_PER_SLOT - 2, heightForBlocks(blocks)),
+        }}
+      >
+        <div className="flex min-h-0 items-start gap-0.5">
+          <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
+          {p.listRank != null && p.listRank > 0 ? (
+            <span className="rounded bg-[#191F28] px-1 text-[8px] font-extrabold text-white tabular-nums">
+              {p.listRank}
+            </span>
+          ) : null}
+          <span className="line-clamp-2 min-w-0 flex-1 leading-tight">
+            {p.title}
+          </span>
+        </div>
+        <span className="mt-auto text-[8px] font-medium tabular-nums text-[#6B7684]">
+          {p.startHm}–{endHm}
+        </span>
+        {canEdit ? (
+          <div
+            role="separator"
+            aria-label="길이 조절"
+            className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize bg-[#3182F6]/0 transition-colors group-hover:bg-[#3182F6]/15"
+            onPointerDown={(e) => onResizePointerDown(p.taskId, p.blocks, e)}
+            onPointerMove={onResizePointerMove}
+            onPointerUp={finishResize}
+            onPointerCancel={finishResize}
+          />
+        ) : null}
       </div>
     );
-  }
+  };
+
+  const empty =
+    placements.length === 0 && fixed.length === 0 && poolTasks.length === 0;
 
   return (
-    <div className="mx-2 overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
-      <p className="border-b border-[#F2F4F6] px-3 py-2 text-[11px] text-[#8B95A1]">
-        {DEFAULT_PLAN_DAY_START} 시작 · 고정 일정은 비켜 감 · 순위 순 자동 배치
-      </p>
-      <div className="max-h-[min(52vh,420px)] overflow-y-auto">
-      <div className="grid grid-cols-[40px_1fr]">
-        <div className="relative border-r border-[#F2F4F6]" style={{ height: laneHeight }}>
-          {ticks.map((t) => (
-            <span
-              key={t}
-              className="absolute right-1 text-[9px] font-semibold tabular-nums text-[#8B95A1]"
-              style={{ top: topForHm(t) }}
-            >
-              {t}
-            </span>
-          ))}
+    <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
+      {empty ? (
+        <div className="px-4 py-8 text-center">
+          <p className="text-[14px] font-semibold text-[#191F28]">
+            실행 블록이 없어요
+          </p>
+          <p className="mt-1 text-[12px] leading-relaxed text-[#8B95A1]">
+            왼쪽 할 일을 오른쪽 타임라인으로 끌어다 놓거나,
+            <br />
+            리스트에서 시계로 길이를 정한 뒤 여기서 시각을 잡아 주세요.
+          </p>
         </div>
-        <div
-          className="relative bg-[repeating-linear-gradient(to_bottom,transparent,transparent_27px,#F2F4F6_27px,#F2F4F6_28px)]"
-          style={{ height: laneHeight }}
-        >
-          {fixed.map((f) => (
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,38%)_minmax(0,1fr)] divide-x divide-[#F2F4F6]">
+          <div
+            className="flex min-h-0 flex-col bg-[#FAFBFC] dark:bg-[#14161c]"
+            aria-label="배치 전 할 일"
+          >
+            <p className="shrink-0 border-b border-[#F2F4F6] px-2 py-1.5 text-[10px] font-bold text-[#8B95A1]">
+              할 일 · 끌어서 배치
+            </p>
+            <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5">
+              {poolTasks.length === 0 ? (
+                <li className="rounded-lg px-2 py-3 text-center text-[11px] text-[#B0B8C1]">
+                  타임라인에 올릴 항목이 없어요
+                </li>
+              ) : (
+                poolTasks.map((task) => {
+                  const onTimeline = placementById.has(task.id);
+                  return (
+                    <li key={task.id}>
+                      <button
+                        type="button"
+                        draggable={canEdit}
+                        disabled={!canEdit}
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(DRAG_TASK_MIME, task.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[11px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          !canEdit && "opacity-60",
+                          onTimeline && "opacity-70",
+                        )}
+                      >
+                        <GripVertical className="size-3.5 shrink-0 text-[#B0B8C1]" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {task.title}
+                        </span>
+                        {task.planBlocks && task.planBlocks > 0 ? (
+                          <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[9px] font-bold tabular-nums text-[#3182F6]">
+                            {task.planBlocks}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+          <div
+            ref={timelineWrapRef}
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden"
+            aria-label="실행 타임라인"
+          >
             <div
-              key={f.taskId}
-              className="absolute right-1 left-1 rounded-lg border border-[#D4C4FF] bg-[#F3EEFF] px-2 py-1 text-[10px] font-semibold text-[#5B35D5]"
-              style={{
-                top: topForHm(minutesToHm(f.start)),
-                height: Math.max(
-                  18,
-                  ((f.end - f.start) / PLAN_SLOT_MINUTES) * PX_PER_SLOT,
-                ),
+              className="grid min-h-0 flex-1 grid-cols-[34px_1fr]"
+              onDragOver={(e) => {
+                if (!canEdit) return;
+                if (e.dataTransfer.types.includes(DRAG_TASK_MIME)) {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                }
+              }}
+              onDrop={(e) => {
+                if (!canEdit) return;
+                const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+                if (!taskId) return;
+                e.preventDefault();
+                commitDrop(taskId, offsetYFromEvent(e.clientY));
               }}
             >
-              <span className="line-clamp-2">{f.title}</span>
-              <span className="text-[9px] font-medium opacity-80">고정</span>
-            </div>
-          ))}
-          {placements.map((p) => {
-            const half = p.blocks % 1 >= 0.5;
-            return (
               <div
-                key={p.taskId}
-                className={cn(
-                  "absolute right-1 left-1 rounded-lg border px-2 py-1 text-[10px] font-semibold text-[#1B3A66]",
-                  half && p.blocks < 1
-                    ? "border-dashed border-[#C5DCFF] bg-[#EDF5FF]"
-                    : "border-[#C5DCFF] bg-[#DCEBFF]",
-                )}
-                style={{
-                  top: topForHm(p.startHm),
-                  height: Math.max(16, heightForBlocks(p.blocks)),
-                }}
+                className="relative border-r border-[#F2F4F6]"
+                style={{ height: laneHeight }}
               >
-                <div className="flex items-start gap-1">
-                  {p.listRank != null && p.listRank > 0 ? (
-                    <span className="rounded bg-[#191F28] px-1 text-[9px] font-extrabold text-white tabular-nums">
-                      {p.listRank}
+                {ticks.map((t, i) =>
+                  i % 2 === 0 ? (
+                    <span
+                      key={t}
+                      className="absolute right-0.5 text-[8px] font-semibold tabular-nums text-[#8B95A1]"
+                      style={{ top: topForHm(t) }}
+                    >
+                      {t}
                     </span>
-                  ) : null}
-                  <span className="line-clamp-2 min-w-0 flex-1">{p.title}</span>
-                </div>
-                <span className="mt-0.5 block text-[9px] font-medium text-[#6B7684] tabular-nums">
-                  {p.startHm}–{p.endHm} · {p.blocks}블록
-                </span>
+                  ) : null,
+                )}
               </div>
-            );
-          })}
+              <div
+                ref={timelineLaneRef}
+                className="relative min-w-0 bg-[repeating-linear-gradient(to_bottom,transparent,transparent_calc(var(--slot)-1px),#F2F4F6_var(--slot))]"
+                style={
+                  {
+                    height: laneHeight,
+                    "--slot": `${pxPerSlot}px`,
+                  } as CSSProperties
+                }
+              >
+                {fixed.map((f) => (
+                  <div
+                    key={f.taskId}
+                    className="absolute right-0.5 left-0.5 rounded-md border border-[#D4C4FF] bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold text-[#5B35D5]"
+                    style={{
+                      top: ((f.start - dayStart) / PLAN_SLOT_MINUTES) * pxPerSlot,
+                      height: Math.max(
+                        MIN_PX_PER_SLOT - 2,
+                        ((f.end - f.start) / PLAN_SLOT_MINUTES) * pxPerSlot,
+                      ),
+                    }}
+                  >
+                    <span className="line-clamp-2 leading-tight">{f.title}</span>
+                  </div>
+                ))}
+                {placements.map((p) => renderBlock(p))}
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-      </div>
-      {placements.length > 0 ? (
-        <ul className="border-t border-[#F2F4F6] px-3 py-2">
-          {placements.map((p) => (
-            <li
-              key={`sum-${p.taskId}`}
-              className="flex items-center gap-2 py-1 text-[11px]"
-            >
-              <PlanBlockChips blocks={p.blocks} />
-              <span className="min-w-0 flex-1 truncate font-medium text-[#4E5968]">
-                {p.title}
-              </span>
-              <span className="shrink-0 tabular-nums text-[#8B95A1]">
-                {p.startHm}–{p.endHm}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      )}
     </div>
   );
 }

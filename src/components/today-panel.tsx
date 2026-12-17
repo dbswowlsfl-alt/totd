@@ -1078,9 +1078,26 @@ export function TodayPanel({
       if (!canEditTasks) return;
       const next = await updateTaskDetails(
         taskId,
-        { planBlocks: blocks },
+        {
+          planBlocks: blocks,
+          ...(blocks == null || blocks < 0.5
+            ? { planStartTime: null }
+            : {}),
+        },
         day.date,
       );
+      onChange(next);
+    },
+    [canEditTasks, day.date, onChange],
+  );
+
+  const applyPlanSchedule = useCallback(
+    async (
+      taskId: string,
+      patch: { planStartTime?: string | null; planBlocks?: number | null },
+    ) => {
+      if (!canEditTasks) return;
+      const next = await updateTaskDetails(taskId, patch, day.date);
       onChange(next);
     },
     [canEditTasks, day.date, onChange],
@@ -1446,7 +1463,12 @@ export function TodayPanel({
   // 근무 · 반차 → 할 일 페이지 (미래·과거는 출근 전 미리보기)
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overscroll-contain",
+          isPlanBlocksView ? "overflow-hidden" : "overflow-y-auto",
+        )}
+      >
       <div className="px-5 pt-1 pb-3">
         {isPlanningDay ? (
           <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
@@ -2057,7 +2079,12 @@ export function TodayPanel({
           </div>
         ) : null}
         {isPlanBlocksView ? (
-          <TodayPlanBlocksPanel tasks={tasksForList} viewDay={day.date} />
+          <TodayPlanBlocksPanel
+            tasks={tasksForList}
+            viewDay={day.date}
+            canEdit={canEditTasks}
+            onPlanChange={applyPlanSchedule}
+          />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
