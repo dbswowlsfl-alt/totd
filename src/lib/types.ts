@@ -38,6 +38,8 @@ export type Task = {
   examOccurrenceDate?: string | null;
   examTemplateId?: string | null;
   workflowStageId?: string | null;
+  /** 시험 업무 템플릿 단계 인덱스 */
+  examStepIndex?: number;
 };
 
 export type WorkForm =

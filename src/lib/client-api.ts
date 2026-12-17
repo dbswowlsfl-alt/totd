@@ -135,9 +135,10 @@ export type ExamProgramDto = {
   anchorDate: string;
 };
 
-export type ExamWorkflowStageDto = {
+export type ExamStageChipDto = {
   id: string;
   programId: string;
+  poolCode: "A" | "B";
   name: string;
   sortOrder: number;
 };
@@ -146,15 +147,14 @@ export type ExamTaskTemplateDto = {
   id: string;
   programId: string;
   title: string;
-  daysBeforeExam: number;
-  weekday: number | null;
-  workflowStageId: string | null;
+  daysBeforeExam: number | null;
+  stepChipIds: string[];
   labelId: string | null;
 };
 
 export type ExamBundleDto = {
   programs: ExamProgramDto[];
-  stages: ExamWorkflowStageDto[];
+  chips: ExamStageChipDto[];
   templates: ExamTaskTemplateDto[];
 };
 
@@ -185,13 +185,12 @@ export async function saveExamProgramApi(payload: {
   name: string;
   intervalWeeks: number;
   anchorDate: string;
-  stages: { id?: string; name: string }[];
+  poolChips: { A: string[]; B: string[] };
   templates: {
     id?: string;
     title: string;
-    daysBeforeExam: number;
-    weekday?: number | null;
-    workflowStageId?: string | null;
+    daysBeforeExam?: number | null;
+    stepChipIds?: string[];
     labelId?: string | null;
   }[];
 }): Promise<ExamBundleDto> {
@@ -234,18 +233,14 @@ export async function syncExamOccurrenceApi(
   return data.tasks;
 }
 
-export async function patchExamTaskWorkflow(
-  taskId: string,
-  workflowStageId: string | null,
-): Promise<void> {
+export async function patchExamTaskAdvanceStep(taskId: string): Promise<void> {
   await parse(
     await fetch("/api/exam", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        action: "workflow_stage",
+        action: "advance_step",
         taskId,
-        workflowStageId,
       }),
     }),
   );

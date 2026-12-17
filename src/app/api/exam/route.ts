@@ -4,9 +4,9 @@ import {
   listExamOccurrences,
   listExamTasksForOccurrence,
   loadExamBundle,
+  advanceExamTaskStep,
   patchExamTaskStatus,
   saveExamProgram,
-  setTaskWorkflowStage,
   syncExamOccurrenceTasks,
 } from "@/lib/exam-store";
 import { todayKeyKst } from "@/lib/time";
@@ -70,17 +70,17 @@ export async function PUT(request: Request) {
     name?: string;
     intervalWeeks?: number;
     anchorDate?: string;
-    stages?: { id?: string; name?: string }[];
+    poolChips?: { A?: string[]; B?: string[] };
     templates?: {
       id?: string;
       title?: string;
-      daysBeforeExam?: number;
-      weekday?: number | null;
-      workflowStageId?: string | null;
+      daysBeforeExam?: number | null;
+      stepChipIds?: string[];
       labelId?: string | null;
     }[];
   };
 
+  const poolChips = body.poolChips ?? { A: [], B: [] };
   const bundle = await saveExamProgram({
     ownerSub: viewer.sub,
     stage: viewer.stage,
@@ -88,19 +88,16 @@ export async function PUT(request: Request) {
     name: body.name ?? "",
     intervalWeeks: Number(body.intervalWeeks ?? 2),
     anchorDate: body.anchorDate ?? todayKeyKst(),
-    stages: Array.isArray(body.stages)
-      ? body.stages.map((s) => ({
-          id: s.id,
-          name: s.name ?? "",
-        }))
-      : [],
+    poolChips: {
+      A: Array.isArray(poolChips.A) ? poolChips.A.map(String) : [],
+      B: Array.isArray(poolChips.B) ? poolChips.B.map(String) : [],
+    },
     templates: Array.isArray(body.templates)
       ? body.templates.map((t) => ({
           id: t.id,
           title: t.title ?? "",
-          daysBeforeExam: Number(t.daysBeforeExam ?? 0),
-          weekday: t.weekday ?? null,
-          workflowStageId: t.workflowStageId,
+          daysBeforeExam: t.daysBeforeExam ?? null,
+          stepChipIds: Array.isArray(t.stepChipIds) ? t.stepChipIds : [],
           labelId: t.labelId,
         }))
       : [],
@@ -170,20 +167,11 @@ export async function PATCH(request: Request) {
     );
   }
 
-  if (body.action === "workflow_stage") {
+  if (body.action === "advance_step") {
     if (!body.taskId || !UUID_RE.test(body.taskId)) {
       return Response.json({ error: "task_id_required" }, { status: 400 });
     }
-    const stageId =
-      body.workflowStageId && UUID_RE.test(body.workflowStageId)
-        ? body.workflowStageId
-        : null;
-    await setTaskWorkflowStage(
-      viewer.sub,
-      viewer.stage,
-      body.taskId,
-      stageId,
-    );
+    await advanceExamTaskStep(viewer.sub, viewer.stage, body.taskId);
     return Response.json(
       { ok: true },
       { headers: { "cache-control": "private, no-store" } },

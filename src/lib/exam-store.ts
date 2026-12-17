@@ -8,9 +8,12 @@ export type ExamProgram = {
   anchorDate: string;
 };
 
-export type ExamWorkflowStage = {
+export type ExamPoolCode = "A" | "B";
+
+export type ExamStageChip = {
   id: string;
   programId: string;
+  poolCode: ExamPoolCode;
   name: string;
   sortOrder: number;
 };
@@ -19,17 +22,20 @@ export type ExamTaskTemplate = {
   id: string;
   programId: string;
   title: string;
-  daysBeforeExam: number;
-  weekday: number | null;
-  workflowStageId: string | null;
+  /** 0=시험일 … 13=13일 전. null이면 달력 미배정 */
+  daysBeforeExam: number | null;
+  stepChipIds: string[];
   labelId: string | null;
 };
 
 export type ExamBundle = {
   programs: ExamProgram[];
-  stages: ExamWorkflowStage[];
+  chips: ExamStageChip[];
   templates: ExamTaskTemplate[];
 };
+
+export type { ExamPrepDay } from "@/lib/exam-prep-dates";
+export { listExamPrepDates } from "@/lib/exam-prep-dates";
 
 function toDateKey(v: string | Date): string {
   if (v instanceof Date) {
@@ -57,10 +63,81 @@ export function listExamOccurrences(
     cursor = addDays(cursor, step);
   }
   while (cursor <= to && out.length < limit) {
-  if (cursor >= from) out.push(cursor);
+    if (cursor >= from) out.push(cursor);
     cursor = addDays(cursor, step);
   }
   return out;
+}
+
+async function ensurePools(
+  ownerSub: string,
+  stage: string,
+  programId: string,
+): Promise<Record<ExamPoolCode, string>> {
+  const existing = await sql<{ id: string; pool_code: string }>(
+    `select id::text, pool_code from exam_stage_pools
+     where owner_sub = $1 and stage = $2 and program_id = $3::uuid`,
+    [ownerSub, stage, programId],
+  );
+  const map: Partial<Record<ExamPoolCode, string>> = {};
+  for (const row of existing) {
+    if (row.pool_code === "A" || row.pool_code === "B") {
+      map[row.pool_code] = row.id;
+    }
+  }
+  for (const code of ["A", "B"] as const) {
+    if (map[code]) continue;
+    const id = crypto.randomUUID();
+    await sql(
+      `insert into exam_stage_pools (id, owner_sub, stage, program_id, pool_code)
+       values ($1::uuid, $2, $3, $4::uuid, $5)`,
+      [id, ownerSub, stage, programId, code],
+    );
+    map[code] = id;
+  }
+  return map as Record<ExamPoolCode, string>;
+}
+
+async function migrateLegacyStages(
+  ownerSub: string,
+  stage: string,
+  programId: string,
+  poolAId: string,
+): Promise<void> {
+  const chipCount = await sql<{ n: string }>(
+    `select count(*)::text as n from exam_stage_chips c
+     join exam_stage_pools p on p.id = c.pool_id
+     where p.program_id = $1::uuid`,
+    [programId],
+  );
+  if (Number(chipCount[0]?.n ?? 0) > 0) return;
+
+  const legacy = await sql<{ name: string; sort_order: number }>(
+    `select name, sort_order from exam_workflow_stages
+     where owner_sub = $1 and stage = $2 and program_id = $3::uuid
+     order by sort_order asc`,
+    [ownerSub, stage, programId],
+  ).catch(() => []);
+
+  let order = 0;
+  for (const row of legacy) {
+    const name = row.name.trim();
+    if (!name) continue;
+    await sql(
+      `insert into exam_stage_chips (id, owner_sub, stage, pool_id, name, sort_order)
+       values ($1::uuid, $2, $3, $4::uuid, $5, $6)`,
+      [crypto.randomUUID(), ownerSub, stage, poolAId, name, order++],
+    );
+  }
+  if (order > 0) return;
+
+  for (const name of ["기획안", "보고", "컨펌", "제출", "진행"]) {
+    await sql(
+      `insert into exam_stage_chips (id, owner_sub, stage, pool_id, name, sort_order)
+       values ($1::uuid, $2, $3, $4::uuid, $5, $6)`,
+      [crypto.randomUUID(), ownerSub, stage, poolAId, name, order++],
+    );
+  }
 }
 
 export async function loadExamBundle(
@@ -81,20 +158,27 @@ export async function loadExamBundle(
   );
 
   if (programs.length === 0) {
-    return { programs: [], stages: [], templates: [] };
+    return { programs: [], chips: [], templates: [] };
   }
 
   const ids = programs.map((p) => p.id);
-  const stages = await sql<{
+  for (const pid of ids) {
+    const pools = await ensurePools(ownerSub, stage, pid);
+    await migrateLegacyStages(ownerSub, stage, pid, pools.A);
+  }
+
+  const chipRows = await sql<{
     id: string;
     program_id: string;
+    pool_code: string;
     name: string;
     sort_order: number;
   }>(
-    `select id::text, program_id::text, name, sort_order
-     from exam_workflow_stages
-     where owner_sub = $1 and stage = $2 and program_id = any($3::uuid[])
-     order by sort_order asc, name asc`,
+    `select c.id::text, p.program_id::text, p.pool_code, c.name, c.sort_order
+     from exam_stage_chips c
+     join exam_stage_pools p on p.id = c.pool_id
+     where c.owner_sub = $1 and c.stage = $2 and p.program_id = any($3::uuid[])
+     order by p.pool_code asc, c.sort_order asc, c.name asc`,
     [ownerSub, stage, ids],
   );
 
@@ -102,18 +186,34 @@ export async function loadExamBundle(
     id: string;
     program_id: string;
     title: string;
-    days_before_exam: number;
-    weekday: number | null;
-    workflow_stage_id: string | null;
+    days_before_exam: number | null;
     label_id: string | null;
   }>(
-    `select id::text, program_id::text, title, days_before_exam, weekday,
-            workflow_stage_id::text, label_id::text
+    `select id::text, program_id::text, title, days_before_exam, label_id::text
      from exam_task_templates
      where owner_sub = $1 and stage = $2 and program_id = any($3::uuid[])
-     order by coalesce(weekday, 0), days_before_exam desc, title asc`,
+     order by coalesce(days_before_exam, 99) asc, title asc`,
     [ownerSub, stage, ids],
   );
+
+  const templateIds = templates.map((t) => t.id);
+  const stepRows =
+    templateIds.length === 0
+      ? []
+      : await sql<{ template_id: string; chip_id: string; sort_order: number }>(
+          `select template_id::text, chip_id::text, sort_order
+           from exam_template_steps
+           where template_id = any($1::uuid[])
+           order by sort_order asc`,
+          [templateIds],
+        );
+
+  const stepsByTpl = new Map<string, string[]>();
+  for (const row of stepRows) {
+    const list = stepsByTpl.get(row.template_id) ?? [];
+    list.push(row.chip_id);
+    stepsByTpl.set(row.template_id, list);
+  }
 
   return {
     programs: programs.map((p) => ({
@@ -122,22 +222,20 @@ export async function loadExamBundle(
       intervalWeeks: Number(p.interval_weeks) || 2,
       anchorDate: toDateKey(p.anchor_date),
     })),
-    stages: stages.map((s) => ({
-      id: s.id,
-      programId: s.program_id,
-      name: s.name,
-      sortOrder: Number(s.sort_order) || 0,
+    chips: chipRows.map((c) => ({
+      id: c.id,
+      programId: c.program_id,
+      poolCode: c.pool_code as ExamPoolCode,
+      name: c.name,
+      sortOrder: Number(c.sort_order) || 0,
     })),
     templates: templates.map((t) => ({
       id: t.id,
       programId: t.program_id,
       title: t.title,
-      daysBeforeExam: Number(t.days_before_exam) || 0,
-      weekday:
-        t.weekday != null && t.weekday >= 1 && t.weekday <= 7
-          ? Number(t.weekday)
-          : null,
-      workflowStageId: t.workflow_stage_id,
+      daysBeforeExam:
+        t.days_before_exam == null ? null : Number(t.days_before_exam),
+      stepChipIds: stepsByTpl.get(t.id) ?? [],
       labelId: t.label_id,
     })),
   };
@@ -150,13 +248,12 @@ export async function saveExamProgram(input: {
   name: string;
   intervalWeeks: number;
   anchorDate: string;
-  stages: { id?: string; name: string }[];
+  poolChips: { A: string[]; B: string[] };
   templates: {
     id?: string;
     title: string;
-    daysBeforeExam: number;
-    weekday?: number | null;
-    workflowStageId?: string | null;
+    daysBeforeExam?: number | null;
+    stepChipIds?: string[];
     labelId?: string | null;
   }[];
 }): Promise<ExamBundle> {
@@ -165,8 +262,8 @@ export async function saveExamProgram(input: {
     throw new Error("invalid_program");
   }
   const intervalWeeks = Math.min(12, Math.max(1, Math.floor(input.intervalWeeks)));
-
   const programId = input.programId ?? crypto.randomUUID();
+
   await sql(
     `insert into exam_programs (id, owner_sub, stage, name, interval_weeks, anchor_date)
      values ($1::uuid, $2, $3, $4, $5, $6::date)
@@ -179,42 +276,45 @@ export async function saveExamProgram(input: {
     [programId, input.ownerSub, input.stage, name, intervalWeeks, input.anchorDate],
   );
 
-  const existingStages = await sql<{ id: string }>(
-    `select id::text from exam_workflow_stages
-     where owner_sub = $1 and stage = $2 and program_id = $3::uuid`,
-    [input.ownerSub, input.stage, programId],
-  );
-  const keepStageIds = new Set<string>();
+  const pools = await ensurePools(input.ownerSub, input.stage, programId);
+  const allowedChips = new Set<string>();
 
-  const stageRows = input.stages
-    .map((s, i) => ({
-      id: s.id && /^[0-9a-f-]{36}$/i.test(s.id) ? s.id : crypto.randomUUID(),
-      name: s.name.trim().slice(0, 40),
-      sortOrder: i,
-    }))
-    .filter((s) => s.name.length > 0)
-    .slice(0, 20);
-
-  for (const row of stageRows) {
-    keepStageIds.add(row.id);
-    await sql(
-      `insert into exam_workflow_stages
-         (id, owner_sub, stage, program_id, name, sort_order)
-       values ($1::uuid, $2, $3, $4::uuid, $5, $6)
-       on conflict (id) do update set
-         name = excluded.name,
-         sort_order = excluded.sort_order
-       where exam_workflow_stages.owner_sub = excluded.owner_sub`,
-      [row.id, input.ownerSub, input.stage, programId, row.name, row.sortOrder],
+  for (const code of ["A", "B"] as const) {
+    const poolId = pools[code];
+    const names = (input.poolChips[code] ?? [])
+      .map((n) => n.trim().slice(0, 40))
+      .filter(Boolean)
+      .slice(0, 30);
+    const existing = await sql<{ id: string; name: string }>(
+      `select id::text, name from exam_stage_chips where pool_id = $1::uuid`,
+      [poolId],
     );
-  }
-  for (const old of existingStages) {
-    if (!keepStageIds.has(old.id)) {
-      await sql(
-        `delete from exam_workflow_stages
-         where owner_sub = $1 and stage = $2 and id = $3::uuid`,
-        [input.ownerSub, input.stage, old.id],
-      );
+    const byName = new Map(existing.map((e) => [e.name, e.id]));
+    const keep = new Set<string>();
+    let order = 0;
+    for (const chipName of names) {
+      let id = byName.get(chipName);
+      if (id) {
+        await sql(
+          `update exam_stage_chips set sort_order = $2
+           where id = $1::uuid`,
+          [id, order++],
+        );
+      } else {
+        id = crypto.randomUUID();
+        await sql(
+          `insert into exam_stage_chips (id, owner_sub, stage, pool_id, name, sort_order)
+           values ($1::uuid, $2, $3, $4::uuid, $5, $6)`,
+          [id, input.ownerSub, input.stage, poolId, chipName, order++],
+        );
+      }
+      keep.add(id);
+      allowedChips.add(id);
+    }
+    for (const old of existing) {
+      if (!keep.has(old.id)) {
+        await sql(`delete from exam_stage_chips where id = $1::uuid`, [old.id]);
+      }
     }
   }
 
@@ -224,41 +324,38 @@ export async function saveExamProgram(input: {
     [input.ownerSub, input.stage, programId],
   );
   const keepTpl = new Set<string>();
-  const stageIdSet = new Set(stageRows.map((s) => s.id));
 
   const tplRows = input.templates
-    .map((t) => ({
-      id: t.id && /^[0-9a-f-]{36}$/i.test(t.id) ? t.id : crypto.randomUUID(),
-      title: t.title.trim().slice(0, 120),
-      daysBeforeExam: Math.min(60, Math.max(0, Math.floor(t.daysBeforeExam))),
-      weekday:
-        t.weekday != null &&
-        Number.isInteger(t.weekday) &&
-        t.weekday >= 1 &&
-        t.weekday <= 7
-          ? t.weekday
-          : null,
-      workflowStageId:
-        t.workflowStageId && stageIdSet.has(t.workflowStageId)
-          ? t.workflowStageId
-          : null,
-      labelId:
-        t.labelId && /^[0-9a-f-]{36}$/i.test(t.labelId) ? t.labelId : null,
-    }))
-    .filter((t) => t.title.length > 0)
-    .slice(0, 80);
+    .map((t) => {
+      const title = t.title.trim().slice(0, 120);
+      if (!title) return null;
+      let days: number | null =
+        t.daysBeforeExam === undefined || t.daysBeforeExam === null
+          ? null
+          : Math.min(13, Math.max(0, Math.floor(t.daysBeforeExam)));
+      const steps = (t.stepChipIds ?? []).filter((id) => allowedChips.has(id));
+      return {
+        id:
+          t.id && /^[0-9a-f-]{36}$/i.test(t.id) ? t.id : crypto.randomUUID(),
+        title,
+        daysBeforeExam: days,
+        stepChipIds: steps,
+        labelId:
+          t.labelId && /^[0-9a-f-]{36}$/i.test(t.labelId) ? t.labelId : null,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r != null)
+    .slice(0, 120);
 
   for (const row of tplRows) {
     keepTpl.add(row.id);
     await sql(
       `insert into exam_task_templates
-         (id, owner_sub, stage, program_id, title, days_before_exam, weekday, workflow_stage_id, label_id)
-       values ($1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8::uuid, $9::uuid)
+         (id, owner_sub, stage, program_id, title, days_before_exam, label_id)
+       values ($1::uuid, $2, $3, $4::uuid, $5, $6, $7::uuid)
        on conflict (id) do update set
          title = excluded.title,
          days_before_exam = excluded.days_before_exam,
-         weekday = excluded.weekday,
-         workflow_stage_id = excluded.workflow_stage_id,
          label_id = excluded.label_id
        where exam_task_templates.owner_sub = excluded.owner_sub`,
       [
@@ -268,12 +365,22 @@ export async function saveExamProgram(input: {
         programId,
         row.title,
         row.daysBeforeExam,
-        row.weekday,
-        row.workflowStageId,
         row.labelId,
       ],
     );
+    await sql(`delete from exam_template_steps where template_id = $1::uuid`, [
+      row.id,
+    ]);
+    let stepOrder = 0;
+    for (const chipId of row.stepChipIds) {
+      await sql(
+        `insert into exam_template_steps (template_id, chip_id, sort_order)
+         values ($1::uuid, $2::uuid, $3)`,
+        [row.id, chipId, stepOrder++],
+      );
+    }
   }
+
   for (const old of existingTpl) {
     if (!keepTpl.has(old.id)) {
       await sql(
@@ -297,7 +404,8 @@ export async function deleteExamProgram(
      set exam_program_id = null,
          exam_occurrence_date = null,
          exam_template_id = null,
-         workflow_stage_id = null
+         workflow_stage_id = null,
+         exam_step_index = 0
      where owner_sub = $1 and stage = $2 and exam_program_id = $3::uuid`,
     [ownerSub, stage, programId],
   );
@@ -306,6 +414,15 @@ export async function deleteExamProgram(
      where owner_sub = $1 and stage = $2 and id = $3::uuid`,
     [ownerSub, stage, programId],
   );
+}
+
+async function firstChipForTemplate(templateId: string): Promise<string | null> {
+  const rows = await sql<{ chip_id: string }>(
+    `select chip_id::text from exam_template_steps
+     where template_id = $1::uuid order by sort_order asc limit 1`,
+    [templateId],
+  );
+  return rows[0]?.chip_id ?? null;
 }
 
 export async function syncExamOccurrenceTasks(
@@ -319,19 +436,20 @@ export async function syncExamOccurrenceTasks(
   const templates = await sql<{
     id: string;
     title: string;
-    days_before_exam: number;
-    workflow_stage_id: string | null;
+    days_before_exam: number | null;
     label_id: string | null;
   }>(
-    `select id::text, title, days_before_exam,
-            workflow_stage_id::text, label_id::text
+    `select id::text, title, days_before_exam, label_id::text
      from exam_task_templates
-     where owner_sub = $1 and stage = $2 and program_id = $3::uuid`,
+     where owner_sub = $1 and stage = $2 and program_id = $3::uuid
+       and days_before_exam is not null`,
     [ownerSub, stage, programId],
   );
 
   for (const tpl of templates) {
-    const taskDay = addDays(occurrenceDate, -Number(tpl.days_before_exam || 0));
+    const offset = Number(tpl.days_before_exam ?? 0);
+    if (offset < 0 || offset > 13) continue;
+    const taskDay = addDays(occurrenceDate, -offset);
     const exists = await sql<{ n: string }>(
       `select count(*)::text as n from tasks
        where owner_sub = $1 and stage = $2
@@ -341,6 +459,7 @@ export async function syncExamOccurrenceTasks(
     );
     if (Number(exists[0]?.n ?? 0) > 0) continue;
 
+    const firstChip = await firstChipForTemplate(tpl.id);
     const maxRows = await sql<{ n: number | string }>(
       `select coalesce(max(sort_order), 0)::int as n from tasks
        where owner_sub = $1 and stage = $2 and day = $3::date`,
@@ -353,12 +472,13 @@ export async function syncExamOccurrenceTasks(
          id, owner_sub, stage, day, title, time, status, category,
          due_date, scheduled_date, scheduled_time, scheduled_end_time,
          label_id, sort_order,
-         exam_program_id, exam_occurrence_date, exam_template_id, workflow_stage_id
+         exam_program_id, exam_occurrence_date, exam_template_id,
+         workflow_stage_id, exam_step_index
        )
        values (
          $9::uuid, $1, $2, $3::date, $4, '', 'todo', 'work',
          null, null, '', '', $5::uuid, $6,
-         $7::uuid, $8::date, $10::uuid, $11::uuid
+         $7::uuid, $8::date, $10::uuid, $11::uuid, 0
        )`,
       [
         ownerSub,
@@ -371,7 +491,7 @@ export async function syncExamOccurrenceTasks(
         occurrenceDate,
         crypto.randomUUID(),
         tpl.id,
-        tpl.workflow_stage_id,
+        firstChip,
       ],
     );
   }
@@ -388,7 +508,7 @@ export async function listExamTasksForOccurrence(
             due_date, scheduled_date, scheduled_time, scheduled_end_time,
             pinned, priority, day, link_memo, label_id::text, sort_order, created_at,
             exam_program_id::text, exam_occurrence_date, exam_template_id::text,
-            workflow_stage_id::text
+            workflow_stage_id::text, exam_step_index
      from tasks
      where owner_sub = $1 and stage = $2
        and exam_program_id = $3::uuid
@@ -399,12 +519,7 @@ export async function listExamTasksForOccurrence(
   return rows.map((row) => mapExamTaskRow(row));
 }
 
-function mapExamTaskRow(row: Record<string, unknown>): Task & {
-  examProgramId: string | null;
-  examOccurrenceDate: string | null;
-  examTemplateId: string | null;
-  workflowStageId: string | null;
-} {
+function mapExamTaskRow(row: Record<string, unknown>): Task {
   const due =
     row.due_date == null || row.due_date === ""
       ? null
@@ -447,19 +562,54 @@ function mapExamTaskRow(row: Record<string, unknown>): Task & {
     workflowStageId: row.workflow_stage_id
       ? String(row.workflow_stage_id)
       : null,
+    examStepIndex: Number(row.exam_step_index ?? 0),
   };
 }
 
-export async function setTaskWorkflowStage(
+export async function advanceExamTaskStep(
   ownerSub: string,
   stage: string,
   taskId: string,
-  workflowStageId: string | null,
 ): Promise<void> {
+  const rows = await sql<{
+    exam_template_id: string | null;
+    exam_step_index: number;
+    status: string;
+  }>(
+    `select exam_template_id::text, exam_step_index, status
+     from tasks where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, taskId],
+  );
+  const row = rows[0];
+  if (!row?.exam_template_id) return;
+
+  const steps = await sql<{ chip_id: string }>(
+    `select chip_id::text from exam_template_steps
+     where template_id = $1::uuid order by sort_order asc`,
+    [row.exam_template_id],
+  );
+  if (steps.length === 0) {
+    await sql(
+      `update tasks set status = 'done' where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+      [ownerSub, stage, taskId],
+    );
+    return;
+  }
+
+  const nextIndex = Number(row.exam_step_index ?? 0) + 1;
+  if (nextIndex >= steps.length) {
+    await sql(
+      `update tasks set status = 'done', exam_step_index = $4
+       where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+      [ownerSub, stage, taskId, nextIndex],
+    );
+    return;
+  }
+
   await sql(
-    `update tasks set workflow_stage_id = $4::uuid
+    `update tasks set exam_step_index = $4, workflow_stage_id = $5::uuid, status = 'doing'
      where owner_sub = $1 and stage = $2 and id = $3::uuid`,
-    [ownerSub, stage, taskId, workflowStageId],
+    [ownerSub, stage, taskId, nextIndex, steps[nextIndex]!.chip_id],
   );
 }
 

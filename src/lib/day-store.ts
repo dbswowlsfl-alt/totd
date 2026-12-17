@@ -89,6 +89,7 @@ type TaskRow = {
   exam_occurrence_date?: string | Date | null;
   exam_template_id?: string | null;
   workflow_stage_id?: string | null;
+  exam_step_index?: number | null;
 };
 
 type LearningRow = {
@@ -172,11 +173,13 @@ function mapTask(row: TaskRow): Task {
     workflowStageId: row.workflow_stage_id
       ? String(row.workflow_stage_id)
       : null,
+    examStepIndex:
+      row.exam_step_index == null ? 0 : Number(row.exam_step_index),
   };
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
