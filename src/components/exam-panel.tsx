@@ -384,7 +384,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-      <p className="vis-sr-only">시험일 관리 메인</p>
       <MotionRoot className="space-y-3 px-4 pt-2 pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <select
