@@ -357,6 +357,7 @@ export async function updateTaskDetails(
     priority?: TaskPriority;
     linkMemo?: string;
     labelId?: string | null;
+    listRank?: number | null;
   },
   viewDate?: string,
 ): Promise<DayLog> {

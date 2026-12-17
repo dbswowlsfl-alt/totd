@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { GripVertical } from "lucide-react";
 import {
   ExamTaskRecordCurrentPill,
@@ -14,8 +14,17 @@ import {
   ExamTaskLinkMemoToolbarIcons,
 } from "@/components/exam-task-link-memo";
 import { Checkbox } from "@/components/ui/checkbox";
-import { FEATURE_EXAM_TASK_LINK_MEMO } from "@/lib/features";
-import { patchTask } from "@/lib/client-api";
+import {
+  TaskListRankBadge,
+  taskListRankFocusClass,
+  useTaskListRankKeyboard,
+} from "@/components/task-list-rank";
+import { updateTaskDetails, patchTask } from "@/lib/client-api";
+import {
+  FEATURE_EXAM_TASK_LINK_MEMO,
+  FEATURE_TASK_LIST_RANK,
+} from "@/lib/features";
+import { compareTasksForList } from "@/lib/task-order";
 import type { Task, TaskStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +76,33 @@ export function ExamDailyTaskList({
   onToggleMoveSelect,
 }: Props) {
   const [localDragId, setLocalDragId] = useState<string | null>(null);
+  const [rankFocusTaskId, setRankFocusTaskId] = useState<string | null>(null);
+
+  const orderedTasks = useMemo(() => {
+    const list = [...tasks];
+    if (FEATURE_TASK_LIST_RANK) {
+      list.sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return compareTasksForList(a, b, viewDate);
+      });
+    }
+    return list;
+  }, [tasks, viewDate]);
+
+  const applyListRank = useCallback(
+    async (taskId: string, rank: number | null) => {
+      if (busy || moveMode) return;
+      await updateTaskDetails(taskId, { listRank: rank }, viewDate);
+      await onRefresh();
+    },
+    [busy, moveMode, onRefresh, viewDate],
+  );
+
+  useTaskListRankKeyboard({
+    enabled: FEATURE_TASK_LIST_RANK && !busy && !moveMode,
+    focusedTaskId: rankFocusTaskId,
+    onSetRank: applyListRank,
+  });
 
   if (tasks.length === 0) {
     return (
@@ -128,7 +164,7 @@ export function ExamDailyTaskList({
       ) : null}
 
       <ul className="space-y-2">
-        {tasks.map((task) => {
+        {orderedTasks.map((task) => {
           const checked = task.status === "done";
           const selected = Boolean(moveMode && selectedMoveIds?.has(task.id));
           const dragging =
@@ -137,8 +173,16 @@ export function ExamDailyTaskList({
           return (
             <li
               key={task.id}
+              tabIndex={FEATURE_TASK_LIST_RANK && !moveMode ? 0 : undefined}
+              onClick={() => {
+                if (FEATURE_TASK_LIST_RANK && !busy && !moveMode) {
+                  setRankFocusTaskId(task.id);
+                }
+              }}
               className={cn(
                 "rounded-xl border px-2.5 py-2 transition-colors",
+                FEATURE_TASK_LIST_RANK &&
+                  taskListRankFocusClass(rankFocusTaskId === task.id),
                 task.status === "doing"
                   ? "border-[#E3EEFE] bg-[#F8FBFF]"
                   : task.status === "done"
@@ -259,6 +303,9 @@ export function ExamDailyTaskList({
                           {FEATURE_EXAM_TASK_LINK_MEMO ? (
                             <ExamTaskLinkMemoToolbarIcons />
                           ) : null}
+                          {FEATURE_TASK_LIST_RANK ? (
+                            <TaskListRankBadge rank={task.listRank} />
+                          ) : null}
                         </div>
                       </div>
                       {FEATURE_EXAM_TASK_LINK_MEMO ? (
@@ -322,6 +369,9 @@ export function ExamDailyTaskList({
                         })}
                         {FEATURE_EXAM_TASK_LINK_MEMO ? (
                           <ExamTaskLinkMemoToolbarIcons />
+                        ) : null}
+                        {FEATURE_TASK_LIST_RANK ? (
+                          <TaskListRankBadge rank={task.listRank} />
                         ) : null}
                       </div>
                     </div>

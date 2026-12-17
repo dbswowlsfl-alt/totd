@@ -62,6 +62,7 @@ export async function PATCH(request: Request) {
     priority?: TaskPriority;
     linkMemo?: string;
     labelId?: string | null;
+    listRank?: number | null;
   };
 
   if (body.action === "reorder") {
@@ -115,6 +116,7 @@ export async function PATCH(request: Request) {
           priority: body.priority,
           linkMemo: body.linkMemo,
           labelId: body.labelId,
+          listRank: body.listRank,
         },
         body.viewDate,
       );

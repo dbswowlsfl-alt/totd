@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   CalendarDays,
   Check,
@@ -78,11 +85,21 @@ import {
   type NextDayNotice,
 } from "@/lib/next-day-notice";
 import {
+  TaskListRankBadge,
+  taskListRankFocusClass,
+  useTaskListRankKeyboard,
+} from "@/components/task-list-rank";
+import {
+  FEATURE_TASK_LIST_RANK,
   FEATURE_TASK_WORK_DESK,
   FEATURE_TODAY_DUE_SHEET,
   FEATURE_TOSS_CLOCKIN_FLOW,
 } from "@/lib/features";
-import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
+import {
+  compareTasksForList,
+  findTimeInsertIndex,
+  taskTimeKey,
+} from "@/lib/task-order";
 import {
   formatKoreanDate,
   formatKstClock,
@@ -290,6 +307,7 @@ export function TodayPanel({
   const [memoDraftTaskId, setMemoDraftTaskId] = useState<string | null>(null);
   const [memoDraft, setMemoDraft] = useState("");
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
+  const [rankFocusTaskId, setRankFocusTaskId] = useState<string | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
@@ -529,7 +547,9 @@ export function TodayPanel({
       };
       const bySection = sectionRank[secA] - sectionRank[secB];
       if (bySection !== 0) return bySection;
-      // 표시는 수동 순위(sortOrder). 신규 등록 시에만 시간순으로 sortOrder를 끼워 넣음.
+      if (FEATURE_TASK_LIST_RANK) {
+        return compareTasksForList(a, b, day.date);
+      }
       const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
@@ -1024,6 +1044,25 @@ export function TodayPanel({
   }
 
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
+
+  const applyListRank = useCallback(
+    async (taskId: string, rank: number | null) => {
+      if (!canEditTasks) return;
+      const next = await updateTaskDetails(
+        taskId,
+        { listRank: rank },
+        day.date,
+      );
+      onChange(next);
+    },
+    [canEditTasks, day.date, onChange],
+  );
+
+  useTaskListRankKeyboard({
+    enabled: FEATURE_TASK_LIST_RANK && canEditTasks,
+    focusedTaskId: rankFocusTaskId,
+    onSetRank: applyListRank,
+  });
 
   const dueSheet = dueSheetEnabled ? (
     <TodayDueSheet
@@ -2351,6 +2390,16 @@ export function TodayPanel({
                     return (
                       <li
                         key={task.id}
+                        tabIndex={FEATURE_TASK_LIST_RANK && canEditTasks ? 0 : undefined}
+                        onClick={() => {
+                          if (
+                            FEATURE_TASK_LIST_RANK &&
+                            canEditTasks &&
+                            !isOptimistic
+                          ) {
+                            setRankFocusTaskId(task.id);
+                          }
+                        }}
                         onDragOver={(event) => {
                           if (!canDrag) return;
                           const hasPayload =
@@ -2384,6 +2433,10 @@ export function TodayPanel({
                           dragId === task.id && "opacity-60",
                           isDropTarget &&
                             "ring-2 ring-[#3182F6]/35 ring-offset-1 ring-offset-transparent",
+                          FEATURE_TASK_LIST_RANK &&
+                            taskListRankFocusClass(
+                              rankFocusTaskId === task.id,
+                            ),
                         )}
                       >
                         {canDrag ? (
@@ -2606,11 +2659,15 @@ export function TodayPanel({
                                   );
                                 })}
                               </div>
+                              {FEATURE_TASK_LIST_RANK ? (
+                                <TaskListRankBadge rank={task.listRank} />
+                              ) : null}
                               {!isOptimistic ? (
                                 <button
                                   type="button"
                                   disabled={busy || !canEditTasks}
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     if (memoDraftTaskId === task.id) {
                                       cancelInlineMemo();
                                       return;

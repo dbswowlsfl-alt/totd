@@ -58,6 +58,12 @@ export const FEATURE_EXAM_PREP_MINI_CALENDAR = true;
 export const FEATURE_EXAM_TASK_LINK_MEMO = true;
 
 /**
+ * 할 일 listRank(키보드 1–9) · 고정→순위→시간 정렬
+ * - 롤백: `FEATURE_TASK_LIST_RANK = false`
+ */
+export const FEATURE_TASK_LIST_RANK = true;
+
+/**
  * 시험일 서브탭(오늘|흐름) + 드래그/일괄 날짜 이동
  * - 롤백: `FEATURE_EXAM_TAB_V2 = false`
  */

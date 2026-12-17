@@ -670,7 +670,7 @@ export async function listExamTasksForOccurrence(
   const rows = await sql<Record<string, unknown>>(
     `select id::text, title, time, status, category,
             due_date, scheduled_date, scheduled_time, scheduled_end_time,
-            pinned, priority, day, link_memo, label_id::text, sort_order, created_at,
+            pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, created_at,
             exam_program_id::text, exam_occurrence_date, exam_template_id::text,
             workflow_stage_id::text, exam_step_index
      from tasks
@@ -724,6 +724,10 @@ function mapExamTaskRow(row: Record<string, unknown>): Task {
     linkMemo: String(row.link_memo ?? ""),
     labelId: row.label_id ? String(row.label_id) : null,
     sortOrder: Number(row.sort_order ?? 0),
+    listRank:
+      row.list_rank == null || row.list_rank === ""
+        ? null
+        : Number(row.list_rank),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()

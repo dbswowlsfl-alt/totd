@@ -33,6 +33,8 @@ export type Task = {
   /** 설정에서 만든 할 일 카테고리(라벨) id */
   labelId: string | null;
   sortOrder: number;
+  /** 키보드 1–9 등으로 부여한 표시 순위 (작을수록 위) */
+  listRank?: number | null;
   createdAt: number;
   examProgramId?: string | null;
   examOccurrenceDate?: string | null;

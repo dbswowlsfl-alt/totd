@@ -1,3 +1,34 @@
+import type { Task } from "@/lib/types";
+
+/** 고정(섹션) → listRank → 시각 → sortOrder */
+export function compareTasksForList(
+  a: Task,
+  b: Task,
+  viewDay: string,
+): number {
+  const rankA =
+    a.listRank != null && a.listRank > 0 ? a.listRank : null;
+  const rankB =
+    b.listRank != null && b.listRank > 0 ? b.listRank : null;
+  if (rankA != null && rankB != null && rankA !== rankB) {
+    return rankA - rankB;
+  }
+  if (rankA != null && rankB == null) return -1;
+  if (rankA == null && rankB != null) return 1;
+
+  const timeA = taskTimeKey(a, viewDay);
+  const timeB = taskTimeKey(b, viewDay);
+  if (timeA && timeB && timeA !== timeB) {
+    return timeA.localeCompare(timeB);
+  }
+  if (timeA && !timeB) return -1;
+  if (!timeA && timeB) return 1;
+
+  const byOrder = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+  if (byOrder !== 0) return byOrder;
+  return a.createdAt - b.createdAt;
+}
+
 /** 오늘 탭 시간순 삽입·비교용 시각 키 (HH:MM). 없으면 null. */
 export function taskTimeKey(
   task: {

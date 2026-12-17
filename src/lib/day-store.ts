@@ -85,6 +85,7 @@ type TaskRow = {
   link_memo: string | null;
   label_id: string | null;
   sort_order: number | string | null;
+  list_rank: number | string | null;
   created_at: string | Date;
   exam_program_id?: string | null;
   exam_occurrence_date?: string | Date | null;
@@ -161,6 +162,10 @@ function mapTask(row: TaskRow): Task {
     linkMemo: row.link_memo ?? "",
     labelId: row.label_id ? String(row.label_id) : null,
     sortOrder: Number(row.sort_order ?? 0),
+    listRank:
+      row.list_rank == null || row.list_rank === ""
+        ? null
+        : Number(row.list_rank),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
@@ -180,7 +185,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -1613,6 +1618,7 @@ export async function updateTask(
     priority?: TaskPriority;
     linkMemo?: string;
     labelId?: string | null;
+    listRank?: number | null;
   },
   viewDate?: string | null,
 ): Promise<DayLog | null> {
@@ -1684,6 +1690,14 @@ export async function updateTask(
       : current.label_id
         ? String(current.label_id)
         : null;
+  const nextListRank =
+    patch.listRank !== undefined
+      ? patch.listRank == null || patch.listRank < 1
+        ? null
+        : Math.min(99, Math.floor(patch.listRank))
+      : current.list_rank == null || current.list_rank === ""
+        ? null
+        : Number(current.list_rank);
 
   const currentDay = toDateKey(current.day);
   const nextDay = !nextDue && nextSched ? nextSched : currentDay;
@@ -1703,7 +1717,8 @@ export async function updateTask(
          priority = $11,
          day = $12::date,
          link_memo = $13,
-         label_id = $14::uuid
+         label_id = $14::uuid,
+         list_rank = $15
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -1720,6 +1735,7 @@ export async function updateTask(
       nextDay,
       nextLinkMemo,
       nextLabelId,
+      nextListRank,
     ],
   );
 
