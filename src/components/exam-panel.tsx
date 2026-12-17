@@ -207,8 +207,8 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   async function persist(
     nextTemplates: ExamTaskTemplateDto[],
     opts?: { pools?: { A: string[]; B: string[] }; meta?: ExamMetaDraft },
-  ) {
-    if (!programId) return;
+  ): Promise<ExamBundleDto | null> {
+    if (!programId) return null;
     const m = opts?.meta ?? meta;
     const pools = opts?.pools ?? { A: poolA, B: poolB };
     setBusy(true);
@@ -241,8 +241,10 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           setOccurrence(dates[0]);
         }
       }
+      return nextBundle;
     } catch (e) {
       setError(e instanceof Error ? e.message : "저장 실패");
+      return null;
     } finally {
       setBusy(false);
     }
@@ -397,33 +399,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     );
   }
 
-  if (bundle.programs.length === 0) {
-    return (
-      <MotionRoot className="flex flex-1 flex-col items-center gap-4 px-6 py-12 text-center">
-        <p className="text-[15px] font-bold text-[#191F28]">시험 프로그램이 없어요</p>
-        <Button
-          type="button"
-          onClick={() => {
-            const id = crypto.randomUUID();
-            setProgramId(id);
-            setMeta({
-              name: "어학 시험",
-              intervalWeeks: 2,
-              anchorDate: todayKeyKst(),
-            });
-            setPoolA(DEFAULT_POOL_A);
-            setPoolB(DEFAULT_POOL_B);
-            setTemplates([]);
-            setScreen("settings");
-          }}
-        >
-          <Plus className="mr-1 size-4" />
-          만들기
-        </Button>
-      </MotionRoot>
-    );
-  }
-
   if (screen === "settings") {
     return (
       <ExamSettingsView
@@ -438,10 +413,58 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           void persist(templates, {
             meta,
             pools: { A: poolA, B: poolB },
-          }).then(() => setScreen("main"))
+          }).then((nextBundle) => {
+            setScreen("main");
+            const savedId =
+              programId &&
+              nextBundle.programs.some((p) => p.id === programId)
+                ? programId
+                : nextBundle.programs[nextBundle.programs.length - 1]?.id;
+            if (savedId) {
+              setProgramId(savedId);
+              syncFromBundle(nextBundle, savedId);
+            }
+            setWizardStep("tasks");
+          })
         }
-        onBack={() => setScreen("main")}
+        onBack={() => {
+          setScreen("main");
+          if (bundle.programs.length === 0) {
+            setProgramId(null);
+          }
+        }}
       />
+    );
+  }
+
+  if (bundle.programs.length === 0) {
+    return (
+      <MotionRoot className="flex flex-1 flex-col items-center gap-4 px-6 py-12 text-center">
+        <p className="text-[15px] font-bold text-[#191F28]">시험 프로그램이 없어요</p>
+        <p className="text-[12px] leading-relaxed text-[#8B95A1]">
+          첫 시험 종류와 단계·상태 목록을 설정해 주세요.
+        </p>
+        <Button
+          type="button"
+          onClick={() => {
+            const id = crypto.randomUUID();
+            setProgramId(id);
+            setMeta({
+              name: "어학 시험",
+              intervalWeeks: 2,
+              anchorDate: todayKeyKst(),
+            });
+            setPoolA(DEFAULT_POOL_A);
+            setPoolB(DEFAULT_POOL_B);
+            setTemplates([]);
+            setWizardStep("tasks");
+            setScreen("settings");
+          }}
+        >
+          <Plus className="mr-1 size-4" />
+          시험 프로그램 만들기
+        </Button>
+      </MotionRoot>
     );
   }
 
