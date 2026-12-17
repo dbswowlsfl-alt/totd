@@ -63,6 +63,7 @@ export async function PATCH(request: Request) {
     linkMemo?: string;
     labelId?: string | null;
     listRank?: number | null;
+    planBlocks?: number | null;
   };
 
   if (body.action === "reorder") {
@@ -117,6 +118,7 @@ export async function PATCH(request: Request) {
           linkMemo: body.linkMemo,
           labelId: body.labelId,
           listRank: body.listRank,
+          planBlocks: body.planBlocks,
         },
         body.viewDate,
       );

@@ -86,6 +86,7 @@ type TaskRow = {
   label_id: string | null;
   sort_order: number | string | null;
   list_rank: number | string | null;
+  plan_blocks: number | string | null;
   created_at: string | Date;
   exam_program_id?: string | null;
   exam_occurrence_date?: string | Date | null;
@@ -166,6 +167,10 @@ function mapTask(row: TaskRow): Task {
       row.list_rank == null || row.list_rank === ""
         ? null
         : Number(row.list_rank),
+    planBlocks:
+      row.plan_blocks == null || row.plan_blocks === ""
+        ? null
+        : Number(row.plan_blocks),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
@@ -185,7 +190,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, plan_blocks, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -1619,6 +1624,7 @@ export async function updateTask(
     linkMemo?: string;
     labelId?: string | null;
     listRank?: number | null;
+    planBlocks?: number | null;
   },
   viewDate?: string | null,
 ): Promise<DayLog | null> {
@@ -1698,6 +1704,14 @@ export async function updateTask(
       : current.list_rank == null || current.list_rank === ""
         ? null
         : Number(current.list_rank);
+  const nextPlanBlocks =
+    patch.planBlocks !== undefined
+      ? patch.planBlocks == null || patch.planBlocks < 0.5
+        ? null
+        : Math.min(24, Math.round(patch.planBlocks * 2) / 2)
+      : current.plan_blocks == null || current.plan_blocks === ""
+        ? null
+        : Number(current.plan_blocks);
 
   const currentDay = toDateKey(current.day);
   const nextDay = !nextDue && nextSched ? nextSched : currentDay;
@@ -1718,7 +1732,8 @@ export async function updateTask(
          day = $12::date,
          link_memo = $13,
          label_id = $14::uuid,
-         list_rank = $15
+         list_rank = $15,
+         plan_blocks = $16
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -1736,6 +1751,7 @@ export async function updateTask(
       nextLinkMemo,
       nextLabelId,
       nextListRank,
+      nextPlanBlocks,
     ],
   );
 

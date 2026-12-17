@@ -89,10 +89,16 @@ import {
   taskListRankFocusClass,
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
+import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
+import {
+  PlanBlockChips,
+  TaskPlanBlockPicker,
+} from "@/components/task-plan-block-picker";
 import {
   FEATURE_TASK_LIST_RANK,
   FEATURE_TASK_WORK_DESK,
   FEATURE_TODAY_DUE_SHEET,
+  FEATURE_TODAY_PLAN_BLOCKS,
   FEATURE_TOSS_CLOCKIN_FLOW,
 } from "@/lib/features";
 import {
@@ -308,6 +314,7 @@ export function TodayPanel({
   const [memoDraft, setMemoDraft] = useState("");
   const [copiedTaskId, setCopiedTaskId] = useState<string | null>(null);
   const [rankFocusTaskId, setRankFocusTaskId] = useState<string | null>(null);
+  const [todayWorkView, setTodayWorkView] = useState<"list" | "plan">("list");
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mode, setMode] = useState<"work" | "leave">(
     isLeaveForm(day.workForm) ? "leave" : "work",
@@ -1063,6 +1070,19 @@ export function TodayPanel({
     focusedTaskId: rankFocusTaskId,
     onSetRank: applyListRank,
   });
+
+  const applyPlanBlocks = useCallback(
+    async (taskId: string, blocks: number | null) => {
+      if (!canEditTasks) return;
+      const next = await updateTaskDetails(
+        taskId,
+        { planBlocks: blocks },
+        day.date,
+      );
+      onChange(next);
+    },
+    [canEditTasks, day.date, onChange],
+  );
 
   const dueSheet = dueSheetEnabled ? (
     <TodayDueSheet
@@ -1998,7 +2018,37 @@ export function TodayPanel({
             </button>
           </div>
         ) : null}
-        {sortedTasks.length === 0 ? (
+        {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
+          <div className="mx-2 mb-2 flex gap-1 rounded-xl bg-[#F2F4F6] p-1 dark:bg-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => setTodayWorkView("list")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                todayWorkView === "list"
+                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              리스트
+            </button>
+            <button
+              type="button"
+              onClick={() => setTodayWorkView("plan")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                todayWorkView === "plan"
+                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              실행 블록
+            </button>
+          </div>
+        ) : null}
+        {FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan" ? (
+          <TodayPlanBlocksPanel tasks={tasksForList} viewDay={day.date} />
+        ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
               {examListFilter === "exam"
@@ -2661,6 +2711,16 @@ export function TodayPanel({
                               </div>
                               {FEATURE_TASK_LIST_RANK ? (
                                 <TaskListRankBadge rank={task.listRank} />
+                              ) : null}
+                              {FEATURE_TODAY_PLAN_BLOCKS ? (
+                                <PlanBlockChips blocks={task.planBlocks} />
+                              ) : null}
+                              {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
+                                <TaskPlanBlockPicker
+                                  blocks={task.planBlocks}
+                                  disabled={isOptimistic || busy}
+                                  onPick={(b) => applyPlanBlocks(task.id, b)}
+                                />
                               ) : null}
                               {!isOptimistic ? (
                                 <button

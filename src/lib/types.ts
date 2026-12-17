@@ -35,6 +35,8 @@ export type Task = {
   sortOrder: number;
   /** 키보드 1–9 등으로 부여한 표시 순위 (작을수록 위) */
   listRank?: number | null;
+  /** 실행 계획 블록 수 (30분=1, 15분=0.5) */
+  planBlocks?: number | null;
   createdAt: number;
   examProgramId?: string | null;
   examOccurrenceDate?: string | null;

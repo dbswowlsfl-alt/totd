@@ -64,6 +64,12 @@ export const FEATURE_EXAM_TASK_LINK_MEMO = true;
 export const FEATURE_TASK_LIST_RANK = true;
 
 /**
+ * 오늘 탭 실행 블록 서브탭 (8:30·30분 단위, 자동 배치)
+ * - 롤백: `FEATURE_TODAY_PLAN_BLOCKS = false`
+ */
+export const FEATURE_TODAY_PLAN_BLOCKS = true;
+
+/**
  * 시험일 서브탭(오늘|흐름) + 드래그/일괄 날짜 이동
  * - 롤백: `FEATURE_EXAM_TAB_V2 = false`
  */

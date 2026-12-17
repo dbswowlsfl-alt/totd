@@ -6,6 +6,8 @@ export function compareTasksForList(
   b: Task,
   viewDay: string,
 ): number {
+  if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+
   const rankA =
     a.listRank != null && a.listRank > 0 ? a.listRank : null;
   const rankB =
