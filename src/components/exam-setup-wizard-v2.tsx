@@ -2,8 +2,10 @@
 
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ExamPrepMiniCalendar } from "@/components/exam-prep-mini-calendar";
 import { ExamTaskMasterList } from "@/components/exam-task-master-list";
 import { Button } from "@/components/ui/button";
+import { FEATURE_EXAM_PREP_MINI_CALENDAR } from "@/lib/features";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
 import type { ExamPrepDay } from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
@@ -72,6 +74,16 @@ export function ExamSetupWizardV2(props: Props) {
   } = props;
 
   const [showStepChips, setShowStepChips] = useState(false);
+  const [prepCalendarOpen, setPrepCalendarOpen] = useState(false);
+
+  function selectTemplate(id: string | null) {
+    onSelectTpl(id);
+    if (FEATURE_EXAM_PREP_MINI_CALENDAR && id && scheduleOccurrence) {
+      setPrepCalendarOpen(true);
+    } else {
+      setPrepCalendarOpen(false);
+    }
+  }
 
   useEffect(() => {
     if (phase === "configure" && !selectedTplId && templates[0]) {
@@ -172,7 +184,7 @@ export function ExamSetupWizardV2(props: Props) {
           <ExamTaskMasterList
             templates={templates}
             selectedId={selectedTplId}
-            onSelect={onSelectTpl}
+            onSelect={(id) => selectTemplate(id)}
             onCopyStepsFrom={onCopyStepsFrom}
           />
 
@@ -275,93 +287,53 @@ export function ExamSetupWizardV2(props: Props) {
                   </ul>
                 </>
               )
-            ) : (
+            ) : FEATURE_EXAM_PREP_MINI_CALENDAR ? (
               <>
-                <div className="mb-2 flex gap-2">
-                  {([1, 2] as const).map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      onClick={() => onWeekTab(w)}
-                      className={cn(
-                        "h-9 flex-1 rounded-lg text-[13px] font-bold",
-                        weekTab === w
-                          ? "bg-[#191F28] text-white"
-                          : "bg-[#F2F4F6] text-[#6B7684]",
-                      )}
-                    >
-                      {w}주차
-                    </button>
-                  ))}
-                </div>
-                <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#8B95A1]">
-                  {DOW.map((d) => (
-                    <span key={d}>{d}</span>
-                  ))}
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {weekGrid.map((d, col) => {
-                    if (!d) {
-                      return (
-                        <div
-                          key={`e-${col}`}
-                          className="min-h-[56px] rounded-lg bg-[#FAFAFA]"
-                        />
-                      );
-                    }
-                    const onDay = templatesOnDay(d.daysBefore);
-                    const selectedOnDay =
-                      selectedTpl.daysBeforeExam === d.daysBefore;
-                    return (
-                      <button
-                        key={d.dateKey}
-                        type="button"
-                        onClick={() => onAssignDay(d.daysBefore)}
-                        className={cn(
-                          "flex min-h-[56px] flex-col items-center justify-center rounded-lg p-1 text-[11px]",
-                          selectedOnDay
-                            ? "bg-[#3182F6] text-white ring-2 ring-[#3182F6]/30"
-                            : d.daysBefore === 0
-                              ? "bg-[#FFF4E5] ring-1 ring-[#F59E0B]/50"
-                              : "bg-[#F9FAFB] ring-1 ring-[#F2F4F6] hover:bg-[#EDF5FF]",
-                        )}
-                      >
-                        <span className="font-bold">{d.dateKey.slice(8, 10)}</span>
-                        {selectedOnDay ? (
-                          <span className="text-[9px] font-bold">✓</span>
-                        ) : onDay.length > 0 ? (
-                          <span
-                            className={cn(
-                              "text-[9px] font-semibold",
-                              selectedOnDay ? "text-white" : "text-[#3182F6]",
-                            )}
-                          >
-                            {onDay.length}건
-                          </span>
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
                 {scheduleOccurrence ? (
-                  <p className="mt-2 text-[12px] text-[#8B95A1]">
-                    시험일 {formatKoreanDateShort(scheduleOccurrence)} · 같은
-                    날 여러 업무 가능
+                  <div className="py-4 text-center">
+                    <p className="text-[13px] leading-relaxed text-[#6B7684]">
+                      위 목록에서 업무를 누르면
+                      <br />
+                      시험 전 2주 미니달력이 열려요.
+                    </p>
                     {selectedTpl.daysBeforeExam != null ? (
-                      <>
-                        {" "}
-                        ·{" "}
-                        <span className="font-semibold text-[#4E5968]">
-                          {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
-                        </span>{" "}
-                        다시 누르면 배정 해제
-                      </>
+                      <p className="mt-2 text-[12px] font-semibold text-[#3182F6]">
+                        배정됨 ·{" "}
+                        {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
+                      </p>
                     ) : (
-                      " · 칸을 눌러 이 업무 배정"
+                      <p className="mt-2 text-[12px] text-[#B0B8C1]">
+                        아직 날짜가 없어요
+                      </p>
                     )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="mt-3 h-10 rounded-xl text-[13px] font-bold"
+                      onClick={() => setPrepCalendarOpen(true)}
+                    >
+                      미니달력 열기
+                    </Button>
+                    <p className="mt-2 text-[11px] text-[#B0B8C1]">
+                      시험일 {formatKoreanDateShort(scheduleOccurrence)}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="py-6 text-center text-[13px] text-[#F04452]">
+                    시험 회차(시험일)를 먼저 정해 주세요.
                   </p>
-                ) : null}
+                )}
               </>
+            ) : (
+              <LegacyWeekGrid
+                weekTab={weekTab}
+                onWeekTab={onWeekTab}
+                weekGrid={weekGrid}
+                selectedTpl={selectedTpl}
+                scheduleOccurrence={scheduleOccurrence}
+                templatesOnDay={templatesOnDay}
+                onAssignDay={onAssignDay}
+              />
             )}
           </div>
 
@@ -376,6 +348,121 @@ export function ExamSetupWizardV2(props: Props) {
           </Button>
         </>
       )}
+
+      {prepCalendarOpen &&
+      FEATURE_EXAM_PREP_MINI_CALENDAR &&
+      selectedTpl &&
+      scheduleOccurrence ? (
+        <ExamPrepMiniCalendar
+          occurrenceDate={scheduleOccurrence}
+          taskTitle={selectedTpl.title}
+          selectedDaysBefore={selectedTpl.daysBeforeExam}
+          templatesOnDay={templatesOnDay}
+          onPickDay={onAssignDay}
+          onClose={() => setPrepCalendarOpen(false)}
+        />
+      ) : null}
     </section>
+  );
+}
+
+function LegacyWeekGrid({
+  weekTab,
+  onWeekTab,
+  weekGrid,
+  selectedTpl,
+  scheduleOccurrence,
+  templatesOnDay,
+  onAssignDay,
+}: {
+  weekTab: 1 | 2;
+  onWeekTab: (w: 1 | 2) => void;
+  weekGrid: (ExamPrepDay | null)[];
+  selectedTpl: ExamTaskTemplateDto;
+  scheduleOccurrence: string | null;
+  templatesOnDay: (daysBefore: number) => ExamTaskTemplateDto[];
+  onAssignDay: (daysBefore: number) => void;
+}) {
+  return (
+    <>
+      <div className="mb-2 flex gap-2">
+        {([1, 2] as const).map((w) => (
+          <button
+            key={w}
+            type="button"
+            onClick={() => onWeekTab(w)}
+            className={cn(
+              "h-9 flex-1 rounded-lg text-[13px] font-bold",
+              weekTab === w
+                ? "bg-[#191F28] text-white"
+                : "bg-[#F2F4F6] text-[#6B7684]",
+            )}
+          >
+            {w}주차
+          </button>
+        ))}
+      </div>
+      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#8B95A1]">
+        {DOW.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {weekGrid.map((d, col) => {
+          if (!d) {
+            return (
+              <div
+                key={`e-${col}`}
+                className="min-h-[56px] rounded-lg bg-[#FAFAFA]"
+              />
+            );
+          }
+          const onDay = templatesOnDay(d.daysBefore);
+          const selectedOnDay = selectedTpl.daysBeforeExam === d.daysBefore;
+          return (
+            <button
+              key={d.dateKey}
+              type="button"
+              onClick={() => onAssignDay(d.daysBefore)}
+              className={cn(
+                "flex min-h-[56px] flex-col items-center justify-center rounded-lg p-1 text-[11px]",
+                selectedOnDay
+                  ? "bg-[#3182F6] text-white ring-2 ring-[#3182F6]/30"
+                  : d.daysBefore === 0
+                    ? "bg-[#FFF4E5] ring-1 ring-[#F59E0B]/50"
+                    : "bg-[#F9FAFB] ring-1 ring-[#F2F4F6] hover:bg-[#EDF5FF]",
+              )}
+            >
+              <span className="font-bold">{d.dateKey.slice(8, 10)}</span>
+              {selectedOnDay ? (
+                <span className="text-[9px] font-bold">✓</span>
+              ) : onDay.length > 0 ? (
+                <span className="text-[9px] font-semibold text-[#3182F6]">
+                  {onDay.length}건
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      {scheduleOccurrence ? (
+        <p className="mt-2 text-[12px] text-[#8B95A1]">
+          시험일 {formatKoreanDateShort(scheduleOccurrence)} · 같은 날 여러
+          업무 가능
+          {selectedTpl.daysBeforeExam != null ? (
+            <>
+              {" "}
+              ·{" "}
+              <span className="font-semibold text-[#4E5968]">
+                {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
+              </span>{" "}
+              다시 누르면 배정 해제
+            </>
+          ) : (
+            " · 칸을 눌러 이 업무 배정"
+          )}
+        </p>
+      ) : null}
+    </>
   );
 }

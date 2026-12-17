@@ -33,6 +33,20 @@ export function listExamPrepDates(occurrenceDate: string): ExamPrepDay[] {
   return out;
 }
 
+/** 시험 전 2주(14일)를 월~일 7열 달력 그리드로 (앞뒤 빈 칸 포함) */
+export function examPrepCalendarGrid(
+  occurrenceDate: string,
+): (ExamPrepDay | null)[] {
+  const days = listExamPrepDates(occurrenceDate);
+  if (days.length === 0) return [];
+  const grid: (ExamPrepDay | null)[] = [];
+  const pad = days[0]!.isoWeekday - 1;
+  for (let i = 0; i < pad; i++) grid.push(null);
+  for (const d of days) grid.push(d);
+  while (grid.length % 7 !== 0) grid.push(null);
+  return grid;
+}
+
 export function prepWeekGrid(
   occurrenceDate: string,
   weekIndex: 1 | 2,
