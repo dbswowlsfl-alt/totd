@@ -39,14 +39,14 @@ export function ExamPrepMiniCalendar({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/35 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal
       aria-label="시험 준비 날짜 선택"
       onClick={onClose}
     >
       <div
-        className="max-h-[min(92vh,640px)] w-full max-w-md overflow-hidden rounded-t-[22px] bg-white shadow-xl sm:rounded-[22px]"
+        className="max-h-[min(85vh,560px)] w-full max-w-[340px] overflow-hidden rounded-[22px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.2)] ring-1 ring-black/[0.06]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-[#F2F4F6] px-4 py-3">

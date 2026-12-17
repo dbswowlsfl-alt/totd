@@ -287,6 +287,7 @@ export function ExamTaskRecordStatusAddon() {
   );
 }
 
+/** 길면 앞(오래된 단계)을 … 로 숨기고 끝(최근)이 보이게 */
 function StartEllipsis({
   text,
   className,
@@ -296,16 +297,13 @@ function StartEllipsis({
 }) {
   return (
     <span
+      dir="rtl"
       className={cn(
         "block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-left",
         className,
       )}
-      dir="rtl"
     >
-      <span
-        dir="ltr"
-        className="inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap"
-      >
+      <span dir="ltr" className="inline whitespace-nowrap">
         {text}
       </span>
     </span>
