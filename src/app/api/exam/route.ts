@@ -75,6 +75,7 @@ export async function PUT(request: Request) {
       id?: string;
       title?: string;
       daysBeforeExam?: number;
+      weekday?: number | null;
       workflowStageId?: string | null;
       labelId?: string | null;
     }[];
@@ -98,6 +99,7 @@ export async function PUT(request: Request) {
           id: t.id,
           title: t.title ?? "",
           daysBeforeExam: Number(t.daysBeforeExam ?? 0),
+          weekday: t.weekday ?? null,
           workflowStageId: t.workflowStageId,
           labelId: t.labelId,
         }))

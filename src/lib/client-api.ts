@@ -147,6 +147,7 @@ export type ExamTaskTemplateDto = {
   programId: string;
   title: string;
   daysBeforeExam: number;
+  weekday: number | null;
   workflowStageId: string | null;
   labelId: string | null;
 };
@@ -189,6 +190,7 @@ export async function saveExamProgramApi(payload: {
     id?: string;
     title: string;
     daysBeforeExam: number;
+    weekday?: number | null;
     workflowStageId?: string | null;
     labelId?: string | null;
   }[];

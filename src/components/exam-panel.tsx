@@ -1,7 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Plus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -38,6 +44,8 @@ const DEFAULT_STAGES = [
   "진행",
 ];
 
+const DOW_KO = ["월", "화", "수", "목", "금", "토", "일"] as const;
+
 type ProgramDraft = {
   programId?: string;
   name: string;
@@ -48,6 +56,7 @@ type ProgramDraft = {
     id?: string;
     title: string;
     daysBeforeExam: number;
+    weekday: number | null;
     workflowStageId: string | null;
   }[];
 };
@@ -68,6 +77,7 @@ function buildDraftFromBundle(
       id: t.id,
       title: t.title,
       daysBeforeExam: t.daysBeforeExam,
+      weekday: t.weekday,
       workflowStageId: t.workflowStageId,
     }));
   return {
@@ -100,7 +110,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   const [occurrence, setOccurrence] = useState<string | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [draft, setDraft] = useState<ProgramDraft | null>(null);
-  const [configOpen, setConfigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const reloadOverview = useCallback(async () => {
@@ -222,7 +231,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   async function handleCreateFirst() {
     setDraft(emptyProgramDraft());
-    setConfigOpen(true);
   }
 
   async function handleDeleteProgram() {
@@ -311,13 +319,15 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           <Plus className="mr-1 size-4" />
           첫 프로그램 만들기
         </Button>
-        {configOpen && draft ? (
-          <ProgramConfig
-            draft={draft}
-            setDraft={setDraft}
-            busy={busy}
-            onSave={() => void handleSaveProgram()}
-          />
+        {draft ? (
+          <div className="w-full max-w-md text-left">
+            <ProgramSetupForm
+              draft={draft}
+              setDraft={setDraft}
+              busy={busy}
+              onSave={() => void handleSaveProgram()}
+            />
+          </div>
         ) : null}
       </div>
     );
@@ -354,10 +364,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             size="sm"
             variant="outline"
             className="h-9 shrink-0 rounded-xl"
-            onClick={() => {
-              setDraft(emptyProgramDraft());
-              setConfigOpen(true);
-            }}
+            onClick={() => setDraft(emptyProgramDraft())}
           >
             <Plus className="size-3.5" />
           </Button>
@@ -373,14 +380,24 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           ) : null}
         </div>
 
-        <div>
-          <p className="mb-1.5 text-[11px] font-bold text-[#8B95A1]">
-            시험 회차 (다가오는 날)
-          </p>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
+        {draft ? (
+          <ProgramSetupForm
+            draft={draft}
+            setDraft={setDraft}
+            busy={busy}
+            onSave={() => void handleSaveProgram()}
+          />
+        ) : null}
+
+        <SetupStepCard
+          step={4}
+          title="회차별 진행"
+          hint="시험 회차를 고른 뒤 업무를 할 일로 만들고, 아래 칸에서 단계별로 진행해요."
+        >
+          <div className="flex gap-1.5 overflow-x-auto pb-2">
             {datesForProgram.length === 0 ? (
               <span className="text-[12px] text-[#B0B8C1]">
-                기준일·간격을 저장하면 회차가 보여요.
+                1번에서 저장하면 회차가 보여요.
               </span>
             ) : (
               datesForProgram.map((d) => (
@@ -400,41 +417,18 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               ))
             )}
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             disabled={busy || !programId || !occurrence}
             className="h-9 rounded-xl text-[12px] font-bold"
             onClick={() => void handleSyncOccurrence()}
           >
-            <RefreshCw className={cn("mr-1 size-3.5", busy && "animate-spin")} />
+            <RefreshCw
+              className={cn("mr-1 size-3.5", busy && "animate-spin")}
+            />
             이 회차 업무 생성
           </Button>
-          <button
-            type="button"
-            onClick={() => setConfigOpen((v) => !v)}
-            className="ml-auto flex items-center gap-1 text-[11px] font-bold text-[#8B95A1]"
-          >
-            프로그램·템플릿 설정
-            <ChevronDown
-              className={cn(
-                "size-4 transition-transform",
-                configOpen && "rotate-180",
-              )}
-            />
-          </button>
-        </div>
-
-        {configOpen && draft ? (
-          <ProgramConfig
-            draft={draft}
-            setDraft={setDraft}
-            busy={busy}
-            onSave={() => void handleSaveProgram()}
-          />
-        ) : null}
+        </SetupStepCard>
       </div>
 
       <div className="px-3 pb-6">
@@ -521,7 +515,54 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   );
 }
 
-function ProgramConfig({
+function SetupStepCard({
+  step,
+  title,
+  hint,
+  children,
+}: {
+  step: number;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[#F2F4F6]">
+      <StepHeader step={step} title={title} hint={hint} />
+      <div className="mt-3 space-y-2">{children}</div>
+    </section>
+  );
+}
+
+function StepHeader({
+  step,
+  title,
+  hint,
+}: {
+  step: number;
+  title: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-start gap-2.5">
+      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#3182F6] text-[12px] font-extrabold text-white">
+        {step}
+      </span>
+      <div className="min-w-0">
+        <h3 className="text-[14px] font-extrabold tracking-tight text-[#191F28]">
+          {title}
+        </h3>
+        {hint ? (
+          <p className="mt-0.5 text-[11px] leading-relaxed text-[#8B95A1]">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ProgramSetupForm({
   draft,
   setDraft,
   busy,
@@ -532,16 +573,60 @@ function ProgramConfig({
   busy: boolean;
   onSave: () => void;
 }) {
+  const namedStages = draft.stages.filter((s) => s.name.trim());
+
+  function updateTemplate(
+    globalIndex: number,
+    patch: Partial<ProgramDraft["templates"][number]>,
+  ) {
+    const templates = [...draft.templates];
+    templates[globalIndex] = { ...templates[globalIndex]!, ...patch };
+    setDraft({ ...draft, templates });
+  }
+
+  function removeTemplate(globalIndex: number) {
+    setDraft({
+      ...draft,
+      templates: draft.templates.filter((_, j) => j !== globalIndex),
+    });
+  }
+
+  function addTemplateForWeekday(weekday: number) {
+    setDraft({
+      ...draft,
+      templates: [
+        ...draft.templates,
+        {
+          title: "",
+          daysBeforeExam: 0,
+          weekday,
+          workflowStageId: namedStages[0]?.id ?? null,
+        },
+      ],
+    });
+  }
+
+  const unassigned = draft.templates
+    .map((t, index) => ({ t, index }))
+    .filter(
+      ({ t }) =>
+        t.weekday == null || t.weekday < 1 || t.weekday > 7,
+    );
+
   return (
-    <div className="space-y-3 rounded-2xl bg-[#F7F8FA] p-3">
-      <div className="grid gap-2 sm:grid-cols-2">
+    <div className="space-y-3">
+      <SetupStepCard
+        step={1}
+        title="시험 이름 등록"
+        hint="시험이 반복되는 주기와 다음·기준이 되는 시험일을 정해요."
+      >
         <Input
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          placeholder="프로그램 이름"
-          className="h-9 rounded-xl border-0 bg-white text-[12px]"
+          placeholder="예: TOEIC 정기 시험"
+          className="h-10 rounded-xl border-0 bg-[#F9FAFB] text-[13px] font-semibold"
         />
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input
             type="number"
             min={1}
@@ -553,11 +638,11 @@ function ProgramConfig({
                 intervalWeeks: Math.max(1, Number(e.target.value) || 2),
               })
             }
-            className="h-9 w-20 rounded-xl border-0 bg-white text-[12px]"
+            className="h-9 w-16 rounded-xl border-0 bg-[#F9FAFB] text-[12px] tabular-nums"
             aria-label="간격(주)"
           />
-          <span className="self-center text-[11px] font-semibold text-[#8B95A1]">
-            주 간격
+          <span className="text-[12px] font-semibold text-[#6B7684]">
+            주마다
           </span>
           <Input
             type="date"
@@ -565,19 +650,109 @@ function ProgramConfig({
             onChange={(e) =>
               setDraft({ ...draft, anchorDate: e.target.value })
             }
-            className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-white text-[12px]"
+            className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F9FAFB] text-[12px]"
             aria-label="기준 시험일"
           />
         </div>
-      </div>
+      </SetupStepCard>
 
-      <div>
-        <p className="mb-1.5 text-[11px] font-bold text-[#8B95A1]">
-          업무 단계 (왼쪽→오른쪽 칸)
-        </p>
-        <ul className="space-y-1.5">
+      <SetupStepCard
+        step={2}
+        title="요일별 업무 등록"
+        hint="요일마다 해야 하는 업무를 적어요. 시험 며칠 전인지(D-)도 함께 넣어요."
+      >
+        <div className="space-y-2.5">
+          {DOW_KO.map((label, idx) => {
+            const weekday = idx + 1;
+            const rows = draft.templates
+              .map((t, index) => ({ t, index }))
+              .filter(({ t }) => t.weekday === weekday);
+            return (
+              <div
+                key={label}
+                className="rounded-xl bg-[#F9FAFB] p-2.5 ring-1 ring-[#F2F4F6]"
+              >
+                <p className="mb-2 text-[12px] font-extrabold text-[#4E5968]">
+                  {label}요일
+                </p>
+                {rows.length === 0 ? (
+                  <p className="mb-2 text-[11px] text-[#B0B8C1]">
+                    등록된 업무 없음
+                  </p>
+                ) : (
+                  <ul className="mb-2 space-y-1.5">
+                    {rows.map(({ t, index }) => (
+                      <TemplateRow
+                        key={t.id ?? `w-${weekday}-${index}`}
+                        title={t.title}
+                        daysBeforeExam={t.daysBeforeExam}
+                        workflowStageId={t.workflowStageId}
+                        stages={draft.stages}
+                        onTitleChange={(title) =>
+                          updateTemplate(index, { title })
+                        }
+                        onDaysChange={(daysBeforeExam) =>
+                          updateTemplate(index, { daysBeforeExam })
+                        }
+                        onStageChange={(workflowStageId) =>
+                          updateTemplate(index, { workflowStageId })
+                        }
+                        onRemove={() => removeTemplate(index)}
+                      />
+                    ))}
+                  </ul>
+                )}
+                <button
+                  type="button"
+                  onClick={() => addTemplateForWeekday(weekday)}
+                  className="flex items-center gap-1 text-[11px] font-bold text-[#3182F6]"
+                >
+                  <Plus className="size-3" />
+                  {label}요일 업무 추가
+                </button>
+              </div>
+            );
+          })}
+          {unassigned.length > 0 ? (
+            <div className="rounded-xl bg-[#FFF7ED] p-2.5 ring-1 ring-[#FED7AA]">
+              <p className="mb-2 text-[11px] font-bold text-[#C2410C]">
+                요일 미지정
+              </p>
+              <ul className="space-y-1.5">
+                {unassigned.map(({ t, index }) => (
+                  <TemplateRow
+                    key={t.id ?? `u-${index}`}
+                    title={t.title}
+                    daysBeforeExam={t.daysBeforeExam}
+                    workflowStageId={t.workflowStageId}
+                    stages={draft.stages}
+                    onTitleChange={(title) => updateTemplate(index, { title })}
+                    onDaysChange={(daysBeforeExam) =>
+                      updateTemplate(index, { daysBeforeExam })
+                    }
+                    onStageChange={(workflowStageId) =>
+                      updateTemplate(index, { workflowStageId })
+                    }
+                    onRemove={() => removeTemplate(index)}
+                  />
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      </SetupStepCard>
+
+      <SetupStepCard
+        step={3}
+        title="업무별 단계 등록"
+        hint="각 업무가 지나갈 단계 이름을 순서대로 적어요. 아래 진행 칸의 열 순서가 됩니다."
+      >
+        <ol className="space-y-1.5">
           {draft.stages.map((stage, i) => (
-            <li key={stage.id ?? `s-${i}`} className="flex gap-1.5">
+            <li key={stage.id ?? `s-${i}`} className="flex items-center gap-2">
+              <span className="w-5 shrink-0 text-center text-[11px] font-bold text-[#B0B8C1]">
+                {i + 1}
+              </span>
               <Input
                 value={stage.name}
                 onChange={(e) => {
@@ -585,7 +760,8 @@ function ProgramConfig({
                   stages[i] = { ...stages[i]!, name: e.target.value };
                   setDraft({ ...draft, stages });
                 }}
-                className="h-8 flex-1 rounded-lg border-0 bg-white text-[12px]"
+                placeholder="단계 이름"
+                className="h-8 flex-1 rounded-lg border-0 bg-[#F9FAFB] text-[12px]"
               />
               <button
                 type="button"
@@ -600,131 +776,95 @@ function ProgramConfig({
               </button>
             </li>
           ))}
-        </ul>
-        <Button
+        </ol>
+        <button
           type="button"
-          variant="ghost"
-          size="sm"
-          className="mt-1 h-8 text-[11px] font-bold"
           onClick={() =>
             setDraft({
               ...draft,
               stages: [...draft.stages, { name: "" }],
             })
           }
+          className="flex items-center gap-1 text-[11px] font-bold text-[#3182F6]"
         >
-          <Plus className="mr-1 size-3" />
+          <Plus className="size-3" />
           단계 추가
-        </Button>
-      </div>
-
-      <div>
-        <p className="mb-1.5 text-[11px] font-bold text-[#8B95A1]">
-          회차별 업무 템플릿 (시험일 기준 며칠 전)
-        </p>
-        <ul className="space-y-2">
-          {draft.templates.map((tpl, i) => (
-            <li
-              key={tpl.id ?? `t-${i}`}
-              className="rounded-xl bg-white p-2 ring-1 ring-[#F2F4F6]"
-            >
-              <Input
-                value={tpl.title}
-                onChange={(e) => {
-                  const templates = [...draft.templates];
-                  templates[i] = { ...templates[i]!, title: e.target.value };
-                  setDraft({ ...draft, templates });
-                }}
-                placeholder="업무 이름"
-                className="mb-1.5 h-8 border-0 bg-[#F9FAFB] text-[12px]"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-1 text-[10px] font-semibold text-[#8B95A1]">
-                  D-
-                  <Input
-                    type="number"
-                    min={0}
-                    max={60}
-                    value={tpl.daysBeforeExam}
-                    onChange={(e) => {
-                      const templates = [...draft.templates];
-                      templates[i] = {
-                        ...templates[i]!,
-                        daysBeforeExam: Number(e.target.value) || 0,
-                      };
-                      setDraft({ ...draft, templates });
-                    }}
-                    className="h-7 w-12 border-0 bg-[#F9FAFB] px-1 text-center text-[11px]"
-                  />
-                </label>
-                <select
-                  value={tpl.workflowStageId ?? ""}
-                  onChange={(e) => {
-                    const templates = [...draft.templates];
-                    templates[i] = {
-                      ...templates[i]!,
-                      workflowStageId: e.target.value || null,
-                    };
-                    setDraft({ ...draft, templates });
-                  }}
-                  className="h-7 min-w-0 flex-1 rounded-lg border-0 bg-[#F9FAFB] px-2 text-[10px] font-semibold"
-                >
-                  <option value="">시작 단계</option>
-                  {draft.stages
-                    .filter((s) => s.name.trim())
-                    .map((s, si) => (
-                      <option key={s.id ?? `opt-${si}`} value={s.id ?? ""}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const templates = draft.templates.filter((_, j) => j !== i);
-                    setDraft({ ...draft, templates });
-                  }}
-                  className="text-[#B0B8C1] hover:text-[#F04452]"
-                  aria-label="템플릿 삭제"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mt-1 h-8 text-[11px] font-bold"
-          onClick={() =>
-            setDraft({
-              ...draft,
-              templates: [
-                ...draft.templates,
-                {
-                  title: "",
-                  daysBeforeExam: 0,
-                  workflowStageId: draft.stages[0]?.id ?? null,
-                },
-              ],
-            })
-          }
-        >
-          <Plus className="mr-1 size-3" />
-          템플릿 추가
-        </Button>
-      </div>
+        </button>
+      </SetupStepCard>
 
       <Button
         type="button"
         disabled={busy || !draft.name.trim()}
-        className="h-10 w-full rounded-xl font-bold"
+        className="h-11 w-full rounded-xl text-[13px] font-bold"
         onClick={onSave}
       >
-        프로그램 저장
+        설정 저장
       </Button>
     </div>
+  );
+}
+
+function TemplateRow({
+  title,
+  daysBeforeExam,
+  workflowStageId,
+  stages,
+  onTitleChange,
+  onDaysChange,
+  onStageChange,
+  onRemove,
+}: {
+  title: string;
+  daysBeforeExam: number;
+  workflowStageId: string | null;
+  stages: { id?: string; name: string }[];
+  onTitleChange: (v: string) => void;
+  onDaysChange: (v: number) => void;
+  onStageChange: (v: string | null) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-1.5 rounded-lg bg-white p-1.5 ring-1 ring-[#F2F4F6]">
+      <Input
+        value={title}
+        onChange={(e) => onTitleChange(e.target.value)}
+        placeholder="업무 이름"
+        className="h-8 min-w-[8rem] flex-1 border-0 bg-[#F9FAFB] text-[12px]"
+      />
+      <label className="flex items-center gap-0.5 text-[10px] font-bold text-[#8B95A1]">
+        D-
+        <Input
+          type="number"
+          min={0}
+          max={60}
+          value={daysBeforeExam}
+          onChange={(e) => onDaysChange(Number(e.target.value) || 0)}
+          className="h-7 w-11 border-0 bg-[#F9FAFB] px-1 text-center text-[11px] tabular-nums"
+        />
+      </label>
+      <select
+        value={workflowStageId ?? ""}
+        onChange={(e) => onStageChange(e.target.value || null)}
+        className="h-7 max-w-[7.5rem] min-w-0 flex-1 rounded-lg border-0 bg-[#F9FAFB] px-1.5 text-[10px] font-semibold"
+        aria-label="시작 단계"
+      >
+        <option value="">시작 단계</option>
+        {stages
+          .filter((s) => s.name.trim())
+          .map((s, si) => (
+            <option key={s.id ?? `opt-${si}`} value={s.id ?? ""}>
+              {s.name}
+            </option>
+          ))}
+      </select>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="grid size-7 place-items-center text-[#B0B8C1] hover:text-[#F04452]"
+        aria-label="업무 삭제"
+      >
+        <Trash2 className="size-3" />
+      </button>
+    </li>
   );
 }

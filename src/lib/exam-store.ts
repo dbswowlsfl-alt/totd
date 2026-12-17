@@ -20,6 +20,7 @@ export type ExamTaskTemplate = {
   programId: string;
   title: string;
   daysBeforeExam: number;
+  weekday: number | null;
   workflowStageId: string | null;
   labelId: string | null;
 };
@@ -102,14 +103,15 @@ export async function loadExamBundle(
     program_id: string;
     title: string;
     days_before_exam: number;
+    weekday: number | null;
     workflow_stage_id: string | null;
     label_id: string | null;
   }>(
-    `select id::text, program_id::text, title, days_before_exam,
+    `select id::text, program_id::text, title, days_before_exam, weekday,
             workflow_stage_id::text, label_id::text
      from exam_task_templates
      where owner_sub = $1 and stage = $2 and program_id = any($3::uuid[])
-     order by days_before_exam desc, title asc`,
+     order by coalesce(weekday, 0), days_before_exam desc, title asc`,
     [ownerSub, stage, ids],
   );
 
@@ -131,6 +133,10 @@ export async function loadExamBundle(
       programId: t.program_id,
       title: t.title,
       daysBeforeExam: Number(t.days_before_exam) || 0,
+      weekday:
+        t.weekday != null && t.weekday >= 1 && t.weekday <= 7
+          ? Number(t.weekday)
+          : null,
       workflowStageId: t.workflow_stage_id,
       labelId: t.label_id,
     })),
@@ -149,6 +155,7 @@ export async function saveExamProgram(input: {
     id?: string;
     title: string;
     daysBeforeExam: number;
+    weekday?: number | null;
     workflowStageId?: string | null;
     labelId?: string | null;
   }[];
@@ -224,6 +231,13 @@ export async function saveExamProgram(input: {
       id: t.id && /^[0-9a-f-]{36}$/i.test(t.id) ? t.id : crypto.randomUUID(),
       title: t.title.trim().slice(0, 120),
       daysBeforeExam: Math.min(60, Math.max(0, Math.floor(t.daysBeforeExam))),
+      weekday:
+        t.weekday != null &&
+        Number.isInteger(t.weekday) &&
+        t.weekday >= 1 &&
+        t.weekday <= 7
+          ? t.weekday
+          : null,
       workflowStageId:
         t.workflowStageId && stageIdSet.has(t.workflowStageId)
           ? t.workflowStageId
@@ -238,11 +252,12 @@ export async function saveExamProgram(input: {
     keepTpl.add(row.id);
     await sql(
       `insert into exam_task_templates
-         (id, owner_sub, stage, program_id, title, days_before_exam, workflow_stage_id, label_id)
-       values ($1::uuid, $2, $3, $4::uuid, $5, $6, $7::uuid, $8::uuid)
+         (id, owner_sub, stage, program_id, title, days_before_exam, weekday, workflow_stage_id, label_id)
+       values ($1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8::uuid, $9::uuid)
        on conflict (id) do update set
          title = excluded.title,
          days_before_exam = excluded.days_before_exam,
+         weekday = excluded.weekday,
          workflow_stage_id = excluded.workflow_stage_id,
          label_id = excluded.label_id
        where exam_task_templates.owner_sub = excluded.owner_sub`,
@@ -253,6 +268,7 @@ export async function saveExamProgram(input: {
         programId,
         row.title,
         row.daysBeforeExam,
+        row.weekday,
         row.workflowStageId,
         row.labelId,
       ],
