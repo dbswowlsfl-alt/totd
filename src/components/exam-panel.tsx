@@ -442,7 +442,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     return (
       <MotionRoot className="flex flex-1 flex-col items-center gap-4 px-6 py-12 text-center">
         <p className="text-[15px] font-bold text-[#191F28]">시험 프로그램이 없어요</p>
-        <p className="text-[12px] leading-relaxed text-[#8B95A1]">
+        <p className="text-[13px] leading-relaxed text-[#8B95A1]">
           첫 시험 종류와 단계·상태 목록을 설정해 주세요.
         </p>
         <Button
@@ -491,7 +491,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 setWizardStep("tasks");
                 setSelectedTplId(null);
               }}
-              className="h-9 w-full min-w-0 appearance-none rounded-xl border-0 bg-[#F2F4F6] py-0 pl-3 pr-9 text-[12px] font-semibold"
+              className="h-9 w-full min-w-0 appearance-none rounded-xl border-0 bg-[#F2F4F6] py-0 pl-3 pr-9 text-[13px] font-semibold"
             >
               {bundle.programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -538,7 +538,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               type="button"
               onClick={() => goWizard(s.id)}
               className={cn(
-                "shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold",
+                "shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold",
                 wizardStep === s.id
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
@@ -552,7 +552,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         {wizardStep === "tasks" ? (
           <>
             <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+              <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">
                 업무 붙여넣기
               </p>
               <textarea
@@ -568,16 +568,16 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 }}
                 rows={3}
                 placeholder="업무명 입력 후 Enter · 여러 줄 붙여넣기 가능"
-                className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[12px] outline-none ring-1 ring-[#F2F4F6] focus:ring-[#3182F6]/30"
+                className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[13px] outline-none ring-1 ring-[#F2F4F6] focus:ring-[#3182F6]/30"
               />
             </section>
             <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+              <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">
                 업무 목록 ({templates.length})
               </p>
               <ul className="space-y-1.5">
                 {templates.length === 0 ? (
-                  <li className="text-center text-[12px] text-[#B0B8C1] py-4">
+                  <li className="text-center text-[13px] text-[#B0B8C1] py-4">
                     업무를 모두 추가한 뒤 다음 단계로 넘어가 주세요.
                   </li>
                 ) : (
@@ -617,7 +617,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         {wizardStep === "steps" ? (
           <>
             <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+              <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">
                 업무별 단계 (설정의「업무 단계」칩)
               </p>
               <MotionRow className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -627,7 +627,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     type="button"
                     onClick={() => setSelectedTplId(t.id)}
                     className={cn(
-                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
                       selectedTplId === t.id
                         ? "bg-[#3182F6] text-white"
                         : "bg-[#F2F4F6] text-[#4E5968]",
@@ -641,19 +641,19 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 ))}
               </MotionRow>
               {!selectedTpl ? (
-                <p className="text-center text-[12px] text-[#B0B8C1]">
+                <p className="text-center text-[13px] text-[#B0B8C1]">
                   위에서 업무를 선택해 주세요.
                 </p>
               ) : chipsA.length === 0 ? (
-                <p className="text-center text-[12px] text-[#F04452]">
+                <p className="text-center text-[13px] text-[#F04452]">
                   ⚙️ 설정에서「업무 단계」를 먼저 저장해 주세요.
                 </p>
               ) : (
                 <>
-                  <p className="mb-2 text-[12px] font-bold text-[#191F28]">
+                  <p className="mb-2 text-[13px] font-bold text-[#191F28]">
                     {selectedTpl.title}
                   </p>
-                  <p className="mb-2 text-[10px] text-[#8B95A1]">
+                  <p className="mb-2 text-[11px] text-[#8B95A1]">
                     칩을 누를 때마다 순서대로 추가돼요 (중복 가능)
                   </p>
                   <MotionRow className="mb-3 flex flex-wrap gap-1">
@@ -662,7 +662,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                         key={c.id}
                         type="button"
                         onClick={() => appendStepChip(selectedTpl.id, c.id)}
-                        className="rounded-full bg-[#EDF5FF] px-2.5 py-1 text-[10px] font-bold text-[#3182F6] ring-1 ring-[#3182F6]/20"
+                        className="rounded-full bg-[#EDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#3182F6] ring-1 ring-[#3182F6]/20"
                       >
                         + {c.name}
                       </button>
@@ -675,10 +675,10 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                           key={`${cid}-${i}`}
                           className="flex items-center gap-2 rounded-lg bg-[#F9FAFB] px-2 py-1.5"
                         >
-                          <span className="w-5 text-[10px] font-bold text-[#8B95A1]">
+                          <span className="w-5 text-[11px] font-bold text-[#8B95A1]">
                             {i + 1}
                           </span>
-                          <span className="flex-1 text-[12px] font-semibold text-[#191F28]">
+                          <span className="flex-1 text-[13px] font-semibold text-[#191F28]">
                             {chipsById.get(cid)?.name ?? "?"}
                           </span>
                           <button
@@ -693,7 +693,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-[11px] text-[#B0B8C1]">
+                    <p className="text-[12px] text-[#B0B8C1]">
                       아직 등록된 단계가 없어요.
                     </p>
                   )}
@@ -725,7 +725,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         {wizardStep === "schedule" ? (
           <>
             <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+              <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">
                 배정할 업무 선택
               </p>
               <MotionRow className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -735,7 +735,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     type="button"
                     onClick={() => setSelectedTplId(t.id)}
                     className={cn(
-                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
                       selectedTplId === t.id
                         ? "bg-[#3182F6] text-white"
                         : t.daysBeforeExam != null
@@ -748,11 +748,11 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 ))}
               </MotionRow>
               {!selectedTplId ? (
-                <p className="mb-2 text-[11px] text-[#F04452]">
+                <p className="mb-2 text-[12px] text-[#F04452]">
                   업무를 선택한 뒤 달력에서 날짜를 눌러 주세요.
                 </p>
               ) : selectedTpl ? (
-                <p className="mb-2 text-[12px] font-semibold text-[#191F28]">
+                <p className="mb-2 text-[13px] font-semibold text-[#191F28]">
                   「{selectedTpl.title}」
                   {selectedTpl.daysBeforeExam != null
                     ? ` · ${selectedTpl.daysBeforeExam === 0 ? "시험 당일" : `시험 ${selectedTpl.daysBeforeExam}일 전`}`
@@ -766,7 +766,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 type="button"
                 onClick={() => setWeekTab(w)}
                 className={cn(
-                  "h-8 flex-1 rounded-lg text-[11px] font-bold",
+                  "h-8 flex-1 rounded-lg text-[12px] font-bold",
                   weekTab === w
                     ? "bg-[#191F28] text-white"
                     : "bg-[#F2F4F6] text-[#6B7684]",
@@ -776,7 +776,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               </button>
             ))}
           </MotionRow>
-          <MotionRow className="mb-1 grid grid-cols-7 gap-1 text-center text-[9px] font-bold text-[#8B95A1]">
+          <MotionRow className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#8B95A1]">
             {DOW.map((d) => (
               <span key={d}>{d}</span>
             ))}
@@ -799,7 +799,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                   type="button"
                   onClick={() => assignDay(d.daysBefore)}
                   className={cn(
-                    "flex min-h-[52px] flex-col items-center rounded-lg p-1 text-[10px] tabular-nums",
+                    "flex min-h-[52px] flex-col items-center rounded-lg p-1 text-[11px] tabular-nums",
                     isExam
                       ? "bg-[#FFF4E5] ring-1 ring-[#F59E0B]/50"
                       : "bg-[#F9FAFB] ring-1 ring-[#F2F4F6] hover:bg-[#EDF5FF]",
@@ -807,7 +807,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 >
                   <span className="font-bold">{d.dateKey.slice(8, 10)}</span>
                   {onDay.length > 0 ? (
-                    <span className="mt-0.5 line-clamp-2 text-[8px] font-semibold text-[#3182F6]">
+                    <span className="mt-0.5 line-clamp-2 text-[9px] font-semibold text-[#3182F6]">
                       {onDay.length}건
                     </span>
                   ) : null}
@@ -816,7 +816,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             })}
           </MotionRow>
               {occurrence ? (
-                <p className="mt-2 text-[10px] text-[#8B95A1]">
+                <p className="mt-2 text-[11px] text-[#8B95A1]">
                   시험일 {formatKoreanDateShort(occurrence)} · 같은 날 여러
                   업무 가능
                 </p>
@@ -847,7 +847,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         {wizardStep === "progress" ? (
           <>
             <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">회차</p>
+              <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">회차</p>
               <MotionRow className="mb-2 flex gap-1.5 overflow-x-auto">
                 {datesForProgram.map((d) => (
                   <button
@@ -855,7 +855,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     type="button"
                     onClick={() => setOccurrence(d)}
                     className={cn(
-                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
                       occurrence === d
                         ? "bg-[#3182F6] text-white"
                         : "bg-[#F2F4F6] text-[#4E5968]",
@@ -868,7 +868,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               <Button
                 type="button"
                 disabled={busy || !occurrence}
-                className="h-9 w-full rounded-xl text-[12px] font-bold"
+                className="h-9 w-full rounded-xl text-[13px] font-bold"
                 onClick={() => void handleSync()}
               >
                 <RefreshCw
@@ -879,11 +879,11 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             </section>
 
             <section className="space-y-2">
-              <p className="text-[11px] font-bold text-[#8B95A1]">
+              <p className="text-[12px] font-bold text-[#8B95A1]">
                 이 회차 진행
               </p>
               {tasks.length === 0 ? (
-                <p className="text-center text-[12px] text-[#B0B8C1]">
+                <p className="text-center text-[13px] text-[#B0B8C1]">
                   회차를 고른 뒤 할 일을 만드세요.「다음 단계」는 업무
                   단계,&nbsp;아래 칩은 상태 기록이에요.
                 </p>
@@ -898,7 +898,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                       <p className="text-[13px] font-semibold text-[#191F28]">
                         {task.title}
                       </p>
-                      <p className="text-[10px] text-[#8B95A1]">
+                      <p className="text-[11px] text-[#8B95A1]">
                         {task.day ? formatKoreanDateShort(task.day) : ""}
                       </p>
                       {names.length > 0 ? (
@@ -908,7 +908,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                               {i > 0 ? (
                                 <span className="text-[#B0B8C1]">→</span>
                               ) : null}
-                              <span className="rounded-full bg-[#F2F4F6] px-2 py-0.5 text-[10px] font-bold text-[#4E5968]">
+                              <span className="rounded-full bg-[#F2F4F6] px-2 py-0.5 text-[11px] font-bold text-[#4E5968]">
                                 {name}
                               </span>
                             </MotionFragment>
@@ -920,7 +920,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                           type="button"
                           onClick={() => void handleAdvance(task)}
                           disabled={!canAdvancePipeline(task)}
-                          className="rounded-lg bg-[#EDF5FF] px-2.5 py-1 text-[10px] font-bold text-[#3182F6] disabled:opacity-40"
+                          className="rounded-lg bg-[#EDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#3182F6] disabled:opacity-40"
                         >
                           다음 단계
                         </button>
@@ -931,14 +931,14 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                               () => reloadOccurrenceTasks(),
                             )
                           }
-                          className="rounded-lg bg-[#F2F4F6] px-2.5 py-1 text-[10px] font-bold text-[#4E5968]"
+                          className="rounded-lg bg-[#F2F4F6] px-2.5 py-1 text-[11px] font-bold text-[#4E5968]"
                         >
                           완료
                         </button>
                       </MotionRow>
                       {chipsB.length > 0 ? (
                         <>
-                          <p className="mt-2 text-[10px] font-bold text-[#8B95A1]">
+                          <p className="mt-2 text-[11px] font-bold text-[#8B95A1]">
                             상태 기록 (자유 클릭 · 중복 가능)
                           </p>
                           <MotionRow className="flex flex-wrap gap-1">
@@ -947,7 +947,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                                 key={c.id}
                                 type="button"
                                 onClick={() => void handleLogStatus(task, c.id)}
-                                className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#6E44FF] ring-1 ring-[#6E44FF]/30"
+                                className="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-[#6E44FF] ring-1 ring-[#6E44FF]/30"
                               >
                                 {c.name}
                               </button>

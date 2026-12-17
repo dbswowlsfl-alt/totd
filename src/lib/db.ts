@@ -4,14 +4,60 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+const databaseUrlDirect =
+  process.env.DATABASE_URL_UNPOOLED?.trim() || databaseUrl;
 let pool: pg.Pool | undefined;
 let local: Promise<PGlite> | undefined;
+let postgresMigrations: Promise<void> | undefined;
+
+async function ensurePostgresMigrations(): Promise<void> {
+  if (databaseUrl === "") return;
+  postgresMigrations ??= runPostgresMigrations();
+  await postgresMigrations;
+}
+
+async function runPostgresMigrations(): Promise<void> {
+  const migDir = await resolveMigrationsDir();
+  if (!migDir) return;
+  const files = await listMigrationFiles(migDir);
+  if (files.length === 0) return;
+
+  const client = new pg.Client({ connectionString: databaseUrlDirect });
+  await client.connect();
+  try {
+    await client.query("set lock_timeout = '60s'");
+    await client.query(
+      "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+    );
+    const done = new Set(
+      (await client.query<{ name: string }>("select name from schema_migrations"))
+        .rows.map((r) => r.name),
+    );
+    for (const file of files.filter((f) => !done.has(f))) {
+      const sqlText = await readFile(path.join(migDir, file), "utf8");
+      await client.query("begin");
+      try {
+        await client.query(sqlText);
+        await client.query("insert into schema_migrations (name) values ($1)", [
+          file,
+        ]);
+        await client.query("commit");
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
+    }
+  } finally {
+    await client.end();
+  }
+}
 
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
+    await ensurePostgresMigrations();
     pool ??= new pg.Pool({
       connectionString: databaseUrl,
       max: 5,

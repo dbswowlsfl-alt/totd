@@ -33,7 +33,7 @@ function PoolEditor({
 }) {
   return (
     <div className="rounded-xl bg-[#F9FAFB] p-3 ring-1 ring-[#F2F4F6]">
-      <p className="mb-2 text-[12px] font-extrabold text-[#4E5968]">{label}</p>
+      <p className="mb-2 text-[13px] font-extrabold text-[#4E5968]">{label}</p>
       <ul className="space-y-1.5">
         {names.map((name, i) => (
           <li key={`${label}-${i}`} className="flex gap-1.5">
@@ -44,7 +44,7 @@ function PoolEditor({
                 next[i] = e.target.value;
                 onChange(next);
               }}
-              className="h-8 flex-1 rounded-lg border-0 bg-white text-[12px]"
+              className="h-8 flex-1 rounded-lg border-0 bg-white text-[13px]"
               placeholder="단계 이름"
             />
             <button
@@ -61,7 +61,7 @@ function PoolEditor({
       <button
         type="button"
         onClick={() => onChange([...names, ""])}
-        className="mt-2 flex items-center gap-1 text-[11px] font-bold text-[#3182F6]"
+        className="mt-2 flex items-center gap-1 text-[12px] font-bold text-[#3182F6]"
       >
         <Plus className="size-3" />
         칩 추가
@@ -96,7 +96,7 @@ export function ExamSettingsView({
       </div>
 
       <section className="mb-3 rounded-2xl bg-white p-4 ring-1 ring-[#F2F4F6]">
-        <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">1. 시험 이름</p>
+        <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">1. 시험 이름</p>
         <Input
           value={meta.name}
           onChange={(e) => onMetaChange({ ...meta, name: e.target.value })}
@@ -115,22 +115,22 @@ export function ExamSettingsView({
                 intervalWeeks: Math.max(1, Number(e.target.value) || 2),
               })
             }
-            className="h-9 w-16 rounded-xl border-0 bg-[#F9FAFB] text-[12px]"
+            className="h-9 w-16 rounded-xl border-0 bg-[#F9FAFB] text-[13px]"
           />
-          <span className="text-[12px] font-semibold text-[#6B7684]">주 간격</span>
+          <span className="text-[13px] font-semibold text-[#6B7684]">주 간격</span>
           <Input
             type="date"
             value={meta.anchorDate}
             onChange={(e) =>
               onMetaChange({ ...meta, anchorDate: e.target.value })
             }
-            className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F9FAFB] text-[12px]"
+            className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F9FAFB] text-[13px]"
           />
         </div>
       </section>
 
       <section className="mb-4 space-y-3">
-        <p className="px-1 text-[11px] font-bold text-[#8B95A1]">
+        <p className="px-1 text-[12px] font-bold text-[#8B95A1]">
           2. 단계·상태 목록
         </p>
         <PoolEditor
@@ -143,7 +143,7 @@ export function ExamSettingsView({
           names={poolB}
           onChange={onPoolBChange}
         />
-        <p className="px-1 text-[11px] leading-relaxed text-[#8B95A1]">
+        <p className="px-1 text-[12px] leading-relaxed text-[#8B95A1]">
           메인에서는 업무 등록 → 단계 조합 → 요일 배정 순으로 진행해요.
         </p>
       </section>
