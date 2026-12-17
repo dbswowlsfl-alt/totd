@@ -112,14 +112,24 @@ async function startLocal(): Promise<PGlite> {
       ).rows.map((r) => r.name),
     );
     for (const file of files.filter((f) => !done.has(f))) {
-      await db.exec(await readFile(path.join(migDir!, file), "utf8"));
+      await db.exec(
+        await readFile(
+          path.join(/* turbopackIgnore: true */ migDir!, file),
+          "utf8",
+        ),
+      );
       await db.query("insert into schema_migrations (name) values ($1)", [
         file,
       ]);
     }
   } else {
     for (const file of files) {
-      await db.exec(await readFile(path.join(migDir!, file), "utf8"));
+      await db.exec(
+        await readFile(
+          path.join(/* turbopackIgnore: true */ migDir!, file),
+          "utf8",
+        ),
+      );
     }
   }
   return db;

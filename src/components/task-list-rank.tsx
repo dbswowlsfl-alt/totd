@@ -36,6 +36,8 @@ export function useTaskListRankKeyboard(options: {
     if (!enabled || !focusedTaskId) return;
 
     function onKeyDown(event: KeyboardEvent) {
+      const taskId = focusedTaskId;
+      if (!taskId) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target;
       if (
@@ -48,12 +50,12 @@ export function useTaskListRankKeyboard(options: {
       }
       if (/^[1-9]$/.test(event.key)) {
         event.preventDefault();
-        void onSetRank(focusedTaskId, Number(event.key));
+        void onSetRank(taskId, Number(event.key));
         return;
       }
       if (event.key === "0" || event.key === "Backspace") {
         event.preventDefault();
-        void onSetRank(focusedTaskId, null);
+        void onSetRank(taskId, null);
       }
     }
 
