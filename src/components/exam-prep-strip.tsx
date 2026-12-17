@@ -1,0 +1,57 @@
+"use client";
+
+import { listExamPrepDates } from "@/lib/exam-prep-dates";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  occurrenceDate: string;
+  viewDate: string;
+  datesWithTasks: Set<string>;
+  onPickDate: (dateKey: string) => void;
+};
+
+export function ExamPrepStrip({
+  occurrenceDate,
+  viewDate,
+  datesWithTasks,
+  onPickDate,
+}: Props) {
+  const days = listExamPrepDates(occurrenceDate);
+
+  return (
+    <div className="flex items-end justify-between gap-0.5 px-1">
+      {days.map((d) => {
+        const active = d.dateKey === viewDate;
+        const hasTasks = datesWithTasks.has(d.dateKey);
+        const isExam = d.daysBefore === 0;
+        return (
+          <button
+            key={d.dateKey}
+            type="button"
+            onClick={() => onPickDate(d.dateKey)}
+            title={d.dateKey}
+            className={cn(
+              "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md py-1 transition-colors",
+              active && "bg-[#EDF5FF]",
+            )}
+          >
+            <span
+              className={cn(
+                "block h-2 w-full max-w-[14px] rounded-full",
+                isExam
+                  ? "bg-[#F59E0B]"
+                  : hasTasks
+                    ? "bg-[#3182F6]"
+                    : "bg-[#E5E8EB]",
+                active && "ring-2 ring-[#3182F6]/40 ring-offset-1",
+              )}
+            />
+            <span className="text-[9px] font-semibold tabular-nums text-[#B0B8C1]">
+              {d.dateKey.slice(8, 10)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

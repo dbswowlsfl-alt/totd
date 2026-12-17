@@ -8,15 +8,14 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
   RefreshCw,
   Settings2,
-  Trash2,
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
+import { ExamPrepStrip } from "@/components/exam-prep-strip";
 import {
   ExamSetupWizard,
   type SetupWizardStep,
@@ -45,8 +44,6 @@ type Props = {
   onTasksChanged?: () => void;
 };
 
-const DOW = ["월", "화", "수", "목", "금", "토", "일"] as const;
-
 const DEFAULT_POOL_A = [
   "기획안",
   "디자인",
@@ -68,6 +65,21 @@ function shiftDateKey(dateKey: string, delta: number): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d! + delta));
   return dt.toISOString().slice(0, 10);
+}
+
+function daysBetween(fromKey: string, toKey: string): number {
+  const parse = (k: string) => {
+    const [y, m, d] = k.split("-").map(Number);
+    return Date.UTC(y!, m! - 1, d!);
+  };
+  return Math.round((parse(toKey) - parse(fromKey)) / 86_400_000);
+}
+
+function dDayLabel(examDate: string, fromDate: string): string {
+  const diff = daysBetween(fromDate, examDate);
+  if (diff === 0) return "D-Day";
+  if (diff > 0) return `D-${diff}`;
+  return `D+${-diff}`;
 }
 
 function poolNames(
@@ -99,6 +111,66 @@ function newTemplate(programId: string, title: string): ExamTaskTemplateDto {
   };
 }
 
+function OccurrenceArrowNav({
+  dates,
+  value,
+  onChange,
+}: {
+  dates: string[];
+  value: string | null;
+  onChange: (dateKey: string) => void;
+}) {
+  const idx = value ? dates.indexOf(value) : -1;
+  const resolved = idx >= 0 ? value! : (dates[0] ?? null);
+  const today = todayKeyKst();
+  if (dates.length === 0) {
+    return (
+      <p className="py-2 text-center text-[12px] text-[#B0B8C1]">
+        설정에서 시험 간격을 저장하면 회차가 생겨요.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 flex items-center gap-0.5 overflow-hidden">
+      <button
+        type="button"
+        disabled={idx <= 0}
+        onClick={() => {
+          if (idx > 0) onChange(dates[idx - 1]!);
+        }}
+        className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+        aria-label="이전 회차"
+      >
+        <ChevronLeft className="size-3.5" />
+      </button>
+      <div className="min-w-0 flex-1 px-1 text-center">
+        <p className="truncate text-[13px] font-medium text-[#8B95A1]">
+          {resolved ? formatKoreanDateShort(resolved) : "—"}
+          <span className="ml-1 text-[11px] font-semibold text-[#B0B8C1]">
+            시험
+          </span>
+        </p>
+        {resolved ? (
+          <p className="text-[11px] font-semibold text-[#3182F6]">
+            {dDayLabel(resolved, today)}
+          </p>
+        ) : null}
+      </div>
+      <button
+        type="button"
+        disabled={idx < 0 || idx >= dates.length - 1}
+        onClick={() => {
+          if (idx >= 0 && idx < dates.length - 1) onChange(dates[idx + 1]!);
+        }}
+        className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
+        aria-label="다음 회차"
+      >
+        <ChevronRight className="size-3.5" />
+      </button>
+    </div>
+  );
+}
+
 export function ExamPanel({ setError, onTasksChanged }: Props) {
   const [screen, setScreen] = useState<"main" | "settings">("main");
   const [bundle, setBundle] = useState<ExamBundleDto | null>(null);
@@ -112,7 +184,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   const [templates, setTemplates] = useState<ExamTaskTemplateDto[]>([]);
   const [meta, setMeta] = useState<ExamMetaDraft>({
-    name: "어학 시험",
+    name: "지텔프",
     intervalWeeks: 2,
     anchorDate: todayKeyKst(),
   });
@@ -363,6 +435,14 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     [tasks, viewDate],
   );
 
+  const datesWithTasks = useMemo(() => {
+    const set = new Set<string>();
+    for (const t of tasks) set.add(t.day);
+    return set;
+  }, [tasks]);
+
+  const today = todayKeyKst();
+
   if (!bundle) {
     return (
       <div className="flex flex-1 items-center justify-center text-[13px] text-[#8B95A1]">
@@ -406,31 +486,40 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             setProgramId(null);
           }
         }}
+        onDeleteProgram={
+          programId
+            ? () =>
+                void deleteExamProgramApi(programId).then((b) => {
+                  setBundle(b);
+                  const first = b.programs[0];
+                  setProgramId(first?.id ?? null);
+                  if (first) syncFromBundle(b, first.id);
+                  else setScreen("main");
+                })
+            : undefined
+        }
         setupSection={
           programId ? (
             <>
-              <section className="mb-3 rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-                <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">
-                  달력 기준 회차
-                </p>
-                <div className="mb-2 flex gap-1.5 overflow-x-auto">
-                  {datesForProgram.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setOccurrence(d)}
-                      className={cn(
-                        "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
-                        occurrence === d
-                          ? "bg-[#3182F6] text-white"
-                          : "bg-[#F2F4F6] text-[#4E5968]",
-                      )}
-                    >
-                      {formatKoreanDateShort(d)}
-                    </button>
-                  ))}
-                </div>
-              </section>
+              <p className="mb-1 text-[11px] font-bold text-[#8B95A1]">
+                달력 기준 회차
+              </p>
+              <OccurrenceArrowNav
+                dates={datesForProgram}
+                value={occurrence}
+                onChange={setOccurrence}
+              />
+              <button
+                type="button"
+                disabled={busy || !occurrence}
+                onClick={() => void handleSync()}
+                className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F2F4F6] py-2.5 text-[12px] font-bold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
+              >
+                <RefreshCw
+                  className={cn("size-3.5", busy && "animate-spin")}
+                />
+                이 회차 할 일 가져오기
+              </button>
               <ExamSetupWizard
                 wizardStep={wizardStep}
                 onWizardStep={setWizardStep}
@@ -476,7 +565,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             const id = crypto.randomUUID();
             setProgramId(id);
             setMeta({
-              name: "어학 시험",
+              name: "지텔프",
               intervalWeeks: 2,
               anchorDate: todayKeyKst(),
             });
@@ -503,11 +592,13 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     onTasksChanged?.();
   }
 
+  const showProgramPicker = bundle.programs.length > 1;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-      <MotionRoot className="space-y-3 px-4 pt-2 pb-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+      <div className="shrink-0 px-3 pt-1 pb-2">
+        <div className="flex items-center justify-between gap-2">
+          {showProgramPicker ? (
             <select
               value={programId ?? ""}
               onChange={(e) => {
@@ -517,7 +608,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 setOccurrence(occurrenceMap[pid]?.[0] ?? null);
                 setSelectedTplId(null);
               }}
-              className="h-9 w-full min-w-0 appearance-none rounded-xl border-0 bg-[#F2F4F6] py-0 pl-3 pr-9 text-[13px] font-semibold"
+              className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[13px] font-semibold"
             >
               {bundle.programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -525,125 +616,86 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 </option>
               ))}
             </select>
-            <ChevronDown
-              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8B95A1]"
-              aria-hidden
-            />
-          </div>
+          ) : (
+            <p className="min-w-0 truncate text-[15px] font-extrabold tracking-tight text-[#191F28]">
+              {program?.name ?? "지텔프"}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => setScreen("settings")}
-            className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6] text-[#4E5968]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
             aria-label="시험 설정"
+            title="시험 설정"
           >
             <Settings2 className="size-4" />
           </button>
-          {programId ? (
+        </div>
+
+        <OccurrenceArrowNav
+          dates={datesForProgram}
+          value={occurrence}
+          onChange={setOccurrence}
+        />
+
+        {occurrence ? (
+          <div className="mb-2 mt-1">
+            <ExamPrepStrip
+              occurrenceDate={occurrence}
+              viewDate={viewDate}
+              datesWithTasks={datesWithTasks}
+              onPickDate={setViewDate}
+            />
+          </div>
+        ) : null}
+
+        <div className="flex items-center gap-0.5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+            aria-label="이전 날"
+          >
+            <ChevronLeft className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewDate(today)}
+            className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
+          >
+            {formatKoreanDateShort(viewDate)}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
+            className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+            aria-label="다음 날"
+          >
+            <ChevronRight className="size-3.5" />
+          </button>
+          {viewDate !== today ? (
             <button
               type="button"
-              onClick={() =>
-                void deleteExamProgramApi(programId).then((b) => {
-                  setBundle(b);
-                  const first = b.programs[0];
-                  setProgramId(first?.id ?? null);
-                  if (first) syncFromBundle(b, first.id);
-                })
-              }
-              className="grid size-9 place-items-center rounded-xl text-[#B0B8C1] hover:bg-[#FEF2F2] hover:text-[#F04452]"
-              aria-label="삭제"
+              className="shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#3182F6]"
+              onClick={() => setViewDate(today)}
             >
-              <Trash2 className="size-4" />
+              오늘로
             </button>
           ) : null}
         </div>
+      </div>
 
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-          <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">회차</p>
-          <div className="mb-2 flex gap-1.5 overflow-x-auto">
-            {datesForProgram.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setOccurrence(d)}
-                className={cn(
-                  "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
-                  occurrence === d
-                    ? "bg-[#3182F6] text-white"
-                    : "bg-[#F2F4F6] text-[#4E5968]",
-                )}
-              >
-                {formatKoreanDateShort(d)}
-              </button>
-            ))}
-          </div>
-          <Button
-            type="button"
-            disabled={busy || !occurrence}
-            className="mb-3 h-9 w-full rounded-xl text-[13px] font-bold"
-            onClick={() => void handleSync()}
-          >
-            <RefreshCw className={cn("mr-1 size-3.5", busy && "animate-spin")} />
-            이 회차 할 일 만들기
-          </Button>
-          <p className="mb-2 text-[12px] font-bold text-[#8B95A1]">날짜</p>
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
-              className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6]"
-              aria-label="이전 날"
-            >
-              <ChevronLeft className="size-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewDate(todayKeyKst())}
-              className="min-w-0 flex-1 rounded-xl bg-[#F9FAFB] py-2 text-[13px] font-bold text-[#191F28] ring-1 ring-[#F2F4F6]"
-            >
-              {formatKoreanDateShort(viewDate)}
-              {viewDate === todayKeyKst() ? (
-                <span className="ml-1 text-[11px] font-semibold text-[#3182F6]">
-                  오늘
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
-              className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6]"
-              aria-label="다음 날"
-            >
-              <ChevronRight className="size-4" />
-            </button>
-          </div>
-        </section>
-
-        <section>
-          <p className="mb-2 px-1 text-[12px] font-bold text-[#8B95A1]">
-            할 일 · 오늘 탭과 동일하게 체크
-          </p>
-          <ExamDailyTaskList
-            tasks={dayTasks}
-            viewDate={viewDate}
-            statusChips={chipsB.map((c) => ({ id: c.id, name: c.name }))}
-            chipNameById={chipNameById}
-            busy={busy}
-            onRefresh={() => void refreshTasks()}
-          />
-        </section>
-
-        <p className="text-center text-[11px] leading-relaxed text-[#8B95A1]">
-          업무·단계·요일은{" "}
-          <button
-            type="button"
-            className="font-bold text-[#3182F6]"
-            onClick={() => setScreen("settings")}
-          >
-            설정
-          </button>
-          에서 바꿀 수 있어요.
-        </p>
-      </MotionRoot>
+      <div className="min-h-0 flex-1 px-3 pb-4">
+        <ExamDailyTaskList
+          tasks={dayTasks}
+          viewDate={viewDate}
+          statusChips={chipsB.map((c) => ({ id: c.id, name: c.name }))}
+          chipNameById={chipNameById}
+          busy={busy}
+          onRefresh={() => void refreshTasks()}
+          onOpenSettings={() => setScreen("settings")}
+        />
+      </div>
     </div>
   );
 }
@@ -658,12 +710,3 @@ function MotionRoot({
   return <div className={className}>{children}</div>;
 }
 
-function MotionRow({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  return <div className={className}>{children}</div>;
-}

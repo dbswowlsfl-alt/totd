@@ -27,6 +27,7 @@ type Props = {
   chipNameById: Map<string, string>;
   busy?: boolean;
   onRefresh: () => void | Promise<void>;
+  onOpenSettings?: () => void;
 };
 
 export function ExamDailyTaskList({
@@ -36,26 +37,43 @@ export function ExamDailyTaskList({
   chipNameById,
   busy,
   onRefresh,
+  onOpenSettings,
 }: Props) {
   if (tasks.length === 0) {
     return (
-      <p className="rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center text-[13px] text-[#B0B8C1] ring-1 ring-[#F2F4F6]">
-        이 날짜에 예정된 시험 업무가 없어요.
-        <br />
-        설정에서 요일을 배정한 뒤「할 일 만들기」를 눌러 주세요.
-      </p>
+      <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
+        <p className="text-[14px] font-semibold text-[#191F28]">
+          이 날짜에 시험 할 일이 없어요
+        </p>
+        <p className="mt-1 text-[12px] text-[#8B95A1]">
+          {onOpenSettings ? (
+            <>
+              <button
+                type="button"
+                className="font-semibold text-[#3182F6] underline underline-offset-2"
+                onClick={onOpenSettings}
+              >
+                설정
+              </button>
+              에서 요일을 배정한 뒤 「할 일 가져오기」를 눌러 주세요.
+            </>
+          ) : (
+            "설정에서 요일을 배정한 뒤 할 일을 가져와 주세요."
+          )}
+        </p>
+      </div>
     );
   }
 
   return (
-    <ul className="space-y-1">
+    <ul className="space-y-3">
       {tasks.map((task) => {
         const checked = task.status === "done";
         return (
           <li
             key={task.id}
             className={cn(
-              "rounded-xl border px-2.5 py-2 transition-colors",
+              "rounded-2xl border px-3 py-2.5 transition-colors",
               task.status === "doing"
                 ? "border-[#E3EEFE] bg-[#F8FBFF]"
                 : task.status === "done"
@@ -91,7 +109,7 @@ export function ExamDailyTaskList({
                 >
                   <p
                     className={cn(
-                      "text-[13.5px] leading-[20px] font-medium text-[#191F28]",
+                      "text-[14px] leading-[21px] font-medium text-[#191F28]",
                       checked && "text-[#8B95A1] line-through",
                     )}
                   >
