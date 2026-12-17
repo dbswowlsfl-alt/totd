@@ -22,7 +22,6 @@ type Props = {
   onPoolBChange: (names: string[]) => void;
   onSave: () => void;
   onBack: () => void;
-  onDeleteProgram?: () => void;
   setupSection?: ReactNode;
 };
 
@@ -118,7 +117,6 @@ export function ExamSettingsView({
   onPoolBChange,
   onSave,
   onBack,
-  onDeleteProgram,
   setupSection,
 }: Props) {
   const [openId, setOpenId] = useState<string | null>("meta");
@@ -207,18 +205,6 @@ export function ExamSettingsView({
           </AccordionSection>
         ) : null}
 
-        {onDeleteProgram ? (
-          <section className="mt-4 rounded-2xl border border-[#FEE2E2] bg-[#FEF2F2] p-4">
-            <p className="mb-2 text-[12px] font-bold text-[#F04452]">위험 영역</p>
-            <button
-              type="button"
-              onClick={onDeleteProgram}
-              className="text-[13px] font-bold text-[#F04452] underline underline-offset-2"
-            >
-              이 시험 프로그램 삭제
-            </button>
-          </section>
-        ) : null}
       </div>
 
       <div className="sticky bottom-0 mt-4 border-t border-[#F2F4F6] bg-white/95 px-3 py-3 backdrop-blur-sm">

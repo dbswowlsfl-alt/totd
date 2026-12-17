@@ -26,7 +26,6 @@ import {
 } from "@/components/exam-settings-view";
 import { Button } from "@/components/ui/button";
 import {
-  deleteExamProgramApi,
   fetchExamOccurrenceTasks,
   fetchExamOverview,
   saveExamProgramApi,
@@ -488,18 +487,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             setProgramId(null);
           }
         }}
-        onDeleteProgram={
-          programId
-            ? () =>
-                void deleteExamProgramApi(programId).then((b) => {
-                  setBundle(b);
-                  const first = b.programs[0];
-                  setProgramId(first?.id ?? null);
-                  if (first) syncFromBundle(b, first.id);
-                  else setScreen("main");
-                })
-            : undefined
-        }
         setupSection={
           programId ? (
             <>

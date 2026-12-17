@@ -6,6 +6,7 @@ import {
   Cat,
   ChevronDown,
   Download,
+  GraduationCap,
   ImagePlus,
   ListChecks,
   LogOut,
@@ -25,6 +26,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
 import {
+  deleteExamProgramApi,
+  fetchExamOverview,
   fetchLeaveBalance,
   fetchTaskLabels,
   saveLeaveBalance,
@@ -120,6 +123,11 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [examOpen, setExamOpen] = useState(false);
+  const [examPrograms, setExamPrograms] = useState<
+    { id: string; name: string }[]
+  >([]);
+  const [examDeleteId, setExamDeleteId] = useState<string | null>(null);
   const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
   const [labelsSaved, setLabelsSaved] = useState(false);
   const [shiftColorsOpen, setShiftColorsOpen] = useState(false);
@@ -242,6 +250,42 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
       window.removeEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
     };
   }, []);
+
+  useEffect(() => {
+    if (!examOpen) return;
+    void fetchExamOverview()
+      .then((data) =>
+        setExamPrograms(
+          data.bundle.programs.map((p) => ({ id: p.id, name: p.name })),
+        ),
+      )
+      .catch(() => setExamPrograms([]));
+  }, [examOpen]);
+
+  async function onDeleteExamProgram(id: string, name: string) {
+    if (
+      !window.confirm(
+        `「${name}」 시험 프로그램과 연결된 설정·할 일 템플릿을 모두 지울까요?\n\n되돌릴 수 없습니다.`,
+      )
+    ) {
+      setExamDeleteId(null);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteExamProgramApi(id);
+      setExamDeleteId(null);
+      const data = await fetchExamOverview();
+      setExamPrograms(
+        data.bundle.programs.map((p) => ({ id: p.id, name: p.name })),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "시험 프로그램 삭제 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   function onTheme(mode: ThemeMode) {
     setTheme(mode);
@@ -965,6 +1009,94 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             >
               {labelsSaved ? "저장됨" : "카테고리 저장"}
             </Button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="mt-6">
+        <button
+          type="button"
+          onClick={() => {
+            setExamOpen((v) => !v);
+            if (examOpen) setExamDeleteId(null);
+          }}
+          className="flex w-full items-center justify-between gap-2 text-left"
+          aria-expanded={examOpen}
+        >
+          <h2 className="text-[13px] font-bold tracking-wide text-[#8B95A1]">
+            시험 프로그램
+          </h2>
+          <ChevronDown
+            className={cn(
+              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
+              examOpen && "rotate-180",
+            )}
+          />
+        </button>
+        {examOpen ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-[12px] leading-snug text-[#8B95A1]">
+              시험일 탭의 업무·회차 설정이에요. 내용은{" "}
+              <span className="inline-flex items-center gap-0.5 font-semibold text-[#4E5968]">
+                <GraduationCap className="size-3.5" aria-hidden />
+                시험일
+              </span>{" "}
+              탭 설정에서 바꿀 수 있어요.
+            </p>
+            {examPrograms.length === 0 ? (
+              <p className="rounded-xl bg-[#F9FAFB] px-3 py-4 text-center text-[12px] text-[#B0B8C1]">
+                등록된 시험이 없어요.
+              </p>
+            ) : (
+              examPrograms.map((program) => (
+                <div
+                  key={program.id}
+                  className="rounded-xl bg-[#F2F4F6] px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate text-[13px] font-semibold text-[#191F28]">
+                      {program.name}
+                    </p>
+                    {examDeleteId === program.id ? (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setExamDeleteId(null)}
+                          className="rounded-lg px-2 py-1 text-[11px] font-bold text-[#6B7684] hover:bg-white"
+                        >
+                          취소
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void onDeleteExamProgram(program.id, program.name)
+                          }
+                          className="rounded-lg bg-[#FEE2E2] px-2 py-1 text-[11px] font-bold text-[#F04452]"
+                        >
+                          삭제 확인
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setExamDeleteId(program.id)}
+                        className="shrink-0 text-[12px] font-semibold text-[#B0B8C1] hover:text-[#F04452]"
+                      >
+                        삭제
+                      </button>
+                    )}
+                  </div>
+                  {examDeleteId === program.id ? (
+                    <p className="mt-2 text-[11px] leading-snug text-[#F04452]">
+                      확인 후에도 한 번 더 물어봐요. 지우면 되돌릴 수 없어요.
+                    </p>
+                  ) : null}
+                </div>
+              ))
+            )}
           </div>
         ) : null}
       </section>
