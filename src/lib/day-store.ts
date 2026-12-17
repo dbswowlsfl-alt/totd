@@ -10,6 +10,7 @@ import {
   labelIdForTaskTitle,
 } from "@/lib/auto-task-label-store";
 import { sql } from "@/lib/db";
+import { attachExamStatusLogsToTasks } from "@/lib/exam-store";
 import { polishTip } from "@/lib/polish-tip";
 import { isFullDayLeave } from "@/lib/schedule";
 import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
@@ -381,6 +382,7 @@ export async function getDayLog(
     dayTasks.map(mapTask),
     mergeTasksById(dueOrScheduledToday.map(mapTask), overdue.map(mapTask)),
   );
+  await attachExamStatusLogsToTasks(tasks);
   const learnings = await listLearnings(ownerSub, stage, day);
   const slot = row?.leave_slot;
   return {

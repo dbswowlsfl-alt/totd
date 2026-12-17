@@ -1,0 +1,144 @@
+"use client";
+
+import { ExamTaskStatusStrip } from "@/components/exam-task-status-strip";
+import { Checkbox } from "@/components/ui/checkbox";
+import { patchTask } from "@/lib/client-api";
+import type { Task, TaskStatus } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const STATUS_CYCLE: TaskStatus[] = ["todo", "doing", "done"];
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  todo: "대기",
+  doing: "진행",
+  done: "완료",
+};
+
+function nextStatus(status: TaskStatus): TaskStatus {
+  const index = STATUS_CYCLE.indexOf(status);
+  return STATUS_CYCLE[(index + 1) % STATUS_CYCLE.length]!;
+}
+
+type Chip = { id: string; name: string };
+
+type Props = {
+  tasks: Task[];
+  viewDate: string;
+  statusChips: Chip[];
+  chipNameById: Map<string, string>;
+  busy?: boolean;
+  onRefresh: () => void | Promise<void>;
+};
+
+export function ExamDailyTaskList({
+  tasks,
+  viewDate,
+  statusChips,
+  chipNameById,
+  busy,
+  onRefresh,
+}: Props) {
+  if (tasks.length === 0) {
+    return (
+      <p className="rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center text-[13px] text-[#B0B8C1] ring-1 ring-[#F2F4F6]">
+        이 날짜에 예정된 시험 업무가 없어요.
+        <br />
+        설정에서 요일을 배정한 뒤「할 일 만들기」를 눌러 주세요.
+      </p>
+    );
+  }
+
+  return (
+    <ul className="space-y-1">
+      {tasks.map((task) => {
+        const checked = task.status === "done";
+        return (
+          <li
+            key={task.id}
+            className={cn(
+              "rounded-xl border px-2.5 py-2 transition-colors",
+              task.status === "doing"
+                ? "border-[#E3EEFE] bg-[#F8FBFF]"
+                : task.status === "done"
+                  ? "border-transparent bg-[#F9FAFB]"
+                  : "border-[#F2F4F6] bg-white",
+            )}
+          >
+            <div className="flex items-start gap-2">
+              <Checkbox
+                checked={checked}
+                disabled={busy}
+                onCheckedChange={() =>
+                  void patchTask(
+                    task.id,
+                    checked ? "todo" : "done",
+                    viewDate,
+                  ).then(onRefresh)
+                }
+                className="mt-[2px] size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+              />
+              <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void patchTask(
+                      task.id,
+                      nextStatus(task.status),
+                      viewDate,
+                    ).then(onRefresh)
+                  }
+                  className="w-full text-left"
+                >
+                  <p
+                    className={cn(
+                      "text-[13.5px] leading-[20px] font-medium text-[#191F28]",
+                      checked && "text-[#8B95A1] line-through",
+                    )}
+                  >
+                    {task.title}
+                  </p>
+                </button>
+                <div className="mt-1.5 inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px]">
+                  {STATUS_CYCLE.map((status) => {
+                    const active = task.status === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void patchTask(task.id, status, viewDate).then(
+                            onRefresh,
+                          )
+                        }
+                        className={cn(
+                          "inline-flex h-[20px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold",
+                          active
+                            ? status === "done"
+                              ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#1D8560]/12"
+                              : status === "doing"
+                                ? "bg-[#E9F2FF] text-[#2A6FE0] ring-1 ring-[#3182F6]/14"
+                                : "bg-white text-[#333D4B] shadow-sm ring-1 ring-black/[0.04]"
+                            : "text-[#9AA3AE]",
+                        )}
+                      >
+                        {STATUS_LABEL[status]}
+                      </button>
+                    );
+                  })}
+                </div>
+                <ExamTaskStatusStrip
+                  task={task}
+                  statusChips={statusChips}
+                  chipNameById={chipNameById}
+                  disabled={busy}
+                  onUpdated={onRefresh}
+                />
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

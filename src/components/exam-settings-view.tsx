@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ type Props = {
   onPoolBChange: (names: string[]) => void;
   onSave: () => void;
   onBack: () => void;
+  setupSection?: ReactNode;
 };
 
 function PoolEditor({
@@ -80,6 +82,7 @@ export function ExamSettingsView({
   onPoolBChange,
   onSave,
   onBack,
+  setupSection,
 }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-6 pt-2">
@@ -143,10 +146,9 @@ export function ExamSettingsView({
           names={poolB}
           onChange={onPoolBChange}
         />
-        <p className="px-1 text-[12px] leading-relaxed text-[#8B95A1]">
-          메인에서는 업무 등록 → 단계 조합 → 요일 배정 순으로 진행해요.
-        </p>
       </section>
+
+      {setupSection}
 
       <Button
         type="button"

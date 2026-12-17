@@ -532,6 +532,16 @@ async function appendExamTaskStatusEvent(
   );
 }
 
+export async function attachExamStatusLogsToTasks(tasks: Task[]): Promise<void> {
+  const ids = tasks.filter((t) => t.examProgramId).map((t) => t.id);
+  const eventsByTask = await loadStatusEventsForTasks(ids);
+  for (const task of tasks) {
+    if (task.examProgramId) {
+      task.examStatusLog = eventsByTask.get(task.id) ?? [];
+    }
+  }
+}
+
 async function loadStatusEventsForTasks(
   taskIds: string[],
 ): Promise<Map<string, Task["examStatusLog"]>> {
