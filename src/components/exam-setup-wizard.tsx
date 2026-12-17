@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const DOW = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
-export type SetupWizardStep = "tasks" | "steps" | "schedule";
+export type SetupWizardStep = "tasks" | "steps" | "schedule" | "configure";
 
 const STEPS: { id: SetupWizardStep; label: string }[] = [
   { id: "tasks", label: "3. 업무" },
@@ -42,7 +42,8 @@ type Props = {
   onAssignDay: (daysBefore: number) => void;
 };
 
-export function ExamSetupWizard(props: Props) {
+/** 가로 칩 업무 선택 (FEATURE_EXAM_SETUP_MASTER_DETAIL=false 일 때) */
+export function ExamSetupWizardLegacy(props: Props) {
   const {
     wizardStep,
     onWizardStep,

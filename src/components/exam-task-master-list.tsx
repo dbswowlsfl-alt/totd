@@ -1,0 +1,202 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, Copy, MoreHorizontal } from "lucide-react";
+import type { ExamTaskTemplateDto } from "@/lib/client-api";
+import {
+  countNeedsSetup,
+  formatDaysBeforeLabel,
+  sortTemplatesForSetup,
+  templateSetupStatus,
+} from "@/lib/exam-setup-template-utils";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  templates: ExamTaskTemplateDto[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCopyStepsFrom?: (targetId: string, sourceId: string) => void;
+  className?: string;
+};
+
+const NEEDS_FILTER_MIN = 15;
+
+export function ExamTaskMasterList({
+  templates,
+  selectedId,
+  onSelect,
+  onCopyStepsFrom,
+  className,
+}: Props) {
+  const [needsOnly, setNeedsOnly] = useState(false);
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+
+  const sorted = useMemo(() => sortTemplatesForSetup(templates), [templates]);
+  const visible = useMemo(() => {
+    if (!needsOnly) return sorted;
+    return sorted.filter((t) => templateSetupStatus(t).needsSetup);
+  }, [sorted, needsOnly]);
+
+  const needsCount = countNeedsSetup(templates);
+  const showFilter = templates.length >= NEEDS_FILTER_MIN;
+
+  return (
+    <div className={cn("space-y-2", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <p className="text-[12px] font-semibold text-[#8B95A1]">
+          전체 {templates.length}
+          {needsCount > 0 ? (
+            <>
+              {" "}
+              · <span className="text-[#3182F6]">설정 필요 {needsCount}</span>
+            </>
+          ) : (
+            " · 모두 설정됨"
+          )}
+        </p>
+        {showFilter ? (
+          <button
+            type="button"
+            onClick={() => setNeedsOnly((v) => !v)}
+            className={cn(
+              "rounded-lg px-2 py-0.5 text-[11px] font-bold",
+              needsOnly
+                ? "bg-[#EDF5FF] text-[#3182F6]"
+                : "bg-[#F2F4F6] text-[#6B7684]",
+            )}
+          >
+            {needsOnly ? "전체 보기" : "설정 필요만"}
+          </button>
+        ) : null}
+      </div>
+
+      <ul className="max-h-[min(220px,40vh)] space-y-1.5 overflow-y-auto pr-0.5">
+        {visible.length === 0 ? (
+          <li className="rounded-xl bg-[#F9FAFB] py-6 text-center text-[13px] text-[#B0B8C1]">
+            {needsOnly ? "설정이 필요한 업무가 없어요." : "업무가 없어요."}
+          </li>
+        ) : (
+          visible.map((t) => {
+            const st = templateSetupStatus(t);
+            const active = selectedId === t.id;
+            return (
+              <li key={t.id} className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(t.id);
+                    setMenuOpenId(null);
+                  }}
+                  className={cn(
+                    "flex w-full items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                    active
+                      ? "border-[#C5DCFF] bg-[#F8FBFF]"
+                      : "border-transparent bg-[#F9FAFB] hover:bg-[#F2F4F6]",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full",
+                      st.complete
+                        ? "bg-[#E8F6F0] text-[#1D8560]"
+                        : st.needsSetup
+                          ? "bg-[#F2F4F6] text-[#B0B8C1]"
+                          : "bg-[#EDF5FF] text-[#3182F6]",
+                    )}
+                    aria-hidden
+                  >
+                    {st.complete ? (
+                      <Check className="size-3" />
+                    ) : (
+                      <span className="text-[10px] font-bold">○</span>
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[14px] leading-snug font-semibold text-[#191F28]">
+                      {t.title}
+                    </span>
+                    <span className="mt-1 flex flex-wrap gap-1">
+                      <Badge
+                        ok={st.hasSteps}
+                        label={
+                          st.hasSteps
+                            ? `단계 ${t.stepChipIds.length}`
+                            : "단계 없음"
+                        }
+                      />
+                      <Badge
+                        ok={st.hasDay}
+                        label={
+                          st.hasDay
+                            ? formatDaysBeforeLabel(t.daysBeforeExam!)
+                            : "요일 미정"
+                        }
+                      />
+                    </span>
+                  </span>
+                </button>
+                {onCopyStepsFrom && templates.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuOpenId((id) => (id === t.id ? null : t.id));
+                    }}
+                    className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg text-[#B0B8C1] hover:bg-white hover:text-[#4E5968]"
+                    aria-label="업무 메뉴"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </button>
+                ) : null}
+                {menuOpenId === t.id && onCopyStepsFrom ? (
+                  <div className="absolute top-10 right-2 z-10 min-w-[140px] rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/[0.06]">
+                    <p className="px-3 py-1 text-[10px] font-bold text-[#8B95A1]">
+                      단계 복사
+                    </p>
+                    {templates
+                      .filter((o) => o.id !== t.id && o.stepChipIds.length > 0)
+                      .slice(0, 8)
+                      .map((source) => (
+                        <button
+                          key={source.id}
+                          type="button"
+                          onClick={() => {
+                            onCopyStepsFrom(t.id, source.id);
+                            setMenuOpenId(null);
+                          }}
+                          className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[12px] font-medium text-[#333D4B] hover:bg-[#F9FAFB]"
+                        >
+                          <Copy className="size-3 shrink-0 text-[#8B95A1]" />
+                          <span className="truncate">{source.title}</span>
+                        </button>
+                      ))}
+                    {templates.filter(
+                      (o) => o.id !== t.id && o.stepChipIds.length > 0,
+                    ).length === 0 ? (
+                      <p className="px-3 py-2 text-[11px] text-[#B0B8C1]">
+                        복사할 단계가 있는 업무가 없어요.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function Badge({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <span
+      className={cn(
+        "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
+        ok ? "bg-[#EDF5FF] text-[#3182F6]" : "bg-[#F2F4F6] text-[#8B95A1]",
+      )}
+    >
+      {label}
+    </span>
+  );
+}

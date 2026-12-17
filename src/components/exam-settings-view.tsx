@@ -122,7 +122,7 @@ export function ExamSettingsView({
   const [openId, setOpenId] = useState<string | null>("meta");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-6 pt-2">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-6 pt-2 text-[14px]">
       <div className="mb-3 flex items-center gap-2 px-3">
         <button
           type="button"

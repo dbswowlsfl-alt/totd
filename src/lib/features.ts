@@ -38,3 +38,9 @@ export const FEATURE_DIARY_MINI_LIST = true;
  * - 롤백: 이 플래그를 false로 끄면 기존 월간 전용 뷰로 즉시 복귀
  */
 export const FEATURE_CALENDAR_WEEK_VIEW = true;
+
+/**
+ * 시험 설정: 세로 업무 마스터·디테일(단계|요일), 토스트·복사·필터 등
+ * - 롤백: `FEATURE_EXAM_SETUP_MASTER_DETAIL = false` 로 즉시 가로 칩 위저드로 복귀
+ */
+export const FEATURE_EXAM_SETUP_MASTER_DETAIL = true;

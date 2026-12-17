@@ -16,10 +16,12 @@ import {
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
 import { ExamPrepStrip } from "@/components/exam-prep-strip";
+import { ExamSetupWizardLegacy } from "@/components/exam-setup-wizard";
 import {
-  ExamSetupWizard,
-  type SetupWizardStep,
-} from "@/components/exam-setup-wizard";
+  ExamSetupWizardV2,
+  type ConfigureSegment,
+} from "@/components/exam-setup-wizard-v2";
+import type { SetupWizardStep } from "@/components/exam-setup-wizard";
 import {
   ExamSettingsView,
   type ExamMetaDraft,
@@ -33,7 +35,13 @@ import {
   type ExamBundleDto,
   type ExamTaskTemplateDto,
 } from "@/lib/client-api";
+import { FEATURE_EXAM_SETUP_MASTER_DETAIL } from "@/lib/features";
 import { prepWeekGrid } from "@/lib/exam-prep-dates";
+import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
+import {
+  examSyncHintLabel,
+  markExamOccurrenceSynced,
+} from "@/lib/exam-sync-hint";
 import { formatKoreanDateShort, todayKeyKst } from "@/lib/time";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -193,8 +201,18 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   const [pasteLine, setPasteLine] = useState("");
   const [selectedTplId, setSelectedTplId] = useState<string | null>(null);
   const [wizardStep, setWizardStep] = useState<SetupWizardStep>("tasks");
+  const [configureSegment, setConfigureSegment] =
+    useState<ConfigureSegment>("steps");
+  const [assignToast, setAssignToast] = useState<string | null>(null);
+  const [syncHintTick, setSyncHintTick] = useState(0);
   const [weekTab, setWeekTab] = useState<1 | 2>(2);
   const [viewDate, setViewDate] = useState(todayKeyKst());
+
+  useEffect(() => {
+    if (!assignToast) return;
+    const timer = window.setTimeout(() => setAssignToast(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [assignToast]);
 
   const program = useMemo(
     () => bundle?.programs.find((p) => p.id === programId) ?? null,
@@ -338,15 +356,53 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   function assignDay(daysBefore: number) {
     if (!selectedTplId) {
-      setError("먼저 아래 업무를 선택해 주세요.");
+      setError("먼저 업무를 선택해 주세요.");
       return;
     }
+    const selected = templates.find((t) => t.id === selectedTplId);
+    if (!selected) return;
     setError(null);
+
+    const unassign = selected.daysBeforeExam === daysBefore;
     const next = templates.map((t) =>
-      t.id === selectedTplId ? { ...t, daysBeforeExam: daysBefore } : t,
+      t.id === selectedTplId
+        ? { ...t, daysBeforeExam: unassign ? null : daysBefore }
+        : t,
     );
     setTemplates(next);
     void persist(next);
+
+    if (unassign) {
+      setAssignToast(`「${selected.title}」 요일 배정을 해제했어요`);
+      return;
+    }
+    const occ =
+      occurrence ??
+      (programId ? occurrenceMap[programId]?.[0] : null) ??
+      meta.anchorDate;
+    const dateKey = occ ? shiftDateKey(occ, -daysBefore) : null;
+    const dateLabel = dateKey
+      ? formatKoreanDateShort(dateKey)
+      : formatDaysBeforeLabel(daysBefore);
+    setAssignToast(
+      `「${selected.title}」→ ${formatDaysBeforeLabel(daysBefore)} (${dateLabel})`,
+    );
+  }
+
+  function copyStepsFrom(targetId: string, sourceId: string) {
+    const source = templates.find((t) => t.id === sourceId);
+    if (!source || source.stepChipIds.length === 0) return;
+    const next = templates.map((t) =>
+      t.id === targetId
+        ? { ...t, stepChipIds: [...source.stepChipIds] }
+        : t,
+    );
+    setTemplates(next);
+    void persist(next);
+    const target = templates.find((t) => t.id === targetId);
+    if (target) {
+      setAssignToast(`「${target.title}」에 단계를 복사했어요`);
+    }
   }
 
   function templatesOnDay(daysBefore: number) {
@@ -392,6 +448,8 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     try {
       const nextTasks = await syncExamOccurrenceApi(programId, occurrence);
       setTasks(nextTasks);
+      markExamOccurrenceSynced(programId, occurrence);
+      setSyncHintTick((n) => n + 1);
       onTasksChanged?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "생성 실패");
@@ -498,42 +556,92 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 value={occurrence}
                 onChange={setOccurrence}
               />
-              <button
-                type="button"
-                disabled={busy || !occurrence}
-                onClick={() => void handleSync()}
-                className="mb-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F2F4F6] py-2.5 text-[12px] font-bold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
-              >
-                <RefreshCw
-                  className={cn("size-3.5", busy && "animate-spin")}
+              <div className="mb-4">
+                <button
+                  type="button"
+                  disabled={busy || !occurrence}
+                  onClick={() => void handleSync()}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F2F4F6] py-2.5 text-[13px] font-bold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
+                >
+                  <RefreshCw
+                    className={cn("size-3.5", busy && "animate-spin")}
+                  />
+                  이 회차 할 일 가져오기
+                </button>
+                {programId && occurrence ? (
+                  <p
+                    className="mt-1.5 text-center text-[11px] font-medium text-[#B0B8C1]"
+                    key={syncHintTick}
+                  >
+                    {examSyncHintLabel(programId, occurrence)}
+                  </p>
+                ) : null}
+              </div>
+              {FEATURE_EXAM_SETUP_MASTER_DETAIL ? (
+                <ExamSetupWizardV2
+                  phase={
+                    wizardStep === "tasks" ? "tasks" : "configure"
+                  }
+                  onPhase={(phase) =>
+                    setWizardStep(
+                      phase === "tasks" ? "tasks" : "configure",
+                    )
+                  }
+                  configureSegment={configureSegment}
+                  onConfigureSegment={setConfigureSegment}
+                  templates={templates}
+                  selectedTplId={selectedTplId}
+                  onSelectTpl={setSelectedTplId}
+                  selectedTpl={selectedTpl}
+                  pasteLine={pasteLine}
+                  onPasteLineChange={setPasteLine}
+                  onPasteKeyDown={onPasteKeyDown}
+                  onPasteBulk={addTitlesFromText}
+                  onRemoveTemplate={removeTemplate}
+                  chipsA={bundle.chips.filter(
+                    (c) => c.programId === programId && c.poolCode === "A",
+                  )}
+                  chipsById={chipNameById}
+                  onAppendStep={appendStepChip}
+                  onRemoveStepAt={removeStepAt}
+                  onCopyStepsFrom={copyStepsFrom}
+                  weekTab={weekTab}
+                  onWeekTab={setWeekTab}
+                  weekGrid={setupWeekGrid}
+                  scheduleOccurrence={scheduleOccurrence}
+                  templatesOnDay={templatesOnDay}
+                  onAssignDay={assignDay}
+                  assignToast={assignToast}
                 />
-                이 회차 할 일 가져오기
-              </button>
-              <ExamSetupWizard
-                wizardStep={wizardStep}
-                onWizardStep={setWizardStep}
-                templates={templates}
-                selectedTplId={selectedTplId}
-                onSelectTpl={setSelectedTplId}
-                selectedTpl={selectedTpl}
-                pasteLine={pasteLine}
-                onPasteLineChange={setPasteLine}
-                onPasteKeyDown={onPasteKeyDown}
-                onPasteBulk={addTitlesFromText}
-                onRemoveTemplate={removeTemplate}
-                chipsA={bundle.chips.filter(
-                  (c) => c.programId === programId && c.poolCode === "A",
-                )}
-                chipsById={chipNameById}
-                onAppendStep={appendStepChip}
-                onRemoveStepAt={removeStepAt}
-                weekTab={weekTab}
-                onWeekTab={setWeekTab}
-                weekGrid={setupWeekGrid}
-                scheduleOccurrence={scheduleOccurrence}
-                templatesOnDay={templatesOnDay}
-                onAssignDay={assignDay}
-              />
+              ) : (
+                <ExamSetupWizardLegacy
+                  wizardStep={
+                    wizardStep === "configure" ? "steps" : wizardStep
+                  }
+                  onWizardStep={setWizardStep}
+                  templates={templates}
+                  selectedTplId={selectedTplId}
+                  onSelectTpl={setSelectedTplId}
+                  selectedTpl={selectedTpl}
+                  pasteLine={pasteLine}
+                  onPasteLineChange={setPasteLine}
+                  onPasteKeyDown={onPasteKeyDown}
+                  onPasteBulk={addTitlesFromText}
+                  onRemoveTemplate={removeTemplate}
+                  chipsA={bundle.chips.filter(
+                    (c) => c.programId === programId && c.poolCode === "A",
+                  )}
+                  chipsById={chipNameById}
+                  onAppendStep={appendStepChip}
+                  onRemoveStepAt={removeStepAt}
+                  weekTab={weekTab}
+                  onWeekTab={setWeekTab}
+                  weekGrid={setupWeekGrid}
+                  scheduleOccurrence={scheduleOccurrence}
+                  templatesOnDay={templatesOnDay}
+                  onAssignDay={assignDay}
+                />
+              )}
             </>
           ) : null
         }
