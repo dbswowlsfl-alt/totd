@@ -65,15 +65,18 @@ export function ExamDailyTaskList({
     );
   }
 
+  const hasStatusExtra = (task: Task) =>
+    (task.examStatusLog?.length ?? 0) > 0 || statusChips.length > 0;
+
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2">
       {tasks.map((task) => {
         const checked = task.status === "done";
         return (
           <li
             key={task.id}
             className={cn(
-              "rounded-2xl border px-3 py-2.5 transition-colors",
+              "rounded-xl border px-2.5 py-2 transition-colors",
               task.status === "doing"
                 ? "border-[#E3EEFE] bg-[#F8FBFF]"
                 : task.status === "done"
@@ -81,7 +84,7 @@ export function ExamDailyTaskList({
                   : "border-[#F2F4F6] bg-white",
             )}
           >
-            <div className="flex items-start gap-2">
+            <div className="flex items-center gap-2">
               <Checkbox
                 checked={checked}
                 disabled={busy}
@@ -92,59 +95,62 @@ export function ExamDailyTaskList({
                     viewDate,
                   ).then(onRefresh)
                 }
-                className="mt-[2px] size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
               />
-              <div className="min-w-0 flex-1">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void patchTask(
-                      task.id,
-                      nextStatus(task.status),
-                      viewDate,
-                    ).then(onRefresh)
-                  }
-                  className="w-full text-left"
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void patchTask(
+                    task.id,
+                    nextStatus(task.status),
+                    viewDate,
+                  ).then(onRefresh)
+                }
+                className="min-w-0 flex-1 text-left"
+              >
+                <p
+                  className={cn(
+                    "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
+                    checked && "text-[#8B95A1] line-through",
+                  )}
                 >
-                  <p
-                    className={cn(
-                      "text-[14px] leading-[21px] font-medium text-[#191F28]",
-                      checked && "text-[#8B95A1] line-through",
-                    )}
-                  >
-                    {task.title}
-                  </p>
-                </button>
-                <div className="mt-1.5 inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px]">
-                  {STATUS_CYCLE.map((status) => {
-                    const active = task.status === status;
-                    return (
-                      <button
-                        key={status}
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          void patchTask(task.id, status, viewDate).then(
-                            onRefresh,
-                          )
-                        }
-                        className={cn(
-                          "inline-flex h-[20px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold",
-                          active
-                            ? status === "done"
-                              ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#1D8560]/12"
-                              : status === "doing"
-                                ? "bg-[#E9F2FF] text-[#2A6FE0] ring-1 ring-[#3182F6]/14"
-                                : "bg-white text-[#333D4B] shadow-sm ring-1 ring-black/[0.04]"
-                            : "text-[#9AA3AE]",
-                        )}
-                      >
-                        {STATUS_LABEL[status]}
-                      </button>
-                    );
-                  })}
-                </div>
+                  {task.title}
+                </p>
+              </button>
+              <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
+                {STATUS_CYCLE.map((status) => {
+                  const active = task.status === status;
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      disabled={busy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void patchTask(task.id, status, viewDate).then(
+                          onRefresh,
+                        );
+                      }}
+                      className={cn(
+                        "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
+                        active
+                          ? status === "done"
+                            ? "bg-[#E8F6F0] text-[#1D8560]"
+                            : status === "doing"
+                              ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                              : "bg-white text-[#333D4B] shadow-sm"
+                          : "text-[#9AA3AE]",
+                      )}
+                    >
+                      {STATUS_LABEL[status]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            {hasStatusExtra(task) ? (
+              <div className="pl-[24px]">
                 <ExamTaskStatusStrip
                   task={task}
                   statusChips={statusChips}
@@ -153,7 +159,7 @@ export function ExamDailyTaskList({
                   onUpdated={onRefresh}
                 />
               </div>
-            </div>
+            ) : null}
           </li>
         );
       })}

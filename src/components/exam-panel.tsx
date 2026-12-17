@@ -694,7 +694,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="shrink-0 px-3 pt-1 pb-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="relative flex min-h-9 items-center justify-center px-10">
           {showProgramPicker ? (
             <select
               value={programId ?? ""}
@@ -705,7 +705,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 setOccurrence(occurrenceMap[pid]?.[0] ?? null);
                 setSelectedTplId(null);
               }}
-              className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[13px] font-semibold"
+              className="max-w-full rounded-xl border-0 bg-[#F2F4F6] px-3 py-1.5 text-center text-[15px] font-extrabold tracking-tight text-[#191F28]"
             >
               {bundle.programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -714,14 +714,14 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               ))}
             </select>
           ) : (
-            <p className="min-w-0 truncate text-[15px] font-extrabold tracking-tight text-[#191F28]">
+            <p className="truncate text-center text-[15px] font-extrabold tracking-tight text-[#191F28]">
               {program?.name ?? "지텔프"}
             </p>
           )}
           <button
             type="button"
             onClick={() => setScreen("settings")}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+            className="absolute right-0 grid size-9 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
             aria-label="시험 설정"
             title="시험 설정"
           >
