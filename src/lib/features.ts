@@ -52,6 +52,12 @@ export const FEATURE_EXAM_SETUP_MASTER_DETAIL = true;
 export const FEATURE_EXAM_PREP_MINI_CALENDAR = true;
 
 /**
+ * 시험일 할 일: 링크/메모(히스토리) — 오늘 탭 linkMemo 스타일
+ * - 롤백: `FEATURE_EXAM_TASK_LINK_MEMO = false`
+ */
+export const FEATURE_EXAM_TASK_LINK_MEMO = true;
+
+/**
  * 시험일 서브탭(오늘|흐름) + 드래그/일괄 날짜 이동
  * - 롤백: `FEATURE_EXAM_TAB_V2 = false`
  */

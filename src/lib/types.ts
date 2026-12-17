@@ -42,6 +42,8 @@ export type Task = {
   examStepIndex?: number;
   /** 시험 업무 진행·상태 기록 (시간순) */
   examStatusLog?: { chipId: string; source: "pipeline" | "status"; at: number }[];
+  /** 항목 메모 기록 (시간순, 시험·일반 공통) */
+  memoLog?: { body: string; at: number }[];
 };
 
 export type WorkForm =

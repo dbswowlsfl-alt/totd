@@ -1,0 +1,413 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Link2,
+  MessageSquare,
+  X,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { patchExamTaskMemo, updateTaskDetails } from "@/lib/client-api";
+import { formatKstDateTime } from "@/lib/time";
+import type { Task } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+type RootProps = {
+  task: Task;
+  viewDate: string;
+  disabled?: boolean;
+  onRefresh: () => void | Promise<void>;
+  children: ReactNode;
+};
+
+type Ctx = {
+  task: Task;
+  disabled?: boolean;
+  viewDate: string;
+  onRefresh: () => void | Promise<void>;
+  linkEdit: boolean;
+  setLinkEdit: (v: boolean) => void;
+  linkDraft: string;
+  setLinkDraft: (v: string) => void;
+  copiedLink: boolean;
+  copyLink: () => void;
+  saveLink: () => Promise<void>;
+  linkText: string;
+  memoExpanded: boolean;
+  setMemoExpanded: (v: boolean | ((p: boolean) => boolean)) => void;
+  memoEditing: boolean;
+  setMemoEditing: (v: boolean) => void;
+  memoDraft: string;
+  setMemoDraft: (v: string) => void;
+  startMemoEdit: () => void;
+  saveMemo: () => Promise<void>;
+  currentMemo: string;
+  memoLog: NonNullable<Task["memoLog"]>;
+};
+
+const LinkMemoCtx = createContext<Ctx | null>(null);
+
+function useLinkMemo() {
+  const ctx = useContext(LinkMemoCtx);
+  if (!ctx) {
+    throw new Error("ExamTaskLinkMemo는 Root 안에서만 사용할 수 있어요.");
+  }
+  return ctx;
+}
+
+function latestMemo(task: Task): string {
+  const log = task.memoLog ?? [];
+  if (log.length === 0) return "";
+  return log[log.length - 1]!.body;
+}
+
+export function ExamTaskLinkMemoRoot({
+  task,
+  viewDate,
+  disabled,
+  onRefresh,
+  children,
+}: RootProps) {
+  const [linkEdit, setLinkEdit] = useState(false);
+  const [linkDraft, setLinkDraft] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [memoExpanded, setMemoExpanded] = useState(false);
+  const [memoEditing, setMemoEditing] = useState(false);
+  const [memoDraft, setMemoDraft] = useState("");
+
+  const linkText = (task.linkMemo ?? "").trim();
+  const currentMemo = latestMemo(task);
+  const memoLog = task.memoLog ?? [];
+
+  async function saveLink() {
+    const next = linkDraft.trim().slice(0, 2000);
+    setLinkEdit(false);
+    await updateTaskDetails(task.id, { linkMemo: next }, viewDate);
+    await onRefresh();
+  }
+
+  async function copyLink() {
+    const value = linkText || linkDraft;
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1500);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function startMemoEdit() {
+    setMemoDraft(currentMemo);
+    setMemoEditing(true);
+    setMemoExpanded(true);
+  }
+
+  async function saveMemo() {
+    const next = memoDraft.trim().slice(0, 2000);
+    setMemoEditing(false);
+    setMemoDraft("");
+    if (!next || next === currentMemo) return;
+    await patchExamTaskMemo(task.id, next);
+    await onRefresh();
+  }
+
+  const value: Ctx = {
+    task,
+    disabled,
+    viewDate,
+    onRefresh,
+    linkEdit,
+    setLinkEdit,
+    linkDraft,
+    setLinkDraft,
+    copiedLink,
+    copyLink,
+    saveLink,
+    linkText,
+    memoExpanded,
+    setMemoExpanded,
+    memoEditing,
+    setMemoEditing,
+    memoDraft,
+    setMemoDraft,
+    startMemoEdit,
+    saveMemo,
+    currentMemo,
+    memoLog,
+  };
+
+  return (
+    <LinkMemoCtx.Provider value={value}>{children}</LinkMemoCtx.Provider>
+  );
+}
+
+export function ExamTaskLinkMemoToolbarIcons() {
+  const {
+    disabled,
+    task,
+    linkEdit,
+    setLinkEdit,
+    setLinkDraft,
+    linkText,
+    memoEditing,
+    setMemoEditing,
+    setMemoDraft,
+    memoExpanded,
+    setMemoExpanded,
+    startMemoEdit,
+    currentMemo,
+    memoLog,
+  } = useLinkMemo();
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (linkEdit) {
+            setLinkEdit(false);
+            return;
+          }
+          setLinkDraft(task.linkMemo ?? "");
+          setLinkEdit(true);
+        }}
+        className={cn(
+          "grid size-[22px] place-items-center rounded-[5px]",
+          linkText || linkEdit
+            ? "text-[#0F766E] hover:bg-[#ECFDF5]"
+            : "text-[#B0B8C1] hover:bg-white hover:text-[#4E5968]",
+        )}
+        title={linkText ? "링크/복붙 수정" : "링크/복붙 추가"}
+        aria-label="링크/복붙"
+      >
+        <Link2 className="size-3" />
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (memoEditing) {
+            setMemoEditing(false);
+            setMemoDraft("");
+            return;
+          }
+          if (!memoExpanded && (memoLog.length > 0 || currentMemo)) {
+            setMemoExpanded(true);
+            return;
+          }
+          startMemoEdit();
+        }}
+        className={cn(
+          "grid size-[22px] place-items-center rounded-[5px]",
+          currentMemo || memoEditing || memoExpanded
+            ? "text-[#6E44FF] hover:bg-[#F3EEFF]"
+            : "text-[#B0B8C1] hover:bg-white hover:text-[#4E5968]",
+        )}
+        title={currentMemo ? "메모" : "메모 추가"}
+        aria-label="메모"
+      >
+        <MessageSquare className="size-3" />
+      </button>
+    </>
+  );
+}
+
+export function ExamTaskLinkMemoPanels() {
+  const {
+    disabled,
+    linkEdit,
+    setLinkEdit,
+    linkDraft,
+    setLinkDraft,
+    saveLink,
+    linkText,
+    copiedLink,
+    copyLink,
+    memoExpanded,
+    setMemoExpanded,
+    memoEditing,
+    setMemoEditing,
+    memoDraft,
+    setMemoDraft,
+    startMemoEdit,
+    saveMemo,
+    currentMemo,
+    memoLog,
+    task,
+  } = useLinkMemo();
+
+  const showMemoBox =
+    memoExpanded || memoEditing || memoLog.length > 0;
+
+  return (
+    <>
+      {linkEdit ? (
+        <div className="mt-1 flex w-full items-center gap-0.5">
+          <Input
+            autoFocus
+            value={linkDraft}
+            onChange={(e) => setLinkDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void saveLink();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setLinkEdit(false);
+              }
+            }}
+            maxLength={2000}
+            placeholder="링크·텍스트 붙여넣기 · Enter 저장"
+            className="h-7 min-w-0 flex-1 rounded-md border-0 bg-[#F2F4F6] px-2 text-[11px] shadow-none"
+          />
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => void saveLink()}
+            className="grid size-6 place-items-center rounded-md text-[#3182F6]"
+            aria-label="저장"
+          >
+            <Check className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLinkEdit(false)}
+            className="grid size-6 place-items-center rounded-md text-[#8B95A1]"
+            aria-label="취소"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ) : linkText ? (
+        <div className="mt-1 flex w-full items-start gap-1">
+          <p className="min-w-0 flex-1 break-all text-[11px] leading-snug text-[#4E5968]">
+            {linkText}
+          </p>
+          <button
+            type="button"
+            onClick={() => void copyLink()}
+            className="grid size-6 shrink-0 place-items-center rounded-md text-[#8B95A1] hover:bg-[#F2F4F6]"
+            aria-label="복사"
+          >
+            {copiedLink ? (
+              <Check className="size-3 text-[#1D8560]" />
+            ) : (
+              <Copy className="size-3" />
+            )}
+          </button>
+        </div>
+      ) : null}
+
+      {showMemoBox ? (
+        <div className="mt-1 w-full rounded-lg bg-[#FAFBFC] ring-1 ring-[#F2F4F6]">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => setMemoExpanded((v) => !v)}
+            className="flex w-full items-center gap-2 px-2 py-1.5 text-left"
+          >
+            <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#4E5968]">
+              {currentMemo || "메모 없음"}
+            </span>
+            {memoLog.length > 1 ? (
+              <span className="text-[10px] font-bold text-[#8B95A1]">
+                {memoLog.length}건
+              </span>
+            ) : null}
+            <ChevronDown
+              className={cn(
+                "size-3.5 shrink-0 text-[#8B95A1] transition-transform",
+                memoExpanded && "rotate-180",
+              )}
+            />
+          </button>
+
+          {memoExpanded ? (
+            <div className="border-t border-[#F2F4F6] px-2 py-2">
+              {memoLog.length > 0 ? (
+                <ul className="mb-2 max-h-32 space-y-1.5 overflow-y-auto">
+                  {memoLog.map((entry, i) => (
+                    <li
+                      key={`${task.id}-memo-${entry.at}-${i}`}
+                      className={cn(
+                        "rounded-md px-2 py-1 text-[11px] leading-snug break-words",
+                        i === memoLog.length - 1
+                          ? "bg-[#F3EEFF] text-[#4E5968]"
+                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                      )}
+                    >
+                      <p className="whitespace-pre-wrap">{entry.body}</p>
+                      <p className="mt-0.5 text-[9px] font-medium text-[#B0B8C1]">
+                        {formatKstDateTime(new Date(entry.at).toISOString())}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-2 text-[11px] text-[#B0B8C1]">
+                  저장한 메모가 여기 쌓입니다.
+                </p>
+              )}
+
+              {memoEditing ? (
+                <div className="flex items-end gap-1">
+                  <textarea
+                    autoFocus
+                    value={memoDraft}
+                    onChange={(e) => setMemoDraft(e.target.value)}
+                    maxLength={2000}
+                    rows={2}
+                    placeholder="메모 입력 · 저장 시 히스토리에 추가"
+                    className="min-h-[52px] min-w-0 flex-1 resize-y rounded-lg border-0 bg-white px-2 py-1.5 text-[11px] ring-1 ring-[#E8E8ED]"
+                  />
+                  <div className="flex shrink-0 flex-col gap-0.5">
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => void saveMemo()}
+                      className="grid size-7 place-items-center rounded-lg bg-[#6E44FF] text-white"
+                      aria-label="메모 저장"
+                    >
+                      <Check className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMemoEditing(false);
+                        setMemoDraft("");
+                      }}
+                      className="grid size-7 place-items-center rounded-lg text-[#8B95A1]"
+                      aria-label="취소"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={startMemoEdit}
+                  className="w-full rounded-lg py-1.5 text-[11px] font-bold text-[#6E44FF] hover:bg-[#F3EEFF]"
+                >
+                  메모 추가/수정
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}

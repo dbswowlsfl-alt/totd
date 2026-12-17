@@ -8,7 +8,13 @@ import {
   ExamTaskRecordRoot,
   ExamTaskRecordStatusAddon,
 } from "@/components/exam-task-record";
+import {
+  ExamTaskLinkMemoPanels,
+  ExamTaskLinkMemoRoot,
+  ExamTaskLinkMemoToolbarIcons,
+} from "@/components/exam-task-link-memo";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FEATURE_EXAM_TASK_LINK_MEMO } from "@/lib/features";
 import { patchTask } from "@/lib/client-api";
 import type { Task, TaskStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -184,6 +190,12 @@ export function ExamDailyTaskList({
                   className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
                 />
                 <div className="min-w-0 flex-1">
+                  <ExamTaskLinkMemoRoot
+                    task={task}
+                    viewDate={viewDate}
+                    disabled={busy || moveMode}
+                    onRefresh={onRefresh}
+                  >
                   {hasStatusExtra(task) ? (
                     <ExamTaskRecordRoot
                       task={task}
@@ -244,12 +256,19 @@ export function ExamDailyTaskList({
                             );
                           })}
                           <ExamTaskRecordStatusAddon />
+                          {FEATURE_EXAM_TASK_LINK_MEMO ? (
+                            <ExamTaskLinkMemoToolbarIcons />
+                          ) : null}
                         </div>
                       </div>
+                      {FEATURE_EXAM_TASK_LINK_MEMO ? (
+                        <ExamTaskLinkMemoPanels />
+                      ) : null}
                       <ExamTaskRecordCurrentPill />
                       <ExamTaskRecordHistory />
                     </ExamTaskRecordRoot>
                   ) : (
+                    <>
                     <div className="flex items-start gap-2">
                       <button
                         type="button"
@@ -301,9 +320,17 @@ export function ExamDailyTaskList({
                             </button>
                           );
                         })}
+                        {FEATURE_EXAM_TASK_LINK_MEMO ? (
+                          <ExamTaskLinkMemoToolbarIcons />
+                        ) : null}
                       </div>
                     </div>
+                    {FEATURE_EXAM_TASK_LINK_MEMO ? (
+                      <ExamTaskLinkMemoPanels />
+                    ) : null}
+                    </>
                   )}
+                  </ExamTaskLinkMemoRoot>
                 </div>
               </div>
             </li>

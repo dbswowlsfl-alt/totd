@@ -6,6 +6,7 @@ import {
   loadExamBundle,
   advanceExamTaskStep,
   logExamTaskStatusChip,
+  appendTaskMemoEvent,
   patchExamTaskStatus,
   saveExamProgram,
   syncExamOccurrenceTasks,
@@ -140,6 +141,7 @@ export async function PATCH(request: Request) {
     workflowStageId?: string | null;
     statusChipId?: string;
     status?: TaskStatus;
+    memoBody?: string;
   };
 
   if (body.action === "sync_occurrence") {
@@ -165,6 +167,23 @@ export async function PATCH(request: Request) {
     );
     return Response.json(
       { tasks },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  if (body.action === "append_memo") {
+    if (!body.taskId || !UUID_RE.test(body.taskId)) {
+      return Response.json({ error: "task_id_required" }, { status: 400 });
+    }
+    const memoBody = typeof body.memoBody === "string" ? body.memoBody : "";
+    await appendTaskMemoEvent(
+      viewer.sub,
+      viewer.stage,
+      body.taskId,
+      memoBody,
+    );
+    return Response.json(
+      { ok: true },
       { headers: { "cache-control": "private, no-store" } },
     );
   }

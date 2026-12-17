@@ -233,6 +233,23 @@ export async function syncExamOccurrenceApi(
   return data.tasks;
 }
 
+export async function patchExamTaskMemo(
+  taskId: string,
+  memoBody: string,
+): Promise<void> {
+  await parse(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "append_memo",
+        taskId,
+        memoBody,
+      }),
+    }),
+  );
+}
+
 export async function patchExamTaskLogStatus(
   taskId: string,
   statusChipId: string,

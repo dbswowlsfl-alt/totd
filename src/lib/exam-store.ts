@@ -542,6 +542,65 @@ export async function attachExamStatusLogsToTasks(tasks: Task[]): Promise<void> 
   }
 }
 
+async function loadMemoEventsForTasks(
+  taskIds: string[],
+): Promise<Map<string, Task["memoLog"]>> {
+  const map = new Map<string, Task["memoLog"]>();
+  if (taskIds.length === 0) return map;
+  const rows = await sql<{
+    task_id: string;
+    body: string;
+    recorded_at: Date | string;
+  }>(
+    `select task_id::text, body, recorded_at
+     from task_memo_events
+     where task_id = any($1::uuid[])
+     order by sort_order asc, recorded_at asc`,
+    [taskIds],
+  );
+  for (const row of rows) {
+    const list = map.get(row.task_id) ?? [];
+    list.push({
+      body: String(row.body),
+      at:
+        row.recorded_at instanceof Date
+          ? row.recorded_at.getTime()
+          : new Date(String(row.recorded_at)).getTime(),
+    });
+    map.set(row.task_id, list);
+  }
+  return map;
+}
+
+export async function appendTaskMemoEvent(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  body: string,
+): Promise<void> {
+  const trimmed = body.trim().slice(0, 2000);
+  if (!trimmed) return;
+  const owns = await sql<{ n: string }>(
+    `select count(*)::text as n from tasks
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, taskId],
+  );
+  if (Number(owns[0]?.n ?? 0) === 0) return;
+
+  const maxRows = await sql<{ n: string }>(
+    `select coalesce(max(sort_order), 0) + 1 as n
+     from task_memo_events where task_id = $1::uuid`,
+    [taskId],
+  );
+  const sortOrder = Number(maxRows[0]?.n ?? 1);
+  await sql(
+    `insert into task_memo_events
+       (id, owner_sub, stage, task_id, body, sort_order)
+     values ($1::uuid, $2, $3, $4::uuid, $5, $6)`,
+    [crypto.randomUUID(), ownerSub, stage, taskId, trimmed, sortOrder],
+  );
+}
+
 async function loadStatusEventsForTasks(
   taskIds: string[],
 ): Promise<Map<string, Task["examStatusLog"]>> {
@@ -622,10 +681,14 @@ export async function listExamTasksForOccurrence(
     [ownerSub, stage, programId, occurrenceDate],
   );
   const taskIds = rows.map((r) => String(r.id));
-  const eventsByTask = await loadStatusEventsForTasks(taskIds);
+  const [eventsByTask, memosByTask] = await Promise.all([
+    loadStatusEventsForTasks(taskIds),
+    loadMemoEventsForTasks(taskIds),
+  ]);
   return rows.map((row) => {
     const task = mapExamTaskRow(row);
     task.examStatusLog = eventsByTask.get(task.id) ?? [];
+    task.memoLog = memosByTask.get(task.id) ?? [];
     return task;
   });
 }
