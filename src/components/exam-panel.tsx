@@ -519,6 +519,11 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     return set;
   }, [tasks]);
 
+  const prepDateKeys = useMemo(() => {
+    if (!occurrence) return [];
+    return listExamPrepDates(occurrence).map((d) => d.dateKey);
+  }, [occurrence]);
+
   const today = todayKeyKst();
 
   if (!bundle) {
@@ -770,11 +775,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     }
     setViewDate(dateKey);
   }
-
-  const prepDateKeys = useMemo(() => {
-    if (!occurrence) return [];
-    return listExamPrepDates(occurrence).map((d) => d.dateKey);
-  }, [occurrence]);
 
   const showProgramPicker = bundle.programs.length > 1;
 
