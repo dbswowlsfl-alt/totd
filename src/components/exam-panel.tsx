@@ -437,7 +437,9 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   const datesWithTasks = useMemo(() => {
     const set = new Set<string>();
-    for (const t of tasks) set.add(t.day);
+    for (const t of tasks) {
+      if (t.day) set.add(t.day);
+    }
     return set;
   }, [tasks]);
 
