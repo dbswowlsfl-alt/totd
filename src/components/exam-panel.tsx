@@ -7,7 +7,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Plus, RefreshCw, Settings2, Trash2, X } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  RefreshCw,
+  Settings2,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   ExamSettingsView,
   type ExamMetaDraft,
@@ -386,22 +393,28 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <MotionRoot className="space-y-3 px-4 pt-2 pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={programId ?? ""}
-            onChange={(e) => {
-              const pid = e.target.value;
-              setProgramId(pid);
-              if (bundle) syncFromBundle(bundle, pid);
-              setOccurrence(occurrenceMap[pid]?.[0] ?? null);
-            }}
-            className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[12px] font-semibold"
-          >
-            {bundle.programs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+          <div className="relative min-w-0 flex-1">
+            <select
+              value={programId ?? ""}
+              onChange={(e) => {
+                const pid = e.target.value;
+                setProgramId(pid);
+                if (bundle) syncFromBundle(bundle, pid);
+                setOccurrence(occurrenceMap[pid]?.[0] ?? null);
+              }}
+              className="h-9 w-full min-w-0 appearance-none rounded-xl border-0 bg-[#F2F4F6] py-0 pl-3 pr-9 text-[12px] font-semibold"
+            >
+              {bundle.programs.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8B95A1]"
+              aria-hidden
+            />
+          </div>
           <button
             type="button"
             onClick={() => setScreen("settings")}
