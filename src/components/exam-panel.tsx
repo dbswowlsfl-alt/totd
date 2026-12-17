@@ -414,6 +414,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             meta,
             pools: { A: poolA, B: poolB },
           }).then((nextBundle) => {
+            if (!nextBundle) return;
             setScreen("main");
             const savedId =
               programId &&
