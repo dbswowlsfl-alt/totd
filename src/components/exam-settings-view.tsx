@@ -131,12 +131,20 @@ export function ExamSettingsView({
 
       <section className="mb-4 space-y-3">
         <p className="px-1 text-[11px] font-bold text-[#8B95A1]">
-          2. 업무별 단계 풀 (A / B)
+          2. 단계·상태 목록
         </p>
-        <PoolEditor label="A 풀" names={poolA} onChange={onPoolAChange} />
-        <PoolEditor label="B 풀" names={poolB} onChange={onPoolBChange} />
+        <PoolEditor
+          label="업무 단계 (순서대로 등록)"
+          names={poolA}
+          onChange={onPoolAChange}
+        />
+        <PoolEditor
+          label="상태 기록 (진행 중 자유 클릭)"
+          names={poolB}
+          onChange={onPoolBChange}
+        />
         <p className="px-1 text-[11px] leading-relaxed text-[#8B95A1]">
-          메인 화면에서 업무마다 A·B 칩을 클릭해 순서를 조합해요.
+          메인에서는 업무 등록 → 단계 조합 → 요일 배정 순으로 진행해요.
         </p>
       </section>
 

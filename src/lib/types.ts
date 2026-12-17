@@ -40,6 +40,8 @@ export type Task = {
   workflowStageId?: string | null;
   /** 시험 업무 템플릿 단계 인덱스 */
   examStepIndex?: number;
+  /** 시험 업무 진행·상태 기록 (시간순) */
+  examStatusLog?: { chipId: string; source: "pipeline" | "status"; at: number }[];
 };
 
 export type WorkForm =

@@ -5,6 +5,7 @@ import {
   listExamTasksForOccurrence,
   loadExamBundle,
   advanceExamTaskStep,
+  logExamTaskStatusChip,
   patchExamTaskStatus,
   saveExamProgram,
   syncExamOccurrenceTasks,
@@ -137,6 +138,7 @@ export async function PATCH(request: Request) {
     occurrenceDate?: string;
     taskId?: string;
     workflowStageId?: string | null;
+    statusChipId?: string;
     status?: TaskStatus;
   };
 
@@ -163,6 +165,25 @@ export async function PATCH(request: Request) {
     );
     return Response.json(
       { tasks },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  if (body.action === "log_status") {
+    if (!body.taskId || !UUID_RE.test(body.taskId)) {
+      return Response.json({ error: "task_id_required" }, { status: 400 });
+    }
+    if (!body.statusChipId || !UUID_RE.test(body.statusChipId)) {
+      return Response.json({ error: "chip_id_required" }, { status: 400 });
+    }
+    await logExamTaskStatusChip(
+      viewer.sub,
+      viewer.stage,
+      body.taskId,
+      body.statusChipId,
+    );
+    return Response.json(
+      { ok: true },
       { headers: { "cache-control": "private, no-store" } },
     );
   }

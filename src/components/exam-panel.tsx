@@ -9,6 +9,8 @@ import {
 } from "react";
 import {
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Plus,
   RefreshCw,
   Settings2,
@@ -26,6 +28,7 @@ import {
   fetchExamOccurrenceTasks,
   fetchExamOverview,
   patchExamTaskAdvanceStep,
+  patchExamTaskLogStatus,
   patchExamTaskStatusApi,
   saveExamProgramApi,
   syncExamOccurrenceApi,
@@ -51,7 +54,24 @@ const DEFAULT_POOL_A = [
   "보고서",
   "영상",
 ];
-const DEFAULT_POOL_B = ["보고", "컨펌", "수정", "제출", "진행"];
+const DEFAULT_POOL_B = [
+  "수정요청",
+  "수정완료",
+  "컨펌요청",
+  "컨펌완료",
+  "보고완료",
+  "진행",
+  "완료",
+];
+
+type WizardStep = "tasks" | "steps" | "schedule" | "progress";
+
+const WIZARD_STEPS: { id: WizardStep; label: string }[] = [
+  { id: "tasks", label: "1. 업무" },
+  { id: "steps", label: "2. 단계" },
+  { id: "schedule", label: "3. 요일" },
+  { id: "progress", label: "4. 진행" },
+];
 
 function poolNames(
   bundle: ExamBundleDto,
@@ -104,7 +124,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   const [pasteLine, setPasteLine] = useState("");
   const [selectedTplId, setSelectedTplId] = useState<string | null>(null);
-  const [composeTplId, setComposeTplId] = useState<string | null>(null);
+  const [wizardStep, setWizardStep] = useState<WizardStep>("tasks");
   const [weekTab, setWeekTab] = useState<1 | 2>(2);
 
   const program = useMemo(
@@ -267,19 +287,40 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     return templates.filter((t) => t.daysBeforeExam === daysBefore);
   }
 
-  function toggleStepChip(tplId: string, chipId: string) {
-    const next = templates.map((t) => {
-      if (t.id !== tplId) return t;
-      const has = t.stepChipIds.includes(chipId);
-      return {
-        ...t,
-        stepChipIds: has
-          ? t.stepChipIds.filter((id) => id !== chipId)
-          : [...t.stepChipIds, chipId],
-      };
-    });
+  function appendStepChip(tplId: string, chipId: string) {
+    const chip = chipsById.get(chipId);
+    if (chip?.pool !== "A") return;
+    const next = templates.map((t) =>
+      t.id === tplId
+        ? { ...t, stepChipIds: [...t.stepChipIds, chipId] }
+        : t,
+    );
     setTemplates(next);
     void persist(next);
+  }
+
+  function removeStepAt(tplId: string, index: number) {
+    const next = templates.map((t) =>
+      t.id === tplId
+        ? {
+            ...t,
+            stepChipIds: t.stepChipIds.filter((_, i) => i !== index),
+          }
+        : t,
+    );
+    setTemplates(next);
+    void persist(next);
+  }
+
+  function goWizard(step: WizardStep) {
+    setWizardStep(step);
+    if (
+      (step === "steps" || step === "schedule") &&
+      !selectedTplId &&
+      templates[0]
+    ) {
+      setSelectedTplId(templates[0].id);
+    }
   }
 
   function removeTemplate(id: string) {
@@ -303,25 +344,48 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     }
   }
 
-  async function handleAdvance(task: Task) {
-    if (task.status === "done") return;
-    await patchExamTaskAdvanceStep(task.id);
+  async function reloadOccurrenceTasks() {
     if (!programId || !occurrence) return;
     const data = await fetchExamOccurrenceTasks(programId, occurrence);
     setTasks(data.tasks);
+  }
+
+  async function handleAdvance(task: Task) {
+    if (task.status === "done") return;
+    await patchExamTaskAdvanceStep(task.id);
+    await reloadOccurrenceTasks();
     onTasksChanged?.();
   }
 
-  function stepLabelsForTask(task: Task): { id: string; name: string; active: boolean }[] {
+  async function handleLogStatus(task: Task, chipId: string) {
+    await patchExamTaskLogStatus(task.id, chipId);
+    await reloadOccurrenceTasks();
+    onTasksChanged?.();
+  }
+
+  function timelineNames(task: Task): string[] {
+    if (task.examStatusLog?.length) {
+      return task.examStatusLog.map(
+        (e) => chipsById.get(e.chipId)?.name ?? "?",
+      );
+    }
     const tpl = templates.find((t) => t.id === task.examTemplateId);
     if (!tpl) return [];
     const idx = task.examStepIndex ?? 0;
-    return tpl.stepChipIds.map((chipId, i) => ({
-      id: chipId,
-      name: chipsById.get(chipId)?.name ?? "?",
-      active: i === idx,
-    }));
+    return tpl.stepChipIds.slice(0, idx + 1).map(
+      (id) => chipsById.get(id)?.name ?? "?",
+    );
   }
+
+  function canAdvancePipeline(task: Task): boolean {
+    if (task.status === "done") return false;
+    const tpl = templates.find((t) => t.id === task.examTemplateId);
+    if (!tpl || tpl.stepChipIds.length === 0) return false;
+    const idx = task.examStepIndex ?? 0;
+    return idx < tpl.stepChipIds.length;
+  }
+
+  const selectedTpl = templates.find((t) => t.id === selectedTplId) ?? null;
 
   const datesForProgram = programId ? (occurrenceMap[programId] ?? []) : [];
 
@@ -381,7 +445,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     );
   }
 
-  const composeTpl = templates.find((t) => t.id === composeTplId);
   const chipsA = bundle.chips.filter(
     (c) => c.programId === programId && c.poolCode === "A",
   );
@@ -401,6 +464,8 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 setProgramId(pid);
                 if (bundle) syncFromBundle(bundle, pid);
                 setOccurrence(occurrenceMap[pid]?.[0] ?? null);
+                setWizardStep("tasks");
+                setSelectedTplId(null);
               }}
               className="h-9 w-full min-w-0 appearance-none rounded-xl border-0 bg-[#F2F4F6] py-0 pl-3 pr-9 text-[12px] font-semibold"
             >
@@ -442,156 +507,234 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           ) : null}
         </div>
 
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-          <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">업무 붙여넣기</p>
-          <textarea
-            value={pasteLine}
-            onChange={(e) => setPasteLine(e.target.value)}
-            onKeyDown={onPasteKeyDown}
-            onPaste={(e) => {
-              const text = e.clipboardData.getData("text");
-              if (text.includes("\n")) {
-                e.preventDefault();
-                addTitlesFromText(text);
-              }
-            }}
-            rows={2}
-            placeholder="업무명 입력 후 Enter · 여러 줄 붙여넣기 가능"
-            className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[12px] outline-none ring-1 ring-[#F2F4F6] focus:ring-[#3182F6]/30"
-          />
-        </section>
+        <MotionRow className="flex gap-1 overflow-x-auto rounded-xl bg-[#F2F4F6] p-1">
+          {WIZARD_STEPS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => goWizard(s.id)}
+              className={cn(
+                "shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-bold",
+                wizardStep === s.id
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              {s.label}
+            </button>
+          ))}
+        </MotionRow>
 
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-          <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
-            업무 목록 · 단계 조합
-          </p>
-          <ul className="space-y-2">
-            {templates.length === 0 ? (
-              <li className="text-center text-[12px] text-[#B0B8C1]">
-                위에서 업무를 추가해 주세요.
-              </li>
-            ) : (
-              templates.map((t) => (
-                <li
-                  key={t.id}
-                  className={cn(
-                    "rounded-xl p-2 ring-1",
-                    selectedTplId === t.id
-                      ? "bg-[#EDF5FF] ring-[#3182F6]/40"
-                      : "bg-[#F9FAFB] ring-[#F2F4F6]",
-                  )}
-                >
-                  <MotionRow className="flex items-start gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedTplId(selectedTplId === t.id ? null : t.id)
-                      }
-                      className="min-w-0 flex-1 text-left"
+        {wizardStep === "tasks" ? (
+          <>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+                업무 붙여넣기
+              </p>
+              <textarea
+                value={pasteLine}
+                onChange={(e) => setPasteLine(e.target.value)}
+                onKeyDown={onPasteKeyDown}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text");
+                  if (text.includes("\n")) {
+                    e.preventDefault();
+                    addTitlesFromText(text);
+                  }
+                }}
+                rows={3}
+                placeholder="업무명 입력 후 Enter · 여러 줄 붙여넣기 가능"
+                className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[12px] outline-none ring-1 ring-[#F2F4F6] focus:ring-[#3182F6]/30"
+              />
+            </section>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+                업무 목록 ({templates.length})
+              </p>
+              <ul className="space-y-1.5">
+                {templates.length === 0 ? (
+                  <li className="text-center text-[12px] text-[#B0B8C1] py-4">
+                    업무를 모두 추가한 뒤 다음 단계로 넘어가 주세요.
+                  </li>
+                ) : (
+                  templates.map((t) => (
+                    <li
+                      key={t.id}
+                      className="flex items-center gap-2 rounded-xl bg-[#F9FAFB] px-3 py-2 ring-1 ring-[#F2F4F6]"
                     >
-                      <p className="text-[13px] font-semibold text-[#191F28]">
+                      <p className="min-w-0 flex-1 text-[13px] font-semibold text-[#191F28]">
                         {t.title}
                       </p>
-                      <p className="text-[10px] text-[#8B95A1]">
-                        {t.daysBeforeExam != null
-                          ? `시험 ${t.daysBeforeExam === 0 ? "당일" : `D-${t.daysBeforeExam}`}`
-                          : "달력 미배정"}
-                        {" · "}
-                        단계 {t.stepChipIds.length}개
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setComposeTplId(composeTplId === t.id ? null : t.id)
-                      }
-                      className="shrink-0 rounded-lg bg-white px-2 py-1 text-[10px] font-bold text-[#3182F6] ring-1 ring-[#E5E8EB]"
-                    >
-                      단계
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeTemplate(t.id)}
-                      className="text-[#B0B8C1]"
-                      aria-label="삭제"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </MotionRow>
-                  {t.stepChipIds.length > 0 ? (
-                    <MotionRow className="mt-1.5 flex flex-wrap gap-1">
-                      {t.stepChipIds.map((cid) => (
-                        <span
-                          key={cid}
-                          className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#4E5968] ring-1 ring-[#E5E8EB]"
-                        >
-                          {chipsById.get(cid)?.name ?? "?"}
-                        </span>
-                      ))}
-                    </MotionRow>
-                  ) : null}
-                </li>
-              ))
-            )}
-          </ul>
-        </section>
-
-        {composeTpl ? (
-          <section className="rounded-2xl bg-[#F7F8FA] p-3 ring-1 ring-[#E5E8EB]">
-            <p className="mb-2 text-[12px] font-bold text-[#191F28]">
-              「{composeTpl.title}」단계 조합
-            </p>
-            <p className="mb-2 text-[10px] text-[#8B95A1]">
-              칩을 눌러 순서대로 추가 · 다시 누르면 제거
-            </p>
-            <p className="mb-1 text-[10px] font-bold text-[#6B7684]">A</p>
-            <MotionRow className="mb-2 flex flex-wrap gap-1">
-              {chipsA.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggleStepChip(composeTpl.id, c.id)}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[10px] font-bold",
-                    composeTpl.stepChipIds.includes(c.id)
-                      ? "bg-[#3182F6] text-white"
-                      : "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB]",
-                  )}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </MotionRow>
-            <p className="mb-1 text-[10px] font-bold text-[#6B7684]">B</p>
-            <MotionRow className="flex flex-wrap gap-1">
-              {chipsB.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => toggleStepChip(composeTpl.id, c.id)}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[10px] font-bold",
-                    composeTpl.stepChipIds.includes(c.id)
-                      ? "bg-[#6E44FF] text-white"
-                      : "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB]",
-                  )}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </MotionRow>
-          </section>
+                      <button
+                        type="button"
+                        onClick={() => removeTemplate(t.id)}
+                        className="text-[#B0B8C1] hover:text-[#F04452]"
+                        aria-label="삭제"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </section>
+            <Button
+              type="button"
+              disabled={templates.length === 0}
+              className="h-11 w-full rounded-xl font-bold"
+              onClick={() => goWizard("steps")}
+            >
+              다음: 단계 등록
+              <ChevronRight className="ml-1 size-4" />
+            </Button>
+          </>
         ) : null}
 
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-          <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
-            2주 미니달력 · 요일 배정
-          </p>
-          {!selectedTplId ? (
-            <p className="mb-2 text-[11px] text-[#F04452]">
-              업무를 선택한 뒤 날짜를 눌러 주세요.
-            </p>
-          ) : null}
+        {wizardStep === "steps" ? (
+          <>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+                업무별 단계 (설정의「업무 단계」칩)
+              </p>
+              <MotionRow className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+                {templates.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedTplId(t.id)}
+                    className={cn(
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      selectedTplId === t.id
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    {t.title}
+                    {t.stepChipIds.length > 0
+                      ? ` · ${t.stepChipIds.length}`
+                      : ""}
+                  </button>
+                ))}
+              </MotionRow>
+              {!selectedTpl ? (
+                <p className="text-center text-[12px] text-[#B0B8C1]">
+                  위에서 업무를 선택해 주세요.
+                </p>
+              ) : chipsA.length === 0 ? (
+                <p className="text-center text-[12px] text-[#F04452]">
+                  ⚙️ 설정에서「업무 단계」를 먼저 저장해 주세요.
+                </p>
+              ) : (
+                <>
+                  <p className="mb-2 text-[12px] font-bold text-[#191F28]">
+                    {selectedTpl.title}
+                  </p>
+                  <p className="mb-2 text-[10px] text-[#8B95A1]">
+                    칩을 누를 때마다 순서대로 추가돼요 (중복 가능)
+                  </p>
+                  <MotionRow className="mb-3 flex flex-wrap gap-1">
+                    {chipsA.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => appendStepChip(selectedTpl.id, c.id)}
+                        className="rounded-full bg-[#EDF5FF] px-2.5 py-1 text-[10px] font-bold text-[#3182F6] ring-1 ring-[#3182F6]/20"
+                      >
+                        + {c.name}
+                      </button>
+                    ))}
+                  </MotionRow>
+                  {selectedTpl.stepChipIds.length > 0 ? (
+                    <ul className="space-y-1">
+                      {selectedTpl.stepChipIds.map((cid, i) => (
+                        <li
+                          key={`${cid}-${i}`}
+                          className="flex items-center gap-2 rounded-lg bg-[#F9FAFB] px-2 py-1.5"
+                        >
+                          <span className="w-5 text-[10px] font-bold text-[#8B95A1]">
+                            {i + 1}
+                          </span>
+                          <span className="flex-1 text-[12px] font-semibold text-[#191F28]">
+                            {chipsById.get(cid)?.name ?? "?"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeStepAt(selectedTpl.id, i)}
+                            className="text-[#B0B8C1]"
+                            aria-label="이 단계 제거"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[11px] text-[#B0B8C1]">
+                      아직 등록된 단계가 없어요.
+                    </p>
+                  )}
+                </>
+              )}
+            </section>
+            <MotionRow className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 flex-1 rounded-xl font-bold"
+                onClick={() => goWizard("tasks")}
+              >
+                <ChevronLeft className="mr-1 size-4" />
+                이전
+              </Button>
+              <Button
+                type="button"
+                className="h-11 flex-1 rounded-xl font-bold"
+                onClick={() => goWizard("schedule")}
+              >
+                다음: 요일 배정
+                <ChevronRight className="ml-1 size-4" />
+              </Button>
+            </MotionRow>
+          </>
+        ) : null}
+
+        {wizardStep === "schedule" ? (
+          <>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">
+                배정할 업무 선택
+              </p>
+              <MotionRow className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+                {templates.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSelectedTplId(t.id)}
+                    className={cn(
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      selectedTplId === t.id
+                        ? "bg-[#3182F6] text-white"
+                        : t.daysBeforeExam != null
+                          ? "bg-[#E8F3FF] text-[#3182F6]"
+                          : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    {t.title}
+                  </button>
+                ))}
+              </MotionRow>
+              {!selectedTplId ? (
+                <p className="mb-2 text-[11px] text-[#F04452]">
+                  업무를 선택한 뒤 달력에서 날짜를 눌러 주세요.
+                </p>
+              ) : selectedTpl ? (
+                <p className="mb-2 text-[12px] font-semibold text-[#191F28]">
+                  「{selectedTpl.title}」
+                  {selectedTpl.daysBeforeExam != null
+                    ? ` · ${selectedTpl.daysBeforeExam === 0 ? "시험 당일" : `시험 ${selectedTpl.daysBeforeExam}일 전`}`
+                    : " · 날짜 미선택"}
+                </p>
+              ) : null}
           <MotionRow className="mb-2 flex gap-2">
             {([1, 2] as const).map((w) => (
               <button
@@ -648,114 +791,162 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               );
             })}
           </MotionRow>
-          {occurrence ? (
-            <p className="mt-2 text-[10px] text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrence)} · 같은 날 여러 업무 가능
-            </p>
-          ) : null}
-        </section>
-
-        <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
-          <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">회차</p>
-          <MotionRow className="mb-2 flex gap-1.5 overflow-x-auto">
-            {datesForProgram.map((d) => (
-              <button
-                key={d}
+              {occurrence ? (
+                <p className="mt-2 text-[10px] text-[#8B95A1]">
+                  시험일 {formatKoreanDateShort(occurrence)} · 같은 날 여러
+                  업무 가능
+                </p>
+              ) : null}
+            </section>
+            <MotionRow className="flex gap-2">
+              <Button
                 type="button"
-                onClick={() => setOccurrence(d)}
-                className={cn(
-                  "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
-                  occurrence === d
-                    ? "bg-[#3182F6] text-white"
-                    : "bg-[#F2F4F6] text-[#4E5968]",
-                )}
+                variant="outline"
+                className="h-11 flex-1 rounded-xl font-bold"
+                onClick={() => goWizard("steps")}
               >
-                {formatKoreanDateShort(d)}
-              </button>
-            ))}
-          </MotionRow>
-          <Button
-            type="button"
-            disabled={busy || !occurrence}
-            className="h-9 w-full rounded-xl text-[12px] font-bold"
-            onClick={() => void handleSync()}
-          >
-            <RefreshCw className={cn("mr-1 size-3.5", busy && "animate-spin")} />
-            이 회차 할 일 만들기
-          </Button>
-        </section>
+                <ChevronLeft className="mr-1 size-4" />
+                이전
+              </Button>
+              <Button
+                type="button"
+                className="h-11 flex-1 rounded-xl font-bold"
+                onClick={() => goWizard("progress")}
+              >
+                다음: 회차·진행
+                <ChevronRight className="ml-1 size-4" />
+              </Button>
+            </MotionRow>
+          </>
+        ) : null}
 
-        <section className="space-y-2">
-          <p className="text-[11px] font-bold text-[#8B95A1]">이 회차 진행</p>
-          {tasks.length === 0 ? (
-            <p className="text-center text-[12px] text-[#B0B8C1]">
-              할 일을 만든 뒤 여기서 단계별로 진행해요.
-            </p>
-          ) : (
-            tasks.map((task) => {
-              const steps = stepLabelsForTask(task);
-              return (
-                <MotionCard
-                  key={task.id}
-                  className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-[#F2F4F6]"
-                >
-                  <p className="text-[13px] font-semibold text-[#191F28]">
-                    {task.title}
-                  </p>
-                  <p className="text-[10px] text-[#8B95A1]">
-                    {task.day ? formatKoreanDateShort(task.day) : ""}
-                  </p>
-                  {steps.length > 0 ? (
-                    <MotionRow className="mt-2 flex flex-wrap gap-1">
-                      {steps.map((s, i) => (
-                        <MotionFragment key={s.id}>
-                          {i > 0 ? (
-                            <span className="text-[#B0B8C1]">→</span>
-                          ) : null}
-                          <span
-                            className={cn(
-                              "rounded-full px-2 py-0.5 text-[10px] font-bold",
-                              s.active
-                                ? "bg-[#3182F6] text-white"
-                                : "bg-[#F2F4F6] text-[#8B95A1]",
-                            )}
-                          >
-                            {s.name}
-                          </span>
-                        </MotionFragment>
-                      ))}
-                    </MotionRow>
-                  ) : null}
-                  <MotionRow className="mt-2 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void handleAdvance(task)}
-                      disabled={task.status === "done"}
-                      className="rounded-lg bg-[#EDF5FF] px-2.5 py-1 text-[10px] font-bold text-[#3182F6] disabled:opacity-40"
+        {wizardStep === "progress" ? (
+          <>
+            <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+              <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">회차</p>
+              <MotionRow className="mb-2 flex gap-1.5 overflow-x-auto">
+                {datesForProgram.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setOccurrence(d)}
+                    className={cn(
+                      "shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-bold",
+                      occurrence === d
+                        ? "bg-[#3182F6] text-white"
+                        : "bg-[#F2F4F6] text-[#4E5968]",
+                    )}
+                  >
+                    {formatKoreanDateShort(d)}
+                  </button>
+                ))}
+              </MotionRow>
+              <Button
+                type="button"
+                disabled={busy || !occurrence}
+                className="h-9 w-full rounded-xl text-[12px] font-bold"
+                onClick={() => void handleSync()}
+              >
+                <RefreshCw
+                  className={cn("mr-1 size-3.5", busy && "animate-spin")}
+                />
+                이 회차 할 일 만들기
+              </Button>
+            </section>
+
+            <section className="space-y-2">
+              <p className="text-[11px] font-bold text-[#8B95A1]">
+                이 회차 진행
+              </p>
+              {tasks.length === 0 ? (
+                <p className="text-center text-[12px] text-[#B0B8C1]">
+                  회차를 고른 뒤 할 일을 만드세요.「다음 단계」는 업무
+                  단계,&nbsp;아래 칩은 상태 기록이에요.
+                </p>
+              ) : (
+                tasks.map((task) => {
+                  const names = timelineNames(task);
+                  return (
+                    <MotionCard
+                      key={task.id}
+                      className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-[#F2F4F6]"
                     >
-                      다음 단계
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void patchExamTaskStatusApi(task.id, "done").then(() =>
-                          programId && occurrence
-                            ? fetchExamOccurrenceTasks(programId, occurrence).then(
-                                (d) => setTasks(d.tasks),
-                              )
-                            : undefined,
-                        )
-                      }
-                      className="rounded-lg bg-[#F2F4F6] px-2.5 py-1 text-[10px] font-bold text-[#4E5968]"
-                    >
-                      완료
-                    </button>
-                  </MotionRow>
-                </MotionCard>
-              );
-            })
-          )}
-        </section>
+                      <p className="text-[13px] font-semibold text-[#191F28]">
+                        {task.title}
+                      </p>
+                      <p className="text-[10px] text-[#8B95A1]">
+                        {task.day ? formatKoreanDateShort(task.day) : ""}
+                      </p>
+                      {names.length > 0 ? (
+                        <MotionRow className="mt-2 flex flex-wrap gap-1">
+                          {names.map((name, i) => (
+                            <MotionFragment key={`${task.id}-${i}-${name}`}>
+                              {i > 0 ? (
+                                <span className="text-[#B0B8C1]">→</span>
+                              ) : null}
+                              <span className="rounded-full bg-[#F2F4F6] px-2 py-0.5 text-[10px] font-bold text-[#4E5968]">
+                                {name}
+                              </span>
+                            </MotionFragment>
+                          ))}
+                        </MotionRow>
+                      ) : null}
+                      <MotionRow className="mt-2 flex flex-wrap gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleAdvance(task)}
+                          disabled={!canAdvancePipeline(task)}
+                          className="rounded-lg bg-[#EDF5FF] px-2.5 py-1 text-[10px] font-bold text-[#3182F6] disabled:opacity-40"
+                        >
+                          다음 단계
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void patchExamTaskStatusApi(task.id, "done").then(
+                              () => reloadOccurrenceTasks(),
+                            )
+                          }
+                          className="rounded-lg bg-[#F2F4F6] px-2.5 py-1 text-[10px] font-bold text-[#4E5968]"
+                        >
+                          완료
+                        </button>
+                      </MotionRow>
+                      {chipsB.length > 0 ? (
+                        <>
+                          <p className="mt-2 text-[10px] font-bold text-[#8B95A1]">
+                            상태 기록 (자유 클릭 · 중복 가능)
+                          </p>
+                          <MotionRow className="flex flex-wrap gap-1">
+                            {chipsB.map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => void handleLogStatus(task, c.id)}
+                                className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#6E44FF] ring-1 ring-[#6E44FF]/30"
+                              >
+                                {c.name}
+                              </button>
+                            ))}
+                          </MotionRow>
+                        </>
+                      ) : null}
+                    </MotionCard>
+                  );
+                })
+              )}
+            </section>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full rounded-xl font-bold"
+              onClick={() => goWizard("schedule")}
+            >
+              <ChevronLeft className="mr-1 size-4" />
+              요일 배정으로
+            </Button>
+          </>
+        ) : null}
       </MotionRoot>
     </div>
   );

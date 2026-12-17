@@ -278,6 +278,7 @@ export async function saveExamProgram(input: {
 
   const pools = await ensurePools(input.ownerSub, input.stage, programId);
   const allowedChips = new Set<string>();
+  const pipelineChipIds = new Set<string>();
 
   for (const code of ["A", "B"] as const) {
     const poolId = pools[code];
@@ -310,6 +311,7 @@ export async function saveExamProgram(input: {
       }
       keep.add(id);
       allowedChips.add(id);
+      if (code === "A") pipelineChipIds.add(id);
     }
     for (const old of existing) {
       if (!keep.has(old.id)) {
@@ -333,7 +335,9 @@ export async function saveExamProgram(input: {
         t.daysBeforeExam === undefined || t.daysBeforeExam === null
           ? null
           : Math.min(13, Math.max(0, Math.floor(t.daysBeforeExam)));
-      const steps = (t.stepChipIds ?? []).filter((id) => allowedChips.has(id));
+      const steps = (t.stepChipIds ?? []).filter((id) =>
+        pipelineChipIds.has(id),
+      );
       return {
         id:
           t.id && /^[0-9a-f-]{36}$/i.test(t.id) ? t.id : crypto.randomUUID(),
@@ -467,6 +471,7 @@ export async function syncExamOccurrenceTasks(
     );
     const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
 
+    const taskId = crypto.randomUUID();
     await sql(
       `insert into tasks (
          id, owner_sub, stage, day, title, time, status, category,
@@ -489,12 +494,102 @@ export async function syncExamOccurrenceTasks(
         nextOrder,
         programId,
         occurrenceDate,
-        crypto.randomUUID(),
+        taskId,
         tpl.id,
         firstChip,
       ],
     );
+    if (firstChip) {
+      await appendExamTaskStatusEvent(
+        ownerSub,
+        stage,
+        taskId,
+        firstChip,
+        "pipeline",
+      );
+    }
   }
+}
+
+async function appendExamTaskStatusEvent(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  chipId: string,
+  source: "pipeline" | "status",
+): Promise<void> {
+  const maxRows = await sql<{ n: string }>(
+    `select coalesce(max(sort_order), 0) + 1 as n
+     from exam_task_status_events where task_id = $1::uuid`,
+    [taskId],
+  );
+  const sortOrder = Number(maxRows[0]?.n ?? 1);
+  await sql(
+    `insert into exam_task_status_events
+       (id, owner_sub, stage, task_id, chip_id, source, sort_order)
+     values ($1::uuid, $2, $3, $4::uuid, $5::uuid, $6, $7)`,
+    [crypto.randomUUID(), ownerSub, stage, taskId, chipId, source, sortOrder],
+  );
+}
+
+async function loadStatusEventsForTasks(
+  taskIds: string[],
+): Promise<Map<string, Task["examStatusLog"]>> {
+  const map = new Map<string, Task["examStatusLog"]>();
+  if (taskIds.length === 0) return map;
+  const rows = await sql<{
+    task_id: string;
+    chip_id: string;
+    source: string;
+    recorded_at: Date | string;
+  }>(
+    `select task_id::text, chip_id::text, source, recorded_at
+     from exam_task_status_events
+     where task_id = any($1::uuid[])
+     order by sort_order asc, recorded_at asc`,
+    [taskIds],
+  );
+  for (const row of rows) {
+    const list = map.get(row.task_id) ?? [];
+    list.push({
+      chipId: row.chip_id,
+      source: row.source === "status" ? "status" : "pipeline",
+      at:
+        row.recorded_at instanceof Date
+          ? row.recorded_at.getTime()
+          : new Date(String(row.recorded_at)).getTime(),
+    });
+    map.set(row.task_id, list);
+  }
+  return map;
+}
+
+export async function logExamTaskStatusChip(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  chipId: string,
+): Promise<void> {
+  const rows = await sql<{ program_id: string }>(
+    `select exam_program_id::text as program_id from tasks
+     where owner_sub = $1 and stage = $2 and id = $3::uuid
+       and exam_program_id is not null`,
+    [ownerSub, stage, taskId],
+  );
+  const programId = rows[0]?.program_id;
+  if (!programId || !/^[0-9a-f-]{36}$/i.test(chipId)) return;
+
+  const ok = await sql<{ n: string }>(
+    `select count(*)::text as n
+     from exam_stage_chips c
+     join exam_stage_pools p on p.id = c.pool_id
+     where c.id = $1::uuid and p.program_id = $2::uuid and p.pool_code = 'B'
+       and c.owner_sub = $3 and c.stage = $4`,
+    [chipId, programId, ownerSub, stage],
+  );
+  if (Number(ok[0]?.n ?? 0) === 0) return;
+
+  await appendExamTaskStatusEvent(ownerSub, stage, taskId, chipId, "status");
 }
 
 export async function listExamTasksForOccurrence(
@@ -516,7 +611,13 @@ export async function listExamTasksForOccurrence(
      order by day asc, sort_order asc, created_at asc`,
     [ownerSub, stage, programId, occurrenceDate],
   );
-  return rows.map((row) => mapExamTaskRow(row));
+  const taskIds = rows.map((r) => String(r.id));
+  const eventsByTask = await loadStatusEventsForTasks(taskIds);
+  return rows.map((row) => {
+    const task = mapExamTaskRow(row);
+    task.examStatusLog = eventsByTask.get(task.id) ?? [];
+    return task;
+  });
 }
 
 function mapExamTaskRow(row: Record<string, unknown>): Task {
@@ -606,10 +707,18 @@ export async function advanceExamTaskStep(
     return;
   }
 
+  const nextChip = steps[nextIndex]!.chip_id;
   await sql(
     `update tasks set exam_step_index = $4, workflow_stage_id = $5::uuid, status = 'doing'
      where owner_sub = $1 and stage = $2 and id = $3::uuid`,
-    [ownerSub, stage, taskId, nextIndex, steps[nextIndex]!.chip_id],
+    [ownerSub, stage, taskId, nextIndex, nextChip],
+  );
+  await appendExamTaskStatusEvent(
+    ownerSub,
+    stage,
+    taskId,
+    nextChip,
+    "pipeline",
   );
 }
 
