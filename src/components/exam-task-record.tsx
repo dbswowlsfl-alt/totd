@@ -287,6 +287,31 @@ export function ExamTaskRecordStatusAddon() {
   );
 }
 
+function StartEllipsis({
+  text,
+  className,
+}: {
+  text: string;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-left",
+        className,
+      )}
+      dir="rtl"
+    >
+      <span
+        dir="ltr"
+        className="inline-block max-w-full overflow-hidden text-ellipsis whitespace-nowrap"
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
 export function ExamTaskRecordCurrentPill() {
   const {
     disabled,
@@ -300,32 +325,55 @@ export function ExamTaskRecordCurrentPill() {
 
   if (!currentLabel) return null;
 
+  const chainText = labels.join(" → ");
+  const showExpand =
+    labels.length > 1 || chainText.length > 22;
+
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onPillClick}
-      onPointerDown={onPillPointerDown}
-      onPointerUp={onPillPointerUp}
-      onPointerLeave={onPillPointerUp}
-      onPointerCancel={onPillPointerUp}
-      className={cn(
-        "mt-1 inline-flex max-w-full items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold",
-        "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/20",
-      )}
-      aria-expanded={historyOpen}
-      title="눌러 이력 · 길게 눌러 추가"
-    >
-      <span className="truncate">{currentLabel}</span>
-      {labels.length > 1 ? (
-        <ChevronDown
+    <div className="mt-1 flex w-full min-w-0 items-center gap-0.5">
+      {!historyOpen ? (
+        <div
           className={cn(
-            "size-3 shrink-0 opacity-70 transition-transform",
-            historyOpen && "rotate-180",
+            "min-w-0 flex-1 rounded-md px-1.5 py-0.5",
+            "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/20",
           )}
-        />
+          onPointerDown={onPillPointerDown}
+          onPointerUp={onPillPointerUp}
+          onPointerLeave={onPillPointerUp}
+          onPointerCancel={onPillPointerUp}
+          title="길게 눌러 기록 추가"
+        >
+          <StartEllipsis
+            text={chainText}
+            className="text-[10px] font-bold"
+          />
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1" />
+      )}
+      {showExpand ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onPillClick}
+          className={cn(
+            "grid size-[22px] shrink-0 place-items-center rounded-[5px]",
+            historyOpen
+              ? "bg-[#F2F4F6] text-[#6B7684]"
+              : "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/20",
+          )}
+          aria-expanded={historyOpen}
+          title={historyOpen ? "한 줄로 접기" : "전체 기록 보기"}
+        >
+          <ChevronDown
+            className={cn(
+              "size-3 transition-transform",
+              historyOpen && "rotate-180",
+            )}
+          />
+        </button>
       ) : null}
-    </button>
+    </div>
   );
 }
 
@@ -334,27 +382,32 @@ export function ExamTaskRecordHistory() {
   if (!historyOpen || labels.length === 0) return null;
 
   return (
-    <div className="mt-0.5 flex w-full flex-wrap items-center gap-1">
-      {labels.map((name, i) => {
-        const isCurrent = i === labels.length - 1;
-        return (
-          <span key={`${task.id}-hist-${i}`} className="inline-flex items-center">
-            {i > 0 ? (
-              <span className="mx-0.5 text-[9px] text-[#D1D6DB]">→</span>
-            ) : null}
-            <span
-              className={cn(
-                "rounded-md px-1.5 py-0.5 text-[10px] font-semibold break-words",
-                isCurrent
-                  ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/15"
-                  : "bg-[#F2F4F6] text-[#8B95A1]",
-              )}
+    <div className="mt-0.5 w-full rounded-lg bg-[#FAFBFC] px-2 py-1.5 ring-1 ring-[#F2F4F6]">
+      <div className="flex flex-col gap-1">
+        {labels.map((name, i) => {
+          const isCurrent = i === labels.length - 1;
+          return (
+            <div
+              key={`${task.id}-hist-${i}`}
+              className="flex min-w-0 items-start gap-1.5"
             >
-              {name}
-            </span>
-          </span>
-        );
-      })}
+              <span className="mt-0.5 w-3 shrink-0 text-[9px] font-bold text-[#D1D6DB]">
+                {i > 0 ? "→" : ""}
+              </span>
+              <span
+                className={cn(
+                  "min-w-0 flex-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold break-words",
+                  isCurrent
+                    ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/15"
+                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                )}
+              >
+                {name}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
