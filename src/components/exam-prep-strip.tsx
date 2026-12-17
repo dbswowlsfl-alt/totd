@@ -8,6 +8,10 @@ type Props = {
   viewDate: string;
   datesWithTasks: Set<string>;
   onPickDate: (dateKey: string) => void;
+  dropEnabled?: boolean;
+  dropHighlightDate?: string | null;
+  onDragHoverDate?: (dateKey: string) => void;
+  onDropOnDate?: (dateKey: string) => void;
 };
 
 export function ExamPrepStrip({
@@ -15,6 +19,10 @@ export function ExamPrepStrip({
   viewDate,
   datesWithTasks,
   onPickDate,
+  dropEnabled,
+  dropHighlightDate,
+  onDragHoverDate,
+  onDropOnDate,
 }: Props) {
   const days = listExamPrepDates(occurrenceDate);
 
@@ -24,15 +32,34 @@ export function ExamPrepStrip({
         const active = d.dateKey === viewDate;
         const hasTasks = datesWithTasks.has(d.dateKey);
         const isExam = d.daysBefore === 0;
+        const dropHot = dropEnabled && dropHighlightDate === d.dateKey;
         return (
           <button
             key={d.dateKey}
             type="button"
             onClick={() => onPickDate(d.dateKey)}
+            onDragOver={
+              dropEnabled && onDropOnDate
+                ? (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    onDragHoverDate?.(d.dateKey);
+                  }
+                : undefined
+            }
+            onDrop={
+              dropEnabled && onDropOnDate
+                ? (e) => {
+                    e.preventDefault();
+                    onDropOnDate(d.dateKey);
+                  }
+                : undefined
+            }
             title={d.dateKey}
             className={cn(
               "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md py-1 transition-colors",
               active && "bg-[#EDF5FF]",
+              dropHot && "ring-2 ring-[#3182F6] ring-offset-1",
             )}
           >
             <span

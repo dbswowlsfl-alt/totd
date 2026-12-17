@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { GripVertical } from "lucide-react";
 import { ExamTaskStatusStrip } from "@/components/exam-task-status-strip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { patchTask } from "@/lib/client-api";
@@ -28,6 +30,14 @@ type Props = {
   busy?: boolean;
   onRefresh: () => void | Promise<void>;
   onOpenSettings?: () => void;
+  dragMoveEnabled?: boolean;
+  onDragTask?: (taskId: string | null) => void;
+  moveMode?: boolean;
+  onMoveModeChange?: (on: boolean) => void;
+  selectedMoveIds?: Set<string>;
+  onToggleMoveSelect?: (taskId: string) => void;
+  onMoveSelectionToDate?: (targetDate: string) => void;
+  prepDateKeys?: string[];
 };
 
 export function ExamDailyTaskList({
@@ -38,7 +48,15 @@ export function ExamDailyTaskList({
   busy,
   onRefresh,
   onOpenSettings,
+  dragMoveEnabled,
+  onDragTask,
+  moveMode,
+  onMoveModeChange,
+  selectedMoveIds,
+  onToggleMoveSelect,
 }: Props) {
+  const [localDragId, setLocalDragId] = useState<string | null>(null);
+
   if (tasks.length === 0) {
     return (
       <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
@@ -68,101 +86,171 @@ export function ExamDailyTaskList({
   const hasStatusExtra = (task: Task) =>
     (task.examStatusLog?.length ?? 0) > 0 || statusChips.length > 0;
 
+  const showMoveChrome = dragMoveEnabled && onMoveModeChange;
+
   return (
-    <ul className="space-y-2">
-      {tasks.map((task) => {
-        const checked = task.status === "done";
-        return (
-          <li
-            key={task.id}
+    <div>
+      {showMoveChrome ? (
+        <div className="mb-2 flex items-center justify-between gap-2 px-0.5">
+          <button
+            type="button"
+            onClick={() => onMoveModeChange(!moveMode)}
             className={cn(
-              "rounded-xl border px-2.5 py-2 transition-colors",
-              task.status === "doing"
-                ? "border-[#E3EEFE] bg-[#F8FBFF]"
-                : task.status === "done"
-                  ? "border-transparent bg-[#F9FAFB]"
-                  : "border-[#F2F4F6] bg-white",
+              "rounded-lg px-2.5 py-1 text-[11px] font-bold",
+              moveMode
+                ? "bg-[#EDF5FF] text-[#3182F6]"
+                : "bg-[#F2F4F6] text-[#6B7684]",
             )}
           >
-            <div className="flex items-center gap-2">
-              <Checkbox
-                checked={checked}
-                disabled={busy}
-                onCheckedChange={() =>
-                  void patchTask(
-                    task.id,
-                    checked ? "todo" : "done",
-                    viewDate,
-                  ).then(onRefresh)
-                }
-                className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void patchTask(
-                    task.id,
-                    nextStatus(task.status),
-                    viewDate,
-                  ).then(onRefresh)
-                }
-                className="min-w-0 flex-1 text-left"
-              >
-                <p
+            {moveMode ? "옮기기 취소" : "한번에 옮기기"}
+          </button>
+          {moveMode ? (
+            <span className="text-[11px] font-semibold text-[#8B95A1]">
+              선택 {selectedMoveIds?.size ?? 0} · 위 날짜줄에 놓기
+            </span>
+          ) : (
+            <span className="text-[11px] text-[#B0B8C1]">
+              핸들 드래그 → 날짜줄
+            </span>
+          )}
+        </div>
+      ) : null}
+
+      <ul className="space-y-2">
+        {tasks.map((task) => {
+          const checked = task.status === "done";
+          const selected = Boolean(moveMode && selectedMoveIds?.has(task.id));
+          const dragging =
+            dragMoveEnabled &&
+            (localDragId === task.id || false);
+          return (
+            <li
+              key={task.id}
+              className={cn(
+                "rounded-xl border px-2.5 py-2 transition-colors",
+                task.status === "doing"
+                  ? "border-[#E3EEFE] bg-[#F8FBFF]"
+                  : task.status === "done"
+                    ? "border-transparent bg-[#F9FAFB]"
+                    : "border-[#F2F4F6] bg-white",
+                selected && "ring-2 ring-[#3182F6]/35",
+                dragging && "opacity-55",
+              )}
+            >
+              <div className="flex items-center gap-1.5">
+                {moveMode && onToggleMoveSelect ? (
+                  <Checkbox
+                    checked={selected}
+                    disabled={busy}
+                    onCheckedChange={() => onToggleMoveSelect(task.id)}
+                    className="size-[16px] shrink-0 rounded-[5px]"
+                    aria-label="이동 선택"
+                  />
+                ) : null}
+                {dragMoveEnabled && !moveMode ? (
+                  <span
+                    draggable
+                    onDragStart={(e) => {
+                      setLocalDragId(task.id);
+                      onDragTask?.(task.id);
+                      e.dataTransfer.setData("text/task-id", task.id);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={() => {
+                      setLocalDragId(null);
+                      onDragTask?.(null);
+                    }}
+                    className="grid size-7 shrink-0 cursor-grab place-items-center text-[#C4CAD2] active:cursor-grabbing"
+                    aria-label="드래그해서 다른 날짜로"
+                  >
+                    <GripVertical className="size-4" />
+                  </span>
+                ) : null}
+                <Checkbox
+                  checked={checked}
+                  disabled={busy || moveMode}
+                  onCheckedChange={() =>
+                    void patchTask(
+                      task.id,
+                      checked ? "todo" : "done",
+                      viewDate,
+                    ).then(onRefresh)
+                  }
+                  className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                />
+                <button
+                  type="button"
+                  disabled={busy || moveMode}
+                  onClick={() =>
+                    void patchTask(
+                      task.id,
+                      nextStatus(task.status),
+                      viewDate,
+                    ).then(onRefresh)
+                  }
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p
+                    className={cn(
+                      "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
+                      checked && "text-[#8B95A1] line-through",
+                    )}
+                  >
+                    {task.title}
+                  </p>
+                </button>
+                <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
+                  {STATUS_CYCLE.map((status) => {
+                    const active = task.status === status;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        disabled={busy || moveMode}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void patchTask(task.id, status, viewDate).then(
+                            onRefresh,
+                          );
+                        }}
+                        className={cn(
+                          "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
+                          active
+                            ? status === "done"
+                              ? "bg-[#E8F6F0] text-[#1D8560]"
+                              : status === "doing"
+                                ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                                : "bg-white text-[#333D4B] shadow-sm"
+                            : "text-[#9AA3AE]",
+                        )}
+                      >
+                        {STATUS_LABEL[status]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {hasStatusExtra(task) ? (
+                <div
                   className={cn(
-                    "line-clamp-2 text-[14px] leading-snug font-medium text-[#191F28]",
-                    checked && "text-[#8B95A1] line-through",
+                    moveMode || (dragMoveEnabled && !moveMode)
+                      ? "pl-[28px]"
+                      : "pl-[24px]",
                   )}
                 >
-                  {task.title}
-                </p>
-              </button>
-              <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
-                {STATUS_CYCLE.map((status) => {
-                  const active = task.status === status;
-                  return (
-                    <button
-                      key={status}
-                      type="button"
-                      disabled={busy}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void patchTask(task.id, status, viewDate).then(
-                          onRefresh,
-                        );
-                      }}
-                      className={cn(
-                        "inline-flex h-[18px] min-w-[26px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
-                        active
-                          ? status === "done"
-                            ? "bg-[#E8F6F0] text-[#1D8560]"
-                            : status === "doing"
-                              ? "bg-[#E9F2FF] text-[#2A6FE0]"
-                              : "bg-white text-[#333D4B] shadow-sm"
-                          : "text-[#9AA3AE]",
-                      )}
-                    >
-                      {STATUS_LABEL[status]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            {hasStatusExtra(task) ? (
-              <div className="pl-[24px]">
-                <ExamTaskStatusStrip
-                  task={task}
-                  statusChips={statusChips}
-                  chipNameById={chipNameById}
-                  disabled={busy}
-                  onUpdated={onRefresh}
-                />
-              </div>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+                  <ExamTaskStatusStrip
+                    task={task}
+                    statusChips={statusChips}
+                    chipNameById={chipNameById}
+                    disabled={busy || moveMode}
+                    onUpdated={onRefresh}
+                  />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

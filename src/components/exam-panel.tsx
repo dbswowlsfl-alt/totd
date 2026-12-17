@@ -15,6 +15,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
+import { ExamFlowTimeline } from "@/components/exam-flow-timeline";
 import { ExamPrepStrip } from "@/components/exam-prep-strip";
 import { ExamSetupWizardLegacy } from "@/components/exam-setup-wizard";
 import {
@@ -30,13 +31,17 @@ import { Button } from "@/components/ui/button";
 import {
   fetchExamOccurrenceTasks,
   fetchExamOverview,
+  moveTaskDate,
   saveExamProgramApi,
   syncExamOccurrenceApi,
   type ExamBundleDto,
   type ExamTaskTemplateDto,
 } from "@/lib/client-api";
-import { FEATURE_EXAM_SETUP_MASTER_DETAIL } from "@/lib/features";
-import { prepWeekGrid } from "@/lib/exam-prep-dates";
+import {
+  FEATURE_EXAM_SETUP_MASTER_DETAIL,
+  FEATURE_EXAM_TAB_V2,
+} from "@/lib/features";
+import { listExamPrepDates, prepWeekGrid } from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
 import {
   examSyncHintLabel,
@@ -207,12 +212,26 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   const [syncHintTick, setSyncHintTick] = useState(0);
   const [weekTab, setWeekTab] = useState<1 | 2>(2);
   const [viewDate, setViewDate] = useState(todayKeyKst());
+  const [examSubTab, setExamSubTab] = useState<"today" | "flow">("today");
+  const [dragTaskId, setDragTaskId] = useState<string | null>(null);
+  const [dropHoverDate, setDropHoverDate] = useState<string | null>(null);
+  const [moveMode, setMoveMode] = useState(false);
+  const [selectedMoveIds, setSelectedMoveIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [moveToast, setMoveToast] = useState<string | null>(null);
 
   useEffect(() => {
     if (!assignToast) return;
     const timer = window.setTimeout(() => setAssignToast(null), 2200);
     return () => window.clearTimeout(timer);
   }, [assignToast]);
+
+  useEffect(() => {
+    if (!moveToast) return;
+    const timer = window.setTimeout(() => setMoveToast(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [moveToast]);
 
   const program = useMemo(
     () => bundle?.programs.find((p) => p.id === programId) ?? null,
@@ -689,6 +708,74 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     onTasksChanged?.();
   }
 
+  async function moveTasksToDate(
+    taskIds: string[],
+    targetDate: string,
+    fromDate: string,
+  ) {
+    if (taskIds.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const id of taskIds) {
+        await moveTaskDate(id, targetDate, {
+          fromDate,
+          viewDate: targetDate,
+        });
+      }
+      setViewDate(targetDate);
+      setMoveMode(false);
+      setSelectedMoveIds(new Set());
+      setDragTaskId(null);
+      setDropHoverDate(null);
+      await refreshTasks();
+      setMoveToast(
+        `${taskIds.length}개 → ${formatKoreanDateShort(targetDate)}`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "날짜 이동 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handlePrepDrop(targetDate: string) {
+    const ids =
+      moveMode && selectedMoveIds.size > 0
+        ? Array.from(selectedMoveIds)
+        : dragTaskId
+          ? [dragTaskId]
+          : [];
+    if (ids.length === 0) return;
+    void moveTasksToDate(ids, targetDate, viewDate);
+  }
+
+  function toggleMoveSelect(taskId: string) {
+    setSelectedMoveIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
+  }
+
+  function pickPrepOrMove(dateKey: string) {
+    if (
+      FEATURE_EXAM_TAB_V2 &&
+      moveMode &&
+      selectedMoveIds.size > 0
+    ) {
+      void moveTasksToDate(Array.from(selectedMoveIds), dateKey, viewDate);
+      return;
+    }
+    setViewDate(dateKey);
+  }
+
+  const prepDateKeys = useMemo(() => {
+    if (!occurrence) return [];
+    return listExamPrepDates(occurrence).map((d) => d.dateKey);
+  }, [occurrence]);
+
   const showProgramPicker = bundle.programs.length > 1;
 
   return (
@@ -729,69 +816,138 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           </button>
         </div>
 
+        {FEATURE_EXAM_TAB_V2 ? (
+          <div className="mx-auto mb-2 flex max-w-[220px] gap-1 rounded-xl bg-[#F2F4F6] p-0.5">
+            <button
+              type="button"
+              onClick={() => setExamSubTab("today")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                examSubTab === "today"
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              오늘
+            </button>
+            <button
+              type="button"
+              onClick={() => setExamSubTab("flow")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                examSubTab === "flow"
+                  ? "bg-white text-[#191F28] shadow-sm"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              흐름
+            </button>
+          </div>
+        ) : null}
+
         <OccurrenceArrowNav
           dates={datesForProgram}
           value={occurrence}
           onChange={setOccurrence}
         />
 
-        {occurrence ? (
-          <div className="mb-2 mt-1">
-            <ExamPrepStrip
-              occurrenceDate={occurrence}
-              viewDate={viewDate}
-              datesWithTasks={datesWithTasks}
-              onPickDate={setViewDate}
-            />
-          </div>
-        ) : null}
+        {examSubTab === "today" || !FEATURE_EXAM_TAB_V2 ? (
+          <>
+            {occurrence ? (
+              <div className="mb-2 mt-1">
+                <ExamPrepStrip
+                  occurrenceDate={occurrence}
+                  viewDate={viewDate}
+                  datesWithTasks={datesWithTasks}
+                  onPickDate={pickPrepOrMove}
+                  dropEnabled={
+                    FEATURE_EXAM_TAB_V2 &&
+                    (Boolean(dragTaskId) ||
+                      (moveMode && selectedMoveIds.size > 0))
+                  }
+                  dropHighlightDate={dropHoverDate}
+                  onDragHoverDate={setDropHoverDate}
+                  onDropOnDate={handlePrepDrop}
+                />
+              </div>
+            ) : null}
 
-        <div className="flex items-center gap-0.5 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
-            className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
-            aria-label="이전 날"
-          >
-            <ChevronLeft className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewDate(today)}
-            className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
-          >
-            {formatKoreanDateShort(viewDate)}
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
-            className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
-            aria-label="다음 날"
-          >
-            <ChevronRight className="size-3.5" />
-          </button>
-          {viewDate !== today ? (
-            <button
-              type="button"
-              className="shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#3182F6]"
-              onClick={() => setViewDate(today)}
-            >
-              오늘로
-            </button>
-          ) : null}
-        </div>
+            <div className="flex items-center gap-0.5 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
+                className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+                aria-label="이전 날"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewDate(today)}
+                className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
+              >
+                {formatKoreanDateShort(viewDate)}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
+                className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+                aria-label="다음 날"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+              {viewDate !== today ? (
+                <button
+                  type="button"
+                  className="shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#3182F6]"
+                  onClick={() => setViewDate(today)}
+                >
+                  오늘로
+                </button>
+              ) : null}
+            </div>
+
+            {moveToast ? (
+              <p className="mt-2 rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+                {moveToast}
+              </p>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 px-3 pb-4">
-        <ExamDailyTaskList
-          tasks={dayTasks}
-          viewDate={viewDate}
-          statusChips={chipsB.map((c) => ({ id: c.id, name: c.name }))}
-          chipNameById={chipNameById}
-          busy={busy}
-          onRefresh={() => void refreshTasks()}
-          onOpenSettings={() => setScreen("settings")}
-        />
+      <div className="min-h-0 flex-1 pb-4">
+        {FEATURE_EXAM_TAB_V2 && examSubTab === "flow" && occurrence ? (
+          <ExamFlowTimeline
+            occurrenceDate={occurrence}
+            tasks={tasks}
+            viewDate={viewDate}
+            onPickDate={setViewDate}
+            onOpenTodayTab={() => setExamSubTab("today")}
+          />
+        ) : (
+          <div className="px-3">
+            <ExamDailyTaskList
+              tasks={dayTasks}
+              viewDate={viewDate}
+              statusChips={chipsB.map((c) => ({ id: c.id, name: c.name }))}
+              chipNameById={chipNameById}
+              busy={busy}
+              onRefresh={() => void refreshTasks()}
+              onOpenSettings={() => setScreen("settings")}
+              dragMoveEnabled={FEATURE_EXAM_TAB_V2}
+              onDragTask={setDragTaskId}
+              moveMode={moveMode}
+              onMoveModeChange={(on) => {
+                setMoveMode(on);
+                if (!on) setSelectedMoveIds(new Set());
+              }}
+              selectedMoveIds={selectedMoveIds}
+              onToggleMoveSelect={toggleMoveSelect}
+              prepDateKeys={prepDateKeys}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

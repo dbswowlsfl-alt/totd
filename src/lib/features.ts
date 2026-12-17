@@ -44,3 +44,9 @@ export const FEATURE_CALENDAR_WEEK_VIEW = true;
  * - 롤백: `FEATURE_EXAM_SETUP_MASTER_DETAIL = false` 로 즉시 가로 칩 위저드로 복귀
  */
 export const FEATURE_EXAM_SETUP_MASTER_DETAIL = true;
+
+/**
+ * 시험일 서브탭(오늘|흐름) + 드래그/일괄 날짜 이동
+ * - 롤백: `FEATURE_EXAM_TAB_V2 = false`
+ */
+export const FEATURE_EXAM_TAB_V2 = true;
