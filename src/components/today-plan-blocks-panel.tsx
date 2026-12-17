@@ -48,9 +48,10 @@ export function TodayPlanBlocksPanel({ tasks, viewDay }: Props) {
           실행 블록이 없어요
         </p>
         <p className="mt-1 text-[12px] leading-relaxed text-[#8B95A1]">
-          리스트에서 시계 아이콘으로 15·30·45·60분을 넣으면
+          <strong className="font-semibold text-[#4E5968]">리스트</strong> 탭에서
+          할 일을 적고 시계 아이콘으로
           <br />
-          {DEFAULT_PLAN_DAY_START}부터 자동으로 배치돼요.
+          15·30·45·60분을 넣으면 {DEFAULT_PLAN_DAY_START}부터 배치돼요.
         </p>
       </div>
     );

@@ -1051,6 +1051,8 @@ export function TodayPanel({
   }
 
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
+  const isPlanBlocksView =
+    FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan";
 
   const applyListRank = useCallback(
     async (taskId: string, rank: number | null) => {
@@ -1502,7 +1504,38 @@ export function TodayPanel({
         )}
       </div>
 
-      {!isPlanningDay && routines.length > 0 ? (
+      {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
+        <div className="flex shrink-0 gap-1 px-5 pb-2">
+          <div className="flex w-full gap-1 rounded-xl bg-[#F2F4F6] p-1 dark:bg-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => setTodayWorkView("list")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                todayWorkView === "list"
+                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              리스트
+            </button>
+            <button
+              type="button"
+              onClick={() => setTodayWorkView("plan")}
+              className={cn(
+                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                todayWorkView === "plan"
+                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+                  : "text-[#8B95A1]",
+              )}
+            >
+              실행 블록
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {!isPlanBlocksView && !isPlanningDay && routines.length > 0 ? (
         <div
           className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
           aria-label="출퇴근 반복 루틴"
@@ -1543,7 +1576,7 @@ export function TodayPanel({
         </div>
       ) : null}
 
-      {canEditTasks ? (
+      {canEditTasks && !isPlanBlocksView ? (
         <form
           className="space-y-1.5 px-5 pb-3"
           onSubmit={(event) => {
@@ -1965,7 +1998,7 @@ export function TodayPanel({
         </form>
       ) : null}
 
-      {scheduledNotice ? (
+      {!isPlanBlocksView && scheduledNotice ? (
         <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F5F2FF] px-3 py-2 text-[12px] text-[#5B35D5] dark:bg-[#2A2246] dark:text-[#C5B3FF]">
           <span className="min-w-0 truncate">
             <strong className="font-semibold tabular-nums">
@@ -1989,8 +2022,13 @@ export function TodayPanel({
         </div>
       ) : null}
 
-      <div className="px-3 pb-2">
-        {day.tasks.some((t) => t.examProgramId) ? (
+      <div
+        className={cn(
+          "px-3 pb-2",
+          isPlanBlocksView && "flex min-h-0 flex-1 flex-col",
+        )}
+      >
+        {!isPlanBlocksView && day.tasks.some((t) => t.examProgramId) ? (
           <div className="mb-2 flex gap-1 px-1">
             <button
               type="button"
@@ -2018,35 +2056,7 @@ export function TodayPanel({
             </button>
           </div>
         ) : null}
-        {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
-          <div className="mx-2 mb-2 flex gap-1 rounded-xl bg-[#F2F4F6] p-1 dark:bg-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => setTodayWorkView("list")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
-                todayWorkView === "list"
-                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              리스트
-            </button>
-            <button
-              type="button"
-              onClick={() => setTodayWorkView("plan")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
-                todayWorkView === "plan"
-                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              실행 블록
-            </button>
-          </div>
-        ) : null}
-        {FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan" ? (
+        {isPlanBlocksView ? (
           <TodayPlanBlocksPanel tasks={tasksForList} viewDay={day.date} />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
@@ -2863,7 +2873,7 @@ export function TodayPanel({
           </div>
         )}
 
-        {FEATURE_TASK_WORK_DESK ? (
+        {!isPlanBlocksView && FEATURE_TASK_WORK_DESK ? (
           <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-[11px] font-bold tracking-wide text-[#8B95A1]">
@@ -2945,6 +2955,7 @@ export function TodayPanel({
         ) : null}
       </div>
 
+      {!isPlanBlocksView ? (
       <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
         {isPlanningDay ? (
           <p className="text-center text-[12px] text-[#8B95A1]">
@@ -2988,6 +2999,7 @@ export function TodayPanel({
           </Button>
         )}
       </div>
+      ) : null}
       </div>
 
       <RoutineReminderDialog
