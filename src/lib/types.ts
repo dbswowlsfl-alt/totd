@@ -34,6 +34,10 @@ export type Task = {
   labelId: string | null;
   sortOrder: number;
   createdAt: number;
+  examProgramId?: string | null;
+  examOccurrenceDate?: string | null;
+  examTemplateId?: string | null;
+  workflowStageId?: string | null;
 };
 
 export type WorkForm =
@@ -90,14 +94,16 @@ export type ChecklistTemplate = {
   endTime: string;
 };
 
-export type RecurringCadence = "daily" | "weekdays" | "weekly";
+export type RecurringCadence = "daily" | "weekdays" | "weekly" | "monthly";
 
 export type RecurringTaskRule = {
   id: string;
   title: string;
   cadence: RecurringCadence;
-  /** ISO 요일: 1=월 .. 7=일 */
+  /** ISO 요일: 1=월 .. 7=일 (weekly) */
   weekdays: number[];
+  /** 매월 반복일 1–31 (monthly) */
+  monthDays: number[];
   startTime: string;
   endTime: string;
   enabled: boolean;

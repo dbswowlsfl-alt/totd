@@ -83,6 +83,7 @@ export async function POST(request: Request) {
     ruleId?: string;
     cadence?: RecurringCadence;
     weekdays?: number[];
+    monthDays?: number[];
     enabled?: boolean;
     items?: Array<{
       targetDay?: string;
@@ -148,6 +149,7 @@ export async function POST(request: Request) {
         title,
         cadence: body.cadence,
         weekdays: Array.isArray(body.weekdays) ? body.weekdays : [],
+        monthDays: Array.isArray(body.monthDays) ? body.monthDays : [],
         startTime: body.startTime,
         endTime: body.endTime,
       });

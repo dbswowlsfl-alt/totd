@@ -6,9 +6,8 @@ import {
   checklistCheckKey,
 } from "@/lib/checklist";
 import {
-  getAutoTaskLabelPrefs,
+  getAutoTaskLabelMap,
   labelIdForTaskTitle,
-  type AutoTaskLabelPrefs,
 } from "@/lib/auto-task-label-store";
 import { sql } from "@/lib/db";
 import { polishTip } from "@/lib/polish-tip";
@@ -62,6 +61,7 @@ type RecurringTaskRow = {
   title: string;
   cadence: string;
   weekdays: unknown;
+  month_days: unknown;
   start_time: string;
   end_time: string;
   enabled: boolean;
@@ -85,6 +85,10 @@ type TaskRow = {
   label_id: string | null;
   sort_order: number | string | null;
   created_at: string | Date;
+  exam_program_id?: string | null;
+  exam_occurrence_date?: string | Date | null;
+  exam_template_id?: string | null;
+  workflow_stage_id?: string | null;
 };
 
 type LearningRow = {
@@ -159,11 +163,20 @@ function mapTask(row: TaskRow): Task {
       row.created_at instanceof Date
         ? row.created_at.getTime()
         : new Date(row.created_at).getTime(),
+    examProgramId: row.exam_program_id ? String(row.exam_program_id) : null,
+    examOccurrenceDate:
+      row.exam_occurrence_date == null || row.exam_occurrence_date === ""
+        ? null
+        : toDateKey(row.exam_occurrence_date),
+    examTemplateId: row.exam_template_id ? String(row.exam_template_id) : null,
+    workflowStageId: row.workflow_stage_id
+      ? String(row.workflow_stage_id)
+      : null,
   };
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -675,8 +688,30 @@ function parseWeekdayArray(raw: unknown): number[] {
   ).sort((a, b) => a - b);
 }
 
+function parseMonthDayArray(raw: unknown): number[] {
+  if (Array.isArray(raw)) {
+    return Array.from(
+      new Set(
+        raw
+          .map((n) => Number(n))
+          .filter((n) => Number.isInteger(n) && n >= 1 && n <= 31),
+      ),
+    ).sort((a, b) => a - b);
+  }
+  if (typeof raw !== "string") return [];
+  const s = raw.trim();
+  let nums: number[] = [];
+  if (s.startsWith("{") && s.endsWith("}")) {
+    const inner = s.replace(/^\{|\}$/g, "").trim();
+    if (inner) nums = inner.split(",").map((v) => Number(v.trim()));
+  }
+  return Array.from(
+    new Set(nums.filter((n) => Number.isInteger(n) && n >= 1 && n <= 31)),
+  ).sort((a, b) => a - b);
+}
+
 function mapCadence(raw: string | undefined | null): RecurringCadence {
-  if (raw === "weekdays" || raw === "weekly") return raw;
+  if (raw === "weekdays" || raw === "weekly" || raw === "monthly") return raw;
   return "daily";
 }
 
@@ -686,6 +721,7 @@ function mapRecurringTask(row: RecurringTaskRow): RecurringTaskRule {
     title: row.title,
     cadence: mapCadence(row.cadence),
     weekdays: parseWeekdayArray(row.weekdays),
+    monthDays: parseMonthDayArray(row.month_days),
     startTime: row.start_time ?? "",
     endTime: row.end_time ?? "",
     enabled: Boolean(row.enabled),
@@ -707,6 +743,10 @@ function ruleMatchesDay(row: RecurringTaskRow, day: string): boolean {
   const cadence = mapCadence(row.cadence);
   if (cadence === "daily") return true;
   if (cadence === "weekdays") return iso >= 1 && iso <= 5;
+  if (cadence === "monthly") {
+    const dom = Number(day.slice(8, 10));
+    return parseMonthDayArray(row.month_days).includes(dom);
+  }
   return parseWeekdayArray(row.weekdays).includes(iso);
 }
 
@@ -715,7 +755,7 @@ async function listRecurringTasks(
   stage: string,
 ): Promise<RecurringTaskRule[]> {
   const rows = await sql<RecurringTaskRow>(
-    `select id::text, title, cadence, weekdays, start_time, end_time, enabled, created_day
+    `select id::text, title, cadence, weekdays, month_days, start_time, end_time, enabled, created_day
      from recurring_tasks
      where owner_sub = $1 and stage = $2
      order by created_at asc`,
@@ -748,7 +788,7 @@ async function insertSimpleDayTask(
     scheduledTime?: string;
     scheduledEndTime?: string;
     labelId?: string | null;
-    autoLabelPrefs?: AutoTaskLabelPrefs;
+    autoLabelMap?: Map<string, string | null>;
   },
 ): Promise<void> {
   if (await dayHasTaskTitle(ownerSub, stage, day, title)) return;
@@ -768,8 +808,8 @@ async function insertSimpleDayTask(
   const labelId =
     options?.labelId !== undefined
       ? options.labelId
-      : options?.autoLabelPrefs
-        ? labelIdForTaskTitle(options.autoLabelPrefs, title)
+      : options?.autoLabelMap
+        ? labelIdForTaskTitle(options.autoLabelMap, title)
         : null;
 
   await sql(
@@ -805,20 +845,20 @@ async function ensureAutoDeskTasks(
 ): Promise<void> {
   const workForm = opts?.workForm;
   const clockedIn = opts?.clockedIn ?? false;
-  const autoLabelPrefs = await getAutoTaskLabelPrefs(ownerSub, stage);
+  const autoLabelMap = await getAutoTaskLabelMap(ownerSub, stage);
   if (
     clockedIn &&
     workForm &&
     !isFullDayLeave(workForm)
   ) {
     await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_OPTALK_TITLE, {
-      autoLabelPrefs,
+      autoLabelMap,
     });
   }
 
   if (await dayHasTaskTitle(ownerSub, stage, day, AUTO_TASK_CHANNEL_TITLE)) {
     await insertSimpleDayTask(ownerSub, stage, day, AUTO_TASK_FEEDBACK_TITLE, {
-      autoLabelPrefs,
+      autoLabelMap,
     });
   }
 }
@@ -829,7 +869,7 @@ async function materializeRecurringTasksForDay(
   day: string,
 ): Promise<void> {
   const rows = await sql<RecurringTaskRow>(
-    `select id::text, title, cadence, weekdays, start_time, end_time, enabled, created_day
+    `select id::text, title, cadence, weekdays, month_days, start_time, end_time, enabled, created_day
      from recurring_tasks
      where owner_sub = $1 and stage = $2 and enabled = true
      order by created_at asc`,
@@ -895,6 +935,7 @@ export async function addRecurringTask(
     title: string;
     cadence?: RecurringCadence;
     weekdays?: number[];
+    monthDays?: number[];
     startTime?: string;
     endTime?: string;
   },
@@ -904,8 +945,13 @@ export async function addRecurringTask(
   const cadence = mapCadence(input.cadence);
   const weekdays =
     cadence === "weekly" ? parseWeekdayArray(input.weekdays ?? []) : [];
+  const monthDays =
+    cadence === "monthly" ? parseMonthDayArray(input.monthDays ?? []) : [];
   if (cadence === "weekly" && weekdays.length === 0) {
     throw new Error("weekdays_required");
+  }
+  if (cadence === "monthly" && monthDays.length === 0) {
+    throw new Error("month_days_required");
   }
   const { startTime, endTime } = normalizeChecklistRange(
     input.startTime,
@@ -913,11 +959,12 @@ export async function addRecurringTask(
   );
   const createdDay = todayKeyKst();
   const pgWeekdays = `{${weekdays.join(",")}}`;
+  const pgMonthDays = `{${monthDays.join(",")}}`;
   await sql(
     `insert into recurring_tasks (
-       id, owner_sub, stage, title, cadence, weekdays, start_time, end_time, enabled, created_day
+       id, owner_sub, stage, title, cadence, weekdays, month_days, start_time, end_time, enabled, created_day
      )
-     values ($1::uuid, $2, $3, $4, $5, $6::smallint[], $7, $8, true, $9::date)`,
+     values ($1::uuid, $2, $3, $4, $5, $6::smallint[], $7::smallint[], $8, $9, true, $10::date)`,
     [
       crypto.randomUUID(),
       ownerSub,
@@ -925,6 +972,7 @@ export async function addRecurringTask(
       title,
       cadence,
       pgWeekdays,
+      pgMonthDays,
       startTime,
       endTime,
       createdDay,
@@ -1370,7 +1418,7 @@ export async function addTasksBatch(
   }
   await ensureDay(ownerSub, stage, viewDay);
 
-  const autoLabelPrefs = await getAutoTaskLabelPrefs(ownerSub, stage);
+  const autoLabelMap = await getAutoTaskLabelMap(ownerSub, stage);
   const ensuredDays = new Set<string>([viewDay]);
   const nextOrderByDay = new Map<string, number>();
 
@@ -1404,7 +1452,7 @@ export async function addTasksBatch(
       rawEnd && rawEnd > scheduledTime ? rawEnd : "";
     const scheduledDate = scheduledTime ? targetDay : null;
 
-    const batchLabelId = labelIdForTaskTitle(autoLabelPrefs, title);
+    const batchLabelId = labelIdForTaskTitle(autoLabelMap, title);
 
     await sql(
       `insert into tasks (
@@ -1432,7 +1480,7 @@ export async function addTasksBatch(
         stage,
         targetDay,
         AUTO_TASK_FEEDBACK_TITLE,
-        { autoLabelPrefs },
+        { autoLabelMap },
       );
       const afterFeedback = nextOrderByDay.get(targetDay) ?? nextOrder + 1;
       nextOrderByDay.set(targetDay, afterFeedback + 1);

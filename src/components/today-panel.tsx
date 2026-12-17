@@ -240,6 +240,7 @@ export function TodayPanel({
     { id: string; name: string; color: string }[]
   >([]);
   const [selectedLabelId, setSelectedLabelId] = useState<string | null>(null);
+  const [examListFilter, setExamListFilter] = useState<"all" | "exam">("all");
   const [dragId, setDragId] = useState<string | null>(null);
   const [dueSheetOpen, setDueSheetOpen] = useState(false);
   const [peekDate, setPeekDate] = useState(day.date);
@@ -509,8 +510,15 @@ export function TodayPanel({
     return map;
   }, [taskLabels]);
 
+  const tasksForList = useMemo(() => {
+    if (examListFilter === "exam") {
+      return day.tasks.filter((t) => t.examProgramId);
+    }
+    return day.tasks;
+  }, [day.tasks, examListFilter]);
+
   const sortedTasks = useMemo(() => {
-    return [...day.tasks].sort((a, b) => {
+    return [...tasksForList].sort((a, b) => {
       const secA = sectionForTask(a, day.date);
       const secB = sectionForTask(b, day.date);
       const sectionRank: Record<TaskSectionId, number> = {
@@ -526,7 +534,7 @@ export function TodayPanel({
       if (byOrder !== 0) return byOrder;
       return a.createdAt - b.createdAt;
     });
-  }, [day.date, day.tasks]);
+  }, [day.date, tasksForList]);
 
   const taskSections = useMemo(() => {
     const buckets: Record<TaskSectionId, Task[]> = {
@@ -1923,17 +1931,49 @@ export function TodayPanel({
       ) : null}
 
       <div className="px-3 pb-2">
+        {day.tasks.some((t) => t.examProgramId) ? (
+          <div className="mb-2 flex gap-1 px-1">
+            <button
+              type="button"
+              onClick={() => setExamListFilter("all")}
+              className={cn(
+                "h-7 rounded-lg px-2.5 text-[11px] font-bold",
+                examListFilter === "all"
+                  ? "bg-[#191F28] text-white"
+                  : "bg-[#F2F4F6] text-[#6B7684]",
+              )}
+            >
+              전체
+            </button>
+            <button
+              type="button"
+              onClick={() => setExamListFilter("exam")}
+              className={cn(
+                "h-7 rounded-lg px-2.5 text-[11px] font-bold",
+                examListFilter === "exam"
+                  ? "bg-[#3182F6] text-white"
+                  : "bg-[#F2F4F6] text-[#6B7684]",
+              )}
+            >
+              시험만
+            </button>
+          </div>
+        ) : null}
         {sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
-              아직 할 일이 없어요
+              {examListFilter === "exam"
+                ? "오늘 보이는 시험 업무가 없어요"
+                : "아직 할 일이 없어요"}
             </p>
             <p className="mt-1 text-[12px] text-[#8B95A1]">
-              {isPartialLeave(day.workForm)
-                ? "반차인 날도 짧게 할 일을 적어보세요."
-                : FEATURE_TASK_WORK_DESK
-                  ? "업무를 적고, 필요하면 마감일·시각을 골라 보세요."
-                  : "일정에 맞춰 오늘 할 일을 적어보세요."}
+              {examListFilter === "exam"
+                ? "시험일 탭에서 회차 업무를 생성하면 여기서도 볼 수 있어요."
+                : isPartialLeave(day.workForm)
+                  ? "반차인 날도 짧게 할 일을 적어보세요."
+                  : FEATURE_TASK_WORK_DESK
+                    ? "업무를 적고, 필요하면 마감일·시각을 골라 보세요."
+                    : "일정에 맞춰 오늘 할 일을 적어보세요."}
             </p>
           </div>
         ) : (

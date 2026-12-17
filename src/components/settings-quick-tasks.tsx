@@ -73,6 +73,12 @@ function emptyWeekDrafts(
 function formatCadenceLabel(rule: RecurringTaskRule): string {
   if (rule.cadence === "daily") return "매일";
   if (rule.cadence === "weekdays") return "평일";
+  if (rule.cadence === "monthly") {
+    const days = rule.monthDays?.slice().sort((a, b) => a - b) ?? [];
+    return days.length > 0
+      ? `매월 ${days.map((d) => `${d}일`).join("·")}`
+      : "매월";
+  }
   const names = rule.weekdays
     .filter((d) => d >= 1 && d <= 7)
     .map((d) => DOW_KO[d - 1]);
@@ -99,6 +105,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
   const [recTitle, setRecTitle] = useState("");
   const [recCadence, setRecCadence] = useState<RecurringCadence>("daily");
   const [recWeekdays, setRecWeekdays] = useState<number[]>([1]);
+  const [recMonthDays, setRecMonthDays] = useState<number[]>([1]);
   const [recStart, setRecStart] = useState("");
   const [recEnd, setRecEnd] = useState("");
 
@@ -193,11 +200,13 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     const trimmed = recTitle.trim();
     if (!trimmed) return;
     if (recCadence === "weekly" && recWeekdays.length === 0) return;
+    if (recCadence === "monthly" && recMonthDays.length === 0) return;
     const next = await runDayMutation({
       action: "add_recurring_task",
       title: trimmed,
       cadence: recCadence,
       weekdays: recCadence === "weekly" ? recWeekdays : [],
+      monthDays: recCadence === "monthly" ? recMonthDays : [],
       startTime: recStart,
       endTime: recStart ? recEnd : "",
     });
@@ -456,9 +465,9 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
         {recurringOpen ? (
           <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
             <p className="text-[12px] leading-relaxed text-[#6B7684]">
-              매일·평일·매주 특정 요일마다 자동으로 오늘 할 일에 올라가요. 시작
-              시각이나 시간 범위(예: 10:00~11:00)를 넣어 두면 알림과 진행 중
-              강조도 함께 동작해요.
+              매일·평일·매주·매월 정해진 날마다 자동으로 오늘 할 일에 올라가요.
+              시작 시각이나 시간 범위(예: 10:00~11:00)를 넣어 두면 알림과 진행
+              중 강조도 함께 동작해요.
             </p>
 
             <form
@@ -480,6 +489,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                     { id: "daily", label: "매일" },
                     { id: "weekdays", label: "평일" },
                     { id: "weekly", label: "매주 요일" },
+                    { id: "monthly", label: "매월 날짜" },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -523,6 +533,13 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                 </div>
               ) : null}
 
+              {recCadence === "monthly" ? (
+                <MonthDayGrid
+                  selected={recMonthDays}
+                  onChange={setRecMonthDays}
+                />
+              ) : null}
+
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-semibold text-[#6B7684]">
                   시간 (선택):
@@ -552,7 +569,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   disabled={
                     busy ||
                     !recTitle.trim() ||
-                    (recCadence === "weekly" && recWeekdays.length === 0)
+                    (recCadence === "weekly" && recWeekdays.length === 0) ||
+                    (recCadence === "monthly" && recMonthDays.length === 0)
                   }
                   className="ml-auto h-8 rounded-lg bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
                 >
@@ -638,5 +656,49 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
       </section>
 
     </>
+  );
+}
+
+function MonthDayGrid({
+  selected,
+  onChange,
+}: {
+  selected: number[];
+  onChange: (next: number[]) => void;
+}) {
+  function toggle(day: number) {
+    onChange(
+      selected.includes(day)
+        ? selected.filter((d) => d !== day)
+        : [...selected, day].sort((a, b) => a - b),
+    );
+  }
+  return (
+    <div>
+      <p className="mb-1.5 text-[11px] font-semibold text-[#6B7684]">
+        매달 이 날짜에 등록 (복수 선택 가능)
+      </p>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => {
+          const active = selected.includes(day);
+          return (
+            <button
+              key={day}
+              type="button"
+              onClick={() => toggle(day)}
+              aria-pressed={active}
+              className={cn(
+                "h-7 rounded-lg text-[10px] font-bold tabular-nums transition-colors",
+                active
+                  ? "bg-[#3182F6] text-white"
+                  : "bg-white text-[#6B7684] hover:bg-[#EDF5FF]",
+              )}
+            >
+              {day}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

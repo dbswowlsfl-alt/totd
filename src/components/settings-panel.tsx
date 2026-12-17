@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Download,
   ImagePlus,
-  Keyboard,
   ListChecks,
   LogOut,
   Moon,
@@ -40,14 +39,6 @@ import {
   notifyDesktopMinimizeToTray,
   setDesktopAutoLaunch,
 } from "@/lib/popup";
-import {
-  addShortcut,
-  loadShortcuts,
-  removeShortcut,
-  resetDefaultShortcuts,
-  SHORTCUTS_EVENT,
-  type InputShortcut,
-} from "@/lib/shortcuts";
 import {
   addRoutine,
   loadRoutines,
@@ -126,7 +117,6 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [unreadAlerts, setUnreadAlerts] = useState(0);
   const [adminOpen, setAdminOpen] = useState(false);
   const [routinesOpen, setRoutinesOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -142,10 +132,6 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   const [routines, setRoutines] = useState<DailyRoutine[]>([]);
   const [routineLabel, setRoutineLabel] = useState("");
   const [routinePhase, setRoutinePhase] = useState<RoutinePhase>("clock_in");
-  const [shortcuts, setShortcuts] = useState<InputShortcut[]>([]);
-  const [scTrigger, setScTrigger] = useState("");
-  const [scReplacement, setScReplacement] = useState("");
-  const [scDefaultTime, setScDefaultTime] = useState("");
   const [alwaysOnTop, setAlwaysOnTopState] = useState(false);
   const [minimizeToTray, setMinimizeToTrayState] = useState(true);
   const [autoLaunch, setAutoLaunchState] = useState(false);
@@ -173,7 +159,6 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     setThemeState(getTheme());
     setReminders(isWorkRemindersEnabled());
     setRoutines(loadRoutines());
-    setShortcuts(loadShortcuts());
     setAlwaysOnTopState(isAlwaysOnTopEnabled());
     setMinimizeToTrayState(isMinimizeToTrayEnabled());
     const native = hasDesktopNativeControls();
@@ -183,9 +168,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
         if (v !== null) setAutoLaunchState(v);
       });
     }
-    const onSc = () => setShortcuts(loadShortcuts());
     const onRt = () => setRoutines(loadRoutines());
-    window.addEventListener(SHORTCUTS_EVENT, onSc);
     window.addEventListener(ROUTINES_EVENT, onRt);
     const onShiftColors = () => setShiftColorDraft(getWorkShiftColors());
     window.addEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
@@ -255,7 +238,6 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     return () => {
       cancelled = true;
       window.removeEventListener(CHEER_LIBRARY_EVENT, onLib);
-      window.removeEventListener(SHORTCUTS_EVENT, onSc);
       window.removeEventListener(ROUTINES_EVENT, onRt);
       window.removeEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
     };
@@ -621,130 +603,6 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
         ) : null}
       </section>
 
-      <section className="mt-6">
-        <button
-          type="button"
-          onClick={() => setShortcutsOpen((v) => !v)}
-          className="flex w-full items-center justify-between gap-2 text-left"
-          aria-expanded={shortcutsOpen}
-        >
-          <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
-            <Keyboard className="size-3.5" />
-            입력 단축어
-            <span className="text-[11px] font-semibold text-[#B0B8C1]">
-              {shortcuts.length}
-            </span>
-          </h2>
-          <ChevronDown
-            className={cn(
-              "size-5 shrink-0 text-[#B0B8C1] transition-transform duration-200",
-              shortcutsOpen && "rotate-180",
-            )}
-          />
-        </button>
-        {shortcutsOpen ? (
-          <div className="mt-3 space-y-2.5">
-            <p className="text-[12px] leading-snug text-[#8B95A1]">
-              할 일을 입력할 때 단축어를 치면 자동완성 제안이 떠요.{" "}
-              <strong className="font-semibold text-[#4E5968]">Enter</strong>{" "}
-              또는 클릭으로 바로 바꾸고, 무시하고 계속 치면 그대로 입력됩니다.
-            </p>
-            <form
-              className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-2.5"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!scTrigger.trim() || !scReplacement.trim()) return;
-                const next = addShortcut({
-                  trigger: scTrigger.trim(),
-                  replacement: scReplacement.trim(),
-                  defaultTime: scDefaultTime.trim() || undefined,
-                });
-                setShortcuts(next);
-                setScTrigger("");
-                setScReplacement("");
-                setScDefaultTime("");
-              }}
-            >
-              <div className="flex gap-1.5">
-                <Input
-                  value={scTrigger}
-                  onChange={(e) => setScTrigger(e.target.value)}
-                  placeholder="단축어 (예: ㅈㄱ)"
-                  className="h-9 w-28 rounded-xl border-0 bg-white px-2.5 text-[12px] shadow-none"
-                />
-                <Input
-                  value={scReplacement}
-                  onChange={(e) => setScReplacement(e.target.value)}
-                  placeholder="바꿀 문구 (예: 주간회의)"
-                  className="h-9 flex-1 rounded-xl border-0 bg-white px-2.5 text-[12px] shadow-none"
-                />
-              </div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] font-medium text-[#8B95A1]">
-                  기본 일시 시각(선택)
-                </span>
-                <Input
-                  type="time"
-                  value={scDefaultTime}
-                  onChange={(e) => setScDefaultTime(e.target.value)}
-                  className="h-8 w-[6.5rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="ml-auto h-8 gap-1 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
-                >
-                  <Plus className="size-3.5" />
-                  추가
-                </Button>
-              </div>
-            </form>
-
-            <ul className="space-y-1.5">
-              {shortcuts.map((item) => (
-                <li
-                  key={item.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 text-[12px]"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="rounded bg-white px-1.5 py-0.5 font-bold text-[#3182F6]">
-                      {item.trigger}
-                    </span>
-                    <span className="mx-1.5 text-[#B0B8C1]">→</span>
-                    <span className="font-semibold text-[#191F28]">
-                      {item.replacement}
-                    </span>
-                    {item.defaultTime ? (
-                      <span className="ml-1.5 rounded bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
-                        {item.defaultTime}
-                      </span>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShortcuts(removeShortcut(item.id))}
-                    className="grid size-6 shrink-0 place-items-center rounded-lg text-[#B0B8C1] hover:bg-white hover:text-[#F04452]"
-                    aria-label={`${item.trigger} 삭제`}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShortcuts(resetDefaultShortcuts())}
-                className="flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[#3182F6]"
-              >
-                <RotateCcw className="size-3" />
-                기본 단축어 복원
-              </button>
-            </div>
-          </div>
-        ) : null}
-      </section>
 
       <section className="mt-6">
         <button

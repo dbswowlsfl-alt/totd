@@ -101,30 +101,169 @@ export async function fetchTaskLabels(): Promise<TaskLabelDto[]> {
   return data.labels;
 }
 
-export type AutoTaskLabelPrefsDto = {
-  optalk: string | null;
-  channel: string | null;
-  feedback: string | null;
+export type AutoTaskLabelRuleDto = {
+  id: string;
+  taskTitle: string;
+  labelId: string | null;
+  sortOrder: number;
 };
 
-export async function fetchAutoTaskLabelPrefs(): Promise<AutoTaskLabelPrefsDto> {
-  const data = await parse<{ prefs: AutoTaskLabelPrefsDto }>(
+export async function fetchAutoTaskLabelRules(): Promise<AutoTaskLabelRuleDto[]> {
+  const data = await parse<{ rules: AutoTaskLabelRuleDto[] }>(
     await fetch("/api/auto-task-labels"),
   );
-  return data.prefs;
+  return data.rules;
 }
 
-export async function saveAutoTaskLabelPrefs(
-  prefs: AutoTaskLabelPrefsDto,
-): Promise<AutoTaskLabelPrefsDto> {
-  const data = await parse<{ prefs: AutoTaskLabelPrefsDto }>(
+export async function saveAutoTaskLabelRules(
+  rules: { id?: string; taskTitle: string; labelId?: string | null }[],
+): Promise<AutoTaskLabelRuleDto[]> {
+  const data = await parse<{ rules: AutoTaskLabelRuleDto[] }>(
     await fetch("/api/auto-task-labels", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prefs }),
+      body: JSON.stringify({ rules }),
     }),
   );
-  return data.prefs;
+  return data.rules;
+}
+
+export type ExamProgramDto = {
+  id: string;
+  name: string;
+  intervalWeeks: number;
+  anchorDate: string;
+};
+
+export type ExamWorkflowStageDto = {
+  id: string;
+  programId: string;
+  name: string;
+  sortOrder: number;
+};
+
+export type ExamTaskTemplateDto = {
+  id: string;
+  programId: string;
+  title: string;
+  daysBeforeExam: number;
+  workflowStageId: string | null;
+  labelId: string | null;
+};
+
+export type ExamBundleDto = {
+  programs: ExamProgramDto[];
+  stages: ExamWorkflowStageDto[];
+  templates: ExamTaskTemplateDto[];
+};
+
+export async function fetchExamOverview(): Promise<{
+  bundle: ExamBundleDto;
+  occurrences: { programId: string; dates: string[] }[];
+}> {
+  return parse(
+    await fetch("/api/exam"),
+  );
+}
+
+export async function fetchExamOccurrenceTasks(
+  programId: string,
+  occurrence: string,
+  options?: { sync?: boolean },
+): Promise<{ bundle: ExamBundleDto; tasks: Task[]; occurrence: string }> {
+  const sync = options?.sync ? "&sync=1" : "";
+  return parse(
+    await fetch(
+      `/api/exam?programId=${encodeURIComponent(programId)}&occurrence=${encodeURIComponent(occurrence)}&tasks=1${sync}`,
+    ),
+  );
+}
+
+export async function saveExamProgramApi(payload: {
+  programId?: string;
+  name: string;
+  intervalWeeks: number;
+  anchorDate: string;
+  stages: { id?: string; name: string }[];
+  templates: {
+    id?: string;
+    title: string;
+    daysBeforeExam: number;
+    workflowStageId?: string | null;
+    labelId?: string | null;
+  }[];
+}): Promise<ExamBundleDto> {
+  const data = await parse<{ bundle: ExamBundleDto }>(
+    await fetch("/api/exam", {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return data.bundle;
+}
+
+export async function deleteExamProgramApi(
+  programId: string,
+): Promise<ExamBundleDto> {
+  const data = await parse<{ bundle: ExamBundleDto }>(
+    await fetch(`/api/exam?programId=${encodeURIComponent(programId)}`, {
+      method: "DELETE",
+    }),
+  );
+  return data.bundle;
+}
+
+export async function syncExamOccurrenceApi(
+  programId: string,
+  occurrenceDate: string,
+): Promise<Task[]> {
+  const data = await parse<{ tasks: Task[] }>(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "sync_occurrence",
+        programId,
+        occurrenceDate,
+      }),
+    }),
+  );
+  return data.tasks;
+}
+
+export async function patchExamTaskWorkflow(
+  taskId: string,
+  workflowStageId: string | null,
+): Promise<void> {
+  await parse(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "workflow_stage",
+        taskId,
+        workflowStageId,
+      }),
+    }),
+  );
+}
+
+export async function patchExamTaskStatusApi(
+  taskId: string,
+  status: Task["status"],
+): Promise<void> {
+  await parse(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "status",
+        taskId,
+        status,
+      }),
+    }),
+  );
 }
 
 export async function saveTaskLabels(
