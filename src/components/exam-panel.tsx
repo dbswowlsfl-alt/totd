@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { Plus, RefreshCw, Settings2, Trash2, X } from "lucide-react";
 import {
   ExamSettingsView,
@@ -322,7 +328,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   if (bundle.programs.length === 0) {
     return (
-      <motionRoot className="flex flex-1 flex-col items-center gap-4 px-6 py-12 text-center">
+      <MotionRoot className="flex flex-1 flex-col items-center gap-4 px-6 py-12 text-center">
         <p className="text-[15px] font-bold text-[#191F28]">시험 프로그램이 없어요</p>
         <Button
           type="button"
@@ -343,7 +349,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           <Plus className="mr-1 size-4" />
           만들기
         </Button>
-      </motionRoot>
+      </MotionRoot>
     );
   }
 
@@ -379,7 +385,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <p className="vis-sr-only">시험일 관리 메인</p>
-      <motionRoot className="space-y-3 px-4 pt-2 pb-6">
+      <MotionRoot className="space-y-3 px-4 pt-2 pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={programId ?? ""}
@@ -463,7 +469,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                       : "bg-[#F9FAFB] ring-[#F2F4F6]",
                   )}
                 >
-                  <motionRow className="flex items-start gap-2">
+                  <MotionRow className="flex items-start gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -499,9 +505,9 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     >
                       <X className="size-4" />
                     </button>
-                  </motionRow>
+                  </MotionRow>
                   {t.stepChipIds.length > 0 ? (
-                    <motionRow className="mt-1.5 flex flex-wrap gap-1">
+                    <MotionRow className="mt-1.5 flex flex-wrap gap-1">
                       {t.stepChipIds.map((cid) => (
                         <span
                           key={cid}
@@ -510,7 +516,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                           {chipsById.get(cid)?.name ?? "?"}
                         </span>
                       ))}
-                    </motionRow>
+                    </MotionRow>
                   ) : null}
                 </li>
               ))
@@ -527,7 +533,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               칩을 눌러 순서대로 추가 · 다시 누르면 제거
             </p>
             <p className="mb-1 text-[10px] font-bold text-[#6B7684]">A</p>
-            <motionRow className="mb-2 flex flex-wrap gap-1">
+            <MotionRow className="mb-2 flex flex-wrap gap-1">
               {chipsA.map((c) => (
                 <button
                   key={c.id}
@@ -543,9 +549,9 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                   {c.name}
                 </button>
               ))}
-            </motionRow>
+            </MotionRow>
             <p className="mb-1 text-[10px] font-bold text-[#6B7684]">B</p>
-            <motionRow className="flex flex-wrap gap-1">
+            <MotionRow className="flex flex-wrap gap-1">
               {chipsB.map((c) => (
                 <button
                   key={c.id}
@@ -561,7 +567,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                   {c.name}
                 </button>
               ))}
-            </motionRow>
+            </MotionRow>
           </section>
         ) : null}
 
@@ -574,7 +580,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               업무를 선택한 뒤 날짜를 눌러 주세요.
             </p>
           ) : null}
-          <motionRow className="mb-2 flex gap-2">
+          <MotionRow className="mb-2 flex gap-2">
             {([1, 2] as const).map((w) => (
               <button
                 key={w}
@@ -590,17 +596,17 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 {w}주차
               </button>
             ))}
-          </motionRow>
-          <motionRow className="mb-1 grid grid-cols-7 gap-1 text-center text-[9px] font-bold text-[#8B95A1]">
+          </MotionRow>
+          <MotionRow className="mb-1 grid grid-cols-7 gap-1 text-center text-[9px] font-bold text-[#8B95A1]">
             {DOW.map((d) => (
               <span key={d}>{d}</span>
             ))}
-          </motionRow>
-          <motionRow className="grid grid-cols-7 gap-1">
+          </MotionRow>
+          <MotionRow className="grid grid-cols-7 gap-1">
             {weekGrid.map((d, col) => {
               if (!d) {
                 return (
-                  <motionCell
+                  <MotionCell
                     key={`empty-${weekTab}-${col}`}
                     className="min-h-[52px] rounded-lg bg-[#FAFAFA]"
                   />
@@ -629,7 +635,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 </button>
               );
             })}
-          </motionRow>
+          </MotionRow>
           {occurrence ? (
             <p className="mt-2 text-[10px] text-[#8B95A1]">
               시험일 {formatKoreanDateShort(occurrence)} · 같은 날 여러 업무 가능
@@ -639,7 +645,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
         <section className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
           <p className="mb-2 text-[11px] font-bold text-[#8B95A1]">회차</p>
-          <motionRow className="mb-2 flex gap-1.5 overflow-x-auto">
+          <MotionRow className="mb-2 flex gap-1.5 overflow-x-auto">
             {datesForProgram.map((d) => (
               <button
                 key={d}
@@ -655,7 +661,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 {formatKoreanDateShort(d)}
               </button>
             ))}
-          </motionRow>
+          </MotionRow>
           <Button
             type="button"
             disabled={busy || !occurrence}
@@ -677,7 +683,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             tasks.map((task) => {
               const steps = stepLabelsForTask(task);
               return (
-                <motionCard
+                <MotionCard
                   key={task.id}
                   className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-[#F2F4F6]"
                 >
@@ -688,9 +694,9 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     {task.day ? formatKoreanDateShort(task.day) : ""}
                   </p>
                   {steps.length > 0 ? (
-                    <motionRow className="mt-2 flex flex-wrap gap-1">
+                    <MotionRow className="mt-2 flex flex-wrap gap-1">
                       {steps.map((s, i) => (
-                        <motionFragment key={s.id}>
+                        <MotionFragment key={s.id}>
                           {i > 0 ? (
                             <span className="text-[#B0B8C1]">→</span>
                           ) : null}
@@ -704,11 +710,11 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                           >
                             {s.name}
                           </span>
-                        </motionFragment>
+                        </MotionFragment>
                       ))}
-                    </motionRow>
+                    </MotionRow>
                   ) : null}
-                  <motionRow className="mt-2 flex gap-2">
+                  <MotionRow className="mt-2 flex gap-2">
                     <button
                       type="button"
                       onClick={() => void handleAdvance(task)}
@@ -732,51 +738,51 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                     >
                       완료
                     </button>
-                  </motionRow>
-                </motionCard>
+                  </MotionRow>
+                </MotionCard>
               );
             })
           )}
         </section>
-      </motionRoot>
+      </MotionRoot>
     </div>
   );
 }
 
-function motionRoot({
+function MotionRoot({
   className,
   children,
 }: {
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return <div className={className}>{children}</div>;
 }
 
-function motionRow({
+function MotionRow({
   className,
   children,
 }: {
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return <div className={className}>{children}</div>;
 }
 
-function motionCard({
+function MotionCard({
   className,
   children,
 }: {
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return <div className={className}>{children}</div>;
 }
 
-function motionFragment({ children }: { children: React.ReactNode }) {
+function MotionFragment({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function motionCell({ className }: { className?: string }) {
+function MotionCell({ className }: { className?: string }) {
   return <div className={className} aria-hidden />;
 }
