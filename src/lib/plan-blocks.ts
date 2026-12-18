@@ -37,9 +37,11 @@ export function snapYToStartHm(
   offsetY: number,
   dayStartHm = DEFAULT_PLAN_DAY_START,
   pxPerSlot = 28,
+  padPx = 0,
 ): string {
   const dayStart = hmToMinutes(dayStartHm);
-  const slot = Math.max(0, Math.round(offsetY / pxPerSlot));
+  const adjusted = Math.max(0, offsetY - padPx);
+  const slot = Math.max(0, Math.round(adjusted / pxPerSlot));
   return minutesToHm(dayStart + slot * PLAN_SLOT_MINUTES);
 }
 
@@ -128,7 +130,44 @@ function bumpPastSpans(cursor: number, spans: MinuteSpan[]): number {
   return c;
 }
 
-/** 회의·교육 등 일정 구간과 겹치지 않게 스냅 */
+export function buildPlanObstacles(
+  fixed: PlanFixedSpan[],
+  placements: PlanPlacement[],
+  excludeTaskId?: string,
+): MinuteSpan[] {
+  return [
+    ...fixed
+      .filter((f) => f.taskId !== excludeTaskId)
+      .map((f) => ({ start: f.start, end: f.end })),
+    ...placements
+      .filter((p) => p.taskId !== excludeTaskId)
+      .map(placementToSpan),
+  ];
+}
+
+/** 다른 막대·일정과 겹치지 않게 빈 칸까지 밀어 스냅 */
+export function resolveSpanStartMinutes(
+  desiredStart: number,
+  durationMin: number,
+  obstacles: MinuteSpan[],
+): number | null {
+  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
+  let start = desiredStart;
+  for (let i = 0; i < 48; i++) {
+    start = bumpPastSpans(start, obstacles);
+    const end = start + durationMin;
+    if (end > endLimit) return null;
+    if (!overlapsAny(start, end, obstacles)) return start;
+    const block = obstacles
+      .filter((o) => start < o.end && end > o.start)
+      .sort((a, b) => a.end - b.end)[0];
+    if (!block) return null;
+    start = block.end;
+  }
+  return null;
+}
+
+/** 실행 블록 배치 (고정 일정 + 다른 블록 비키기) */
 export function resolvePlanStartMinutes(
   desiredStart: number,
   durationMin: number,
@@ -136,27 +175,11 @@ export function resolvePlanStartMinutes(
   placements: PlanPlacement[],
   excludeTaskId?: string,
 ): number | null {
-  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
-  const others = placements
-    .filter((p) => p.taskId !== excludeTaskId)
-    .map(placementToSpan);
-  let start = desiredStart;
-  for (let i = 0; i < 48; i++) {
-    start = bumpPastFixed(start, fixed);
-    start = bumpPastSpans(start, others);
-    const end = start + durationMin;
-    if (end > endLimit) return null;
-    if (!overlapsFixed(start, end, fixed) && !overlapsAny(start, end, others)) {
-      return start;
-    }
-    const block = [
-      ...fixed.filter((f) => start < f.end && end > f.start),
-      ...others.filter((o) => start < o.end && end > o.start),
-    ].sort((a, b) => a.end - b.end)[0];
-    if (!block) return null;
-    start = block.end;
-  }
-  return null;
+  return resolveSpanStartMinutes(
+    desiredStart,
+    durationMin,
+    buildPlanObstacles(fixed, placements, excludeTaskId),
+  );
 }
 
 /** 수동 시작 시각 + 나머지 자동 배치 */

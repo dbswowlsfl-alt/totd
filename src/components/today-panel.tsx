@@ -1138,6 +1138,32 @@ export function TodayPanel({
     [canEditTasks, day.date, onChange],
   );
 
+  const applyScheduledFromPlan = useCallback(
+    async (
+      taskId: string,
+      patch: { scheduledTime: string; scheduledEndTime: string },
+    ) => {
+      if (!canEditTasks) return;
+      const next = await updateTaskDetails(
+        taskId,
+        {
+          scheduledDate: day.date,
+          scheduledTime: patch.scheduledTime,
+          scheduledEndTime: patch.scheduledEndTime,
+        },
+        day.date,
+      );
+      void checkAndAlertConflict(
+        day.date,
+        patch.scheduledTime,
+        patch.scheduledEndTime,
+        taskId,
+      );
+      onChange(next);
+    },
+    [canEditTasks, day.date, onChange],
+  );
+
   const dueSheet = dueSheetEnabled ? (
     <TodayDueSheet
       open={dueSheetOpen}
@@ -1504,75 +1530,78 @@ export function TodayPanel({
           isPlanBlocksView ? "overflow-hidden" : "overflow-y-auto",
         )}
       >
-      <div className="px-5 pt-1 pb-3">
-        {isPlanningDay ? (
-          <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
-                  {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
-                </p>
-                <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
-                  {formatKoreanDate(day.date)}
-                </p>
-                <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
-                  출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽 화살표나
-                  미니달력으로 옮기세요.
-                </p>
+      <div
+        className={cn(
+          "shrink-0 px-5",
+          isPlanBlocksView ? "pb-2 pt-1" : "pb-3 pt-1",
+        )}
+      >
+        {showWorkViewToggle ? (
+          <div className="flex justify-end pb-1">{workViewPills}</div>
+        ) : null}
+        {!isPlanBlocksView ? (
+          isPlanningDay ? (
+            <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
+                    {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
+                  </p>
+                  <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
+                    {formatKoreanDate(day.date)}
+                  </p>
+                  <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
+                    출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽
+                    화살표나 미니달력으로 옮기세요.
+                  </p>
+                </div>
+                {stickyNoteSlot}
               </div>
-              {stickyNoteSlot}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onGoToDate(todayKeyKst())}
-                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
-              >
-                오늘로
-              </button>
-              {FEATURE_TODAY_DUE_SHEET ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setPeekDate(day.date);
-                    setDueSheetOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
+                  onClick={() => onGoToDate(todayKeyKst())}
+                  className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
                 >
-                  <CalendarDays className="size-3" />
-                  미니달력
+                  오늘로
                 </button>
-              ) : null}
+                {FEATURE_TODAY_DUE_SHEET ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPeekDate(day.date);
+                      setDueSheetOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
+                  >
+                    <CalendarDays className="size-3" />
+                    미니달력
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ) : (
-          <CheerCard
-            refreshKey={cheerKey}
-            rightSlot={stickyNoteSlot}
-            note={isPartialLeave(day.workForm) ? "반차 출근" : null}
-            meta={`${
-              day.workForm === "other" && day.workNote
-                ? `기타 · ${day.workNote}`
-                : (WORK_FORM_LABEL[day.workForm] ?? "일근")
-            }${
-              day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
-            } · ${formatKstDateTime(day.clockInAt)}`}
-          />
-        )}
+          ) : (
+            <CheerCard
+              refreshKey={cheerKey}
+              rightSlot={stickyNoteSlot}
+              note={isPartialLeave(day.workForm) ? "반차 출근" : null}
+              meta={`${
+                day.workForm === "other" && day.workNote
+                  ? `기타 · ${day.workNote}`
+                  : (WORK_FORM_LABEL[day.workForm] ?? "일근")
+              }${
+                day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
+              } · ${formatKstDateTime(day.clockInAt)}`}
+            />
+          )
+        ) : null}
       </div>
-
-      {isPlanBlocksView && workViewPills ? (
-        <div className="flex shrink-0 justify-end px-5 pt-0.5 pb-1.5">
-          {workViewPills}
-        </div>
-      ) : null}
 
       {showRoutineRow ? (
         <div
-          className="flex shrink-0 items-start justify-between gap-2 px-5 pt-0.5 pb-2.5"
+          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
           aria-label="출퇴근 반복 루틴"
         >
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {routines.map((item) => {
             const done = Boolean(routineChecks[item.id]);
             return (
@@ -1606,17 +1635,6 @@ export function TodayPanel({
               </button>
             );
           })}
-          </div>
-          {taskLabels.length === 0 ? workViewPills : null}
-        </div>
-      ) : null}
-
-      {!isPlanBlocksView &&
-      showWorkViewToggle &&
-      !showRoutineRow &&
-      taskLabels.length === 0 ? (
-        <div className="flex shrink-0 justify-end px-5 pt-0.5 pb-1">
-          {workViewPills}
         </div>
       ) : null}
 
@@ -1720,8 +1738,7 @@ export function TodayPanel({
           ) : null}
 
           {taskLabels.length > 0 ? (
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedLabelId(null)}
@@ -1762,8 +1779,6 @@ export function TodayPanel({
                   {label.name}
                 </button>
               ))}
-              </div>
-              {workViewPills}
             </div>
           ) : null}
 
@@ -2109,6 +2124,7 @@ export function TodayPanel({
             viewDay={day.date}
             canEdit={canEditTasks}
             onPlanChange={applyPlanSchedule}
+            onScheduleChange={applyScheduledFromPlan}
           />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
