@@ -64,7 +64,18 @@ type Props = {
     patch: { scheduledTime: string; scheduledEndTime: string },
   ) => void | Promise<void>;
   onUnplace: (taskId: string) => void | Promise<void>;
+  onDuplicatePlanBlock: (
+    sourceTaskId: string,
+    placement: {
+      planStartTime: string;
+      planBlocks: number;
+      planLaneIndex: 0 | 1;
+    },
+  ) => void | Promise<void>;
 };
+
+type PlanClipboard = { op: "copy" | "cut"; taskId: string };
+type PasteAnchor = { offsetY: number; clientX: number };
 
 const DRAG_TASK_MIME = "application/x-totd-plan-task";
 
@@ -130,6 +141,7 @@ export function TodayPlanBlocksPanel({
   onPlanChange,
   onScheduleChange,
   onUnplace,
+  onDuplicatePlanBlock,
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
@@ -165,6 +177,9 @@ export function TodayPlanBlocksPanel({
   }, [tasks, viewDay]);
 
   const [eveningMode, setEveningMode] = useState(false);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [clipboard, setClipboard] = useState<PlanClipboard | null>(null);
+  const [pasteAnchor, setPasteAnchor] = useState<PasteAnchor | null>(null);
 
   const timelineStartHm = eveningMode ? PLAN_EVENING_START : TIMELINE_START;
   const timelineEndHm = eveningMode ? PLAN_EVENING_END : PLAN_TIMELINE_END;
@@ -386,10 +401,10 @@ export function TodayPlanBlocksPanel({
     return planLaneFromClientX(clientX, rect.left, rect.width);
   }, []);
 
-  const commitDropOnTimeline = useCallback(
+  const applyTaskAtTimelinePoint = useCallback(
     (taskId: string, offsetY: number, clientX: number) => {
       const task = tasks.find((t) => t.id === taskId);
-      if (!task) return;
+      if (!task) return false;
 
       const durationMin = durationMinForTask(task);
       const laneFromX = laneIndexFromClientX(clientX);
@@ -408,7 +423,7 @@ export function TodayPlanBlocksPanel({
         timelineEndHm,
         lanePick,
       );
-      if (resolved == null) return;
+      if (resolved == null) return false;
 
       if (isScheduledOnDay(task, viewDay)) {
         const startHm = minutesToHm(resolved);
@@ -428,7 +443,7 @@ export function TodayPlanBlocksPanel({
           if (id !== taskId) void onPlanChange(id, { planLaneIndex });
           else void onPlanChange(taskId, { planLaneIndex });
         }
-        return;
+        return true;
       }
 
       const blocks =
@@ -453,6 +468,7 @@ export function TodayPlanBlocksPanel({
           void onPlanChange(id, { planLaneIndex });
         }
       }
+      return true;
     },
     [
       dropBarsBase,
@@ -461,13 +477,163 @@ export function TodayPlanBlocksPanel({
       laneLayoutForDropResolve,
       onPlanChange,
       onScheduleChange,
-      padPx,
       pxPerSlot,
+      padPx,
       tasks,
       timelineEndHm,
       timelineStartHm,
       viewDay,
     ],
+  );
+
+  const commitDropOnTimeline = useCallback(
+    (taskId: string, offsetY: number, clientX: number) => {
+      applyTaskAtTimelinePoint(taskId, offsetY, clientX);
+    },
+    [applyTaskAtTimelinePoint],
+  );
+
+  const resolvePastePlacement = useCallback(
+    (sourceTaskId: string, anchor: PasteAnchor) => {
+      const task = tasks.find((t) => t.id === sourceTaskId);
+      if (!task) return null;
+      const durationMin = durationMinForTask(task);
+      const laneFromX = laneIndexFromClientX(anchor.clientX);
+      const lanePick: PlanDropLanePick = {
+        laneIndex: laneFromX,
+        laneLayout: laneLayoutForDropResolve,
+      };
+      const resolved = resolvePlanDropStartMinutes(
+        anchor.offsetY,
+        timelineStartHm,
+        pxPerSlot,
+        padPx,
+        durationMin,
+        sourceTaskId,
+        dropBarsBase,
+        timelineEndHm,
+        lanePick,
+      );
+      if (resolved == null) return null;
+      const blocks =
+        task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
+      const startHm = minutesToHm(resolved);
+      const laneUpdates = planLaneUpdatesOnDrop(
+        task,
+        startHm,
+        durationMin,
+        laneFromX,
+        tasks,
+        viewDay,
+      );
+      const planLaneIndex = laneUpdates.get(sourceTaskId) ?? laneFromX;
+      return { planStartTime: startHm, planBlocks: blocks, planLaneIndex };
+    },
+    [
+      dropBarsBase,
+      durationMinForTask,
+      laneIndexFromClientX,
+      laneLayoutForDropResolve,
+      pxPerSlot,
+      padPx,
+      tasks,
+      timelineEndHm,
+      timelineStartHm,
+      viewDay,
+    ],
+  );
+
+  const pasteFromClipboard = useCallback(() => {
+    if (!clipboard || !pasteAnchor || !canEdit) return;
+    const source = taskById.get(clipboard.taskId);
+    if (!source || isPlanMealTask(source)) return;
+
+    if (clipboard.op === "cut") {
+      if (applyTaskAtTimelinePoint(clipboard.taskId, pasteAnchor.offsetY, pasteAnchor.clientX)) {
+        setClipboard(null);
+        setSelectedTaskId(clipboard.taskId);
+      }
+      return;
+    }
+
+    const task = tasks.find((t) => t.id === clipboard.taskId);
+    if (!task) return;
+    const placement = resolvePastePlacement(clipboard.taskId, pasteAnchor);
+    if (!placement) return;
+    const durationMin = durationMinForTask(task);
+    const laneFromX = planLaneFromClientX(
+      pasteAnchor.clientX,
+      timelineLaneRef.current?.getBoundingClientRect().left ?? 0,
+      timelineLaneRef.current?.getBoundingClientRect().width ?? 1,
+    );
+    const laneUpdates = planLaneUpdatesOnDrop(
+      task,
+      placement.planStartTime,
+      durationMin,
+      laneFromX,
+      tasks,
+      viewDay,
+    );
+    for (const [id, planLaneIndex] of laneUpdates) {
+      if (id !== clipboard.taskId) void onPlanChange(id, { planLaneIndex });
+    }
+  void onDuplicatePlanBlock(clipboard.taskId, {
+      planStartTime: placement.planStartTime,
+      planBlocks: placement.planBlocks,
+      planLaneIndex: laneUpdates.get(clipboard.taskId) ?? placement.planLaneIndex,
+    });
+  }, [
+    applyTaskAtTimelinePoint,
+    canEdit,
+    clipboard,
+    durationMinForTask,
+    onDuplicatePlanBlock,
+    onPlanChange,
+    pasteAnchor,
+    resolvePastePlacement,
+    taskById,
+    tasks,
+    viewDay,
+  ]);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName ?? "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      const key = e.key.toLowerCase();
+      if (key === "c" && selectedTaskId) {
+        const t = taskById.get(selectedTaskId);
+        if (t && !isPlanMealTask(t)) {
+          e.preventDefault();
+          setClipboard({ op: "copy", taskId: selectedTaskId });
+        }
+      } else if (key === "x" && selectedTaskId) {
+        const t = taskById.get(selectedTaskId);
+        if (t && !isPlanMealTask(t)) {
+          e.preventDefault();
+          setClipboard({ op: "cut", taskId: selectedTaskId });
+        }
+      } else if (key === "v" && clipboard) {
+        e.preventDefault();
+        pasteFromClipboard();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canEdit, clipboard, pasteFromClipboard, selectedTaskId, taskById]);
+
+  const registerPastePoint = useCallback(
+    (clientY: number, clientX: number) => {
+      dragGrabOffsetYRef.current = 0;
+      setPasteAnchor({
+        offsetY: blockTopYFromClientY(clientY),
+        clientX,
+      });
+    },
+    [blockTopYFromClientY],
   );
 
   const clearDrag = useCallback(() => {
@@ -675,14 +841,21 @@ export function TodayPlanBlocksPanel({
     const meal = isPlanMealTask({ title: p.title });
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
     const narrow = lay.laneCount > 1;
+    const selected = selectedTaskId === p.taskId && !opts?.preview;
     const customStyle = stylesForTask(p.taskId, auto);
 
     return (
       <div
         key={opts?.preview ? `${p.taskId}-preview` : p.taskId}
+        data-plan-block=""
         {...(opts?.preview ? {} : dragMimeHandlers(p.taskId))}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!opts?.preview) setSelectedTaskId(p.taskId);
+        }}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          selected && "z-20 ring-2 ring-[#3182F6] ring-offset-1",
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
@@ -736,14 +909,21 @@ export function TodayPlanBlocksPanel({
         : f.end - f.start;
     const lay = laneLayout.get(f.taskId) ?? { lane: 0, laneCount: 1 };
     const narrow = lay.laneCount > 1;
+    const selected = selectedTaskId === f.taskId;
     const customStyle = stylesForTask(f.taskId);
 
     return (
       <div
         key={f.taskId}
+        data-plan-block=""
         {...dragMimeHandlers(f.taskId)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setSelectedTaskId(f.taskId);
+        }}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          selected && "z-20 ring-2 ring-[#6E44FF] ring-offset-1",
           !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
@@ -957,6 +1137,13 @@ export function TodayPlanBlocksPanel({
               <div
                 ref={timelineLaneRef}
                 onDragOver={onTimelineDragOver}
+                onPointerDown={(e) => {
+                  registerPastePoint(e.clientY, e.clientX);
+                  const onBlock = (e.target as HTMLElement).closest(
+                    "[data-plan-block]",
+                  );
+                  if (!onBlock) setSelectedTaskId(null);
+                }}
                 className="relative min-w-0 bg-[repeating-linear-gradient(to_bottom,transparent,transparent_calc(var(--slot)-1px),#F2F4F6_var(--slot))]"
                 style={
                   {
@@ -1011,6 +1198,12 @@ export function TodayPlanBlocksPanel({
                   18시 이후 야근
                 </span>
               </button>
+            ) : null}
+            {canEdit ? (
+              <p className="shrink-0 border-t border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 text-center text-[10px] font-medium leading-snug text-[#8B95A1]">
+                블록 클릭 선택 · 붙일 위치 클릭 후{" "}
+                <span className="tabular-nums">Ctrl+C/X/V</span> (Mac ⌘)
+              </p>
             ) : null}
           </div>
         </div>

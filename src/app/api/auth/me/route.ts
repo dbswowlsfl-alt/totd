@@ -3,7 +3,7 @@ import {
   accountIdFromSub,
   getAccountById,
   isSessionVersionValid,
-  recoveryConfigured,
+  sharedRecoveryAllowed,
   registrationOpen,
   unreadAlertCount,
 } from "@/lib/account-store";
@@ -16,7 +16,12 @@ export async function GET(request: Request) {
   } catch {
     canRegister = false;
   }
-  const canRecover = recoveryConfigured();
+  let canRecover = false;
+  try {
+    canRecover = await sharedRecoveryAllowed();
+  } catch {
+    canRecover = false;
+  }
 
   const session = readSessionFromRequest(request);
   if (session && (await isSessionVersionValid(session))) {

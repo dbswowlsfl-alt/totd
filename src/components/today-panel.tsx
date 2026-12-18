@@ -1224,6 +1224,52 @@ export function TodayPanel({
     [canEditTasks, day.date, patchTaskOptimistic, syncTaskDetails],
   );
 
+  const duplicatePlanBlockAt = useCallback(
+    (
+      sourceTaskId: string,
+      placement: {
+        planStartTime: string;
+        planBlocks: number;
+        planLaneIndex: 0 | 1;
+      },
+    ) => {
+      if (!canEditTasks) return;
+      const source = dayRef.current.tasks.find((t) => t.id === sourceTaskId);
+      if (!source || isPlanMealTask(source)) return;
+
+      const idsBefore = new Set(dayRef.current.tasks.map((t) => t.id));
+      const targetDate = day.date;
+
+      mutationQueueRef.current = mutationQueueRef.current
+        .then(async () => {
+          const server = await postDay({
+            action: "add_task",
+            date: targetDate,
+            title: source.title,
+            labelId: source.labelId ?? undefined,
+            ...(FEATURE_TASK_WORK_DESK
+              ? { category: "work" as const }
+              : {}),
+          });
+          if (dayRef.current.date !== targetDate) return;
+          const merged = mergePendingOntoServer(server);
+          const added = merged.tasks.find((t) => !idsBefore.has(t.id));
+          if (!added) return;
+          const planPatch = {
+            planStartTime: placement.planStartTime,
+            planBlocks: placement.planBlocks,
+            planLaneIndex: placement.planLaneIndex,
+          };
+          patchTaskOptimistic(added.id, planPatch);
+          await updateTaskDetails(added.id, planPatch, targetDate);
+        })
+        .catch(() => {
+          void fetchDay(targetDate).then(onChange).catch(() => undefined);
+        });
+    },
+    [canEditTasks, day.date, onChange, patchTaskOptimistic],
+  );
+
   const dueSheet = dueSheetEnabled ? (
     <TodayDueSheet
       open={dueSheetOpen}
@@ -2187,6 +2233,7 @@ export function TodayPanel({
             onPlanChange={applyPlanSchedule}
             onScheduleChange={applyScheduledFromPlan}
             onUnplace={applyUnplaceFromPlan}
+            onDuplicatePlanBlock={duplicatePlanBlockAt}
           />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">

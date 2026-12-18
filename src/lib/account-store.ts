@@ -439,9 +439,20 @@ export async function isSessionVersionValid(session: {
   return Math.floor(session.sv) === current;
 }
 
-/** Publish Secrets의 ACCOUNT_RECOVERY_CODE가 있으면 비밀번호 재설정 가능 */
+/** Publish Secrets의 ACCOUNT_RECOVERY_CODE가 설정됐는지 */
 export function recoveryConfigured(): boolean {
   return Boolean(process.env.ACCOUNT_RECOVERY_CODE?.trim());
+}
+
+/** 공유 복구 코드는 승인된 일반 계정이 1명일 때만 (다중 사용자 공개 앱에서는 비활성) */
+export async function sharedRecoveryAllowed(): Promise<boolean> {
+  if (!recoveryConfigured()) return false;
+  const rows = await sql<{ n: string }>(
+    `select count(*)::text as n from accounts
+     where coalesce(approved, false) = true
+       and coalesce(is_admin, false) = false`,
+  );
+  return Number(rows[0]?.n ?? 0) < 2;
 }
 
 function recoveryCodeMatches(raw: string): boolean {
@@ -454,9 +465,7 @@ function recoveryCodeMatches(raw: string): boolean {
 }
 
 /**
- * 복구 코드로 비밀번호 재설정.
- * 공유 코드로 관리자·유일한 승인 계정을 탈취하지 않도록:
- * 승인된 일반 사용자가 2명 이상일 때만, 비관리자 계정에 한해 허용.
+ * 복구 코드로 비밀번호 재설정 (승인된 일반 계정 1명일 때만).
  * 세션은 발급하지 않음 — 새 비밀번호로 다시 로그인해야 함.
  */
 export async function recoverPasswordWithCode(
@@ -499,16 +508,6 @@ export async function recoverPasswordWithCode(
     };
   }
 
-  const approved = await sql<{ n: string }>(
-    `select count(*)::text as n from accounts where coalesce(approved, false) = true`,
-  );
-  const approvedCount = Number(approved[0]?.n ?? 0);
-  const approvedNonAdmin = await sql<{ n: string }>(
-    `select count(*)::text as n from accounts
-     where coalesce(approved, false) = true
-       and coalesce(is_admin, false) = false`,
-  );
-  const teamUserCount = Number(approvedNonAdmin[0]?.n ?? 0);
   if (row.is_admin) {
     return {
       ok: false,
@@ -516,12 +515,12 @@ export async function recoverPasswordWithCode(
       message: "관리자 비밀번호는 복구 코드로 바꿀 수 없어요.",
     };
   }
-  if (approvedCount <= 1 || teamUserCount < 2) {
+  if (!(await sharedRecoveryAllowed())) {
     return {
       ok: false,
       status: 403,
       message:
-        "복구 코드는 팀 일반 계정이 둘 이상일 때만 쓸 수 있어요. 관리자에게 비밀번호 초기화를 요청해 주세요.",
+        "여러 계정이 있을 때는 관리자에게 비밀번호 초기화를 요청해 주세요.",
     };
   }
 
