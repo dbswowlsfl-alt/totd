@@ -879,6 +879,10 @@ export function TodayPlanBlocksPanel({
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
     const narrow = lay.laneCount > 1;
     const selected = selectedTaskId === p.taskId && !opts?.preview;
+    const cutPending =
+      clipboard?.op === "cut" &&
+      clipboard.taskId === p.taskId &&
+      !opts?.preview;
     const customStyle = stylesForTask(p.taskId, auto);
 
     return (
@@ -895,6 +899,7 @@ export function TodayPlanBlocksPanel({
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           selected && "z-20 ring-2 ring-[#3182F6] ring-offset-1",
+          cutPending && "border-dashed opacity-45",
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
@@ -949,6 +954,8 @@ export function TodayPlanBlocksPanel({
     const lay = laneLayout.get(f.taskId) ?? { lane: 0, laneCount: 1 };
     const narrow = lay.laneCount > 1;
     const selected = selectedTaskId === f.taskId;
+    const cutPending =
+      clipboard?.op === "cut" && clipboard.taskId === f.taskId;
     const customStyle = stylesForTask(f.taskId);
 
     return (
@@ -964,6 +971,7 @@ export function TodayPlanBlocksPanel({
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           selected && "z-20 ring-2 ring-[#6E44FF] ring-offset-1",
+          cutPending && "border-dashed opacity-45",
           !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
@@ -1240,8 +1248,9 @@ export function TodayPlanBlocksPanel({
             </div>
             {canEdit ? (
               <p className="shrink-0 border-t border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 text-center text-[10px] font-medium leading-snug text-[#8B95A1]">
-                블록 클릭 → <span className="tabular-nums">Ctrl+C/X/V</span>{" "}
-                (Mac ⌘) · 붙일 곳은 타임라인 클릭, 없으면 선택 블록 아래
+                <span className="tabular-nums">Ctrl+C</span> 복사 ·{" "}
+                <span className="tabular-nums">Ctrl+X</span> 잘라내기(흐림→{" "}
+                <span className="tabular-nums">Ctrl+V</span>로 붙이기) · Mac ⌘
               </p>
             ) : null}
           </div>

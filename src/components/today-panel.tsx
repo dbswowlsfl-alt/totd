@@ -1299,6 +1299,14 @@ export function TodayPanel({
             planBlocks: placement.planBlocks,
             planLaneIndex: placement.planLaneIndex,
           };
+          const bridged: DayLog = {
+            ...merged,
+            tasks: merged.tasks
+              .filter((t) => t.id !== tempId)
+              .map((t) => (t.id === added.id ? { ...t, ...planPatch } : t)),
+          };
+          dayRef.current = bridged;
+          onChange(bridged);
           const next = await updateTaskDetails(added.id, planPatch, targetDate);
           if (next && dayRef.current.date === targetDate) {
             dayRef.current = next;

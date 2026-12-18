@@ -126,7 +126,7 @@ function normalizeHm(raw: string | null | undefined): string {
   if (!match) return "";
   const h = Number(match[1]);
   const m = Number(match[2]);
-  if (h < 0 || h > 23 || m < 0 || m > 59) return "";
+  if (h < 0 || h > 25 || m < 0 || m > 59) return "";
   return `${String(h).padStart(2, "0")}:${match[2]}`;
 }
 
