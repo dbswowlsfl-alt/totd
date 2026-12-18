@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -9,7 +10,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { GripVertical } from "lucide-react";
+import { ChevronRight, GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_SLOT_MINUTES,
@@ -384,7 +385,7 @@ export function TodayPlanBlocksPanel({
         key={p.taskId}
         {...dragMimeHandlers(p.taskId)}
         className={cn(
-          "group absolute flex flex-col overflow-hidden rounded-md border px-1 py-0.5 text-[10px] font-semibold",
+          "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           !customStyle &&
             (auto
               ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95 text-[#1B3A66]"
@@ -400,7 +401,7 @@ export function TodayPlanBlocksPanel({
         <div className="flex min-h-0 items-start gap-0.5">
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
           {p.listRank != null && p.listRank > 0 ? (
-            <span className="rounded bg-[#191F28] px-1 text-[8px] font-extrabold text-white tabular-nums">
+            <span className="rounded bg-[#191F28] px-1 text-[9px] font-extrabold text-white tabular-nums">
               {p.listRank}
             </span>
           ) : null}
@@ -438,7 +439,7 @@ export function TodayPlanBlocksPanel({
         key={f.taskId}
         {...dragMimeHandlers(f.taskId)}
         className={cn(
-          "group absolute flex flex-col overflow-hidden rounded-md border px-1 py-0.5 text-[10px] font-semibold",
+          "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
@@ -482,31 +483,69 @@ export function TodayPlanBlocksPanel({
   const empty =
     placements.length === 0 && fixed.length === 0 && poolTasks.length === 0;
 
+  const autoCollapsePool = !empty && poolTasks.length === 0;
+  const [poolPeekOpen, setPoolPeekOpen] = useState(false);
+  const poolCollapsed = autoCollapsePool && !poolPeekOpen;
+
+  useEffect(() => {
+    if (poolTasks.length > 0) setPoolPeekOpen(false);
+  }, [poolTasks.length]);
+
+  const poolDropHandlers = {
+    onDragOver: allowDrop,
+    onDrop: (e: React.DragEvent) => {
+      if (!canEdit) return;
+      const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+      if (!taskId) return;
+      e.preventDefault();
+      void onUnplace(taskId);
+    },
+  };
+
   return (
     <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
       {empty ? (
         <div className="px-4 py-8 text-center">
-          <p className="text-[14px] font-semibold text-[#191F28]">
+          <p className="text-[15px] font-semibold text-[#191F28]">
             실행 블록이 없어요
           </p>
         </div>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,38%)_minmax(0,1fr)] divide-x divide-[#F2F4F6]">
-          <div
-            className="flex min-h-0 flex-col bg-[#FAFBFC] dark:bg-[#14161c]"
-            aria-label="대기 할 일"
-            onDragOver={allowDrop}
-            onDrop={(e) => {
-              if (!canEdit) return;
-              const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
-              if (!taskId) return;
-              e.preventDefault();
-              void onUnplace(taskId);
-            }}
-          >
+        <div
+          className={cn(
+            "grid min-h-0 flex-1 divide-x divide-[#F2F4F6] transition-[grid-template-columns] duration-200 ease-out",
+            poolCollapsed
+              ? "grid-cols-[28px_minmax(0,1fr)]"
+              : "grid-cols-[minmax(0,38%)_minmax(0,1fr)]",
+          )}
+        >
+          {poolCollapsed ? (
+            <div
+              className="flex min-h-0 flex-col items-center bg-[#FAFBFC] py-2 dark:bg-[#14161c]"
+              aria-label="대기 할 일 접힘"
+              {...poolDropHandlers}
+            >
+              <button
+                type="button"
+                className="flex flex-1 flex-col items-center justify-center gap-1 text-[#8B95A1] hover:text-[#3182F6]"
+                aria-label="할 일 목록 펼치기"
+                onClick={() => setPoolPeekOpen(true)}
+              >
+                <ChevronRight className="size-4 shrink-0" />
+                <span className="text-[11px] font-semibold [writing-mode:vertical-rl]">
+                  할일
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div
+              className="flex min-h-0 min-w-0 flex-col bg-[#FAFBFC] dark:bg-[#14161c]"
+              aria-label="대기 할 일"
+              {...poolDropHandlers}
+            >
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
-                <li className="rounded-lg px-2 py-3 text-center text-[11px] text-[#B0B8C1]">
+                <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">
                   비어 있어요
                 </li>
               ) : (
@@ -522,7 +561,7 @@ export function TodayPlanBlocksPanel({
                         {...dragMimeHandlers(task.id)}
                         disabled={!canEdit}
                         className={cn(
-                          "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[11px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
                           !canEdit && "opacity-60",
                           onTimeline && "opacity-70",
                         )}
@@ -539,7 +578,7 @@ export function TodayPlanBlocksPanel({
                           {task.title}
                         </span>
                         {task.planBlocks && task.planBlocks > 0 ? (
-                          <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[9px] font-bold tabular-nums text-[#3182F6]">
+                          <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[10px] font-bold tabular-nums text-[#3182F6]">
                             {task.planBlocks}
                           </span>
                         ) : null}
@@ -549,14 +588,15 @@ export function TodayPlanBlocksPanel({
                 })
               )}
             </ul>
-          </div>
+            </div>
+          )}
           <div
             ref={timelineWrapRef}
             className="flex min-h-0 min-w-0 flex-col overflow-hidden"
             aria-label="실행 타임라인"
           >
             <div
-              className="grid min-h-0 flex-1 grid-cols-[34px_1fr]"
+              className="grid min-h-0 flex-1 grid-cols-[38px_1fr]"
               onDragOver={allowDrop}
               onDrop={(e) => {
                 if (!canEdit) return;
@@ -573,7 +613,7 @@ export function TodayPlanBlocksPanel({
                 {ticks.map((t) => (
                   <span
                     key={t}
-                    className="absolute right-0.5 text-[8px] font-semibold tabular-nums text-[#8B95A1]"
+                    className="absolute right-0.5 text-[9px] font-semibold tabular-nums text-[#8B95A1]"
                     style={{ top: topForHm(t) }}
                   >
                     {t}
