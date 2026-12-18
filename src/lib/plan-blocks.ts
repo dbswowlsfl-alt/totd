@@ -9,7 +9,8 @@ export const PLAN_TIMELINE_END = "18:30";
 
 /** 블록 탭 야근(18시 이후) 구간 */
 export const PLAN_EVENING_START = "18:00";
-export const PLAN_EVENING_END = "22:30";
+/** 야근 타임라인 끝 (25:00 = 새벽 1시) */
+export const PLAN_EVENING_END = "25:00";
 
 export function planEveningSplitMinutes(): number {
   return hmToMinutes(PLAN_EVENING_START);
@@ -38,7 +39,7 @@ export function hmToMinutes(hm: string): number {
 }
 
 export function minutesToHm(total: number): string {
-  const h = Math.floor(total / 60) % 24;
+  const h = Math.floor(total / 60);
   const m = total % 60;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }

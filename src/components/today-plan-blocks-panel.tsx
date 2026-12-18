@@ -1080,16 +1080,19 @@ export function TodayPlanBlocksPanel({
             {eveningMode ? (
               <button
                 type="button"
-                className="flex shrink-0 items-center gap-2 border-b border-[#F2F4F6] bg-[#FFF9E8] px-3 py-2 text-left"
+                className="flex min-h-[52px] w-full shrink-0 touch-manipulation items-center gap-3 border-b border-[#F2F4F6] bg-[#FFF9E8] px-4 py-3.5 text-left active:bg-[#FFF3D6]"
                 onClick={leaveEveningTimeline}
               >
-                <span className="text-[18px] leading-none" aria-hidden>
+                <span
+                  className="pointer-events-none text-[22px] leading-none"
+                  aria-hidden
+                >
                   😑
                 </span>
-                <span className="text-[12px] font-bold text-[#4E5968]">
+                <span className="pointer-events-none text-[13px] font-bold text-[#4E5968]">
                   18시 이후
                 </span>
-                <span className="text-[11px] font-medium text-[#8B95A1]">
+                <span className="pointer-events-none text-[12px] font-medium text-[#8B95A1]">
                   ← 낮 타임라인
                 </span>
               </button>
@@ -1188,13 +1191,16 @@ export function TodayPlanBlocksPanel({
               <button
                 type="button"
                 onClick={enterEveningTimeline}
-                className="flex shrink-0 w-full items-center justify-center gap-2 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] py-3 text-center transition-colors hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:scale-[0.99]"
+                className="flex min-h-[52px] w-full shrink-0 touch-manipulation items-center justify-center gap-3 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] px-6 py-4 text-center transition-colors hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:bg-[#E5E8EB]/90"
                 aria-label="18시 이후 타임라인 열기"
               >
-                <span className="text-[22px] leading-none" aria-hidden>
+                <span
+                  className="pointer-events-none text-[26px] leading-none"
+                  aria-hidden
+                >
                   😑
                 </span>
-                <span className="text-[11px] font-bold text-[#6B7684]">
+                <span className="pointer-events-none text-[13px] font-bold text-[#6B7684]">
                   18시 이후 야근
                 </span>
               </button>
