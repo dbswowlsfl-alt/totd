@@ -7,6 +7,23 @@ export const PLAN_SLOT_MINUTES = 30;
 /** 실행 블록 타임라인 표시 끝 (스크롤 과다 방지) */
 export const PLAN_TIMELINE_END = "18:30";
 
+/** 블록 탭 야근(18시 이후) 구간 */
+export const PLAN_EVENING_START = "18:00";
+export const PLAN_EVENING_END = "22:30";
+
+export function planEveningSplitMinutes(): number {
+  return hmToMinutes(PLAN_EVENING_START);
+}
+
+export function planBlockStartsInEvening(startHm: string): boolean {
+  return hmToMinutes(startHm) >= planEveningSplitMinutes();
+}
+
+export type PlanTimelineWindow = {
+  startHm: string;
+  endHm: string;
+};
+
 export const PLAN_BLOCK_PRESETS: { label: string; blocks: number }[] = [
   { label: "15분", blocks: 0.5 },
   { label: "30분", blocks: 1 },
@@ -360,9 +377,11 @@ export function layoutTimelineLanes(
 export function snapPlanStartMinutes(
   desiredStart: number,
   durationMin: number,
+  window?: PlanTimelineWindow,
 ): number | null {
-  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
-  const start = Math.max(hmToMinutes(DEFAULT_PLAN_DAY_START), desiredStart);
+  const dayStart = hmToMinutes(window?.startHm ?? DEFAULT_PLAN_DAY_START);
+  const endLimit = hmToMinutes(window?.endHm ?? PLAN_TIMELINE_END);
+  const start = Math.max(dayStart, desiredStart);
   if (start + durationMin > endLimit) return null;
   return start;
 }
@@ -376,9 +395,11 @@ export function resolvePlanDropStartMinutes(
   durationMin: number,
   dragTaskId: string,
   bars: PlanDropBar[],
+  endHm = PLAN_TIMELINE_END,
 ): number | null {
   const dayStart = hmToMinutes(dayStartHm);
-  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
+  const endLimit = hmToMinutes(endHm);
+  const window: PlanTimelineWindow = { startHm: dayStartHm, endHm };
   const adjusted = Math.max(0, offsetY - padPx);
   const slotIndex = Math.max(0, Math.floor(adjusted / pxPerSlot + 1e-6));
   let desired = dayStart + slotIndex * PLAN_SLOT_MINUTES;
@@ -396,7 +417,7 @@ export function resolvePlanDropStartMinutes(
     }
   }
 
-  return snapPlanStartMinutes(desired, durationMin);
+  return snapPlanStartMinutes(desired, durationMin, window);
 }
 
 /** 드래그 중인 항목은 겹치는 막대 중 맨 오른쪽 레인 */

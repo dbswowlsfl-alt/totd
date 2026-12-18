@@ -13,8 +13,11 @@ import {
 import { ChevronRight, GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
+  PLAN_EVENING_END,
+  PLAN_EVENING_START,
   PLAN_SLOT_MINUTES,
   PLAN_TIMELINE_END,
+  planBlockStartsInEvening,
   autoPlacePlanBlocks,
   blocksFromHeightPx,
   hmToMinutes,
@@ -155,27 +158,52 @@ export function TodayPlanBlocksPanel({
       });
   }, [tasks, viewDay]);
 
-  const dayStart = hmToMinutes(TIMELINE_START);
-  const dayEnd = hmToMinutes(PLAN_TIMELINE_END);
+  const [eveningMode, setEveningMode] = useState(false);
+
+  const timelineStartHm = eveningMode ? PLAN_EVENING_START : TIMELINE_START;
+  const timelineEndHm = eveningMode ? PLAN_EVENING_END : PLAN_TIMELINE_END;
+
+  const visibleFixed = useMemo(
+    () =>
+      fixed.filter((f) =>
+        eveningMode
+          ? planBlockStartsInEvening(minutesToHm(f.start))
+          : !planBlockStartsInEvening(minutesToHm(f.start)),
+      ),
+    [eveningMode, fixed],
+  );
+
+  const visiblePlacements = useMemo(
+    () =>
+      placements.filter((p) =>
+        eveningMode
+          ? planBlockStartsInEvening(p.startHm)
+          : !planBlockStartsInEvening(p.startHm),
+      ),
+    [eveningMode, placements],
+  );
+
+  const dayStart = hmToMinutes(timelineStartHm);
+  const dayEnd = hmToMinutes(timelineEndHm);
   const slotCount = (dayEnd - dayStart) / PLAN_SLOT_MINUTES;
   const padPx = TIMELINE_PAD_SLOTS * pxPerSlot;
   const laneHeight = padPx + slotCount * pxPerSlot;
-  const ticks = planTimelineAxisLabels(TIMELINE_START, PLAN_TIMELINE_END);
+  const ticks = planTimelineAxisLabels(timelineStartHm, timelineEndHm);
 
   const dropBarsBase = useMemo((): PlanDropBar[] => {
     return [
-      ...fixed.map((f) => ({
+      ...visibleFixed.map((f) => ({
         id: f.taskId,
         start: f.start,
         end: f.end,
       })),
-      ...placements.map((p) => ({
+      ...visiblePlacements.map((p) => ({
         id: p.taskId,
         start: hmToMinutes(p.startHm),
         end: hmToMinutes(p.endHm),
       })),
     ];
-  }, [fixed, placements]);
+  }, [visibleFixed, visiblePlacements]);
 
   const createdAtById = useMemo(
     () => new Map(tasks.map((t) => [t.id, t.createdAt])),
@@ -203,14 +231,24 @@ export function TodayPlanBlocksPanel({
     if (!task) return null;
     return resolvePlanDropStartMinutes(
       dragPreview.offsetY,
-      TIMELINE_START,
+      timelineStartHm,
       pxPerSlot,
       padPx,
       durationMinForTask(task),
       dragPreview.taskId,
       dropBarsBase,
+      timelineEndHm,
     );
-  }, [dragPreview, dropBarsBase, durationMinForTask, padPx, pxPerSlot, taskById]);
+  }, [
+    dragPreview,
+    dropBarsBase,
+    durationMinForTask,
+    padPx,
+    pxPerSlot,
+    taskById,
+    timelineEndHm,
+    timelineStartHm,
+  ]);
 
   const laneLayout = useMemo(() => {
     let spans = [...dropBarsBase];
@@ -307,12 +345,13 @@ export function TodayPlanBlocksPanel({
       const durationMin = durationMinForTask(task);
       const resolved = resolvePlanDropStartMinutes(
         offsetY,
-        TIMELINE_START,
+        timelineStartHm,
         pxPerSlot,
         padPx,
         durationMin,
         taskId,
         dropBarsBase,
+        timelineEndHm,
       );
       if (resolved == null) return;
 
@@ -339,6 +378,8 @@ export function TodayPlanBlocksPanel({
       padPx,
       pxPerSlot,
       tasks,
+      timelineEndHm,
+      timelineStartHm,
       viewDay,
     ],
   );
@@ -348,6 +389,16 @@ export function TodayPlanBlocksPanel({
     setDraggingTaskId(null);
     setDragPreview(null);
   }, []);
+
+  const enterEveningTimeline = useCallback(() => {
+    clearDrag();
+    setEveningMode(true);
+  }, [clearDrag]);
+
+  const leaveEveningTimeline = useCallback(() => {
+    clearDrag();
+    setEveningMode(false);
+  }, [clearDrag]);
 
   const onTimelineDragOver = useCallback(
     (e: React.DragEvent) => {
@@ -757,8 +808,25 @@ export function TodayPlanBlocksPanel({
           <div
             ref={timelineWrapRef}
             className="flex min-h-0 min-w-0 flex-col overflow-hidden"
-            aria-label="실행 타임라인"
+            aria-label={eveningMode ? "18시 이후 타임라인" : "실행 타임라인"}
           >
+            {eveningMode ? (
+              <button
+                type="button"
+                className="flex shrink-0 items-center gap-2 border-b border-[#F2F4F6] bg-[#FFF9E8] px-3 py-2 text-left"
+                onClick={leaveEveningTimeline}
+              >
+                <span className="text-[18px] leading-none" aria-hidden>
+                  😑
+                </span>
+                <span className="text-[12px] font-bold text-[#4E5968]">
+                  18시 이후
+                </span>
+                <span className="text-[11px] font-medium text-[#8B95A1]">
+                  ← 낮 타임라인
+                </span>
+              </button>
+            ) : null}
             <div
               className="grid min-h-0 flex-1 grid-cols-[38px_1fr]"
               onDragOver={onTimelineDragOver}
@@ -805,13 +873,13 @@ export function TodayPlanBlocksPanel({
                   } as CSSProperties
                 }
               >
-                {fixed
+                {visibleFixed
                   .filter(
                     (f) =>
                       !dragPreview || f.taskId !== dragPreview.taskId,
                   )
                   .map((f) => renderFixed(f))}
-                {placements
+                {visiblePlacements
                   .filter(
                     (p) =>
                       !dragPreview || p.taskId !== dragPreview.taskId,
@@ -835,6 +903,27 @@ export function TodayPlanBlocksPanel({
                   : null}
               </div>
             </div>
+            {!eveningMode ? (
+              <button
+                type="button"
+                disabled={!canEdit}
+                onClick={enterEveningTimeline}
+                className={cn(
+                  "flex shrink-0 w-full items-center justify-center gap-2 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] py-3 text-center transition-colors",
+                  canEdit
+                    ? "hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:scale-[0.99]"
+                    : "opacity-60",
+                )}
+                aria-label="18시 이후 타임라인 열기"
+              >
+                <span className="text-[22px] leading-none" aria-hidden>
+                  😑
+                </span>
+                <span className="text-[11px] font-bold text-[#6B7684]">
+                  18시 이후 야근
+                </span>
+              </button>
+            ) : null}
           </div>
         </div>
       )}
