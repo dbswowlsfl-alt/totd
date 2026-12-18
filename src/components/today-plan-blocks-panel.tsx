@@ -183,6 +183,10 @@ export function TodayPlanBlocksPanel({
   const [pasteAnchor, setPasteAnchor] = useState<PasteAnchor | null>(null);
   /** Ctrl+C/X 후 타임라인 탭으로 붙일 위치 확정 */
   const [pasteMode, setPasteMode] = useState(false);
+  /** 키보드·연속 탭이 setState 이전에 동작하도록 동기 값 유지 */
+  const clipboardRef = useRef<PlanClipboard | null>(null);
+  const pasteAnchorRef = useRef<PasteAnchor | null>(null);
+  const pasteAtRef = useRef<(anchor: PasteAnchor) => boolean>(() => false);
 
   const timelineStartHm = eveningMode ? PLAN_EVENING_START : TIMELINE_START;
   const timelineEndHm = eveningMode ? PLAN_EVENING_END : PLAN_TIMELINE_END;
@@ -554,31 +558,37 @@ export function TodayPlanBlocksPanel({
     [blockTopYFromClientY],
   );
 
+  const clearClipboard = useCallback(() => {
+    clipboardRef.current = null;
+    setClipboard(null);
+    setPasteMode(false);
+  }, []);
+
   const pasteFromClipboardAt = useCallback(
-    (anchor: PasteAnchor) => {
-      if (!clipboard || !canEdit) return false;
-      const source = taskById.get(clipboard.taskId);
+    (anchor: PasteAnchor): boolean => {
+      const clip = clipboardRef.current;
+      if (!clip || !canEdit) return false;
+      const source = taskById.get(clip.taskId);
       if (!source || isPlanMealTask(source)) return false;
 
-      if (clipboard.op === "cut") {
+      if (clip.op === "cut") {
         if (
           applyTaskAtTimelinePoint(
-            clipboard.taskId,
+            clip.taskId,
             anchor.offsetY,
             anchor.clientX,
           )
         ) {
-          setClipboard(null);
-          setPasteMode(false);
-          setSelectedTaskId(clipboard.taskId);
+          clearClipboard();
+          setSelectedTaskId(clip.taskId);
           return true;
         }
         return false;
       }
 
-      const task = tasks.find((t) => t.id === clipboard.taskId);
+      const task = tasks.find((t) => t.id === clip.taskId);
       if (!task) return false;
-      const placement = resolvePastePlacement(clipboard.taskId, anchor);
+      const placement = resolvePastePlacement(clip.taskId, anchor);
       if (!placement) return false;
       const durationMin = durationMinForTask(task);
       const laneRect = timelineLaneRef.current?.getBoundingClientRect();
@@ -596,13 +606,14 @@ export function TodayPlanBlocksPanel({
         viewDay,
       );
       for (const [id, planLaneIndex] of laneUpdates) {
-        if (id !== clipboard.taskId) void onPlanChange(id, { planLaneIndex });
+        if (id !== clip.taskId) void onPlanChange(id, { planLaneIndex });
       }
-      void onDuplicatePlanBlock(clipboard.taskId, {
+      const planLaneIndex = (laneUpdates.get(clip.taskId) ??
+        placement.planLaneIndex) as 0 | 1;
+      void onDuplicatePlanBlock(clip.taskId, {
         planStartTime: placement.planStartTime,
         planBlocks: placement.planBlocks,
-        planLaneIndex:
-          laneUpdates.get(clipboard.taskId) ?? placement.planLaneIndex,
+        planLaneIndex,
       });
       setPasteMode(false);
       return true;
@@ -610,7 +621,7 @@ export function TodayPlanBlocksPanel({
     [
       applyTaskAtTimelinePoint,
       canEdit,
-      clipboard,
+      clearClipboard,
       durationMinForTask,
       onDuplicatePlanBlock,
       onPlanChange,
@@ -620,6 +631,8 @@ export function TodayPlanBlocksPanel({
       viewDay,
     ],
   );
+
+  pasteAtRef.current = pasteFromClipboardAt;
 
   const pasteMarkerBlocks = useMemo(() => {
     if (!clipboard) return 1;
@@ -647,53 +660,57 @@ export function TodayPlanBlocksPanel({
     if (!canEdit) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
-      const tag = (e.target as HTMLElement | null)?.tagName ?? "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        if (target.isContentEditable) return;
+      }
 
       const key = e.key.toLowerCase();
       if (key === "c" && selectedTaskId) {
         const t = taskById.get(selectedTaskId);
         if (t && !isPlanMealTask(t)) {
           e.preventDefault();
-          setClipboard({ op: "copy", taskId: selectedTaskId });
+          const next: PlanClipboard = { op: "copy", taskId: selectedTaskId };
+          clipboardRef.current = next;
+          setClipboard(next);
           setPasteMode(true);
-          setPasteAnchor(null);
         }
       } else if (key === "x" && selectedTaskId) {
         const t = taskById.get(selectedTaskId);
         if (t && !isPlanMealTask(t)) {
           e.preventDefault();
-          setClipboard({ op: "cut", taskId: selectedTaskId });
+          const next: PlanClipboard = { op: "cut", taskId: selectedTaskId };
+          clipboardRef.current = next;
+          setClipboard(next);
           setPasteMode(true);
-          setPasteAnchor(null);
         }
-      } else if (key === "v" && clipboard && pasteAnchor) {
+      } else if (key === "v" && clipboardRef.current) {
         e.preventDefault();
-        pasteFromClipboardAt(pasteAnchor);
+        const anchor = pasteAnchorRef.current;
+        if (anchor) {
+          pasteAtRef.current(anchor);
+        } else {
+          setPasteMode(true);
+        }
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [
-    canEdit,
-    clipboard,
-    pasteAnchor,
-    pasteFromClipboardAt,
-    pasteMode,
-    selectedTaskId,
-    taskById,
-  ]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [canEdit, selectedTaskId, taskById]);
 
   const onTimelinePickPasteSlot = useCallback(
     (clientY: number, clientX: number) => {
       dragGrabOffsetYRef.current = 0;
       const anchor = anchorFromPointer(clientY, clientX);
+      pasteAnchorRef.current = anchor;
       setPasteAnchor(anchor);
-      if (pasteMode && clipboard) {
-        pasteFromClipboardAt(anchor);
+      if (clipboardRef.current) {
+        pasteAtRef.current(anchor);
       }
     },
-    [anchorFromPointer, clipboard, pasteFromClipboardAt, pasteMode],
+    [anchorFromPointer],
   );
 
   const clearDrag = useCallback(() => {
@@ -1251,7 +1268,7 @@ export function TodayPlanBlocksPanel({
                 ) : null}
                 {pasteMode && !pasteAnchor ? (
                   <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[10px] font-semibold text-white shadow">
-                    붙일 칸을 탭하세요 (Ctrl+V)
+                    붙일 칸을 타임라인에서 탭하세요
                   </div>
                 ) : null}
                 {previewGhost
