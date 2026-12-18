@@ -1246,13 +1246,6 @@ export function TodayPlanBlocksPanel({
               </div>
             </div>
             </div>
-            {canEdit ? (
-              <p className="shrink-0 border-t border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 text-center text-[10px] font-medium leading-snug text-[#8B95A1]">
-                <span className="tabular-nums">Ctrl+C</span> 복사 ·{" "}
-                <span className="tabular-nums">Ctrl+X</span> 잘라내기(흐림→{" "}
-                <span className="tabular-nums">Ctrl+V</span>로 붙이기) · Mac ⌘
-              </p>
-            ) : null}
           </div>
         </div>
       )}
