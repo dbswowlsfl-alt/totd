@@ -7,6 +7,9 @@ export const PLAN_SLOT_MINUTES = 30;
 /** 실행 블록 타임라인 표시 끝 (스크롤 과다 방지) */
 export const PLAN_TIMELINE_END = "18:30";
 
+/** 낮 타임라인에서 야근 전환 이모지 위치 */
+export const PLAN_EVENING_ENTRY_MARK = "17:30";
+
 /** 블록 탭 야근(18시 이후) 구간 */
 export const PLAN_EVENING_START = "18:00";
 /** 야근 타임라인 끝 (25:00 = 새벽 1시) */

@@ -14,6 +14,7 @@ import { ChevronRight, GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_EVENING_END,
+  PLAN_EVENING_ENTRY_MARK,
   PLAN_EVENING_START,
   PLAN_SLOT_MINUTES,
   PLAN_TIMELINE_END,
@@ -1080,19 +1081,16 @@ export function TodayPlanBlocksPanel({
             {eveningMode ? (
               <button
                 type="button"
-                className="flex min-h-[52px] w-full shrink-0 touch-manipulation items-center gap-3 border-b border-[#F2F4F6] bg-[#FFF9E8] px-4 py-3.5 text-left active:bg-[#FFF3D6]"
+                className="flex w-full shrink-0 touch-manipulation items-center gap-2 border-b border-[#F2F4F6] bg-[#FFF9E8] px-3 py-2 text-left active:bg-[#FFF3D6]"
                 onClick={leaveEveningTimeline}
               >
-                <span
-                  className="pointer-events-none text-[22px] leading-none"
-                  aria-hidden
-                >
+                <span className="text-[18px] leading-none" aria-hidden>
                   😑
                 </span>
-                <span className="pointer-events-none text-[13px] font-bold text-[#4E5968]">
+                <span className="text-[11px] font-bold text-[#4E5968]">
                   18시 이후
                 </span>
-                <span className="pointer-events-none text-[12px] font-medium text-[#8B95A1]">
+                <span className="text-[10px] font-medium text-[#8B95A1]">
                   ← 낮 타임라인
                 </span>
               </button>
@@ -1184,27 +1182,23 @@ export function TodayPlanBlocksPanel({
                       { preview: true },
                     )
                   : null}
+                {!eveningMode ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      enterEveningTimeline();
+                    }}
+                    className="absolute left-1/2 z-30 flex size-10 -translate-x-1/2 touch-manipulation items-center justify-center rounded-full bg-white/95 text-[22px] leading-none shadow-sm ring-1 ring-[#E5E8EB] active:scale-95"
+                    style={{ top: topForHm(PLAN_EVENING_ENTRY_MARK) }}
+                    aria-label="18시 이후 야근 타임라인 열기"
+                  >
+                    😑
+                  </button>
+                ) : null}
               </div>
             </div>
             </div>
-            {!eveningMode ? (
-              <button
-                type="button"
-                onClick={enterEveningTimeline}
-                className="flex min-h-[52px] w-full shrink-0 touch-manipulation items-center justify-center gap-3 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] px-6 py-4 text-center transition-colors hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:bg-[#E5E8EB]/90"
-                aria-label="18시 이후 타임라인 열기"
-              >
-                <span
-                  className="pointer-events-none text-[26px] leading-none"
-                  aria-hidden
-                >
-                  😑
-                </span>
-                <span className="pointer-events-none text-[13px] font-bold text-[#6B7684]">
-                  18시 이후 야근
-                </span>
-              </button>
-            ) : null}
             {canEdit ? (
               <p className="shrink-0 border-t border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 text-center text-[10px] font-medium leading-snug text-[#8B95A1]">
                 블록 클릭 선택 · 붙일 위치 클릭 후{" "}
