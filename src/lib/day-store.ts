@@ -1163,6 +1163,39 @@ function normalizeRoutineChecks(
   return out;
 }
 
+/** 일정(캘린더 고정)·식사 블록 제외 — 수동 실행 블록만 풀(할일)로 되돌림 */
+export async function resetManualPlanBlocks(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  await sql(
+    `update tasks
+     set plan_start_time = null,
+         plan_lane_index = null,
+         plan_blocks = null
+     where owner_sub = $1
+       and stage = $2
+       and day = $3::date
+       and status <> 'done'
+       and title <> $4
+       and not (
+         scheduled_date = $3::date
+         and scheduled_time is not null
+         and btrim(scheduled_time) <> ''
+       )
+       and (
+         plan_start_time is not null
+         or plan_lane_index is not null
+         or plan_blocks is not null
+       )`,
+    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
+  );
+  await ensurePlanMealBlockTask(ownerSub, stage, day);
+  return getDayLog(ownerSub, stage, day);
+}
+
 export async function setRoutineChecks(
   ownerSub: string,
   stage: string,

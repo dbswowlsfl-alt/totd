@@ -17,6 +17,7 @@ import {
   getDayLog,
   resetChecklistTemplates,
   resetClock,
+  resetManualPlanBlocks,
   rolloverOpenTasks,
   seedChecklistTemplates,
   setRoutineChecks,
@@ -411,6 +412,29 @@ export async function POST(request: Request) {
       if (!log) {
         return Response.json({ error: "not_found" }, { status: 404 });
       }
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "reset_plan_layout") {
+      const limited = await consumeRateLimit(
+        `reset_plan:user:${viewer.sub}`,
+        8,
+        60 * 60_000,
+      );
+      if (!limited.ok) {
+        return Response.json(
+          { error: "잠시 뒤에 다시 시도해 주세요." },
+          {
+            status: 429,
+            headers: {
+              "cache-control": "private, no-store",
+              "retry-after": String(limited.retryAfterSec),
+            },
+          },
+        );
+      }
+      const log = await resetManualPlanBlocks(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

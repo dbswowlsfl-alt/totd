@@ -1131,6 +1131,18 @@ export function TodayPanel({
     onSetRank: applyListRank,
   });
 
+  const planLayoutResetOnceRef = useRef(false);
+  useEffect(() => {
+    if (planLayoutResetOnceRef.current) return;
+    if (window.location.hash !== "#reset-plan-layout") return;
+    planLayoutResetOnceRef.current = true;
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    if (!canEditTasks) return;
+    void postDay({ action: "reset_plan_layout", date: day.date })
+      .then(onChange)
+      .catch(() => undefined);
+  }, [canEditTasks, day.date, onChange]);
+
   const patchTaskOptimistic = useCallback(
     (taskId: string, patch: Partial<Task>) => {
       const optimistic: DayLog = {
