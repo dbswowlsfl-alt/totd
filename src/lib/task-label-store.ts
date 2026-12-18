@@ -121,3 +121,119 @@ export async function replaceTaskLabels(
 
   return listTaskLabels(ownerSub, stage);
 }
+
+export type TaskLabelColorTheme = {
+  id: string;
+  name: string;
+  colors: { name: string; color: string }[];
+  createdAt: number;
+};
+
+type ThemeColorRow = { name: string; color: string };
+
+function normalizeThemeColors(raw: unknown): ThemeColorRow[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ThemeColorRow[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const name = String((item as { name?: string }).name ?? "").trim();
+    const color = String((item as { color?: string }).color ?? "");
+    if (!name || !COLOR_RE.test(color)) continue;
+    out.push({ name, color });
+  }
+  return out.slice(0, 24);
+}
+
+export async function listTaskLabelColorThemes(
+  ownerSub: string,
+  stage: string,
+): Promise<TaskLabelColorTheme[]> {
+  const rows = await sql<{
+    id: string;
+    name: string;
+    colors: unknown;
+    created_at: Date | string;
+  }>(
+    `select id::text, name, colors, created_at
+     from task_label_color_themes
+     where owner_sub = $1 and stage = $2
+     order by created_at desc`,
+    [ownerSub, stage],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    colors: normalizeThemeColors(row.colors),
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.getTime()
+        : new Date(row.created_at).getTime(),
+  }));
+}
+
+export async function saveTaskLabelColorTheme(
+  ownerSub: string,
+  stage: string,
+  themeName: string,
+  colors: ThemeColorRow[],
+): Promise<TaskLabelColorTheme[]> {
+  const name = themeName.trim().slice(0, 40);
+  if (!name) throw new Error("theme_name_required");
+  const cleaned = colors
+    .filter((c) => c.name.trim() && COLOR_RE.test(c.color))
+    .map((c) => ({ name: c.name.trim().slice(0, 24), color: c.color }))
+    .slice(0, 24);
+  if (cleaned.length === 0) throw new Error("theme_colors_required");
+
+  await sql(
+    `insert into task_label_color_themes (owner_sub, stage, name, colors)
+     values ($1, $2, $3, $4::jsonb)
+     on conflict (owner_sub, stage, name)
+     do update set colors = excluded.colors, created_at = now()`,
+    [ownerSub, stage, name, JSON.stringify(cleaned)],
+  );
+  return listTaskLabelColorThemes(ownerSub, stage);
+}
+
+export async function deleteTaskLabelColorTheme(
+  ownerSub: string,
+  stage: string,
+  themeId: string,
+): Promise<TaskLabelColorTheme[]> {
+  if (!/^[0-9a-f-]{36}$/i.test(themeId)) return listTaskLabelColorThemes(ownerSub, stage);
+  await sql(
+    `delete from task_label_color_themes
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, themeId],
+  );
+  return listTaskLabelColorThemes(ownerSub, stage);
+}
+
+/** 테마 색을 이름으로 맞춰 현재 카테고리에 적용 */
+export async function applyTaskLabelColorTheme(
+  ownerSub: string,
+  stage: string,
+  themeId: string,
+): Promise<TaskLabel[]> {
+  const rows = await sql<{ colors: unknown }>(
+    `select colors from task_label_color_themes
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, themeId],
+  );
+  const themeColors = normalizeThemeColors(rows[0]?.colors);
+  if (themeColors.length === 0) return listTaskLabels(ownerSub, stage);
+
+  const byName = new Map(
+    themeColors.map((c) => [c.name.toLowerCase(), c.color]),
+  );
+  const current = await listTaskLabels(ownerSub, stage);
+  const next = current.map((label) => {
+    const hit = byName.get(label.name.toLowerCase());
+    return hit ? { ...label, color: hit } : label;
+  });
+  return replaceTaskLabels(
+    ownerSub,
+    stage,
+    next.map((l) => ({ id: l.id, name: l.name, color: l.color })),
+  );
+}

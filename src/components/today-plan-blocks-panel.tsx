@@ -16,29 +16,31 @@ import {
   PLAN_TIMELINE_END,
   autoPlacePlanBlocks,
   blocksFromHeightPx,
-  buildPlanObstacles,
   hmToMinutes,
+  layoutTimelineLanes,
   minutesToHm,
   planTimelineAxisLabels,
-  resolvePlanStartMinutes,
-  resolveSpanStartMinutes,
+  snapPlanStartMinutes,
   snapYToStartHm,
   type PlanFixedSpan,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
+import { softLabelBlockStyle } from "@/lib/task-label-colors";
 import type { Task } from "@/lib/types";
 import { compareTasksForList } from "@/lib/task-order";
 import { cn } from "@/lib/utils";
 
 const TIMELINE_START = DEFAULT_PLAN_DAY_START;
 const MIN_PX_PER_SLOT = 13;
-/** 타임라인 맨 위 여백 (반 칸) */
 const TIMELINE_PAD_SLOTS = 0.5;
+
+type LabelInfo = { name: string; color: string };
 
 type Props = {
   tasks: Task[];
   viewDay: string;
   canEdit: boolean;
+  labelById: Map<string, LabelInfo>;
   onPlanChange: (
     taskId: string,
     patch: { planStartTime?: string | null; planBlocks?: number | null },
@@ -47,6 +49,7 @@ type Props = {
     taskId: string,
     patch: { scheduledTime: string; scheduledEndTime: string },
   ) => void | Promise<void>;
+  onUnplace: (taskId: string) => void | Promise<void>;
 };
 
 const DRAG_TASK_MIME = "application/x-totd-plan-task";
@@ -68,16 +71,32 @@ function scheduledDurationMin(task: Task): number {
   return Math.max(PLAN_SLOT_MINUTES, end - hmToMinutes(task.scheduledTime));
 }
 
+function laneBoxStyle(lane: number, laneCount: number): CSSProperties {
+  const gap = 3;
+  const share = 100 / laneCount;
+  return {
+    left: `calc(${lane * share}% + ${gap / 2}px)`,
+    width: `calc(${share}% - ${gap}px)`,
+  };
+}
+
 export function TodayPlanBlocksPanel({
   tasks,
   viewDay,
   canEdit,
+  labelById,
   onPlanChange,
   onScheduleChange,
+  onUnplace,
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
   const [pxPerSlot, setPxPerSlot] = useState(20);
+
+  const taskById = useMemo(
+    () => new Map(tasks.map((t) => [t.id, t])),
+    [tasks],
+  );
 
   const { placements, fixed } = useMemo(
     () => autoPlacePlanBlocks(tasks, viewDay),
@@ -102,6 +121,22 @@ export function TodayPlanBlocksPanel({
   const padPx = TIMELINE_PAD_SLOTS * pxPerSlot;
   const laneHeight = padPx + slotCount * pxPerSlot;
   const ticks = planTimelineAxisLabels(TIMELINE_START, PLAN_TIMELINE_END);
+
+  const laneLayout = useMemo(() => {
+    const bars = [
+      ...fixed.map((f) => ({
+        id: f.taskId,
+        start: f.start,
+        end: f.end,
+      })),
+      ...placements.map((p) => ({
+        id: p.taskId,
+        start: hmToMinutes(p.startHm),
+        end: hmToMinutes(p.endHm),
+      })),
+    ];
+    return layoutTimelineLanes(bars);
+  }, [fixed, placements]);
 
   useLayoutEffect(() => {
     const el = timelineWrapRef.current;
@@ -153,7 +188,7 @@ export function TodayPlanBlocksPanel({
     [laneHeight, padPx],
   );
 
-  const commitDrop = useCallback(
+  const commitDropOnTimeline = useCallback(
     (taskId: string, offsetY: number) => {
       const task = tasks.find((t) => t.id === taskId);
       if (!task) return;
@@ -163,12 +198,7 @@ export function TodayPlanBlocksPanel({
         const desired = hmToMinutes(
           snapYToStartHm(offsetY, TIMELINE_START, pxPerSlot, padPx),
         );
-        const obstacles = buildPlanObstacles(fixed, placements, taskId);
-        const resolved = resolveSpanStartMinutes(
-          desired,
-          durationMin,
-          obstacles,
-        );
+        const resolved = snapPlanStartMinutes(desired, durationMin);
         if (resolved == null) return;
         void onScheduleChange(taskId, {
           scheduledTime: minutesToHm(resolved),
@@ -183,29 +213,14 @@ export function TodayPlanBlocksPanel({
       const desired = hmToMinutes(
         snapYToStartHm(offsetY, TIMELINE_START, pxPerSlot, padPx),
       );
-      const resolved = resolvePlanStartMinutes(
-        desired,
-        durationMin,
-        fixed,
-        placements,
-        taskId,
-      );
+      const resolved = snapPlanStartMinutes(desired, durationMin);
       if (resolved == null) return;
       void onPlanChange(taskId, {
         planBlocks: blocks,
         planStartTime: minutesToHm(resolved),
       });
     },
-    [
-      fixed,
-      onPlanChange,
-      onScheduleChange,
-      padPx,
-      placements,
-      pxPerSlot,
-      tasks,
-      viewDay,
-    ],
+    [onPlanChange, onScheduleChange, padPx, pxPerSlot, tasks, viewDay],
   );
 
   const [resizeState, setResizeState] = useState<{
@@ -316,31 +331,42 @@ export function TodayPlanBlocksPanel({
       resizePreviewDurationMin !== resizeState.startDurationMin
     ) {
       const start = resizeState.fixedStartMin;
-      const end = start + resizePreviewDurationMin;
-      const obstacles = buildPlanObstacles(
-        fixed,
-        placements,
-        resizeState.taskId,
-      );
-      if (!obstacles.some((o) => start < o.end && end > o.start)) {
-        void onScheduleChange(resizeState.taskId, {
-          scheduledTime: minutesToHm(start),
-          scheduledEndTime: minutesToHm(end),
-        });
-      }
+      void onScheduleChange(resizeState.taskId, {
+        scheduledTime: minutesToHm(start),
+        scheduledEndTime: minutesToHm(start + resizePreviewDurationMin),
+      });
     }
     setResizeState(null);
     setResizePreviewBlocks(null);
     setResizePreviewDurationMin(null);
-  }, [
-    fixed,
-    onPlanChange,
-    onScheduleChange,
-    placements,
-    resizePreviewBlocks,
-    resizePreviewDurationMin,
-    resizeState,
-  ]);
+  }, [onPlanChange, onScheduleChange, resizePreviewBlocks, resizePreviewDurationMin, resizeState]);
+
+  const dragMimeHandlers = useCallback(
+    (taskId: string) => ({
+      draggable: canEdit && resizeState?.taskId !== taskId,
+      onDragStart: (e: React.DragEvent) => {
+        e.dataTransfer.setData(DRAG_TASK_MIME, taskId);
+        e.dataTransfer.effectAllowed = "move";
+      },
+    }),
+    [canEdit, resizeState?.taskId],
+  );
+
+  const stylesForTask = useCallback(
+    (taskId: string, auto?: boolean) => {
+      const task = taskById.get(taskId);
+      const label = task?.labelId ? labelById.get(task.labelId) : undefined;
+      if (label?.color) {
+        const soft = softLabelBlockStyle(label.color);
+        return {
+          ...soft,
+          borderStyle: auto ? "dashed" : "solid",
+        } as CSSProperties;
+      }
+      return undefined;
+    },
+    [labelById, taskById],
+  );
 
   const renderBlock = (p: PlanPlacement) => {
     const blocks =
@@ -349,28 +375,26 @@ export function TodayPlanBlocksPanel({
       resizePreviewBlocks != null
         ? resizePreviewBlocks
         : p.blocks;
-    const half = blocks % 1 >= 0.5 && blocks < 1;
     const auto = !p.manual;
+    const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
+    const customStyle = stylesForTask(p.taskId, auto);
 
     return (
       <div
         key={p.taskId}
-        draggable={canEdit && resizeState?.taskId !== p.taskId}
-        onDragStart={(e) => {
-          e.dataTransfer.setData(DRAG_TASK_MIME, p.taskId);
-          e.dataTransfer.effectAllowed = "move";
-        }}
+        {...dragMimeHandlers(p.taskId)}
         className={cn(
-          "group absolute right-0.5 left-0.5 flex flex-col overflow-hidden rounded-md border px-1.5 py-0.5 text-[10px] font-semibold text-[#1B3A66]",
-          auto
-            ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95"
-            : half && blocks < 1
-              ? "border-dashed border-[#C5DCFF] bg-[#EDF5FF]"
-              : "border-[#C5DCFF] bg-[#DCEBFF]",
+          "group absolute flex flex-col overflow-hidden rounded-md border px-1 py-0.5 text-[10px] font-semibold",
+          !customStyle &&
+            (auto
+              ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95 text-[#1B3A66]"
+              : "border-[#C5DCFF] bg-[#DCEBFF] text-[#1B3A66]"),
         )}
         style={{
           top: topForHm(p.startHm),
           height: Math.max(MIN_PX_PER_SLOT - 2, heightForBlocks(blocks)),
+          ...laneBoxStyle(lay.lane, lay.laneCount),
+          ...customStyle,
         }}
       >
         <div className="flex min-h-0 items-start gap-0.5">
@@ -406,19 +430,22 @@ export function TodayPlanBlocksPanel({
       resizePreviewDurationMin != null
         ? resizePreviewDurationMin
         : f.end - f.start;
+    const lay = laneLayout.get(f.taskId) ?? { lane: 0, laneCount: 1 };
+    const customStyle = stylesForTask(f.taskId);
 
     return (
       <div
         key={f.taskId}
-        draggable={canEdit && resizeState?.taskId !== f.taskId}
-        onDragStart={(e) => {
-          e.dataTransfer.setData(DRAG_TASK_MIME, f.taskId);
-          e.dataTransfer.effectAllowed = "move";
-        }}
-        className="group absolute right-0.5 left-0.5 flex flex-col overflow-hidden rounded-md border border-[#D4C4FF] bg-[#F3EEFF] px-1.5 py-0.5 text-[10px] font-semibold text-[#5B35D5]"
+        {...dragMimeHandlers(f.taskId)}
+        className={cn(
+          "group absolute flex flex-col overflow-hidden rounded-md border px-1 py-0.5 text-[10px] font-semibold",
+          !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
+        )}
         style={{
           top: topForMinutes(f.start),
           height: Math.max(MIN_PX_PER_SLOT - 2, heightForMinutes(durationMin)),
+          ...laneBoxStyle(lay.lane, lay.laneCount),
+          ...customStyle,
         }}
       >
         <div className="flex min-h-0 items-start gap-0.5">
@@ -444,6 +471,14 @@ export function TodayPlanBlocksPanel({
     );
   };
 
+  const allowDrop = useCallback((e: React.DragEvent) => {
+    if (!canEdit) return;
+    if (e.dataTransfer.types.includes(DRAG_TASK_MIME)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
+  }, [canEdit]);
+
   const empty =
     placements.length === 0 && fixed.length === 0 && poolTasks.length === 0;
 
@@ -459,7 +494,15 @@ export function TodayPlanBlocksPanel({
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,38%)_minmax(0,1fr)] divide-x divide-[#F2F4F6]">
           <div
             className="flex min-h-0 flex-col bg-[#FAFBFC] dark:bg-[#14161c]"
-            aria-label="배치 전 할 일"
+            aria-label="대기 할 일"
+            onDragOver={allowDrop}
+            onDrop={(e) => {
+              if (!canEdit) return;
+              const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+              if (!taskId) return;
+              e.preventDefault();
+              void onUnplace(taskId);
+            }}
           >
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
@@ -469,23 +512,29 @@ export function TodayPlanBlocksPanel({
               ) : (
                 poolTasks.map((task) => {
                   const onTimeline = placementById.has(task.id);
+                  const label = task.labelId
+                    ? labelById.get(task.labelId)
+                    : undefined;
                   return (
                     <li key={task.id}>
                       <button
                         type="button"
-                        draggable={canEdit}
+                        {...dragMimeHandlers(task.id)}
                         disabled={!canEdit}
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData(DRAG_TASK_MIME, task.id);
-                          e.dataTransfer.effectAllowed = "move";
-                        }}
                         className={cn(
                           "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[11px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
                           !canEdit && "opacity-60",
                           onTimeline && "opacity-70",
                         )}
                       >
-                        <GripVertical className="size-3.5 shrink-0 text-[#B0B8C1]" />
+                        {label ? (
+                          <span
+                            className="size-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: label.color }}
+                          />
+                        ) : (
+                          <GripVertical className="size-3.5 shrink-0 text-[#B0B8C1]" />
+                        )}
                         <span className="min-w-0 flex-1 truncate">
                           {task.title}
                         </span>
@@ -508,19 +557,13 @@ export function TodayPlanBlocksPanel({
           >
             <div
               className="grid min-h-0 flex-1 grid-cols-[34px_1fr]"
-              onDragOver={(e) => {
-                if (!canEdit) return;
-                if (e.dataTransfer.types.includes(DRAG_TASK_MIME)) {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                }
-              }}
+              onDragOver={allowDrop}
               onDrop={(e) => {
                 if (!canEdit) return;
                 const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
                 if (!taskId) return;
                 e.preventDefault();
-                commitDrop(taskId, offsetYFromEvent(e.clientY));
+                commitDropOnTimeline(taskId, offsetYFromEvent(e.clientY));
               }}
             >
               <div

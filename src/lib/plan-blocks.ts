@@ -282,6 +282,83 @@ export function timelineTicks(
 }
 
 /** 실행 블록 축: 8:30 한 번, 이후 정각(1시간)만 */
+export type TimelineLaneBar = { id: string; start: number; end: number };
+
+export type TimelineLaneLayout = { lane: number; laneCount: number };
+
+function gatherOverlapComponent(
+  seed: TimelineLaneBar,
+  all: TimelineLaneBar[],
+): TimelineLaneBar[] {
+  const out: TimelineLaneBar[] = [];
+  const stack = [seed];
+  const seen = new Set<string>();
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (seen.has(cur.id)) continue;
+    seen.add(cur.id);
+    out.push(cur);
+    for (const o of all) {
+      if (
+        !seen.has(o.id) &&
+        cur.start < o.end &&
+        cur.end > o.start
+      ) {
+        stack.push(o);
+      }
+    }
+  }
+  return out;
+}
+
+/** 겹치는 구간을 가로로 나란히 (레인) 배치 */
+export function layoutTimelineLanes(
+  bars: TimelineLaneBar[],
+): Map<string, TimelineLaneLayout> {
+  const out = new Map<string, TimelineLaneLayout>();
+  const visited = new Set<string>();
+
+  for (const bar of bars) {
+    if (visited.has(bar.id)) continue;
+    const component = gatherOverlapComponent(bar, bars);
+    for (const b of component) visited.add(b.id);
+
+    const sorted = [...component].sort(
+      (a, b) => a.start - b.start || a.end - b.end,
+    );
+    const laneEnds: number[] = [];
+    const laneById = new Map<string, number>();
+    for (const b of sorted) {
+      let lane = 0;
+      for (; lane < laneEnds.length; lane++) {
+        if (b.start >= laneEnds[lane]!) break;
+      }
+      if (lane === laneEnds.length) laneEnds.push(b.end);
+      else laneEnds[lane] = b.end;
+      laneById.set(b.id, lane);
+    }
+    const laneCount = Math.max(1, laneEnds.length);
+    for (const b of component) {
+      out.set(b.id, {
+        lane: laneById.get(b.id) ?? 0,
+        laneCount,
+      });
+    }
+  }
+  return out;
+}
+
+/** 수동 배치: 같은 시각 겹침 허용 (레인으로 표시) */
+export function snapPlanStartMinutes(
+  desiredStart: number,
+  durationMin: number,
+): number | null {
+  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
+  const start = Math.max(hmToMinutes(DEFAULT_PLAN_DAY_START), desiredStart);
+  if (start + durationMin > endLimit) return null;
+  return start;
+}
+
 export function planTimelineAxisLabels(
   dayStartHm = DEFAULT_PLAN_DAY_START,
   endHm = PLAN_TIMELINE_END,

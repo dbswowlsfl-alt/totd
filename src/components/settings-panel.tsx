@@ -29,11 +29,16 @@ import {
   deleteExamProgramApi,
   fetchExamOverview,
   fetchLeaveBalance,
-  fetchTaskLabels,
+  applyTaskLabelColorTheme,
+  deleteTaskLabelColorTheme,
+  fetchTaskLabelsWithThemes,
   saveLeaveBalance,
+  saveTaskLabelColorTheme,
   saveTaskLabels,
+  type TaskLabelColorThemeDto,
   type TaskLabelDto,
 } from "@/lib/client-api";
+import { notifyTaskLabelsUpdated } from "@/lib/task-label-colors";
 import {
   getDesktopAutoLaunch,
   hasDesktopNativeControls,
@@ -129,6 +134,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
   >([]);
   const [examDeleteId, setExamDeleteId] = useState<string | null>(null);
   const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
+  const [labelThemes, setLabelThemes] = useState<TaskLabelColorThemeDto[]>([]);
+  const [themeNameDraft, setThemeNameDraft] = useState("");
   const [labelsSaved, setLabelsSaved] = useState(false);
   const [shiftColorsOpen, setShiftColorsOpen] = useState(false);
   const [shiftColorDraft, setShiftColorDraft] = useState<WorkShiftColors>(() =>
@@ -182,9 +189,15 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
     window.addEventListener(WORK_SHIFT_COLORS_EVENT, onShiftColors);
     if (typeof Notification === "undefined") setNotifPerm("unsupported");
     else setNotifPerm(Notification.permission);
-    void fetchTaskLabels()
-      .then(setTaskLabels)
-      .catch(() => setTaskLabels([]));
+    void fetchTaskLabelsWithThemes()
+      .then(({ labels, themes }) => {
+        setTaskLabels(labels);
+        setLabelThemes(themes);
+      })
+      .catch(() => {
+        setTaskLabels([]);
+        setLabelThemes([]);
+      });
     void fetch("/api/auth/me")
       .then((r) => r.json())
       .then(
@@ -412,8 +425,63 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
       const saved = await saveTaskLabels(normalized);
       setTaskLabels(saved);
       setLabelsSaved(true);
+      notifyTaskLabelsUpdated();
     } catch (e) {
       setError(e instanceof Error ? e.message : "카테고리 저장 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onSaveLabelTheme() {
+    const name = themeNameDraft.trim();
+    if (!name) {
+      setError("테마 이름을 입력해 주세요.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const themes = await saveTaskLabelColorTheme(
+        name,
+        taskLabels.map((l) => ({
+          name: l.name,
+          color: normalizeHexColor(l.color) ?? l.color,
+        })),
+      );
+      setLabelThemes(themes);
+      setThemeNameDraft("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "테마 저장 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onApplyLabelTheme(themeId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { labels, themes } = await applyTaskLabelColorTheme(themeId);
+      setTaskLabels(labels);
+      setLabelThemes(themes);
+      setLabelsSaved(true);
+      notifyTaskLabelsUpdated();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "테마 적용 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeleteLabelTheme(themeId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const themes = await deleteTaskLabelColorTheme(themeId);
+      setLabelThemes(themes);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "테마 삭제 실패");
     } finally {
       setBusy(false);
     }
@@ -1001,6 +1069,78 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               <Plus className="mr-1 size-3.5" />
               카테고리 추가
             </Button>
+            <div className="rounded-xl bg-[#F9FAFB] px-2.5 py-2.5 ring-1 ring-[#ECEEF2]">
+              <p className="text-[11px] font-bold text-[#8B95A1]">
+                색 테마 (프리셋)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-[#B0B8C1]">
+                지금 카테고리 색 조합을 이름 붙여 저장하고, 나중에 한 번에
+                적용해요. 블록 탭 색도 같이 바뀝니다.
+              </p>
+              <div className="mt-2 flex gap-1.5">
+                <Input
+                  value={themeNameDraft}
+                  onChange={(e) => setThemeNameDraft(e.target.value)}
+                  placeholder="예: 파스텔, 야간"
+                  className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-white text-[13px] shadow-none"
+                />
+                <Button
+                  type="button"
+                  disabled={busy || taskLabels.length === 0}
+                  className="h-9 shrink-0 rounded-xl bg-[#4E5968] px-3 text-[12px] font-semibold text-white"
+                  onClick={() => void onSaveLabelTheme()}
+                >
+                  저장
+                </Button>
+              </div>
+              {labelThemes.length === 0 ? (
+                <p className="mt-2 text-[11px] text-[#B0B8C1]">
+                  저장된 테마가 없어요.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1">
+                  {labelThemes.map((theme) => (
+                    <li
+                      key={theme.id}
+                      className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 ring-[#ECEEF2]"
+                    >
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                        <span className="truncate text-[12px] font-semibold text-[#191F28]">
+                          {theme.name}
+                        </span>
+                        <span className="inline-flex gap-0.5">
+                          {theme.colors.slice(0, 6).map((c) => (
+                            <span
+                              key={`${theme.id}-${c.name}`}
+                              className="size-2.5 rounded-full ring-1 ring-black/10"
+                              style={{ backgroundColor: c.color }}
+                              title={c.name}
+                            />
+                          ))}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void onApplyLabelTheme(theme.id)}
+                        className="shrink-0 text-[11px] font-bold text-[#3182F6]"
+                      >
+                        적용
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void onDeleteLabelTheme(theme.id)}
+                        className="shrink-0 text-[#B0B8C1] hover:text-[#F04452]"
+                        aria-label={`${theme.name} 테마 삭제`}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <Button
               type="button"
               disabled={busy}

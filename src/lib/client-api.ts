@@ -94,11 +94,27 @@ export type TaskLabelDto = {
   sortOrder: number;
 };
 
+export type TaskLabelColorThemeDto = {
+  id: string;
+  name: string;
+  colors: { name: string; color: string }[];
+  createdAt: number;
+};
+
+export async function fetchTaskLabelsWithThemes(): Promise<{
+  labels: TaskLabelDto[];
+  themes: TaskLabelColorThemeDto[];
+}> {
+  const data = await parse<{
+    labels: TaskLabelDto[];
+    themes?: TaskLabelColorThemeDto[];
+  }>(await fetch("/api/task-labels"));
+  return { labels: data.labels, themes: data.themes ?? [] };
+}
+
 export async function fetchTaskLabels(): Promise<TaskLabelDto[]> {
-  const data = await parse<{ labels: TaskLabelDto[] }>(
-    await fetch("/api/task-labels"),
-  );
-  return data.labels;
+  const { labels } = await fetchTaskLabelsWithThemes();
+  return labels;
 }
 
 export type AutoTaskLabelRuleDto = {
@@ -308,6 +324,49 @@ export async function saveTaskLabels(
     }),
   );
   return data.labels;
+}
+
+export async function saveTaskLabelColorTheme(
+  themeName: string,
+  colors?: { name: string; color: string }[],
+): Promise<TaskLabelColorThemeDto[]> {
+  const data = await parse<{ themes: TaskLabelColorThemeDto[] }>(
+    await fetch("/api/task-labels", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "save_theme",
+        themeName,
+        colors,
+      }),
+    }),
+  );
+  return data.themes;
+}
+
+export async function applyTaskLabelColorTheme(
+  themeId: string,
+): Promise<{ labels: TaskLabelDto[]; themes: TaskLabelColorThemeDto[] }> {
+  return parse(
+    await fetch("/api/task-labels", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "apply_theme", themeId }),
+    }),
+  );
+}
+
+export async function deleteTaskLabelColorTheme(
+  themeId: string,
+): Promise<TaskLabelColorThemeDto[]> {
+  const data = await parse<{ themes: TaskLabelColorThemeDto[] }>(
+    await fetch("/api/task-labels", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "delete_theme", themeId }),
+    }),
+  );
+  return data.themes;
 }
 
 export async function fetchTasksInRange(

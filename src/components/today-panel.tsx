@@ -102,6 +102,7 @@ import {
   findTimeInsertIndex,
   taskTimeKey,
 } from "@/lib/task-order";
+import { TASK_LABELS_UPDATED_EVENT } from "@/lib/task-label-colors";
 import {
   formatKoreanDate,
   formatKstClock,
@@ -558,19 +559,21 @@ export function TodayPanel({
     };
   }, [day.clockInAt, day.tasks]);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchTaskLabels()
-      .then((labels) => {
-        if (!cancelled) setTaskLabels(labels);
-      })
-      .catch(() => {
-        if (!cancelled) setTaskLabels([]);
-      });
-    return () => {
-      cancelled = true;
-    };
+  const reloadTaskLabels = useCallback(() => {
+    void fetchTaskLabels()
+      .then(setTaskLabels)
+      .catch(() => setTaskLabels([]));
   }, []);
+
+  useEffect(() => {
+    reloadTaskLabels();
+  }, [reloadTaskLabels]);
+
+  useEffect(() => {
+    const onLabels = () => reloadTaskLabels();
+    window.addEventListener(TASK_LABELS_UPDATED_EVENT, onLabels);
+    return () => window.removeEventListener(TASK_LABELS_UPDATED_EVENT, onLabels);
+  }, [reloadTaskLabels]);
 
   const labelById = useMemo(() => {
     const map = new Map<string, { name: string; color: string }>();
@@ -1162,6 +1165,32 @@ export function TodayPanel({
       onChange(next);
     },
     [canEditTasks, day.date, onChange],
+  );
+
+  const applyUnplaceFromPlan = useCallback(
+    async (taskId: string) => {
+      if (!canEditTasks) return;
+      const task = day.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      const scheduledToday =
+        task.scheduledDate === day.date && Boolean(task.scheduledTime);
+      const next = await updateTaskDetails(
+        taskId,
+        scheduledToday
+          ? {
+              scheduledDate: null,
+              scheduledTime: "",
+              scheduledEndTime: "",
+            }
+          : {
+              planStartTime: null,
+              planBlocks: null,
+            },
+        day.date,
+      );
+      onChange(next);
+    },
+    [canEditTasks, day.date, day.tasks, onChange],
   );
 
   const dueSheet = dueSheetEnabled ? (
@@ -2123,8 +2152,10 @@ export function TodayPanel({
             tasks={tasksForList}
             viewDay={day.date}
             canEdit={canEditTasks}
+            labelById={labelById}
             onPlanChange={applyPlanSchedule}
             onScheduleChange={applyScheduledFromPlan}
+            onUnplace={applyUnplaceFromPlan}
           />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
