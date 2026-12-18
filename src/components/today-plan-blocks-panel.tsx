@@ -18,10 +18,9 @@ import {
   blocksFromHeightPx,
   hmToMinutes,
   minutesToHm,
-  planEndHmFrom,
+  planTimelineAxisLabels,
   resolvePlanStartMinutes,
   snapYToStartHm,
-  timelineTicks,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
 import type { Task } from "@/lib/types";
@@ -77,7 +76,7 @@ export function TodayPlanBlocksPanel({
   const dayEnd = hmToMinutes(PLAN_TIMELINE_END);
   const slotCount = (dayEnd - dayStart) / PLAN_SLOT_MINUTES;
   const laneHeight = slotCount * pxPerSlot;
-  const ticks = timelineTicks(TIMELINE_START, PLAN_TIMELINE_END);
+  const ticks = planTimelineAxisLabels(TIMELINE_START, PLAN_TIMELINE_END);
 
   useLayoutEffect(() => {
     const el = timelineWrapRef.current;
@@ -199,7 +198,6 @@ export function TodayPlanBlocksPanel({
       resizeState?.taskId === p.taskId && resizePreviewBlocks != null
         ? resizePreviewBlocks
         : p.blocks;
-    const endHm = planEndHmFrom(p.startHm, blocks);
     const half = blocks % 1 >= 0.5 && blocks < 1;
     const auto = !p.manual;
 
@@ -235,9 +233,6 @@ export function TodayPlanBlocksPanel({
             {p.title}
           </span>
         </div>
-        <span className="mt-auto text-[8px] font-medium tabular-nums text-[#6B7684]">
-          {p.startHm}–{endHm}
-        </span>
         {canEdit ? (
           <div
             role="separator"
@@ -264,9 +259,9 @@ export function TodayPlanBlocksPanel({
             실행 블록이 없어요
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-[#8B95A1]">
-            왼쪽 할 일을 오른쪽 타임라인으로 끌어다 놓거나,
+            왼쪽 할 일을 오른쪽 타임라인에 끌어다 놓아
             <br />
-            리스트에서 시계로 길이를 정한 뒤 여기서 시각을 잡아 주세요.
+            시각과 길이를 잡아 주세요.
           </p>
         </div>
       ) : (
@@ -344,17 +339,15 @@ export function TodayPlanBlocksPanel({
                 className="relative border-r border-[#F2F4F6]"
                 style={{ height: laneHeight }}
               >
-                {ticks.map((t, i) =>
-                  i % 2 === 0 ? (
-                    <span
-                      key={t}
-                      className="absolute right-0.5 text-[8px] font-semibold tabular-nums text-[#8B95A1]"
-                      style={{ top: topForHm(t) }}
-                    >
-                      {t}
-                    </span>
-                  ) : null,
-                )}
+                {ticks.map((t) => (
+                  <span
+                    key={t}
+                    className="absolute right-0.5 text-[8px] font-semibold tabular-nums text-[#8B95A1]"
+                    style={{ top: topForHm(t) }}
+                  >
+                    {t}
+                  </span>
+                ))}
               </div>
               <div
                 ref={timelineLaneRef}

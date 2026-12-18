@@ -257,3 +257,19 @@ export function timelineTicks(
   }
   return out;
 }
+
+/** 실행 블록 축: 8:30 한 번, 이후 정각(1시간)만 */
+export function planTimelineAxisLabels(
+  dayStartHm = DEFAULT_PLAN_DAY_START,
+  endHm = PLAN_TIMELINE_END,
+): string[] {
+  const start = hmToMinutes(dayStartHm);
+  const end = hmToMinutes(endHm);
+  const out: string[] = [dayStartHm];
+  let m = Math.ceil((start + 1) / 60) * 60;
+  if (m <= start) m += 60;
+  for (; m <= end; m += 60) {
+    out.push(minutesToHm(m));
+  }
+  return out;
+}

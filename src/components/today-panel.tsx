@@ -91,10 +91,6 @@ import {
 } from "@/components/task-list-rank";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
-  PlanBlockChips,
-  TaskPlanBlockPicker,
-} from "@/components/task-plan-block-picker";
-import {
   FEATURE_TASK_LIST_RANK,
   FEATURE_TASK_WORK_DESK,
   FEATURE_TODAY_DUE_SHEET,
@@ -234,6 +230,53 @@ type Props = {
   miniCalOpenRequest?: number;
   stickyNoteSlot?: ReactNode;
 };
+
+function TodayWorkViewPills({
+  view,
+  onList,
+  onPlan,
+}: {
+  view: "list" | "plan";
+  onList: () => void;
+  onPlan: () => void;
+}) {
+  return (
+    <div
+      className="inline-flex shrink-0 rounded-full bg-[#ECEEF2] p-0.5 text-[10px] font-bold leading-none dark:bg-white/[0.08]"
+      role="tablist"
+      aria-label="오늘 보기"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={view === "list"}
+        onClick={onList}
+        className={cn(
+          "rounded-full px-2 py-1 transition-colors",
+          view === "list"
+            ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+            : "text-[#8B95A1]",
+        )}
+      >
+        리스트
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={view === "plan"}
+        onClick={onPlan}
+        className={cn(
+          "rounded-full px-2 py-1 transition-colors",
+          view === "plan"
+            ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+            : "text-[#8B95A1]",
+        )}
+      >
+        블록
+      </button>
+    </div>
+  );
+}
 
 export function TodayPanel({
   day,
@@ -1053,6 +1096,16 @@ export function TodayPanel({
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
   const isPlanBlocksView =
     FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan";
+  const showWorkViewToggle = FEATURE_TODAY_PLAN_BLOCKS && canEditTasks;
+  const showRoutineRow =
+    !isPlanBlocksView && !isPlanningDay && routines.length > 0;
+  const workViewPills = showWorkViewToggle ? (
+    <TodayWorkViewPills
+      view={todayWorkView}
+      onList={() => setTodayWorkView("list")}
+      onPlan={() => setTodayWorkView("plan")}
+    />
+  ) : null;
 
   const applyListRank = useCallback(
     async (taskId: string, rank: number | null) => {
@@ -1072,24 +1125,6 @@ export function TodayPanel({
     focusedTaskId: rankFocusTaskId,
     onSetRank: applyListRank,
   });
-
-  const applyPlanBlocks = useCallback(
-    async (taskId: string, blocks: number | null) => {
-      if (!canEditTasks) return;
-      const next = await updateTaskDetails(
-        taskId,
-        {
-          planBlocks: blocks,
-          ...(blocks == null || blocks < 0.5
-            ? { planStartTime: null }
-            : {}),
-        },
-        day.date,
-      );
-      onChange(next);
-    },
-    [canEditTasks, day.date, onChange],
-  );
 
   const applyPlanSchedule = useCallback(
     async (
@@ -1526,42 +1561,18 @@ export function TodayPanel({
         )}
       </div>
 
-      {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
-        <div className="flex shrink-0 gap-1 px-5 pb-2">
-          <div className="flex w-full gap-1 rounded-xl bg-[#F2F4F6] p-1 dark:bg-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => setTodayWorkView("list")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
-                todayWorkView === "list"
-                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              리스트
-            </button>
-            <button
-              type="button"
-              onClick={() => setTodayWorkView("plan")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
-                todayWorkView === "plan"
-                  ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              실행 블록
-            </button>
-          </div>
+      {isPlanBlocksView && workViewPills ? (
+        <div className="flex shrink-0 justify-end px-5 pt-0.5 pb-1.5">
+          {workViewPills}
         </div>
       ) : null}
 
-      {!isPlanBlocksView && !isPlanningDay && routines.length > 0 ? (
+      {showRoutineRow ? (
         <div
-          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
+          className="flex shrink-0 items-start justify-between gap-2 px-5 pt-0.5 pb-2.5"
           aria-label="출퇴근 반복 루틴"
         >
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           {routines.map((item) => {
             const done = Boolean(routineChecks[item.id]);
             return (
@@ -1595,6 +1606,17 @@ export function TodayPanel({
               </button>
             );
           })}
+          </div>
+          {taskLabels.length === 0 ? workViewPills : null}
+        </div>
+      ) : null}
+
+      {!isPlanBlocksView &&
+      showWorkViewToggle &&
+      !showRoutineRow &&
+      taskLabels.length === 0 ? (
+        <div className="flex shrink-0 justify-end px-5 pt-0.5 pb-1">
+          {workViewPills}
         </div>
       ) : null}
 
@@ -1698,7 +1720,8 @@ export function TodayPanel({
           ) : null}
 
           {taskLabels.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setSelectedLabelId(null)}
@@ -1739,6 +1762,8 @@ export function TodayPanel({
                   {label.name}
                 </button>
               ))}
+              </div>
+              {workViewPills}
             </div>
           ) : null}
 
@@ -2748,16 +2773,6 @@ export function TodayPanel({
                               </div>
                               {FEATURE_TASK_LIST_RANK ? (
                                 <TaskListRankBadge rank={task.listRank} />
-                              ) : null}
-                              {FEATURE_TODAY_PLAN_BLOCKS ? (
-                                <PlanBlockChips blocks={task.planBlocks} />
-                              ) : null}
-                              {FEATURE_TODAY_PLAN_BLOCKS && canEditTasks ? (
-                                <TaskPlanBlockPicker
-                                  blocks={task.planBlocks}
-                                  disabled={isOptimistic || busy}
-                                  onPick={(b) => applyPlanBlocks(task.id, b)}
-                                />
                               ) : null}
                               {!isOptimistic ? (
                                 <button
