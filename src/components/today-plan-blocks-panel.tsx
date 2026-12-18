@@ -26,6 +26,7 @@ import {
   type PlanFixedSpan,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
+import { isPlanMealTask } from "@/lib/plan-meal";
 import { softLabelBlockStyle } from "@/lib/task-label-colors";
 import type { Task } from "@/lib/types";
 import { compareTasksForList } from "@/lib/task-order";
@@ -113,7 +114,12 @@ export function TodayPlanBlocksPanel({
     return tasks
       .filter((t) => t.status !== "done" && !t.planStartTime)
       .filter((t) => !isScheduledOnDay(t, viewDay))
-      .sort((a, b) => compareTasksForList(a, b, viewDay));
+      .sort((a, b) => {
+        const mealA = isPlanMealTask(a);
+        const mealB = isPlanMealTask(b);
+        if (mealA !== mealB) return mealA ? -1 : 1;
+        return compareTasksForList(a, b, viewDay);
+      });
   }, [tasks, viewDay]);
 
   const dayStart = hmToMinutes(TIMELINE_START);
@@ -377,6 +383,7 @@ export function TodayPlanBlocksPanel({
         ? resizePreviewBlocks
         : p.blocks;
     const auto = !p.manual;
+    const meal = isPlanMealTask({ title: p.title });
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
     const customStyle = stylesForTask(p.taskId, auto);
 
@@ -386,7 +393,10 @@ export function TodayPlanBlocksPanel({
         {...dragMimeHandlers(p.taskId)}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          meal &&
+            "border-[#F5D9A8] bg-[#FFF8ED] text-[#5C4030] text-[14px] leading-none",
           !customStyle &&
+            !meal &&
             (auto
               ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95 text-[#1B3A66]"
               : "border-[#C5DCFF] bg-[#DCEBFF] text-[#1B3A66]"),
@@ -399,13 +409,20 @@ export function TodayPlanBlocksPanel({
         }}
       >
         <div className="flex min-h-0 items-start gap-0.5">
-          <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
-          {p.listRank != null && p.listRank > 0 ? (
+          {!meal ? (
+            <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
+          ) : null}
+          {!meal && p.listRank != null && p.listRank > 0 ? (
             <span className="rounded bg-[#191F28] px-1 text-[9px] font-extrabold text-white tabular-nums">
               {p.listRank}
             </span>
           ) : null}
-          <span className="line-clamp-2 min-w-0 flex-1 leading-tight">
+          <span
+            className={cn(
+              "min-w-0 flex-1 leading-tight",
+              meal ? "text-center" : "line-clamp-2",
+            )}
+          >
             {p.title}
           </span>
         </div>
@@ -551,6 +568,7 @@ export function TodayPlanBlocksPanel({
               ) : (
                 poolTasks.map((task) => {
                   const onTimeline = placementById.has(task.id);
+                  const meal = isPlanMealTask(task);
                   const label = task.labelId
                     ? labelById.get(task.labelId)
                     : undefined;
@@ -562,11 +580,16 @@ export function TodayPlanBlocksPanel({
                         disabled={!canEdit}
                         className={cn(
                           "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          meal &&
+                            "justify-center bg-[#FFF8ED] py-2 text-[18px] ring-[#F5D9A8]/80",
                           !canEdit && "opacity-60",
                           onTimeline && "opacity-70",
                         )}
+                        aria-label={meal ? "식사 블록" : undefined}
                       >
-                        {label ? (
+                        {meal ? (
+                          <span>{task.title}</span>
+                        ) : label ? (
                           <span
                             className="size-2 shrink-0 rounded-full"
                             style={{ backgroundColor: label.color }}
@@ -574,10 +597,12 @@ export function TodayPlanBlocksPanel({
                         ) : (
                           <GripVertical className="size-3.5 shrink-0 text-[#B0B8C1]" />
                         )}
-                        <span className="min-w-0 flex-1 truncate">
-                          {task.title}
-                        </span>
-                        {task.planBlocks && task.planBlocks > 0 ? (
+                        {!meal ? (
+                          <span className="min-w-0 flex-1 truncate">
+                            {task.title}
+                          </span>
+                        ) : null}
+                        {!meal && task.planBlocks && task.planBlocks > 0 ? (
                           <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[10px] font-bold tabular-nums text-[#3182F6]">
                             {task.planBlocks}
                           </span>

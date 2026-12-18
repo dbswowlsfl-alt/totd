@@ -11,6 +11,7 @@ import {
 } from "@/lib/auto-task-label-store";
 import { sql } from "@/lib/db";
 import { attachExamStatusLogsToTasks } from "@/lib/exam-store";
+import { PLAN_MEAL_BLOCKS, PLAN_MEAL_TASK_TITLE } from "@/lib/plan-meal";
 import { polishTip } from "@/lib/polish-tip";
 import { isFullDayLeave } from "@/lib/schedule";
 import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
@@ -330,6 +331,57 @@ async function listLearnings(
   return rows.map(mapLearning);
 }
 
+/** 블록 탭 왼쪽 풀용 🍙 — 리스트·일정에는 쓰지 않음 */
+async function ensurePlanMealBlockTask(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<void> {
+  const existing = await sql<{ id: string; plan_blocks: number | string | null }>(
+    `select id::text, plan_blocks from tasks
+     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4
+     limit 1`,
+    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
+  );
+  if (existing[0]) {
+    const blocks = existing[0].plan_blocks;
+    if (blocks == null || blocks === "" || Number(blocks) < 0.5) {
+      await sql(
+        `update tasks set plan_blocks = $4
+         where id = $1::uuid and owner_sub = $2 and stage = $3`,
+        [existing[0].id, ownerSub, stage, PLAN_MEAL_BLOCKS],
+      );
+    }
+    return;
+  }
+
+  const maxRows = await sql<{ n: number | string }>(
+    `select coalesce(max(sort_order), 0)::int as n
+     from tasks where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const nextOrder = Number(maxRows[0]?.n ?? 0) + 1;
+
+  await sql(
+    `insert into tasks (
+       id, owner_sub, stage, day, title, time, status, category,
+       due_date, scheduled_date, scheduled_time, scheduled_end_time,
+       link_memo, label_id, sort_order, plan_blocks
+     )
+     values ($14::uuid, $1, $2, $3::date, $4, '', 'todo', 'work',
+       null, null, '', '', '', null, $13, $15)`,
+    [
+      ownerSub,
+      stage,
+      day,
+      PLAN_MEAL_TASK_TITLE,
+      nextOrder,
+      crypto.randomUUID(),
+      PLAN_MEAL_BLOCKS,
+    ],
+  );
+}
+
 export async function getDayLog(
   ownerSub: string,
   stage: string,
@@ -350,6 +402,7 @@ export async function getDayLog(
     workForm: (row?.work_form as WorkForm | null) ?? null,
     clockedIn: Boolean(row?.clock_in_at),
   });
+  await ensurePlanMealBlockTask(ownerSub, stage, day);
 
   const dayTasks = await sql<TaskRow>(
     `select ${TASK_SELECT}

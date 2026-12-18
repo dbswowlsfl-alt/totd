@@ -89,6 +89,7 @@ import {
   taskListRankFocusClass,
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
+import { isPlanMealTask } from "@/lib/plan-meal";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
   FEATURE_TASK_LIST_RANK,
@@ -582,10 +583,11 @@ export function TodayPanel({
   }, [taskLabels]);
 
   const tasksForList = useMemo(() => {
+    const visible = day.tasks.filter((t) => !isPlanMealTask(t));
     if (examListFilter === "exam") {
-      return day.tasks.filter((t) => t.examProgramId);
+      return visible.filter((t) => t.examProgramId);
     }
-    return day.tasks;
+    return visible;
   }, [day.tasks, examListFilter]);
 
   const sortedTasks = useMemo(() => {
@@ -2173,7 +2175,7 @@ export function TodayPanel({
         ) : null}
         {isPlanBlocksView ? (
           <TodayPlanBlocksPanel
-            tasks={tasksForList}
+            tasks={day.tasks}
             viewDay={day.date}
             canEdit={canEditTasks}
             labelById={labelById}

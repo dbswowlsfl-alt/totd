@@ -1,3 +1,4 @@
+import { isPlanMealTask } from "@/lib/plan-meal";
 import { compareTasksForList } from "@/lib/task-order";
 import type { Task } from "@/lib/types";
 
@@ -222,6 +223,7 @@ export function autoPlacePlanBlocks(
 
   for (const task of planTasks) {
     if (task.planStartTime) continue;
+    if (isPlanMealTask(task)) continue;
     const blocks = Number(task.planBlocks);
     if (!blocks || blocks <= 0) continue;
     const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
