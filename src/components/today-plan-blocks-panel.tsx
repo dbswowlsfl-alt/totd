@@ -85,6 +85,56 @@ function laneBoxStyle(lane: number, laneCount: number): CSSProperties {
   };
 }
 
+/** 병렬 레인 등 좁을 때 한 줄 …, 호버(title)·탭으로 전문 */
+function PlanTimelineTitle({
+  taskId,
+  title,
+  meal,
+  narrow,
+  detailOpen,
+  onToggleDetail,
+}: {
+  taskId: string;
+  title: string;
+  meal?: boolean;
+  narrow: boolean;
+  detailOpen: boolean;
+  onToggleDetail: (id: string) => void;
+}) {
+  if (meal) {
+    return (
+      <span className="min-w-0 flex-1 text-center leading-none">{title}</span>
+    );
+  }
+  return (
+    <span className="relative min-w-0 flex-1">
+      <span
+        className={cn(
+          "block leading-tight",
+          narrow ? "cursor-pointer truncate" : "line-clamp-2",
+        )}
+        title={narrow ? title : undefined}
+        onClick={(e) => {
+          if (!narrow) return;
+          e.stopPropagation();
+          onToggleDetail(taskId);
+        }}
+      >
+        {title}
+      </span>
+      {narrow && detailOpen ? (
+        <span
+          role="tooltip"
+          className="absolute top-full left-0 z-40 mt-0.5 block max-w-[min(220px,calc(100vw-2rem))] rounded-lg bg-[#191F28] px-2 py-1.5 text-[11px] font-medium leading-snug text-white shadow-lg ring-1 ring-black/10"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {title}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function TodayPlanBlocksPanel({
   tasks,
   viewDay,
@@ -159,6 +209,11 @@ export function TodayPlanBlocksPanel({
     taskId: string;
     offsetY: number;
   } | null>(null);
+  const [titleDetailId, setTitleDetailId] = useState<string | null>(null);
+
+  const toggleTitleDetail = useCallback((taskId: string) => {
+    setTitleDetailId((cur) => (cur === taskId ? null : taskId));
+  }, []);
 
   const durationMinForTask = useCallback(
     (task: Task) => {
@@ -320,6 +375,7 @@ export function TodayPlanBlocksPanel({
     dragGrabOffsetYRef.current = 0;
     setDraggingTaskId(null);
     setDragPreview(null);
+    setTitleDetailId(null);
   }, []);
 
   const onTimelineDragOver = useCallback(
@@ -509,6 +565,7 @@ export function TodayPlanBlocksPanel({
     const auto = !p.manual;
     const meal = isPlanMealTask({ title: p.title });
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
+    const narrow = lay.laneCount > 1;
     const customStyle = stylesForTask(p.taskId, auto);
 
     return (
@@ -521,6 +578,7 @@ export function TodayPlanBlocksPanel({
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
             "border-[#F5D9A8] bg-[#FFF8ED] text-[#5C4030] text-[14px] leading-none",
+          narrow && titleDetailId === p.taskId && "z-30",
           !opts?.preview &&
             !customStyle &&
             !meal &&
@@ -544,14 +602,14 @@ export function TodayPlanBlocksPanel({
               {p.listRank}
             </span>
           ) : null}
-          <span
-            className={cn(
-              "min-w-0 flex-1 leading-tight",
-              meal ? "text-center" : "line-clamp-2",
-            )}
-          >
-            {p.title}
-          </span>
+          <PlanTimelineTitle
+            taskId={p.taskId}
+            title={p.title}
+            meal={meal}
+            narrow={narrow}
+            detailOpen={titleDetailId === p.taskId}
+            onToggleDetail={toggleTitleDetail}
+          />
         </div>
         {canEdit ? (
           <div
@@ -576,6 +634,7 @@ export function TodayPlanBlocksPanel({
         ? resizePreviewDurationMin
         : f.end - f.start;
     const lay = laneLayout.get(f.taskId) ?? { lane: 0, laneCount: 1 };
+    const narrow = lay.laneCount > 1;
     const customStyle = stylesForTask(f.taskId);
 
     return (
@@ -584,6 +643,7 @@ export function TodayPlanBlocksPanel({
         {...dragMimeHandlers(f.taskId)}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          narrow && titleDetailId === f.taskId && "z-30",
           !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
@@ -595,9 +655,13 @@ export function TodayPlanBlocksPanel({
       >
         <div className="flex min-h-0 items-start gap-0.5">
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
-          <span className="line-clamp-2 min-w-0 flex-1 leading-tight">
-            {f.title}
-          </span>
+          <PlanTimelineTitle
+            taskId={f.taskId}
+            title={f.title}
+            narrow={narrow}
+            detailOpen={titleDetailId === f.taskId}
+            onToggleDetail={toggleTitleDetail}
+          />
         </div>
         {canEdit ? (
           <div
