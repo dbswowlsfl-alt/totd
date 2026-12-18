@@ -1131,16 +1131,13 @@ export function TodayPanel({
     onSetRank: applyListRank,
   });
 
-  const planLayoutResetOnceRef = useRef(false);
-  useEffect(() => {
-    if (planLayoutResetOnceRef.current) return;
-    if (window.location.hash !== "#reset-plan-layout") return;
-    planLayoutResetOnceRef.current = true;
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+  const resetPlanLayout = useCallback(async () => {
     if (!canEditTasks) return;
-    void postDay({ action: "reset_plan_layout", date: day.date })
-      .then(onChange)
-      .catch(() => undefined);
+    const next = await postDay({
+      action: "reset_plan_layout",
+      date: day.date,
+    });
+    onChange(next);
   }, [canEditTasks, day.date, onChange]);
 
   const patchTaskOptimistic = useCallback(
@@ -2305,6 +2302,7 @@ export function TodayPanel({
             onScheduleChange={applyScheduledFromPlan}
             onUnplace={applyUnplaceFromPlan}
             onDuplicatePlanBlock={duplicatePlanBlockAt}
+            onResetPlanLayout={resetPlanLayout}
           />
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">

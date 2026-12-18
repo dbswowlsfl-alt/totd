@@ -73,6 +73,7 @@ type Props = {
       planLaneIndex: 0 | 1;
     },
   ) => void | Promise<void>;
+  onResetPlanLayout: () => void | Promise<void>;
 };
 
 type PlanClipboard = { op: "copy" | "cut"; taskId: string };
@@ -148,6 +149,7 @@ export function TodayPlanBlocksPanel({
   onScheduleChange,
   onUnplace,
   onDuplicatePlanBlock,
+  onResetPlanLayout,
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
@@ -1087,8 +1089,34 @@ export function TodayPlanBlocksPanel({
     },
   };
 
+  const requestResetPlanLayout = useCallback(() => {
+    if (!canEdit) return;
+    const ok = window.confirm(
+      "고정 일정(캘린더)과 식사(🍙)만 남기고, 나머지 실행 블록을 할 일 목록으로 되돌릴까요?",
+    );
+    if (!ok) return;
+    void onResetPlanLayout();
+    setClipboard(null);
+    clipboardRef.current = null;
+    pasteSlotRef.current = null;
+    setPasteSlot(null);
+    setPasteMode(false);
+    setSelectedTaskId(null);
+  }, [canEdit, onResetPlanLayout]);
+
   return (
     <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
+      {canEdit ? (
+        <div className="flex shrink-0 justify-end border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
+          <button
+            type="button"
+            onClick={requestResetPlanLayout}
+            className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+          >
+            재배치
+          </button>
+        </div>
+      ) : null}
       {empty ? (
         <div className="px-4 py-8 text-center">
           <p className="text-[15px] font-semibold text-[#191F28]">
