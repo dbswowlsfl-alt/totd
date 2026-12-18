@@ -32,6 +32,7 @@ export function ExamPrepStrip({
         const active = d.dateKey === viewDate;
         const hasTasks = datesWithTasks.has(d.dateKey);
         const isExam = d.daysBefore === 0;
+        const isAfterExam = d.daysBefore < 0;
         const dropHot = dropEnabled && dropHighlightDate === d.dateKey;
         return (
           <button
@@ -67,9 +68,13 @@ export function ExamPrepStrip({
                 "block h-2 w-full max-w-[14px] rounded-full",
                 isExam
                   ? "bg-[#F59E0B]"
-                  : hasTasks
-                    ? "bg-[#3182F6]"
-                    : "bg-[#E5E8EB]",
+                  : isAfterExam
+                    ? hasTasks
+                      ? "bg-[#A855F7]"
+                      : "bg-[#EDE9FE]"
+                    : hasTasks
+                      ? "bg-[#3182F6]"
+                      : "bg-[#E5E8EB]",
                 active && "ring-2 ring-[#3182F6]/40 ring-offset-1",
               )}
             />

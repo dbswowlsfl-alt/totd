@@ -34,8 +34,8 @@ type Props = {
   chipsById: Map<string, string>;
   onAppendStep: (tplId: string, chipId: string) => void;
   onRemoveStepAt: (tplId: string, index: number) => void;
-  weekTab: 1 | 2;
-  onWeekTab: (w: 1 | 2) => void;
+  weekTab: 1 | 2 | 3;
+  onWeekTab: (w: 1 | 2 | 3) => void;
   weekGrid: (ExamPrepDay | null)[];
   scheduleOccurrence: string | null;
   templatesOnDay: (daysBefore: number) => ExamTaskTemplateDto[];
@@ -264,13 +264,13 @@ export function ExamSetupWizardLegacy(props: Props) {
               ))}
             </div>
             <div className="mb-2 flex gap-2">
-              {([1, 2] as const).map((w) => (
+              {([1, 2, 3] as const).map((w) => (
                 <button
                   key={w}
                   type="button"
                   onClick={() => onWeekTab(w)}
                   className={cn(
-                    "h-8 flex-1 rounded-lg text-[12px] font-bold",
+                    "h-8 flex-1 rounded-lg text-[11px] font-bold",
                     weekTab === w
                       ? "bg-[#191F28] text-white"
                       : "bg-[#F2F4F6] text-[#6B7684]",

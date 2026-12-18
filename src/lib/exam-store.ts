@@ -1,3 +1,8 @@
+import {
+  clampDaysBeforeExam,
+  examPrepDateRange,
+  isDateInExamPrepWindow,
+} from "@/lib/exam-prep-dates";
 import { sql } from "@/lib/db";
 import type { Task } from "@/lib/types";
 
@@ -22,7 +27,7 @@ export type ExamTaskTemplate = {
   id: string;
   programId: string;
   title: string;
-  /** 0=시험일 … 13=13일 전. null이면 달력 미배정 */
+  /** 양수=시험 전, 0=D-Day, 음수=시험 후. null이면 달력 미배정 */
   daysBeforeExam: number | null;
   stepChipIds: string[];
   labelId: string | null;
@@ -334,7 +339,7 @@ export async function saveExamProgram(input: {
       let days: number | null =
         t.daysBeforeExam === undefined || t.daysBeforeExam === null
           ? null
-          : Math.min(13, Math.max(0, Math.floor(t.daysBeforeExam)));
+          : clampDaysBeforeExam(t.daysBeforeExam);
       const steps = (t.stepChipIds ?? []).filter((id) =>
         pipelineChipIds.has(id),
       );
@@ -452,8 +457,8 @@ export async function syncExamOccurrenceTasks(
 
   for (const tpl of templates) {
     const offset = Number(tpl.days_before_exam ?? 0);
-    if (offset < 0 || offset > 13) continue;
     const taskDay = addDays(occurrenceDate, -offset);
+    if (!isDateInExamPrepWindow(occurrenceDate, taskDay)) continue;
     const exists = await sql<{ n: string }>(
       `select count(*)::text as n from tasks
        where owner_sub = $1 and stage = $2
@@ -667,6 +672,32 @@ export async function listExamTasksForOccurrence(
   programId: string,
   occurrenceDate: string,
 ): Promise<Task[]> {
+  const programRows = await sql<{
+    interval_weeks: number;
+    anchor_date: string;
+  }>(
+    `select interval_weeks, anchor_date::text from exam_programs
+     where id = $1::uuid and owner_sub = $2 and stage = $3`,
+    [programId, ownerSub, stage],
+  );
+  const prog = programRows[0];
+  const { start: windowStart, end: windowEnd } =
+    examPrepDateRange(occurrenceDate);
+  let previousOccurrence: string | null = null;
+  if (prog) {
+    const horizonStart = addDays(windowStart, -365);
+    const prior = listExamOccurrences(
+      {
+        intervalWeeks: Number(prog.interval_weeks ?? 2),
+        anchorDate: prog.anchor_date.slice(0, 10),
+      },
+      horizonStart,
+      occurrenceDate,
+      64,
+    ).filter((d) => d < occurrenceDate);
+    previousOccurrence = prior[prior.length - 1] ?? null;
+  }
+
   const rows = await sql<Record<string, unknown>>(
     `select id::text, title, time, status, category,
             due_date, scheduled_date, scheduled_time, scheduled_end_time,
@@ -676,9 +707,25 @@ export async function listExamTasksForOccurrence(
      from tasks
      where owner_sub = $1 and stage = $2
        and exam_program_id = $3::uuid
-       and exam_occurrence_date = $4::date
+       and (
+         exam_occurrence_date = $4::date
+         or (
+           $5::date is not null
+           and exam_occurrence_date = $5::date
+           and day::date >= $6::date
+           and day::date <= $7::date
+         )
+       )
      order by day asc, sort_order asc, created_at asc`,
-    [ownerSub, stage, programId, occurrenceDate],
+    [
+      ownerSub,
+      stage,
+      programId,
+      occurrenceDate,
+      previousOccurrence,
+      windowStart,
+      windowEnd,
+    ],
   );
   const taskIds = rows.map((r) => String(r.id));
   const [eventsByTask, memosByTask] = await Promise.all([

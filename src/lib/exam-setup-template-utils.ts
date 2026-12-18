@@ -37,5 +37,6 @@ export function countNeedsSetup(templates: ExamTaskTemplateDto[]): number {
 
 export function formatDaysBeforeLabel(daysBefore: number): string {
   if (daysBefore === 0) return "D-Day";
-  return `D-${daysBefore}`;
+  if (daysBefore > 0) return `D-${daysBefore}`;
+  return `D+${Math.abs(daysBefore)}`;
 }

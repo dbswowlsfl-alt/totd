@@ -35,8 +35,8 @@ type Props = {
   onAppendStep: (tplId: string, chipId: string) => void;
   onRemoveStepAt: (tplId: string, index: number) => void;
   onCopyStepsFrom: (targetId: string, sourceId: string) => void;
-  weekTab: 1 | 2;
-  onWeekTab: (w: 1 | 2) => void;
+  weekTab: 1 | 2 | 3;
+  onWeekTab: (w: 1 | 2 | 3) => void;
   weekGrid: (ExamPrepDay | null)[];
   scheduleOccurrence: string | null;
   templatesOnDay: (daysBefore: number) => ExamTaskTemplateDto[];
@@ -294,7 +294,7 @@ export function ExamSetupWizardV2(props: Props) {
                     <p className="text-[13px] leading-relaxed text-[#6B7684]">
                       위 목록에서 업무를 누르면
                       <br />
-                      시험 전 2주 미니달력이 열려요.
+                      시험 전후 3주 미니달력이 열려요.
                     </p>
                     {selectedTpl.daysBeforeExam != null ? (
                       <p className="mt-2 text-[12px] font-semibold text-[#3182F6]">
@@ -375,8 +375,8 @@ function LegacyWeekGrid({
   templatesOnDay,
   onAssignDay,
 }: {
-  weekTab: 1 | 2;
-  onWeekTab: (w: 1 | 2) => void;
+  weekTab: 1 | 2 | 3;
+  onWeekTab: (w: 1 | 2 | 3) => void;
   weekGrid: (ExamPrepDay | null)[];
   selectedTpl: ExamTaskTemplateDto;
   scheduleOccurrence: string | null;
@@ -386,7 +386,7 @@ function LegacyWeekGrid({
   return (
     <>
       <div className="mb-2 flex gap-2">
-        {([1, 2] as const).map((w) => (
+        {([1, 2, 3] as const).map((w) => (
           <button
             key={w}
             type="button"

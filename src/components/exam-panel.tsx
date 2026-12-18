@@ -210,7 +210,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     useState<ConfigureSegment>("steps");
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [syncHintTick, setSyncHintTick] = useState(0);
-  const [weekTab, setWeekTab] = useState<1 | 2>(2);
+  const [weekTab, setWeekTab] = useState<1 | 2 | 3>(2);
   const [viewDate, setViewDate] = useState(todayKeyKst());
   const [examSubTab, setExamSubTab] = useState<"today" | "flow">("today");
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);

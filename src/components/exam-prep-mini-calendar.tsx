@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { ExamTaskTemplateDto } from "@/lib/client-api";
 import {
   examPrepCalendarGrid,
+  listExamPrepDates,
   type ExamPrepDay,
 } from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
@@ -22,7 +23,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** 오늘 탭 미니달력과 비슷한 셀 스타일 · 시험 전 14일만 표시 */
+/** 오늘 탭 미니달력과 비슷한 셀 스타일 · 시험 주 전후 3주 */
 export function ExamPrepMiniCalendar({
   occurrenceDate,
   taskTitle,
@@ -56,8 +57,11 @@ export function ExamPrepMiniCalendar({
               {taskTitle}
             </p>
             <p className="mt-1 text-[11px] font-medium text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrenceDate)} · 전 2주 (
-              {formatDaysBeforeLabel(13)} ~ D-Day)
+              시험일 {formatKoreanDateShort(occurrenceDate)} · 시험 주 전후 3주 (
+              {formatDaysBeforeLabel(
+                listExamPrepDates(occurrenceDate)[0]?.daysBefore ?? 0,
+              )}{" "}
+              ~ {formatDaysBeforeLabel(-7)})
             </p>
           </div>
           <button
