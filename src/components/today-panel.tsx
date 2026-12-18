@@ -1129,68 +1129,92 @@ export function TodayPanel({
     onSetRank: applyListRank,
   });
 
+  const patchTaskOptimistic = useCallback(
+    (taskId: string, patch: Partial<Task>) => {
+      const optimistic: DayLog = {
+        ...dayRef.current,
+        tasks: dayRef.current.tasks.map((t) =>
+          t.id === taskId ? { ...t, ...patch } : t,
+        ),
+      };
+      dayRef.current = optimistic;
+      onChange(optimistic);
+    },
+    [onChange],
+  );
+
+  const syncTaskDetails = useCallback(
+    (taskId: string, patch: Parameters<typeof updateTaskDetails>[1]) => {
+      void updateTaskDetails(taskId, patch, day.date)
+        .then((next) => {
+          if (next && dayRef.current.date === day.date) {
+            dayRef.current = next;
+            onChange(next);
+          }
+        })
+        .catch(() => {
+          void fetchDay(day.date).then(onChange).catch(() => undefined);
+        });
+    },
+    [day.date, onChange],
+  );
+
   const applyPlanSchedule = useCallback(
-    async (
+    (
       taskId: string,
       patch: { planStartTime?: string | null; planBlocks?: number | null },
     ) => {
       if (!canEditTasks) return;
-      const next = await updateTaskDetails(taskId, patch, day.date);
-      onChange(next);
+      patchTaskOptimistic(taskId, patch);
+      syncTaskDetails(taskId, patch);
     },
-    [canEditTasks, day.date, onChange],
+    [canEditTasks, patchTaskOptimistic, syncTaskDetails],
   );
 
   const applyScheduledFromPlan = useCallback(
-    async (
+    (
       taskId: string,
       patch: { scheduledTime: string; scheduledEndTime: string },
     ) => {
       if (!canEditTasks) return;
-      const next = await updateTaskDetails(
-        taskId,
-        {
-          scheduledDate: day.date,
-          scheduledTime: patch.scheduledTime,
-          scheduledEndTime: patch.scheduledEndTime,
-        },
-        day.date,
-      );
+      const apiPatch = {
+        scheduledDate: day.date,
+        scheduledTime: patch.scheduledTime,
+        scheduledEndTime: patch.scheduledEndTime,
+      };
+      patchTaskOptimistic(taskId, apiPatch);
       void checkAndAlertConflict(
         day.date,
         patch.scheduledTime,
         patch.scheduledEndTime,
         taskId,
       );
-      onChange(next);
+      syncTaskDetails(taskId, apiPatch);
     },
-    [canEditTasks, day.date, onChange],
+    [canEditTasks, day.date, patchTaskOptimistic, syncTaskDetails],
   );
 
   const applyUnplaceFromPlan = useCallback(
-    async (taskId: string) => {
+    (taskId: string) => {
       if (!canEditTasks) return;
-      const task = day.tasks.find((t) => t.id === taskId);
+      const task = dayRef.current.tasks.find((t) => t.id === taskId);
       if (!task) return;
       const scheduledToday =
         task.scheduledDate === day.date && Boolean(task.scheduledTime);
-      const next = await updateTaskDetails(
-        taskId,
-        scheduledToday
-          ? {
-              scheduledDate: null,
-              scheduledTime: "",
-              scheduledEndTime: "",
-            }
-          : {
-              planStartTime: null,
-              planBlocks: null,
-            },
-        day.date,
-      );
-      onChange(next);
+      const patch = scheduledToday
+        ? {
+            scheduledDate: null,
+            scheduledTime: "",
+            scheduledEndTime: "",
+          }
+        : {
+            planStartTime: null,
+            planBlocks: null,
+          };
+      patchTaskOptimistic(taskId, patch);
+      syncTaskDetails(taskId, patch);
     },
-    [canEditTasks, day.date, day.tasks, onChange],
+    [canEditTasks, day.date, patchTaskOptimistic, syncTaskDetails],
   );
 
   const dueSheet = dueSheetEnabled ? (

@@ -205,12 +205,7 @@ export function autoPlacePlanBlocks(
     const start = hmToMinutes(task.planStartTime);
     const end = start + durationMin;
     if (end > endLimit) continue;
-    if (overlapsFixed(start, end, fixed)) continue;
-    if (
-      overlapsAny(start, end, placements.map(placementToSpan))
-    ) {
-      continue;
-    }
+    // 같은 시각 동시 배치 허용 (타임라인에서 레인으로 나란히 표시)
     placements.push({
       taskId: task.id,
       title: task.title,
