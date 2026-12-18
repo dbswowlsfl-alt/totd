@@ -894,7 +894,7 @@ export function TodayPlanBlocksPanel({
           )}
           <div
             ref={timelineWrapRef}
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden"
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
             aria-label={eveningMode ? "18시 이후 타임라인" : "실행 타임라인"}
           >
             {eveningMode ? (
@@ -914,30 +914,32 @@ export function TodayPlanBlocksPanel({
                 </span>
               </button>
             ) : null}
-            <div
-              className="grid min-h-0 flex-1 grid-cols-[38px_1fr]"
-              onDragOver={onTimelineDragOver}
-              onDragLeave={(e) => {
-                if (
-                  e.currentTarget.contains(e.relatedTarget as Node | null)
-                ) {
-                  return;
-                }
-                setDragPreview(null);
-              }}
-              onDrop={(e) => {
-                if (!canEdit) return;
-                const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
-                if (!taskId) return;
-                e.preventDefault();
-                commitDropOnTimeline(
-                  taskId,
-                  blockTopYFromClientY(e.clientY),
-                  e.clientX,
-                );
-                clearDrag();
-              }}
-            >
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div
+                className="grid grid-cols-[38px_1fr]"
+                style={{ height: laneHeight }}
+                onDragOver={onTimelineDragOver}
+                onDragLeave={(e) => {
+                  if (
+                    e.currentTarget.contains(e.relatedTarget as Node | null)
+                  ) {
+                    return;
+                  }
+                  setDragPreview(null);
+                }}
+                onDrop={(e) => {
+                  if (!canEdit) return;
+                  const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+                  if (!taskId) return;
+                  e.preventDefault();
+                  commitDropOnTimeline(
+                    taskId,
+                    blockTopYFromClientY(e.clientY),
+                    e.clientX,
+                  );
+                  clearDrag();
+                }}
+              >
               <div
                 className="relative border-r border-[#F2F4F6]"
                 style={{ height: laneHeight }}
@@ -994,17 +996,12 @@ export function TodayPlanBlocksPanel({
                   : null}
               </div>
             </div>
+            </div>
             {!eveningMode ? (
               <button
                 type="button"
-                disabled={!canEdit}
                 onClick={enterEveningTimeline}
-                className={cn(
-                  "flex shrink-0 w-full items-center justify-center gap-2 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] py-3 text-center transition-colors",
-                  canEdit
-                    ? "hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:scale-[0.99]"
-                    : "opacity-60",
-                )}
+                className="flex shrink-0 w-full items-center justify-center gap-2 border-t border-[#E5E8EB] bg-gradient-to-b from-[#F2F4F6]/80 to-[#ECEEF2] py-3 text-center transition-colors hover:from-[#EDE4FF]/50 hover:to-[#E5E8EB] active:scale-[0.99]"
                 aria-label="18시 이후 타임라인 열기"
               >
                 <span className="text-[22px] leading-none" aria-hidden>
