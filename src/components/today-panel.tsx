@@ -1164,7 +1164,11 @@ export function TodayPanel({
   const applyPlanSchedule = useCallback(
     (
       taskId: string,
-      patch: { planStartTime?: string | null; planBlocks?: number | null },
+      patch: {
+        planStartTime?: string | null;
+        planBlocks?: number | null;
+        planLaneIndex?: number | null;
+      },
     ) => {
       if (!canEditTasks) return;
       patchTaskOptimistic(taskId, patch);
@@ -1212,6 +1216,7 @@ export function TodayPanel({
         : {
             planStartTime: null,
             planBlocks: null,
+            planLaneIndex: null,
           };
       patchTaskOptimistic(taskId, patch);
       syncTaskDetails(taskId, patch);

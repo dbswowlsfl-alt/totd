@@ -89,6 +89,7 @@ type TaskRow = {
   list_rank: number | string | null;
   plan_blocks: number | string | null;
   plan_start_time: string | null;
+  plan_lane_index: number | string | null;
   created_at: string | Date;
   exam_program_id?: string | null;
   exam_occurrence_date?: string | Date | null;
@@ -176,6 +177,10 @@ function mapTask(row: TaskRow): Task {
     planStartTime: row.plan_start_time
       ? normalizeHm(row.plan_start_time)
       : null,
+    planLaneIndex:
+      row.plan_lane_index == null || row.plan_lane_index === ""
+        ? null
+        : Math.min(1, Math.max(0, Number(row.plan_lane_index))),
     createdAt:
       row.created_at instanceof Date
         ? row.created_at.getTime()
@@ -195,7 +200,7 @@ function mapTask(row: TaskRow): Task {
 }
 
 const TASK_SELECT =
-  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, plan_blocks, plan_start_time, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
+  "id::text, title, time, status, category, due_date, scheduled_date, scheduled_time, scheduled_end_time, pinned, priority, day, link_memo, label_id::text, sort_order, list_rank, plan_blocks, plan_start_time, plan_lane_index, created_at, exam_program_id::text, exam_occurrence_date, exam_template_id::text, workflow_stage_id::text, exam_step_index";
 
 /** 마감일 또는 진행 일시가 있는 미완료 업무 — 임박순(날짜 → 시각) */
 export async function listOpenDueTasks(
@@ -1684,6 +1689,7 @@ export async function updateTask(
     listRank?: number | null;
     planBlocks?: number | null;
     planStartTime?: string | null;
+    planLaneIndex?: number | null;
   },
   viewDate?: string | null,
 ): Promise<DayLog | null> {
@@ -1779,6 +1785,14 @@ export async function updateTask(
       : current.plan_start_time
         ? normalizeHm(current.plan_start_time)
         : null;
+  const nextPlanLane =
+    patch.planLaneIndex !== undefined
+      ? patch.planLaneIndex == null
+        ? null
+        : Math.min(1, Math.max(0, Math.floor(patch.planLaneIndex)))
+      : current.plan_lane_index == null || current.plan_lane_index === ""
+        ? null
+        : Math.min(1, Math.max(0, Number(current.plan_lane_index)));
 
   const currentDay = toDateKey(current.day);
   const nextDay = !nextDue && nextSched ? nextSched : currentDay;
@@ -1801,7 +1815,8 @@ export async function updateTask(
          label_id = $14::uuid,
          list_rank = $15,
          plan_blocks = $16,
-         plan_start_time = $17
+         plan_start_time = $17,
+         plan_lane_index = $18
      where id = $3::uuid and owner_sub = $1 and stage = $2`,
     [
       ownerSub,
@@ -1821,6 +1836,7 @@ export async function updateTask(
       nextListRank,
       nextPlanBlocks,
       nextPlanStart,
+      nextPlanLane,
     ],
   );
 

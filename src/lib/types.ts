@@ -39,6 +39,8 @@ export type Task = {
   planBlocks?: number | null;
   /** 실행 계획 시작 시각 HH:mm (당일) */
   planStartTime?: string | null;
+  /** 타임라인 병렬 열 (0=왼쪽, 1=오른쪽) */
+  planLaneIndex?: number | null;
   createdAt: number;
   examProgramId?: string | null;
   examOccurrenceDate?: string | null;

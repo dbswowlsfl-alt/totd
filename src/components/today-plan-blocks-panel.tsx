@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronRight, GripVertical } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_EVENING_END,
@@ -22,9 +22,9 @@ import {
   blocksFromHeightPx,
   hmToMinutes,
   planEndHmFrom,
-  applyDragLaneBoost,
   layoutTimelineLanes,
   minutesToHm,
+  planLaneFromClientX,
   planTimelineAxisLabels,
   resolvePlanDropStartMinutes,
   toLaneBars,
@@ -51,7 +51,11 @@ type Props = {
   labelById: Map<string, LabelInfo>;
   onPlanChange: (
     taskId: string,
-    patch: { planStartTime?: string | null; planBlocks?: number | null },
+    patch: {
+      planStartTime?: string | null;
+      planBlocks?: number | null;
+      planLaneIndex?: number | null;
+    },
   ) => void | Promise<void>;
   onScheduleChange: (
     taskId: string,
@@ -205,15 +209,30 @@ export function TodayPlanBlocksPanel({
     ];
   }, [visibleFixed, visiblePlacements]);
 
-  const createdAtById = useMemo(
-    () => new Map(tasks.map((t) => [t.id, t.createdAt])),
-    [tasks],
-  );
+  const laneOrderById = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tasks) {
+      if (isPlanMealTask(t)) m.set(t.id, -1_000_000_000);
+      else if (t.planLaneIndex != null) {
+        m.set(t.id, t.planLaneIndex * 1_000_000_000 + t.createdAt);
+      } else m.set(t.id, t.createdAt);
+    }
+    return m;
+  }, [tasks]);
+
+  const planLaneById = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const t of tasks) {
+      if (t.planLaneIndex != null) m.set(t.id, t.planLaneIndex);
+    }
+    return m;
+  }, [tasks]);
 
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<{
     taskId: string;
     offsetY: number;
+    laneIndex: 0 | 1;
   } | null>(null);
   const durationMinForTask = useCallback(
     (task: Task) => {
@@ -264,14 +283,18 @@ export function TodayPlanBlocksPanel({
         });
       }
     }
-    let bars = toLaneBars(spans, createdAtById);
-    bars = applyDragLaneBoost(bars, dragPreview?.taskId ?? null);
-    return layoutTimelineLanes(bars);
+    let bars = toLaneBars(spans, laneOrderById);
+    const pinned = new Map(planLaneById);
+    if (dragPreview?.laneIndex != null) {
+      pinned.set(dragPreview.taskId, dragPreview.laneIndex);
+    }
+    return layoutTimelineLanes(bars, pinned);
   }, [
-    createdAtById,
     dragPreview,
     dropBarsBase,
     durationMinForTask,
+    laneOrderById,
+    planLaneById,
     previewStartMin,
     taskById,
   ]);
@@ -337,8 +360,15 @@ export function TodayPlanBlocksPanel({
     }
   }, [canEdit]);
 
+  const laneIndexFromClientX = useCallback((clientX: number): 0 | 1 => {
+    const lane = timelineLaneRef.current;
+    if (!lane) return 1;
+    const rect = lane.getBoundingClientRect();
+    return planLaneFromClientX(clientX, rect.left, rect.width);
+  }, []);
+
   const commitDropOnTimeline = useCallback(
-    (taskId: string, offsetY: number) => {
+    (taskId: string, offsetY: number, clientX: number) => {
       const task = tasks.find((t) => t.id === taskId);
       if (!task) return;
 
@@ -365,14 +395,36 @@ export function TodayPlanBlocksPanel({
 
       const blocks =
         task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
+      const startHm = minutesToHm(resolved);
+      let planLaneIndex = laneIndexFromClientX(clientX);
+
+      const mealPeer = tasks.find(
+        (t) =>
+          t.id !== taskId &&
+          isPlanMealTask(t) &&
+          t.planStartTime === startHm,
+      );
+      if (isPlanMealTask(task)) {
+        planLaneIndex = 0;
+      } else if (mealPeer) {
+        if (planLaneIndex === 0) {
+          void onPlanChange(mealPeer.id, { planLaneIndex: 1 });
+        } else {
+          planLaneIndex = 1;
+          void onPlanChange(mealPeer.id, { planLaneIndex: 0 });
+        }
+      }
+
       void onPlanChange(taskId, {
         planBlocks: blocks,
-        planStartTime: minutesToHm(resolved),
+        planStartTime: startHm,
+        planLaneIndex,
       });
     },
     [
       dropBarsBase,
       durationMinForTask,
+      laneIndexFromClientX,
       onPlanChange,
       onScheduleChange,
       padPx,
@@ -382,6 +434,25 @@ export function TodayPlanBlocksPanel({
       timelineStartHm,
       viewDay,
     ],
+  );
+
+  const swapPlanLane = useCallback(
+    (taskId: string) => {
+      const task = taskById.get(taskId);
+      if (!task?.planStartTime) return;
+      const myLane = task.planLaneIndex ?? 0;
+      const peer = tasks.find(
+        (t) => t.id !== taskId && t.planStartTime === task.planStartTime,
+      );
+      if (peer) {
+        const peerLane = peer.planLaneIndex ?? (myLane === 0 ? 1 : 0);
+        void onPlanChange(taskId, { planLaneIndex: peerLane });
+        void onPlanChange(peer.id, { planLaneIndex: myLane });
+      } else {
+        void onPlanChange(taskId, { planLaneIndex: myLane === 0 ? 1 : 0 });
+      }
+    },
+    [onPlanChange, taskById, tasks],
   );
 
   const clearDrag = useCallback(() => {
@@ -407,9 +478,10 @@ export function TodayPlanBlocksPanel({
       setDragPreview({
         taskId: draggingTaskId,
         offsetY: blockTopYFromClientY(e.clientY),
+        laneIndex: laneIndexFromClientX(e.clientX),
       });
     },
-    [allowDrop, blockTopYFromClientY, draggingTaskId],
+    [allowDrop, blockTopYFromClientY, draggingTaskId, laneIndexFromClientX],
   );
 
   const [resizeState, setResizeState] = useState<{
@@ -625,6 +697,19 @@ export function TodayPlanBlocksPanel({
           ) : null}
           <PlanTimelineTitle title={p.title} meal={meal} narrow={narrow} />
         </div>
+        {narrow && canEdit && !meal && !opts?.preview ? (
+          <button
+            type="button"
+            className="absolute top-0.5 right-0.5 z-10 rounded bg-white/95 p-0.5 text-[#6B7684] shadow-sm ring-1 ring-black/5 hover:text-[#3182F6]"
+            aria-label="왼쪽·오른쪽 열 바꾸기"
+            onClick={(e) => {
+              e.stopPropagation();
+              swapPlanLane(p.taskId);
+            }}
+          >
+            <ArrowLeftRight className="size-3" />
+          </button>
+        ) : null}
         {canEdit ? (
           <div
             role="separator"
@@ -843,7 +928,11 @@ export function TodayPlanBlocksPanel({
                 const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
                 if (!taskId) return;
                 e.preventDefault();
-                commitDropOnTimeline(taskId, blockTopYFromClientY(e.clientY));
+                commitDropOnTimeline(
+                  taskId,
+                  blockTopYFromClientY(e.clientY),
+                  e.clientX,
+                );
                 clearDrag();
               }}
             >

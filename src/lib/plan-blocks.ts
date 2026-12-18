@@ -332,9 +332,22 @@ function gatherOverlapComponent(
   return out;
 }
 
-/** 겹치는 구간을 가로로 나란히 (레인) 배치 */
+/** 동시에 나란히 놓을 수 있는 최대 열 수 */
+export const MAX_PLAN_PARALLEL_LANES = 2;
+
+export function planLaneFromClientX(
+  clientX: number,
+  laneRectLeft: number,
+  laneRectWidth: number,
+): 0 | 1 {
+  const t = (clientX - laneRectLeft) / Math.max(1, laneRectWidth);
+  return t < 0.5 ? 0 : 1;
+}
+
+/** 겹치는 구간을 가로로 나란히 (레인) 배치 — 최대 2열, planLaneIndex 우선 */
 export function layoutTimelineLanes(
   bars: TimelineLaneBar[],
+  pinnedLaneById?: Map<string, number>,
 ): Map<string, TimelineLaneLayout> {
   const out = new Map<string, TimelineLaneLayout>();
   const visited = new Set<string>();
@@ -351,23 +364,46 @@ export function layoutTimelineLanes(
         a.end - b.end ||
         a.id.localeCompare(b.id),
     );
-    const laneEnds: number[] = [];
+    const laneEnds = Array.from(
+      { length: MAX_PLAN_PARALLEL_LANES },
+      () => 0,
+    );
     const laneById = new Map<string, number>();
+
     for (const b of sorted) {
+      const pinned = pinnedLaneById?.get(b.id);
+      if (pinned != null) {
+        const lane = Math.min(
+          MAX_PLAN_PARALLEL_LANES - 1,
+          Math.max(0, pinned),
+        );
+        laneById.set(b.id, lane);
+        laneEnds[lane] = Math.max(laneEnds[lane]!, b.end);
+        continue;
+      }
       let lane = 0;
-      for (; lane < laneEnds.length; lane++) {
+      for (; lane < MAX_PLAN_PARALLEL_LANES; lane++) {
         if (b.start >= laneEnds[lane]!) break;
       }
-      if (lane === laneEnds.length) laneEnds.push(b.end);
-      else laneEnds[lane] = b.end;
+      if (lane >= MAX_PLAN_PARALLEL_LANES) {
+        lane = MAX_PLAN_PARALLEL_LANES - 1;
+      }
+      laneEnds[lane] = Math.max(laneEnds[lane]!, b.end);
       laneById.set(b.id, lane);
     }
-    const laneCount = Math.max(1, laneEnds.length);
+
+    let laneCount = 1;
+    for (const lane of laneById.values()) {
+      laneCount = Math.max(laneCount, lane + 1);
+    }
+    laneCount = Math.min(MAX_PLAN_PARALLEL_LANES, laneCount);
+
     for (const b of component) {
-      out.set(b.id, {
-        lane: laneById.get(b.id) ?? 0,
-        laneCount,
-      });
+      const lane = Math.min(
+        laneCount - 1,
+        laneById.get(b.id) ?? 0,
+      );
+      out.set(b.id, { lane, laneCount });
     }
   }
   return out;
@@ -418,24 +454,6 @@ export function resolvePlanDropStartMinutes(
   }
 
   return snapPlanStartMinutes(desired, durationMin, window);
-}
-
-/** 드래그 중인 항목은 겹치는 막대 중 맨 오른쪽 레인 */
-export function applyDragLaneBoost(
-  bars: TimelineLaneBar[],
-  dragTaskId: string | null | undefined,
-): TimelineLaneBar[] {
-  if (!dragTaskId) return bars;
-  const drag = bars.find((b) => b.id === dragTaskId);
-  if (!drag) return bars;
-  const peers = bars.filter(
-    (b) => b.id !== dragTaskId && b.start < drag.end && b.end > drag.start,
-  );
-  if (peers.length === 0) return bars;
-  const maxOrder = Math.max(drag.order, ...peers.map((p) => p.order));
-  return bars.map((b) =>
-    b.id === dragTaskId ? { ...b, order: maxOrder + 1 } : b,
-  );
 }
 
 export function toLaneBars(
