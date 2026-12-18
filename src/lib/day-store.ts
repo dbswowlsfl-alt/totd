@@ -345,7 +345,8 @@ async function ensurePlanMealBlockTask(
   );
   if (existing[0]) {
     const blocks = existing[0].plan_blocks;
-    if (blocks == null || blocks === "" || Number(blocks) < 0.5) {
+    const n = blocks == null || blocks === "" ? 0 : Number(blocks);
+    if (n !== PLAN_MEAL_BLOCKS) {
       await sql(
         `update tasks set plan_blocks = $4
          where id = $1::uuid and owner_sub = $2 and stage = $3`,

@@ -279,7 +279,14 @@ export function timelineTicks(
 }
 
 /** 실행 블록 축: 8:30 한 번, 이후 정각(1시간)만 */
-export type TimelineLaneBar = { id: string; start: number; end: number };
+export type TimelineLaneBar = {
+  id: string;
+  start: number;
+  end: number;
+  order: number;
+};
+
+export type PlanDropBar = { id: string; start: number; end: number };
 
 export type TimelineLaneLayout = { lane: number; laneCount: number };
 
@@ -321,7 +328,11 @@ export function layoutTimelineLanes(
     for (const b of component) visited.add(b.id);
 
     const sorted = [...component].sort(
-      (a, b) => a.start - b.start || a.end - b.end,
+      (a, b) =>
+        a.start - b.start ||
+        a.order - b.order ||
+        a.end - b.end ||
+        a.id.localeCompare(b.id),
     );
     const laneEnds: number[] = [];
     const laneById = new Map<string, number>();
@@ -354,6 +365,66 @@ export function snapPlanStartMinutes(
   const start = Math.max(hmToMinutes(DEFAULT_PLAN_DAY_START), desiredStart);
   if (start + durationMin > endLimit) return null;
   return start;
+}
+
+/** 타임라인 드롭: 칸 단위 floor + 기존 막대 위는 동시(레인) / 아래쪽은 이어 붙이기 */
+export function resolvePlanDropStartMinutes(
+  offsetY: number,
+  dayStartHm: string,
+  pxPerSlot: number,
+  padPx: number,
+  durationMin: number,
+  dragTaskId: string,
+  bars: PlanDropBar[],
+): number | null {
+  const dayStart = hmToMinutes(dayStartHm);
+  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
+  const adjusted = Math.max(0, offsetY - padPx);
+  const slotIndex = Math.max(0, Math.floor(adjusted / pxPerSlot + 1e-6));
+  let desired = dayStart + slotIndex * PLAN_SLOT_MINUTES;
+
+  const pointerMin = dayStart + (adjusted / pxPerSlot) * PLAN_SLOT_MINUTES;
+  const others = bars.filter((b) => b.id !== dragTaskId);
+  const hit = others.find((b) => pointerMin >= b.start && pointerMin < b.end);
+
+  if (hit) {
+    const tailFrom = hit.end - PLAN_SLOT_MINUTES;
+    if (pointerMin >= tailFrom && hit.end + durationMin <= endLimit) {
+      desired = hit.end;
+    } else {
+      desired = hit.start;
+    }
+  }
+
+  return snapPlanStartMinutes(desired, durationMin);
+}
+
+/** 드래그 중인 항목은 겹치는 막대 중 맨 오른쪽 레인 */
+export function applyDragLaneBoost(
+  bars: TimelineLaneBar[],
+  dragTaskId: string | null | undefined,
+): TimelineLaneBar[] {
+  if (!dragTaskId) return bars;
+  const drag = bars.find((b) => b.id === dragTaskId);
+  if (!drag) return bars;
+  const peers = bars.filter(
+    (b) => b.id !== dragTaskId && b.start < drag.end && b.end > drag.start,
+  );
+  if (peers.length === 0) return bars;
+  const maxOrder = Math.max(drag.order, ...peers.map((p) => p.order));
+  return bars.map((b) =>
+    b.id === dragTaskId ? { ...b, order: maxOrder + 1 } : b,
+  );
+}
+
+export function toLaneBars(
+  spans: PlanDropBar[],
+  orderById: Map<string, number>,
+): TimelineLaneBar[] {
+  return spans.map((b) => ({
+    ...b,
+    order: orderById.get(b.id) ?? 0,
+  }));
 }
 
 export function planTimelineAxisLabels(

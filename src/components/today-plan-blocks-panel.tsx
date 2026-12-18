@@ -18,11 +18,14 @@ import {
   autoPlacePlanBlocks,
   blocksFromHeightPx,
   hmToMinutes,
+  planEndHmFrom,
+  applyDragLaneBoost,
   layoutTimelineLanes,
   minutesToHm,
   planTimelineAxisLabels,
-  snapPlanStartMinutes,
-  snapYToStartHm,
+  resolvePlanDropStartMinutes,
+  toLaneBars,
+  type PlanDropBar,
   type PlanFixedSpan,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
@@ -129,8 +132,8 @@ export function TodayPlanBlocksPanel({
   const laneHeight = padPx + slotCount * pxPerSlot;
   const ticks = planTimelineAxisLabels(TIMELINE_START, PLAN_TIMELINE_END);
 
-  const laneLayout = useMemo(() => {
-    const bars = [
+  const dropBarsBase = useMemo((): PlanDropBar[] => {
+    return [
       ...fixed.map((f) => ({
         id: f.taskId,
         start: f.start,
@@ -142,8 +145,69 @@ export function TodayPlanBlocksPanel({
         end: hmToMinutes(p.endHm),
       })),
     ];
-    return layoutTimelineLanes(bars);
   }, [fixed, placements]);
+
+  const createdAtById = useMemo(
+    () => new Map(tasks.map((t) => [t.id, t.createdAt])),
+    [tasks],
+  );
+
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<{
+    taskId: string;
+    offsetY: number;
+  } | null>(null);
+
+  const durationMinForTask = useCallback(
+    (task: Task) => {
+      if (isScheduledOnDay(task, viewDay)) return scheduledDurationMin(task);
+      const blocks =
+        task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
+      return Math.round(blocks * PLAN_SLOT_MINUTES);
+    },
+    [viewDay],
+  );
+
+  const previewStartMin = useMemo(() => {
+    if (!dragPreview) return null;
+    const task = taskById.get(dragPreview.taskId);
+    if (!task) return null;
+    return resolvePlanDropStartMinutes(
+      dragPreview.offsetY,
+      TIMELINE_START,
+      pxPerSlot,
+      padPx,
+      durationMinForTask(task),
+      dragPreview.taskId,
+      dropBarsBase,
+    );
+  }, [dragPreview, dropBarsBase, durationMinForTask, padPx, pxPerSlot, taskById]);
+
+  const laneLayout = useMemo(() => {
+    let spans = [...dropBarsBase];
+    if (dragPreview && previewStartMin != null) {
+      const task = taskById.get(dragPreview.taskId);
+      if (task) {
+        const end = previewStartMin + durationMinForTask(task);
+        spans = spans.filter((s) => s.id !== dragPreview.taskId);
+        spans.push({
+          id: dragPreview.taskId,
+          start: previewStartMin,
+          end,
+        });
+      }
+    }
+    let bars = toLaneBars(spans, createdAtById);
+    bars = applyDragLaneBoost(bars, dragPreview?.taskId ?? null);
+    return layoutTimelineLanes(bars);
+  }, [
+    createdAtById,
+    dragPreview,
+    dropBarsBase,
+    durationMinForTask,
+    previewStartMin,
+    taskById,
+  ]);
 
   useLayoutEffect(() => {
     const el = timelineWrapRef.current;
@@ -195,18 +259,32 @@ export function TodayPlanBlocksPanel({
     [laneHeight, padPx],
   );
 
+  const allowDrop = useCallback((e: React.DragEvent) => {
+    if (!canEdit) return;
+    if (e.dataTransfer.types.includes(DRAG_TASK_MIME)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
+  }, [canEdit]);
+
   const commitDropOnTimeline = useCallback(
     (taskId: string, offsetY: number) => {
       const task = tasks.find((t) => t.id === taskId);
       if (!task) return;
 
+      const durationMin = durationMinForTask(task);
+      const resolved = resolvePlanDropStartMinutes(
+        offsetY,
+        TIMELINE_START,
+        pxPerSlot,
+        padPx,
+        durationMin,
+        taskId,
+        dropBarsBase,
+      );
+      if (resolved == null) return;
+
       if (isScheduledOnDay(task, viewDay)) {
-        const durationMin = scheduledDurationMin(task);
-        const desired = hmToMinutes(
-          snapYToStartHm(offsetY, TIMELINE_START, pxPerSlot, padPx),
-        );
-        const resolved = snapPlanStartMinutes(desired, durationMin);
-        if (resolved == null) return;
         void onScheduleChange(taskId, {
           scheduledTime: minutesToHm(resolved),
           scheduledEndTime: minutesToHm(resolved + durationMin),
@@ -216,18 +294,38 @@ export function TodayPlanBlocksPanel({
 
       const blocks =
         task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
-      const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
-      const desired = hmToMinutes(
-        snapYToStartHm(offsetY, TIMELINE_START, pxPerSlot, padPx),
-      );
-      const resolved = snapPlanStartMinutes(desired, durationMin);
-      if (resolved == null) return;
       void onPlanChange(taskId, {
         planBlocks: blocks,
         planStartTime: minutesToHm(resolved),
       });
     },
-    [onPlanChange, onScheduleChange, padPx, pxPerSlot, tasks, viewDay],
+    [
+      dropBarsBase,
+      durationMinForTask,
+      onPlanChange,
+      onScheduleChange,
+      padPx,
+      pxPerSlot,
+      tasks,
+      viewDay,
+    ],
+  );
+
+  const clearDrag = useCallback(() => {
+    setDraggingTaskId(null);
+    setDragPreview(null);
+  }, []);
+
+  const onTimelineDragOver = useCallback(
+    (e: React.DragEvent) => {
+      allowDrop(e);
+      if (!draggingTaskId) return;
+      setDragPreview({
+        taskId: draggingTaskId,
+        offsetY: offsetYFromEvent(e.clientY),
+      });
+    },
+    [allowDrop, draggingTaskId, offsetYFromEvent],
   );
 
   const [resizeState, setResizeState] = useState<{
@@ -354,9 +452,11 @@ export function TodayPlanBlocksPanel({
       onDragStart: (e: React.DragEvent) => {
         e.dataTransfer.setData(DRAG_TASK_MIME, taskId);
         e.dataTransfer.effectAllowed = "move";
+        setDraggingTaskId(taskId);
       },
+      onDragEnd: () => clearDrag(),
     }),
-    [canEdit, resizeState?.taskId],
+    [canEdit, clearDrag, resizeState?.taskId],
   );
 
   const stylesForTask = useCallback(
@@ -375,7 +475,22 @@ export function TodayPlanBlocksPanel({
     [labelById, taskById],
   );
 
-  const renderBlock = (p: PlanPlacement) => {
+  const previewGhost = useMemo(() => {
+    if (!dragPreview || previewStartMin == null) return null;
+    const task = taskById.get(dragPreview.taskId);
+    if (!task) return null;
+    const blocks =
+      task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
+    return {
+      taskId: dragPreview.taskId,
+      title: task.title,
+      blocks,
+      startHm: minutesToHm(previewStartMin),
+      manual: true,
+    };
+  }, [dragPreview, previewStartMin, taskById]);
+
+  const renderBlock = (p: PlanPlacement, opts?: { preview?: boolean }) => {
     const blocks =
       resizeState?.kind === "plan" &&
       resizeState.taskId === p.taskId &&
@@ -389,13 +504,16 @@ export function TodayPlanBlocksPanel({
 
     return (
       <div
-        key={p.taskId}
-        {...dragMimeHandlers(p.taskId)}
+        key={opts?.preview ? `${p.taskId}-preview` : p.taskId}
+        {...(opts?.preview ? {} : dragMimeHandlers(p.taskId))}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          opts?.preview &&
+            "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
             "border-[#F5D9A8] bg-[#FFF8ED] text-[#5C4030] text-[14px] leading-none",
-          !customStyle &&
+          !opts?.preview &&
+            !customStyle &&
             !meal &&
             (auto
               ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95 text-[#1B3A66]"
@@ -488,14 +606,6 @@ export function TodayPlanBlocksPanel({
       </div>
     );
   };
-
-  const allowDrop = useCallback((e: React.DragEvent) => {
-    if (!canEdit) return;
-    if (e.dataTransfer.types.includes(DRAG_TASK_MIME)) {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-    }
-  }, [canEdit]);
 
   const empty =
     placements.length === 0 && fixed.length === 0 && poolTasks.length === 0;
@@ -622,13 +732,22 @@ export function TodayPlanBlocksPanel({
           >
             <div
               className="grid min-h-0 flex-1 grid-cols-[38px_1fr]"
-              onDragOver={allowDrop}
+              onDragOver={onTimelineDragOver}
+              onDragLeave={(e) => {
+                if (
+                  e.currentTarget.contains(e.relatedTarget as Node | null)
+                ) {
+                  return;
+                }
+                setDragPreview(null);
+              }}
               onDrop={(e) => {
                 if (!canEdit) return;
                 const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
                 if (!taskId) return;
                 e.preventDefault();
                 commitDropOnTimeline(taskId, offsetYFromEvent(e.clientY));
+                clearDrag();
               }}
             >
               <div
@@ -647,6 +766,7 @@ export function TodayPlanBlocksPanel({
               </div>
               <div
                 ref={timelineLaneRef}
+                onDragOver={onTimelineDragOver}
                 className="relative min-w-0 bg-[repeating-linear-gradient(to_bottom,transparent,transparent_calc(var(--slot)-1px),#F2F4F6_var(--slot))]"
                 style={
                   {
@@ -656,8 +776,34 @@ export function TodayPlanBlocksPanel({
                   } as CSSProperties
                 }
               >
-                {fixed.map((f) => renderFixed(f))}
-                {placements.map((p) => renderBlock(p))}
+                {fixed
+                  .filter(
+                    (f) =>
+                      !dragPreview || f.taskId !== dragPreview.taskId,
+                  )
+                  .map((f) => renderFixed(f))}
+                {placements
+                  .filter(
+                    (p) =>
+                      !dragPreview || p.taskId !== dragPreview.taskId,
+                  )
+                  .map((p) => renderBlock(p))}
+                {previewGhost
+                  ? renderBlock(
+                      {
+                        taskId: previewGhost.taskId,
+                        title: previewGhost.title,
+                        blocks: previewGhost.blocks,
+                        startHm: previewGhost.startHm,
+                        endHm: planEndHmFrom(
+                          previewGhost.startHm,
+                          previewGhost.blocks,
+                        ),
+                        manual: true,
+                      },
+                      { preview: true },
+                    )
+                  : null}
               </div>
             </div>
           </div>
