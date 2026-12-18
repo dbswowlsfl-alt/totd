@@ -26,7 +26,7 @@ const PAGES = [
       {
         icon: CalendarDays,
         label: "캘린더",
-        desc: "근무·휴무·개인 일정 관리, 근무표 사진으로 일정 넣기",
+        desc: "근무·휴무·개인 일정 관리",
       },
       {
         icon: Settings,

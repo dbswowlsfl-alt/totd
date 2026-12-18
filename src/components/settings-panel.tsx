@@ -1542,8 +1542,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
 
       <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
         응원 사진 추가는 이 기기에만 저장돼요. 일정·할 일은 계정으로
-        동기화됩니다. 근무표 인식·Tips 다듬기는 OpenAI로 내용이 전송될 수
-        있어요.
+        동기화됩니다. Tips 다듬기는 OpenAI로 내용이 전송될 수 있어요.
       </p>
     </div>
   );

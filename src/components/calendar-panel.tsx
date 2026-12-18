@@ -13,12 +13,6 @@ import {
 } from "lucide-react";
 /* CheckSquare · List used as collapsed peek icons */
 import { CopyFormButton } from "@/components/copy-form-button";
-import {
-  ScheduleImportCamButton,
-  ScheduleImportConsent,
-  ScheduleImportDraft,
-  useScheduleImport,
-} from "@/components/schedule-import";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -855,16 +849,6 @@ export function CalendarPanel({ setError }: Props) {
       ? activeWeekKeys[6]
       : monthTo;
 
-  const scheduleImport = useScheduleImport({
-    year: cursor?.year ?? 2025,
-    monthIndex: cursor?.month ?? 0,
-    setError,
-    onImported: (created) => {
-      setEvents((prev) => [...prev, ...created]);
-      if (from && to) void reloadBalance(from, to);
-    },
-  });
-
   async function reloadBalance(rangeFrom: string, rangeTo: string) {
     const data = await fetchLeaveBalance(rangeFrom, rangeTo);
     setBalance({
@@ -1260,7 +1244,6 @@ export function CalendarPanel({ setError }: Props) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      {scheduleImport.fileInput}
       <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
         {view === "week" ? (
           <Button
@@ -1307,10 +1290,6 @@ export function CalendarPanel({ setError }: Props) {
           ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <ScheduleImportCamButton
-            busy={scheduleImport.busy}
-            onClick={scheduleImport.openPicker}
-          />
           {view === "week" ? (
             <Button
               type="button"
@@ -1336,30 +1315,6 @@ export function CalendarPanel({ setError }: Props) {
           )}
         </div>
       </div>
-
-      {scheduleImport.pendingFile ? (
-        <ScheduleImportConsent
-          fileName={scheduleImport.pendingFile.name}
-          checked={scheduleImport.consentChecked}
-          onCheckedChange={scheduleImport.setConsentChecked}
-          personName={scheduleImport.personName}
-          onPersonNameChange={scheduleImport.setPersonName}
-          busy={scheduleImport.busy}
-          onCancel={scheduleImport.cancelPending}
-          onConfirm={() => void scheduleImport.confirmAndAnalyze()}
-        />
-      ) : null}
-
-      {scheduleImport.draft ? (
-        <ScheduleImportDraft
-          draft={scheduleImport.draft}
-          selected={scheduleImport.selected}
-          setSelected={scheduleImport.setSelected}
-          busy={scheduleImport.busy}
-          onCancel={scheduleImport.clearDraft}
-          onApply={() => void scheduleImport.applySelected()}
-        />
-      ) : null}
 
       {view === "month" ? (
         <div className="flex items-center gap-2 px-5 pb-2">
