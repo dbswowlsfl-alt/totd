@@ -446,6 +446,11 @@ export function planLaneUpdatesOnDrop(
 
   if (sameStart.length === 0) {
     updates.set(dropId, laneFromX);
+    if (laneFromX === 1) {
+      for (const e of overlapping) {
+        if (e.planLaneIndex == null) updates.set(e.id, 0);
+      }
+    }
     return updates;
   }
 
@@ -480,8 +485,11 @@ export type PlanDropLanePick = {
 
 function dropHitInLane(barId: string, pick: PlanDropLanePick): boolean {
   const lay = pick.laneLayout.get(barId) ?? { lane: 0, laneCount: 1 };
-  if (lay.laneCount <= 1) return true;
-  return lay.lane === pick.laneIndex;
+  if (lay.laneCount > 1) {
+    return lay.lane === pick.laneIndex;
+  }
+  // 한 열만 쓰는 구간(가로 전체 막대): 오른쪽 절반 드롭은 hit 아님 → 옆 열 배치
+  return pick.laneIndex === 0;
 }
 
 /** 겹치는 구간을 가로로 나란히 (레인) 배치 — 최대 2열, planLaneIndex 우선 */
