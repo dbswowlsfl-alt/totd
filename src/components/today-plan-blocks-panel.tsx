@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ArrowLeftRight, ChevronRight, GripVertical } from "lucide-react";
+import { ChevronRight, GripVertical } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_EVENING_END,
@@ -26,8 +26,7 @@ import {
   minutesToHm,
   planLaneFromClientX,
   planLaneUpdatesOnDrop,
-  planParallelSwapPeer,
-  taskTimelineSpanMinutes,
+  type PlanDropLanePick,
   planTimelineAxisLabels,
   resolvePlanDropStartMinutes,
   toLaneBars,
@@ -247,6 +246,21 @@ export function TodayPlanBlocksPanel({
     [viewDay],
   );
 
+  const laneLayoutForDropResolve = useMemo(() => {
+    const spans = dragPreview
+      ? dropBarsBase.filter((s) => s.id !== dragPreview.taskId)
+      : dropBarsBase;
+    return layoutTimelineLanes(toLaneBars(spans, laneOrderById), planLaneById);
+  }, [dragPreview, dropBarsBase, laneOrderById, planLaneById]);
+
+  const lanePickForDrag = useMemo((): PlanDropLanePick | undefined => {
+    if (!dragPreview) return undefined;
+    return {
+      laneIndex: dragPreview.laneIndex,
+      laneLayout: laneLayoutForDropResolve,
+    };
+  }, [dragPreview, laneLayoutForDropResolve]);
+
   const previewStartMin = useMemo(() => {
     if (!dragPreview) return null;
     const task = taskById.get(dragPreview.taskId);
@@ -260,11 +274,13 @@ export function TodayPlanBlocksPanel({
       dragPreview.taskId,
       dropBarsBase,
       timelineEndHm,
+      lanePickForDrag,
     );
   }, [
     dragPreview,
     dropBarsBase,
     durationMinForTask,
+    lanePickForDrag,
     padPx,
     pxPerSlot,
     taskById,
@@ -376,6 +392,11 @@ export function TodayPlanBlocksPanel({
       if (!task) return;
 
       const durationMin = durationMinForTask(task);
+      const laneFromX = laneIndexFromClientX(clientX);
+      const lanePick: PlanDropLanePick = {
+        laneIndex: laneFromX,
+        laneLayout: laneLayoutForDropResolve,
+      };
       const resolved = resolvePlanDropStartMinutes(
         offsetY,
         timelineStartHm,
@@ -385,6 +406,7 @@ export function TodayPlanBlocksPanel({
         taskId,
         dropBarsBase,
         timelineEndHm,
+        lanePick,
       );
       if (resolved == null) return;
 
@@ -394,7 +416,7 @@ export function TodayPlanBlocksPanel({
           task,
           startHm,
           durationMin,
-          laneIndexFromClientX(clientX),
+          laneFromX,
           tasks,
           viewDay,
         );
@@ -416,7 +438,7 @@ export function TodayPlanBlocksPanel({
         task,
         startHm,
         durationMin,
-        laneIndexFromClientX(clientX),
+        laneFromX,
         tasks,
         viewDay,
       );
@@ -436,6 +458,7 @@ export function TodayPlanBlocksPanel({
       dropBarsBase,
       durationMinForTask,
       laneIndexFromClientX,
+      laneLayoutForDropResolve,
       onPlanChange,
       onScheduleChange,
       padPx,
@@ -445,28 +468,6 @@ export function TodayPlanBlocksPanel({
       timelineStartHm,
       viewDay,
     ],
-  );
-
-  const swapPlanLane = useCallback(
-    (taskId: string) => {
-      const task = taskById.get(taskId);
-      if (!task || !taskTimelineSpanMinutes(task, viewDay)) return;
-      const myLane = task.planLaneIndex ?? 0;
-      const peer = planParallelSwapPeer(
-        task,
-        durationMinForTask(task),
-        tasks,
-        viewDay,
-      );
-      if (peer) {
-        const peerLane = peer.planLaneIndex ?? (myLane === 0 ? 1 : 0);
-        void onPlanChange(taskId, { planLaneIndex: peerLane });
-        void onPlanChange(peer.id, { planLaneIndex: myLane });
-      } else {
-        void onPlanChange(taskId, { planLaneIndex: myLane === 0 ? 1 : 0 });
-      }
-    },
-    [durationMinForTask, onPlanChange, taskById, tasks, viewDay],
   );
 
   const clearDrag = useCallback(() => {
@@ -711,19 +712,6 @@ export function TodayPlanBlocksPanel({
           ) : null}
           <PlanTimelineTitle title={p.title} meal={meal} narrow={narrow} />
         </div>
-        {narrow && canEdit && !opts?.preview ? (
-          <button
-            type="button"
-            className="absolute top-0.5 right-0.5 z-10 rounded bg-white/95 p-0.5 text-[#6B7684] shadow-sm ring-1 ring-black/5 hover:text-[#3182F6]"
-            aria-label="왼쪽·오른쪽 열 바꾸기"
-            onClick={(e) => {
-              e.stopPropagation();
-              swapPlanLane(p.taskId);
-            }}
-          >
-            <ArrowLeftRight className="size-3" />
-          </button>
-        ) : null}
         {canEdit ? (
           <div
             role="separator"
@@ -769,19 +757,6 @@ export function TodayPlanBlocksPanel({
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
           <PlanTimelineTitle title={f.title} narrow={narrow} />
         </div>
-        {narrow && canEdit ? (
-          <button
-            type="button"
-            className="absolute top-0.5 right-0.5 z-10 rounded bg-white/95 p-0.5 text-[#6B7684] shadow-sm ring-1 ring-black/5 hover:text-[#6E44FF]"
-            aria-label="왼쪽·오른쪽 열 바꾸기"
-            onClick={(e) => {
-              e.stopPropagation();
-              swapPlanLane(f.taskId);
-            }}
-          >
-            <ArrowLeftRight className="size-3" />
-          </button>
-        ) : null}
         {canEdit ? (
           <div
             role="separator"

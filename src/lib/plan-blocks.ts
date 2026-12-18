@@ -442,12 +442,6 @@ export function planLaneUpdatesOnDrop(
 
   if (sameStart.length === 0) {
     updates.set(dropId, laneFromX);
-    if (laneFromX === 0) {
-      const stable = [...overlapping].sort((a, b) => a.createdAt - b.createdAt);
-      for (const e of stable) {
-        if (e.planLaneIndex == null) updates.set(e.id, 0);
-      }
-    }
     return updates;
   }
 
@@ -475,29 +469,15 @@ export function planLaneUpdatesOnDrop(
   return updates;
 }
 
-/** 병렬 레이아웃에서 열을 바꿀 짝 (같은 시작 시각 우선, 없으면 시간 겹침) */
-export function planParallelSwapPeer(
-  task: PlanLaneTask,
-  durationMin: number,
-  allTasks: PlanLaneTask[],
-  viewDay: string,
-): PlanLaneTask | undefined {
-  const selfSpan = taskTimelineSpanMinutes(task, viewDay);
-  if (!selfSpan) return undefined;
-  const start = selfSpan.start;
-  const end = start + durationMin;
-  const candidates = allTasks.filter((t) => {
-    if (t.id === task.id) return false;
-    const span = taskTimelineSpanMinutes(t, viewDay);
-    if (!span) return false;
-    return start < span.end && end > span.start;
-  });
-  return (
-    candidates.find((t) => {
-      const span = taskTimelineSpanMinutes(t, viewDay);
-      return span != null && span.start === start;
-    }) ?? candidates[0]
-  );
+export type PlanDropLanePick = {
+  laneIndex: 0 | 1;
+  laneLayout: Map<string, TimelineLaneLayout>;
+};
+
+function dropHitInLane(barId: string, pick: PlanDropLanePick): boolean {
+  const lay = pick.laneLayout.get(barId) ?? { lane: 0, laneCount: 1 };
+  if (lay.laneCount <= 1) return true;
+  return lay.lane === pick.laneIndex;
 }
 
 /** 겹치는 구간을 가로로 나란히 (레인) 배치 — 최대 2열, planLaneIndex 우선 */
@@ -588,6 +568,7 @@ export function resolvePlanDropStartMinutes(
   dragTaskId: string,
   bars: PlanDropBar[],
   endHm = PLAN_TIMELINE_END,
+  lanePick?: PlanDropLanePick,
 ): number | null {
   const dayStart = hmToMinutes(dayStartHm);
   const endLimit = hmToMinutes(endHm);
@@ -598,14 +579,31 @@ export function resolvePlanDropStartMinutes(
 
   const pointerMin = dayStart + (adjusted / pxPerSlot) * PLAN_SLOT_MINUTES;
   const others = bars.filter((b) => b.id !== dragTaskId);
-  const hit = others.find((b) => pointerMin >= b.start && pointerMin < b.end);
+  const hit = others.find((b) => {
+    if (!(pointerMin >= b.start && pointerMin < b.end)) return false;
+    if (!lanePick) return true;
+    return dropHitInLane(b.id, lanePick);
+  });
 
   if (hit) {
     const tailFrom = hit.end - PLAN_SLOT_MINUTES;
     if (pointerMin >= tailFrom && hit.end + durationMin <= endLimit) {
       desired = hit.end;
     } else {
-      desired = hit.start;
+      const lay = lanePick?.laneLayout.get(hit.id);
+      const dropParallelInOtherLane =
+        lanePick &&
+        lay &&
+        lay.laneCount > 1 &&
+        lay.lane !== lanePick.laneIndex;
+
+      if (dropParallelInOtherLane) {
+        desired = hit.start;
+      } else if (hit.end + durationMin <= endLimit) {
+        desired = hit.end;
+      } else {
+        desired = hit.start;
+      }
     }
   }
 
