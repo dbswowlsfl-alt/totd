@@ -369,8 +369,8 @@ async function ensurePlanMealBlockTask(
        due_date, scheduled_date, scheduled_time, scheduled_end_time,
        link_memo, label_id, sort_order, plan_blocks
      )
-     values ($14::uuid, $1, $2, $3::date, $4, '', 'todo', 'work',
-       null, null, '', '', '', null, $13, $15)`,
+     values ($6::uuid, $1, $2, $3::date, $4, '', 'todo', 'work',
+       null, null, '', '', '', null, $5, $7)`,
     [
       ownerSub,
       stage,
