@@ -25,6 +25,9 @@ import {
   layoutTimelineLanes,
   minutesToHm,
   planLaneFromClientX,
+  planLaneUpdatesOnDrop,
+  planParallelSwapPeer,
+  taskTimelineSpanMinutes,
   planTimelineAxisLabels,
   resolvePlanDropStartMinutes,
   toLaneBars,
@@ -386,40 +389,48 @@ export function TodayPlanBlocksPanel({
       if (resolved == null) return;
 
       if (isScheduledOnDay(task, viewDay)) {
+        const startHm = minutesToHm(resolved);
+        const laneUpdates = planLaneUpdatesOnDrop(
+          task,
+          startHm,
+          durationMin,
+          laneIndexFromClientX(clientX),
+          tasks,
+          viewDay,
+        );
         void onScheduleChange(taskId, {
-          scheduledTime: minutesToHm(resolved),
+          scheduledTime: startHm,
           scheduledEndTime: minutesToHm(resolved + durationMin),
         });
+        for (const [id, planLaneIndex] of laneUpdates) {
+          if (id !== taskId) void onPlanChange(id, { planLaneIndex });
+          else void onPlanChange(taskId, { planLaneIndex });
+        }
         return;
       }
 
       const blocks =
         task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
       const startHm = minutesToHm(resolved);
-      let planLaneIndex = laneIndexFromClientX(clientX);
-
-      const mealPeer = tasks.find(
-        (t) =>
-          t.id !== taskId &&
-          isPlanMealTask(t) &&
-          t.planStartTime === startHm,
+      const laneUpdates = planLaneUpdatesOnDrop(
+        task,
+        startHm,
+        durationMin,
+        laneIndexFromClientX(clientX),
+        tasks,
+        viewDay,
       );
-      if (isPlanMealTask(task)) {
-        planLaneIndex = 0;
-      } else if (mealPeer) {
-        if (planLaneIndex === 0) {
-          void onPlanChange(mealPeer.id, { planLaneIndex: 1 });
+      for (const [id, planLaneIndex] of laneUpdates) {
+        if (id === taskId) {
+          void onPlanChange(taskId, {
+            planBlocks: blocks,
+            planStartTime: startHm,
+            planLaneIndex,
+          });
         } else {
-          planLaneIndex = 1;
-          void onPlanChange(mealPeer.id, { planLaneIndex: 0 });
+          void onPlanChange(id, { planLaneIndex });
         }
       }
-
-      void onPlanChange(taskId, {
-        planBlocks: blocks,
-        planStartTime: startHm,
-        planLaneIndex,
-      });
     },
     [
       dropBarsBase,
@@ -439,10 +450,13 @@ export function TodayPlanBlocksPanel({
   const swapPlanLane = useCallback(
     (taskId: string) => {
       const task = taskById.get(taskId);
-      if (!task?.planStartTime) return;
+      if (!task || !taskTimelineSpanMinutes(task, viewDay)) return;
       const myLane = task.planLaneIndex ?? 0;
-      const peer = tasks.find(
-        (t) => t.id !== taskId && t.planStartTime === task.planStartTime,
+      const peer = planParallelSwapPeer(
+        task,
+        durationMinForTask(task),
+        tasks,
+        viewDay,
       );
       if (peer) {
         const peerLane = peer.planLaneIndex ?? (myLane === 0 ? 1 : 0);
@@ -452,7 +466,7 @@ export function TodayPlanBlocksPanel({
         void onPlanChange(taskId, { planLaneIndex: myLane === 0 ? 1 : 0 });
       }
     },
-    [onPlanChange, taskById, tasks],
+    [durationMinForTask, onPlanChange, taskById, tasks, viewDay],
   );
 
   const clearDrag = useCallback(() => {
@@ -697,7 +711,7 @@ export function TodayPlanBlocksPanel({
           ) : null}
           <PlanTimelineTitle title={p.title} meal={meal} narrow={narrow} />
         </div>
-        {narrow && canEdit && !meal && !opts?.preview ? (
+        {narrow && canEdit && !opts?.preview ? (
           <button
             type="button"
             className="absolute top-0.5 right-0.5 z-10 rounded bg-white/95 p-0.5 text-[#6B7684] shadow-sm ring-1 ring-black/5 hover:text-[#3182F6]"
@@ -755,6 +769,19 @@ export function TodayPlanBlocksPanel({
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
           <PlanTimelineTitle title={f.title} narrow={narrow} />
         </div>
+        {narrow && canEdit ? (
+          <button
+            type="button"
+            className="absolute top-0.5 right-0.5 z-10 rounded bg-white/95 p-0.5 text-[#6B7684] shadow-sm ring-1 ring-black/5 hover:text-[#6E44FF]"
+            aria-label="왼쪽·오른쪽 열 바꾸기"
+            onClick={(e) => {
+              e.stopPropagation();
+              swapPlanLane(f.taskId);
+            }}
+          >
+            <ArrowLeftRight className="size-3" />
+          </button>
+        ) : null}
         {canEdit ? (
           <div
             role="separator"

@@ -344,6 +344,162 @@ export function planLaneFromClientX(
   return t < 0.5 ? 0 : 1;
 }
 
+export type PlanLaneTask = Pick<
+  Task,
+  | "id"
+  | "title"
+  | "planStartTime"
+  | "planBlocks"
+  | "planLaneIndex"
+  | "createdAt"
+  | "scheduledDate"
+  | "scheduledTime"
+  | "scheduledEndTime"
+>;
+
+export function taskPlanSpanMinutes(
+  task: Pick<Task, "planStartTime" | "planBlocks">,
+  defaultBlocks = 1,
+): { start: number; end: number } | null {
+  if (!task.planStartTime) return null;
+  const blocks =
+    task.planBlocks && task.planBlocks > 0
+      ? Number(task.planBlocks)
+      : defaultBlocks;
+  const start = hmToMinutes(task.planStartTime);
+  const end = start + Math.round(blocks * PLAN_SLOT_MINUTES);
+  return { start, end };
+}
+
+/** 실행 블록 + 당일 근무표 일정 모두 타임라인 구간 */
+export function taskTimelineSpanMinutes(
+  task: PlanLaneTask,
+  viewDay: string,
+  defaultBlocks = 1,
+): { start: number; end: number; startHm: string } | null {
+  if (task.scheduledDate === viewDay && task.scheduledTime) {
+    const start = hmToMinutes(task.scheduledTime);
+    let end = start + PLAN_SLOT_MINUTES;
+    if (
+      task.scheduledEndTime &&
+      task.scheduledEndTime > task.scheduledTime &&
+      hmToMinutes(task.scheduledEndTime) > start
+    ) {
+      end = hmToMinutes(task.scheduledEndTime);
+    }
+    return { start, end, startHm: task.scheduledTime };
+  }
+  const span = taskPlanSpanMinutes(task, defaultBlocks);
+  if (!span || !task.planStartTime) return null;
+  return { start: span.start, end: span.end, startHm: task.planStartTime };
+}
+
+/**
+ * 타임라인 드롭 시 열(0|1) 할당 — 모든 실행 블록 공통.
+ * - 겹치는 시작 시각: 먼저 있던 블록은 왼쪽(0), 새 블록은 드롭 X(충돌 시 반대 열).
+ * - 겹치기만 다른 시각: 새 블록만 planLaneIndex를 X로.
+ * - 🍙 식사 블록은 병렬 시 항상 왼쪽.
+ */
+export function planLaneUpdatesOnDrop(
+  dropTask: PlanLaneTask,
+  startHm: string,
+  durationMin: number,
+  laneFromX: 0 | 1,
+  allTasks: PlanLaneTask[],
+  viewDay: string,
+): Map<string, 0 | 1> {
+  const updates = new Map<string, 0 | 1>();
+  const start = hmToMinutes(startHm);
+  const end = start + durationMin;
+  const dropId = dropTask.id;
+
+  const overlapping = allTasks.filter((t) => {
+    if (t.id === dropId) return false;
+    const span = taskTimelineSpanMinutes(t, viewDay);
+    if (!span) return false;
+    return start < span.end && end > span.start;
+  });
+
+  const sameStart = overlapping.filter((t) => {
+    const span = taskTimelineSpanMinutes(t, viewDay);
+    return span != null && span.start === start;
+  });
+
+  if (isPlanMealTask(dropTask)) {
+    updates.set(dropId, 0);
+    for (const p of sameStart) {
+      if (!isPlanMealTask(p)) updates.set(p.id, 1);
+    }
+    return updates;
+  }
+
+  const mealPeer = sameStart.find((t) => isPlanMealTask(t));
+  if (mealPeer) {
+    updates.set(mealPeer.id, 0);
+    updates.set(dropId, 1);
+    return updates;
+  }
+
+  if (sameStart.length === 0) {
+    updates.set(dropId, laneFromX);
+    if (laneFromX === 0) {
+      const stable = [...overlapping].sort((a, b) => a.createdAt - b.createdAt);
+      for (const e of stable) {
+        if (e.planLaneIndex == null) updates.set(e.id, 0);
+      }
+    }
+    return updates;
+  }
+
+  const existing = [...sameStart].sort((a, b) => a.createdAt - b.createdAt);
+  const used = new Set<0 | 1>();
+
+  for (const e of existing) {
+    let lane: 0 | 1;
+    if (e.planLaneIndex === 0 || e.planLaneIndex === 1) {
+      lane = e.planLaneIndex;
+    } else if (!used.has(0)) {
+      lane = 0;
+    } else {
+      lane = 1;
+    }
+    used.add(lane);
+    updates.set(e.id, lane);
+  }
+
+  let dropLane = laneFromX;
+  if (used.has(dropLane)) {
+    dropLane = dropLane === 0 ? 1 : 0;
+  }
+  updates.set(dropId, dropLane);
+  return updates;
+}
+
+/** 병렬 레이아웃에서 열을 바꿀 짝 (같은 시작 시각 우선, 없으면 시간 겹침) */
+export function planParallelSwapPeer(
+  task: PlanLaneTask,
+  durationMin: number,
+  allTasks: PlanLaneTask[],
+  viewDay: string,
+): PlanLaneTask | undefined {
+  const selfSpan = taskTimelineSpanMinutes(task, viewDay);
+  if (!selfSpan) return undefined;
+  const start = selfSpan.start;
+  const end = start + durationMin;
+  const candidates = allTasks.filter((t) => {
+    if (t.id === task.id) return false;
+    const span = taskTimelineSpanMinutes(t, viewDay);
+    if (!span) return false;
+    return start < span.end && end > span.start;
+  });
+  return (
+    candidates.find((t) => {
+      const span = taskTimelineSpanMinutes(t, viewDay);
+      return span != null && span.start === start;
+    }) ?? candidates[0]
+  );
+}
+
 /** 겹치는 구간을 가로로 나란히 (레인) 배치 — 최대 2열, planLaneIndex 우선 */
 export function layoutTimelineLanes(
   bars: TimelineLaneBar[],
