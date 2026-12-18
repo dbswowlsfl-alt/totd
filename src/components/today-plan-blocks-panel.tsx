@@ -96,6 +96,8 @@ export function TodayPlanBlocksPanel({
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
+  /** 드래그 시작 시 블록(또는 풀 칩) 안에서 잡은 Y — 드롭 시 블록 윗변 기준 스냅 */
+  const dragGrabOffsetYRef = useRef(0);
   const [pxPerSlot, setPxPerSlot] = useState(20);
 
   const taskById = useMemo(
@@ -249,12 +251,15 @@ export function TodayPlanBlocksPanel({
     [pxPerSlot],
   );
 
-  const offsetYFromEvent = useCallback(
+  /** 타임라인에서 블록 **윗변**이 놓일 Y (px) */
+  const blockTopYFromClientY = useCallback(
     (clientY: number) => {
       const lane = timelineLaneRef.current;
       if (!lane) return padPx;
       const rect = lane.getBoundingClientRect();
-      return Math.max(0, Math.min(laneHeight, clientY - rect.top));
+      const top =
+        clientY - rect.top - dragGrabOffsetYRef.current;
+      return Math.max(0, Math.min(laneHeight, top));
     },
     [laneHeight, padPx],
   );
@@ -312,6 +317,7 @@ export function TodayPlanBlocksPanel({
   );
 
   const clearDrag = useCallback(() => {
+    dragGrabOffsetYRef.current = 0;
     setDraggingTaskId(null);
     setDragPreview(null);
   }, []);
@@ -322,10 +328,10 @@ export function TodayPlanBlocksPanel({
       if (!draggingTaskId) return;
       setDragPreview({
         taskId: draggingTaskId,
-        offsetY: offsetYFromEvent(e.clientY),
+        offsetY: blockTopYFromClientY(e.clientY),
       });
     },
-    [allowDrop, draggingTaskId, offsetYFromEvent],
+    [allowDrop, blockTopYFromClientY, draggingTaskId],
   );
 
   const [resizeState, setResizeState] = useState<{
@@ -452,6 +458,9 @@ export function TodayPlanBlocksPanel({
       onDragStart: (e: React.DragEvent) => {
         e.dataTransfer.setData(DRAG_TASK_MIME, taskId);
         e.dataTransfer.effectAllowed = "move";
+        const el = e.currentTarget as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        dragGrabOffsetYRef.current = Math.max(0, e.clientY - rect.top);
         setDraggingTaskId(taskId);
       },
       onDragEnd: () => clearDrag(),
@@ -746,7 +755,7 @@ export function TodayPlanBlocksPanel({
                 const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
                 if (!taskId) return;
                 e.preventDefault();
-                commitDropOnTimeline(taskId, offsetYFromEvent(e.clientY));
+                commitDropOnTimeline(taskId, blockTopYFromClientY(e.clientY));
                 clearDrag();
               }}
             >
