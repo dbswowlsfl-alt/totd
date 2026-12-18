@@ -28,6 +28,7 @@ import {
   planLaneFromClientX,
   planLaneUpdatesOnDrop,
   type PlanDropLanePick,
+  taskTimelineSpanMinutes,
   planTimelineAxisLabels,
   resolvePlanDropStartMinutes,
   toLaneBars,
@@ -544,13 +545,46 @@ export function TodayPlanBlocksPanel({
     ],
   );
 
+  const buildPasteAnchorFromTask = useCallback(
+    (
+      task: Task | null | undefined,
+      mode: "below" | "same" = "below",
+    ): PasteAnchor | null => {
+      if (!task) return null;
+      const lane = timelineLaneRef.current;
+      if (!lane) return null;
+      const rect = lane.getBoundingClientRect();
+      const span = taskTimelineSpanMinutes(task, viewDay);
+      if (!span) return null;
+      const startMin = mode === "below" ? span.end : span.start;
+      const offsetY = padPx + ((startMin - dayStart) / PLAN_SLOT_MINUTES) * pxPerSlot;
+      const laneIdx = task.planLaneIndex === 1 ? 1 : 0;
+      const clientX = rect.left + rect.width * (laneIdx === 0 ? 0.25 : 0.75);
+      return { offsetY, clientX };
+    },
+    [dayStart, padPx, pxPerSlot, viewDay],
+  );
+
+  const effectivePasteAnchor = useCallback((): PasteAnchor | null => {
+    if (pasteAnchor) return pasteAnchor;
+    if (selectedTaskId) {
+      return buildPasteAnchorFromTask(taskById.get(selectedTaskId), "below");
+    }
+    if (clipboard) {
+      return buildPasteAnchorFromTask(taskById.get(clipboard.taskId), "below");
+    }
+    return null;
+  }, [buildPasteAnchorFromTask, clipboard, pasteAnchor, selectedTaskId, taskById]);
+
   const pasteFromClipboard = useCallback(() => {
-    if (!clipboard || !pasteAnchor || !canEdit) return;
+    if (!clipboard || !canEdit) return;
+    const anchor = effectivePasteAnchor();
+    if (!anchor) return;
     const source = taskById.get(clipboard.taskId);
     if (!source || isPlanMealTask(source)) return;
 
     if (clipboard.op === "cut") {
-      if (applyTaskAtTimelinePoint(clipboard.taskId, pasteAnchor.offsetY, pasteAnchor.clientX)) {
+      if (applyTaskAtTimelinePoint(clipboard.taskId, anchor.offsetY, anchor.clientX)) {
         setClipboard(null);
         setSelectedTaskId(clipboard.taskId);
       }
@@ -559,13 +593,14 @@ export function TodayPlanBlocksPanel({
 
     const task = tasks.find((t) => t.id === clipboard.taskId);
     if (!task) return;
-    const placement = resolvePastePlacement(clipboard.taskId, pasteAnchor);
+    const placement = resolvePastePlacement(clipboard.taskId, anchor);
     if (!placement) return;
     const durationMin = durationMinForTask(task);
+    const laneRect = timelineLaneRef.current?.getBoundingClientRect();
     const laneFromX = planLaneFromClientX(
-      pasteAnchor.clientX,
-      timelineLaneRef.current?.getBoundingClientRect().left ?? 0,
-      timelineLaneRef.current?.getBoundingClientRect().width ?? 1,
+      anchor.clientX,
+      laneRect?.left ?? 0,
+      laneRect?.width ?? 1,
     );
     const laneUpdates = planLaneUpdatesOnDrop(
       task,
@@ -578,19 +613,20 @@ export function TodayPlanBlocksPanel({
     for (const [id, planLaneIndex] of laneUpdates) {
       if (id !== clipboard.taskId) void onPlanChange(id, { planLaneIndex });
     }
-  void onDuplicatePlanBlock(clipboard.taskId, {
+    void onDuplicatePlanBlock(clipboard.taskId, {
       planStartTime: placement.planStartTime,
       planBlocks: placement.planBlocks,
-      planLaneIndex: laneUpdates.get(clipboard.taskId) ?? placement.planLaneIndex,
+      planLaneIndex:
+        laneUpdates.get(clipboard.taskId) ?? placement.planLaneIndex,
     });
   }, [
     applyTaskAtTimelinePoint,
     canEdit,
     clipboard,
     durationMinForTask,
+    effectivePasteAnchor,
     onDuplicatePlanBlock,
     onPlanChange,
-    pasteAnchor,
     resolvePastePlacement,
     taskById,
     tasks,
@@ -852,7 +888,9 @@ export function TodayPlanBlocksPanel({
         {...(opts?.preview ? {} : dragMimeHandlers(p.taskId))}
         onClick={(e) => {
           e.stopPropagation();
-          if (!opts?.preview) setSelectedTaskId(p.taskId);
+          if (opts?.preview) return;
+          setSelectedTaskId(p.taskId);
+          registerPastePoint(e.clientY, e.clientX);
         }}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
@@ -921,6 +959,7 @@ export function TodayPlanBlocksPanel({
         onClick={(e) => {
           e.stopPropagation();
           setSelectedTaskId(f.taskId);
+          registerPastePoint(e.clientY, e.clientX);
         }}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
@@ -1201,8 +1240,8 @@ export function TodayPlanBlocksPanel({
             </div>
             {canEdit ? (
               <p className="shrink-0 border-t border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 text-center text-[10px] font-medium leading-snug text-[#8B95A1]">
-                블록 클릭 선택 · 붙일 위치 클릭 후{" "}
-                <span className="tabular-nums">Ctrl+C/X/V</span> (Mac ⌘)
+                블록 클릭 → <span className="tabular-nums">Ctrl+C/X/V</span>{" "}
+                (Mac ⌘) · 붙일 곳은 타임라인 클릭, 없으면 선택 블록 아래
               </p>
             ) : null}
           </div>

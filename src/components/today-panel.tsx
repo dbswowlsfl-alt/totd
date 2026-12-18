@@ -1239,6 +1239,40 @@ export function TodayPanel({
 
       const idsBefore = new Set(dayRef.current.tasks.map((t) => t.id));
       const targetDate = day.date;
+      const tempId = `optimistic-${crypto.randomUUID()}`;
+      const sortOrder =
+        dayRef.current.tasks.reduce(
+          (m, t) => Math.max(m, t.sortOrder ?? 0),
+          0,
+        ) + 1;
+      const optimisticTask: Task = {
+        id: tempId,
+        title: source.title,
+        time: "",
+        status: "todo",
+        category: "work",
+        dueDate: null,
+        scheduledDate: null,
+        scheduledTime: "",
+        scheduledEndTime: "",
+        pinned: false,
+        priority: "normal",
+        day: targetDate,
+        linkMemo: "",
+        labelId: source.labelId ?? null,
+        sortOrder,
+        createdAt: Date.now(),
+        planStartTime: placement.planStartTime,
+        planBlocks: placement.planBlocks,
+        planLaneIndex: placement.planLaneIndex,
+      };
+      pendingTasksRef.current = [...pendingTasksRef.current, optimisticTask];
+      const nextLocal: DayLog = {
+        ...dayRef.current,
+        tasks: [...dayRef.current.tasks, optimisticTask],
+      };
+      dayRef.current = nextLocal;
+      onChange(nextLocal);
 
       mutationQueueRef.current = mutationQueueRef.current
         .then(async () => {
@@ -1251,23 +1285,40 @@ export function TodayPanel({
               ? { category: "work" as const }
               : {}),
           });
+          pendingTasksRef.current = pendingTasksRef.current.filter(
+            (t) => t.id !== tempId,
+          );
           if (dayRef.current.date !== targetDate) return;
           const merged = mergePendingOntoServer(server);
-          const added = merged.tasks.find((t) => !idsBefore.has(t.id));
-          if (!added) return;
+          const added = merged.tasks
+            .filter((t) => !idsBefore.has(t.id))
+            .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))[0];
+          if (!added) throw new Error("duplicate_add_failed");
           const planPatch = {
             planStartTime: placement.planStartTime,
             planBlocks: placement.planBlocks,
             planLaneIndex: placement.planLaneIndex,
           };
-          patchTaskOptimistic(added.id, planPatch);
-          await updateTaskDetails(added.id, planPatch, targetDate);
+          const next = await updateTaskDetails(added.id, planPatch, targetDate);
+          if (next && dayRef.current.date === targetDate) {
+            dayRef.current = next;
+            onChange(next);
+          }
         })
         .catch(() => {
+          pendingTasksRef.current = pendingTasksRef.current.filter(
+            (t) => t.id !== tempId,
+          );
+          const rolled: DayLog = {
+            ...dayRef.current,
+            tasks: dayRef.current.tasks.filter((t) => t.id !== tempId),
+          };
+          dayRef.current = rolled;
+          onChange(rolled);
           void fetchDay(targetDate).then(onChange).catch(() => undefined);
         });
     },
-    [canEditTasks, day.date, onChange, patchTaskOptimistic],
+    [canEditTasks, day.date, onChange],
   );
 
   const dueSheet = dueSheetEnabled ? (
