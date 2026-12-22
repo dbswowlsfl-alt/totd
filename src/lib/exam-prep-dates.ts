@@ -44,13 +44,24 @@ export function clampDaysBeforeExam(value: number): number {
   );
 }
 
+/** 전 주 월요일 ~ 시험 주 다음 주 일요일 (21일) */
+export function examPrepWindowBounds(occurrenceDate: string): {
+  start: string;
+  end: string;
+} {
+  const examWeekMonday = mondayOfExamWeek(occurrenceDate);
+  return {
+    start: addDays(examWeekMonday, -7),
+    end: addDays(examWeekMonday, 13),
+  };
+}
+
 /**
  * 시험일이 포함된 주(월~일)의 전 주 월요일 ~ 다음 주 일요일.
- * 예: 시험 12/27(일) → 12/14(월)~1/4(일)
+ * 예: 2026-12-27(일) → 12/14(월)~1/3(일)
  */
 export function listExamPrepDates(occurrenceDate: string): ExamPrepDay[] {
-  const examWeekMonday = mondayOfExamWeek(occurrenceDate);
-  const start = addDays(examWeekMonday, -7);
+  const { start } = examPrepWindowBounds(occurrenceDate);
   const out: ExamPrepDay[] = [];
   for (let i = 0; i < 21; i++) {
     const dateKey = addDays(start, i);
@@ -83,7 +94,7 @@ export function isDateInExamPrepWindow(
   return dateKey >= start && dateKey <= end;
 }
 
-/** 배정 가능 구간 라벨 (예: 12/14~1/4) */
+/** 배정 가능 구간 라벨 (예: 12/14~1/3) */
 export function formatExamPrepWindowSlashed(occurrenceDate: string): string {
   const { start, end } = examPrepDateRange(occurrenceDate);
   const sl = (key: string) => {
