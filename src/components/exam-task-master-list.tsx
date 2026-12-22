@@ -5,7 +5,9 @@ import { Check, Copy, MoreHorizontal } from "lucide-react";
 import type { ExamTaskTemplateDto } from "@/lib/client-api";
 import {
   countNeedsSetup,
+  countWithoutDayAssignment,
   formatDaysBeforeLabel,
+  needsDayAssignment,
   sortTemplatesForSetup,
   templateSetupStatus,
 } from "@/lib/exam-setup-template-utils";
@@ -26,69 +28,75 @@ export function ExamTaskMasterList({
   onCopyStepsFrom,
   className,
 }: Props) {
-  const [needsOnly, setNeedsOnly] = useState(false);
+  const [dayUnsetOnly, setDayUnsetOnly] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
 
   const sorted = useMemo(() => sortTemplatesForSetup(templates), [templates]);
   const visible = useMemo(() => {
-    if (!needsOnly) return sorted;
-    return sorted.filter((t) => templateSetupStatus(t).needsSetup);
-  }, [sorted, needsOnly]);
+    if (!dayUnsetOnly) return sorted;
+    return sorted.filter((t) => needsDayAssignment(t));
+  }, [sorted, dayUnsetOnly]);
 
   const needsCount = countNeedsSetup(templates);
-  const completeCount = templates.length - needsCount;
-  /** 전체와 목록이 달라질 때만 필터 표시 */
-  const showFilter =
-    templates.length >= 2 && needsCount > 0 && completeCount > 0;
+  const withoutDayCount = countWithoutDayAssignment(templates);
+  const withDayCount = templates.length - withoutDayCount;
+  /** 요일 미정·배정 완료가 섞여 있을 때만 */
+  const showDayFilter =
+    templates.length >= 2 && withoutDayCount > 0 && withDayCount > 0;
 
   useEffect(() => {
-    if (!showFilter) setNeedsOnly(false);
-  }, [showFilter]);
+    if (!showDayFilter) setDayUnsetOnly(false);
+  }, [showDayFilter]);
 
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <p className="text-[12px] font-semibold text-[#8B95A1]">
           전체 {templates.length}
-          {needsCount > 0 ? (
+          {withoutDayCount > 0 ? (
             <>
               {" "}
-              · <span className="text-[#3182F6]">설정 필요 {needsCount}</span>
+              · <span className="text-[#3182F6]">요일 미정 {withoutDayCount}</span>
             </>
           ) : (
-            " · 모두 설정됨"
+            " · 요일 배정 완료"
           )}
+          {needsCount > withoutDayCount ? (
+            <span className="text-[#B0B8C1]"> · 단계 등 {needsCount}건 미완</span>
+          ) : null}
         </p>
-        {showFilter ? (
+        {showDayFilter ? (
           <button
             type="button"
-            aria-pressed={needsOnly}
+            aria-pressed={dayUnsetOnly}
             onClick={(e) => {
               e.preventDefault();
-              setNeedsOnly((v) => !v);
+              setDayUnsetOnly((v) => !v);
             }}
             className={cn(
               "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold",
-              needsOnly
+              dayUnsetOnly
                 ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#C5DCFF]"
                 : "bg-[#F2F4F6] text-[#6B7684]",
             )}
           >
-            {needsOnly ? "전체 보기" : "설정 필요만"}
+            {dayUnsetOnly ? "전체 보기" : "요일 미정만"}
           </button>
         ) : null}
       </div>
 
-      {needsOnly && showFilter ? (
+      {dayUnsetOnly && showDayFilter ? (
         <p className="px-0.5 text-[11px] font-semibold text-[#3182F6]">
-          설정 필요 {visible.length}개만 표시 중
+          요일 미정 {visible.length}개만 표시 중
         </p>
       ) : null}
 
       <ul className="max-h-[min(220px,40vh)] space-y-1.5 overflow-y-auto pr-0.5">
         {visible.length === 0 ? (
           <li className="rounded-xl bg-[#F9FAFB] py-6 text-center text-[13px] text-[#B0B8C1]">
-            {needsOnly ? "설정이 필요한 업무가 없어요." : "업무가 없어요."}
+            {dayUnsetOnly
+              ? "요일이 정해지지 않은 업무가 없어요."
+              : "업무가 없어요."}
           </li>
         ) : (
           visible.map((t) => {

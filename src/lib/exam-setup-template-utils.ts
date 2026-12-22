@@ -35,6 +35,17 @@ export function countNeedsSetup(templates: ExamTaskTemplateDto[]): number {
   return templates.filter((t) => templateSetupStatus(t).needsSetup).length;
 }
 
+/** 요일(시험 기준 D-day) 배정이 아직 없음 */
+export function needsDayAssignment(t: ExamTaskTemplateDto): boolean {
+  return t.daysBeforeExam == null;
+}
+
+export function countWithoutDayAssignment(
+  templates: ExamTaskTemplateDto[],
+): number {
+  return templates.filter(needsDayAssignment).length;
+}
+
 export function formatDaysBeforeLabel(daysBefore: number): string {
   if (daysBefore === 0) return "D-Day";
   if (daysBefore > 0) return `D-${daysBefore}`;
