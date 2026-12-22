@@ -44,7 +44,6 @@ import {
 import {
   formatExamPrepWindowSlashed,
   listExamPrepDates,
-  prepWeekGrid,
 } from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
 import {
@@ -214,7 +213,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     useState<ConfigureSegment>("steps");
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [syncHintTick, setSyncHintTick] = useState(0);
-  const [weekTab, setWeekTab] = useState<1 | 2 | 3>(2);
   const [viewDate, setViewDate] = useState(todayKeyKst());
   const [examSubTab, setExamSubTab] = useState<"today" | "flow">("today");
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
@@ -393,7 +391,9 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         : t,
     );
     setTemplates(next);
-    void persist(next);
+    void persist(next).then(() => {
+      if (!unassign) void handleSync();
+    });
 
     if (unassign) {
       setAssignToast(`「${selected.title}」 요일 배정을 해제했어요`);
@@ -502,10 +502,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
     return m;
   }, [bundle, programId]);
 
-  const setupWeekGrid = useMemo(
-    () => prepWeekGrid(scheduleOccurrence, weekTab),
-    [scheduleOccurrence, weekTab],
-  );
 
   const dayTasks = useMemo(
     () =>
@@ -584,6 +580,11 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                 value={occurrence}
                 onChange={setOccurrence}
               />
+              {occurrence ? (
+                <p className="mb-2 text-center text-[11px] font-semibold text-[#3182F6]">
+                  요일 배정 기간 {formatExamPrepWindowSlashed(occurrence)}
+                </p>
+              ) : null}
               <div className="mb-4">
                 <button
                   type="button"
@@ -633,9 +634,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                   onAppendStep={appendStepChip}
                   onRemoveStepAt={removeStepAt}
                   onCopyStepsFrom={copyStepsFrom}
-                  weekTab={weekTab}
-                  onWeekTab={setWeekTab}
-                  weekGrid={setupWeekGrid}
                   scheduleOccurrence={scheduleOccurrence}
                   templatesOnDay={templatesOnDay}
                   onAssignDay={assignDay}
@@ -662,9 +660,6 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
                   chipsById={chipNameById}
                   onAppendStep={appendStepChip}
                   onRemoveStepAt={removeStepAt}
-                  weekTab={weekTab}
-                  onWeekTab={setWeekTab}
-                  weekGrid={setupWeekGrid}
                   scheduleOccurrence={scheduleOccurrence}
                   templatesOnDay={templatesOnDay}
                   onAssignDay={assignDay}

@@ -4,14 +4,10 @@ import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
-import {
-  formatExamPrepWindowSlashed,
-  type ExamPrepDay,
-} from "@/lib/exam-prep-dates";
+import { ExamPrepAssignmentGrid } from "@/components/exam-prep-assignment-grid";
+import { formatExamPrepWindowSlashed } from "@/lib/exam-prep-dates";
 import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
-
-const DOW = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
 export type SetupWizardStep = "tasks" | "steps" | "schedule" | "configure";
 
@@ -37,9 +33,6 @@ type Props = {
   chipsById: Map<string, string>;
   onAppendStep: (tplId: string, chipId: string) => void;
   onRemoveStepAt: (tplId: string, index: number) => void;
-  weekTab: 1 | 2 | 3;
-  onWeekTab: (w: 1 | 2 | 3) => void;
-  weekGrid: (ExamPrepDay | null)[];
   scheduleOccurrence: string | null;
   templatesOnDay: (daysBefore: number) => ExamTaskTemplateDto[];
   onAssignDay: (daysBefore: number) => void;
@@ -63,9 +56,6 @@ export function ExamSetupWizardLegacy(props: Props) {
     chipsById,
     onAppendStep,
     onRemoveStepAt,
-    weekTab,
-    onWeekTab,
-    weekGrid,
     scheduleOccurrence,
     templatesOnDay,
     onAssignDay,
@@ -266,67 +256,19 @@ export function ExamSetupWizardLegacy(props: Props) {
                 </button>
               ))}
             </div>
-            <div className="mb-2 flex gap-2">
-              {([1, 2, 3] as const).map((w) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={() => onWeekTab(w)}
-                  className={cn(
-                    "h-8 flex-1 rounded-lg text-[11px] font-bold",
-                    weekTab === w
-                      ? "bg-[#191F28] text-white"
-                      : "bg-[#F2F4F6] text-[#6B7684]",
-                  )}
-                >
-                  {w}주차
-                </button>
-              ))}
-            </div>
-            <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-[#8B95A1]">
-              {DOW.map((d) => (
-                <span key={d}>{d}</span>
-              ))}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {weekGrid.map((d, col) => {
-                if (!d) {
-                  return (
-                    <div
-                      key={`e-${col}`}
-                      className="min-h-[52px] rounded-lg bg-[#FAFAFA]"
-                    />
-                  );
-                }
-                const onDay = templatesOnDay(d.daysBefore);
-                return (
-                  <button
-                    key={d.dateKey}
-                    type="button"
-                    onClick={() => onAssignDay(d.daysBefore)}
-                    className={cn(
-                      "flex min-h-[52px] flex-col items-center rounded-lg p-1 text-[11px]",
-                      d.daysBefore === 0
-                        ? "bg-[#FFF4E5] ring-1 ring-[#F59E0B]/50"
-                        : "bg-[#F9FAFB] ring-1 ring-[#F2F4F6] hover:bg-[#EDF5FF]",
-                    )}
-                  >
-                    <span className="font-bold">{d.dateKey.slice(8, 10)}</span>
-                    {onDay.length > 0 ? (
-                      <span className="text-[9px] font-semibold text-[#3182F6]">
-                        {onDay.length}건
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-            {scheduleOccurrence ? (
-              <p className="mt-2 text-center text-[11px] font-semibold text-[#6B7684]">
-                배정 {formatExamPrepWindowSlashed(scheduleOccurrence)} · 시험일{" "}
-                {formatKoreanDateShort(scheduleOccurrence)}
+            {!selectedTpl ? (
+              <p className="py-6 text-center text-[13px] text-[#B0B8C1]">
+                위에서 업무를 선택해 주세요.
               </p>
-            ) : null}
+            ) : (
+              <ExamPrepAssignmentGrid
+                occurrenceDate={scheduleOccurrence}
+                selectedTpl={selectedTpl}
+                templatesOnDay={templatesOnDay}
+                onAssignDay={onAssignDay}
+                compact
+              />
+            )}
           </div>
           <Button
             type="button"

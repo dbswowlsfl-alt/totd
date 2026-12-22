@@ -459,14 +459,25 @@ export async function syncExamOccurrenceTasks(
     const offset = Number(tpl.days_before_exam ?? 0);
     const taskDay = addDays(occurrenceDate, -offset);
     if (!isDateInExamPrepWindow(occurrenceDate, taskDay)) continue;
-    const exists = await sql<{ n: string }>(
-      `select count(*)::text as n from tasks
+    const existing = await sql<{ id: string; day: string }>(
+      `select id::text, day::text from tasks
        where owner_sub = $1 and stage = $2
          and exam_template_id = $3::uuid
-         and exam_occurrence_date = $4::date`,
+         and exam_occurrence_date = $4::date
+       limit 1`,
       [ownerSub, stage, tpl.id, occurrenceDate],
     );
-    if (Number(exists[0]?.n ?? 0) > 0) continue;
+    if (existing[0]) {
+      const currentDay = existing[0].day.slice(0, 10);
+      if (currentDay !== taskDay) {
+        await sql(
+          `update tasks set day = $4::date
+           where id = $1::uuid and owner_sub = $2 and stage = $3`,
+          [existing[0].id, ownerSub, stage, taskDay],
+        );
+      }
+      continue;
+    }
 
     const firstChip = await firstChipForTemplate(tpl.id);
     const maxRows = await sql<{ n: number | string }>(

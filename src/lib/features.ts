@@ -49,7 +49,8 @@ export const FEATURE_EXAM_SETUP_MASTER_DETAIL = true;
  * 시험 설정 요일: 업무 탭 시 2주 미니달력(오늘 탭 스타일)으로 날짜 배정
  * - 롤백: `FEATURE_EXAM_PREP_MINI_CALENDAR = false` → 1·2주차 칸 그리드
  */
-export const FEATURE_EXAM_PREP_MINI_CALENDAR = true;
+/** false면 요일 배정에 1·2·3주차 칸 그리드(권장). true면 미니달력 모달. */
+export const FEATURE_EXAM_PREP_MINI_CALENDAR = false;
 
 /**
  * 시험일 할 일: 링크/메모(히스토리) — 오늘 탭 linkMemo 스타일
