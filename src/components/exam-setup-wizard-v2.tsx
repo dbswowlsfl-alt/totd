@@ -2,11 +2,9 @@
 
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
-import { ExamPrepAssignmentGrid } from "@/components/exam-prep-assignment-grid";
 import { ExamPrepMiniCalendar } from "@/components/exam-prep-mini-calendar";
 import { ExamTaskMasterList } from "@/components/exam-task-master-list";
 import { Button } from "@/components/ui/button";
-import { FEATURE_EXAM_PREP_MINI_CALENDAR } from "@/lib/features";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
 import { formatExamPrepWindowSlashed } from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
@@ -71,10 +69,19 @@ export function ExamSetupWizardV2(props: Props) {
 
   function selectTemplate(id: string | null) {
     onSelectTpl(id);
-    if (FEATURE_EXAM_PREP_MINI_CALENDAR && id && scheduleOccurrence) {
+    if (
+      configureSegment === "schedule" &&
+      id &&
+      scheduleOccurrence
+    ) {
       setPrepCalendarOpen(true);
-    } else {
-      setPrepCalendarOpen(false);
+    }
+  }
+
+  function goScheduleSegment() {
+    onConfigureSegment("schedule");
+    if (selectedTplId && scheduleOccurrence) {
+      setPrepCalendarOpen(true);
     }
   }
 
@@ -197,7 +204,9 @@ export function ExamSetupWizardV2(props: Props) {
                 <button
                   key={seg}
                   type="button"
-                  onClick={() => onConfigureSegment(seg)}
+                  onClick={() =>
+                    seg === "schedule" ? goScheduleSegment() : onConfigureSegment(seg)
+                  }
                   className={cn(
                     "flex-1 rounded-md py-1.5 text-[12px] font-bold",
                     configureSegment === seg
@@ -280,51 +289,41 @@ export function ExamSetupWizardV2(props: Props) {
                   </ul>
                 </>
               )
-            ) : FEATURE_EXAM_PREP_MINI_CALENDAR ? (
-              <>
-                {scheduleOccurrence ? (
-                  <div className="py-4 text-center">
-                    <p className="text-[13px] leading-relaxed text-[#6B7684]">
-                      위 목록에서 업무를 누르면
-                      <br />
-                      시험 전후 3주 미니달력이 열려요.
-                    </p>
-                    {selectedTpl.daysBeforeExam != null ? (
-                      <p className="mt-2 text-[12px] font-semibold text-[#3182F6]">
-                        배정됨 ·{" "}
-                        {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
-                      </p>
-                    ) : (
-                      <p className="mt-2 text-[12px] text-[#B0B8C1]">
-                        아직 날짜가 없어요
-                      </p>
-                    )}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="mt-3 h-10 rounded-xl text-[13px] font-bold"
-                      onClick={() => setPrepCalendarOpen(true)}
-                    >
-                      미니달력 열기
-                    </Button>
-                    <p className="mt-2 text-[12px] font-semibold text-[#4E5968]">
-                      시험일 {formatKoreanDateShort(scheduleOccurrence)} · 배정{" "}
-                      {formatExamPrepWindowSlashed(scheduleOccurrence)}
-                    </p>
-                  </div>
+            ) : scheduleOccurrence ? (
+              <div className="py-3 text-center">
+                <p className="text-[13px] leading-relaxed text-[#6B7684]">
+                  위 목록에서 업무를 누르거나
+                  <br />
+                  아래 버튼으로 날짜 달력을 여세요.
+                </p>
+                {selectedTpl.daysBeforeExam != null ? (
+                  <p className="mt-2 text-[12px] font-semibold text-[#3182F6]">
+                    배정됨 · {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
+                  </p>
                 ) : (
-                  <p className="py-6 text-center text-[13px] text-[#F04452]">
-                    시험 회차(시험일)를 먼저 정해 주세요.
+                  <p className="mt-2 text-[12px] text-[#B0B8C1]">
+                    아직 날짜가 없어요
                   </p>
                 )}
-              </>
+                <Button
+                  type="button"
+                  className="mt-3 h-10 rounded-xl text-[13px] font-bold"
+                  onClick={() => setPrepCalendarOpen(true)}
+                >
+                  날짜 달력 열기
+                </Button>
+                <p className="mt-2 text-[12px] font-semibold text-[#4E5968]">
+                  시험일 {formatKoreanDateShort(scheduleOccurrence)} ·{" "}
+                  {formatExamPrepWindowSlashed(scheduleOccurrence)}
+                </p>
+                <p className="mt-1 text-[11px] text-[#8B95A1]">
+                  달력에 같은 날 배정된 업무 수가 표시돼요
+                </p>
+              </div>
             ) : (
-              <ExamPrepAssignmentGrid
-                occurrenceDate={scheduleOccurrence}
-                selectedTpl={selectedTpl}
-                templatesOnDay={templatesOnDay}
-                onAssignDay={onAssignDay}
-              />
+              <p className="py-6 text-center text-[13px] text-[#F04452]">
+                시험 회차(시험일)를 먼저 정해 주세요.
+              </p>
             )}
           </div>
 
@@ -340,10 +339,7 @@ export function ExamSetupWizardV2(props: Props) {
         </>
       )}
 
-      {prepCalendarOpen &&
-      FEATURE_EXAM_PREP_MINI_CALENDAR &&
-      selectedTpl &&
-      scheduleOccurrence ? (
+      {prepCalendarOpen && selectedTpl && scheduleOccurrence ? (
         <ExamPrepMiniCalendar
           occurrenceDate={scheduleOccurrence}
           taskTitle={selectedTpl.title}
