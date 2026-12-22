@@ -744,7 +744,8 @@ export function CalendarPanel({ setError }: Props) {
         created.push(event, ...followUps);
       }
       if (created.length > 0) {
-        setEvents((prev) => [...prev, ...created]);
+        const refreshed = await fetchEvents(from, to);
+        setEvents(refreshed);
         await reloadBalance(from, to);
       }
       if (created.length === 0 && skipped.length > 0) {
