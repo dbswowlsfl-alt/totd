@@ -2,13 +2,11 @@
 
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ExamPrepAssignmentGrid } from "@/components/exam-prep-assignment-grid";
 import { ExamPrepMiniCalendar } from "@/components/exam-prep-mini-calendar";
 import { ExamTaskMasterList } from "@/components/exam-task-master-list";
 import { Button } from "@/components/ui/button";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
-import { formatExamPrepWindowSlashed } from "@/lib/exam-prep-dates";
-import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
-import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 export type ConfigureSegment = "steps" | "schedule";
@@ -290,36 +288,12 @@ export function ExamSetupWizardV2(props: Props) {
                 </>
               )
             ) : scheduleOccurrence ? (
-              <div className="py-3 text-center">
-                <p className="text-[13px] leading-relaxed text-[#6B7684]">
-                  위 목록에서 업무를 누르거나
-                  <br />
-                  아래 버튼으로 날짜 달력을 여세요.
-                </p>
-                {selectedTpl.daysBeforeExam != null ? (
-                  <p className="mt-2 text-[12px] font-semibold text-[#3182F6]">
-                    배정됨 · {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
-                  </p>
-                ) : (
-                  <p className="mt-2 text-[12px] text-[#B0B8C1]">
-                    아직 날짜가 없어요
-                  </p>
-                )}
-                <Button
-                  type="button"
-                  className="mt-3 h-10 rounded-xl text-[13px] font-bold"
-                  onClick={() => setPrepCalendarOpen(true)}
-                >
-                  날짜 달력 열기
-                </Button>
-                <p className="mt-2 text-[12px] font-semibold text-[#4E5968]">
-                  시험일 {formatKoreanDateShort(scheduleOccurrence)} ·{" "}
-                  {formatExamPrepWindowSlashed(scheduleOccurrence)}
-                </p>
-                <p className="mt-1 text-[11px] text-[#8B95A1]">
-                  달력에 같은 날 배정된 업무 수가 표시돼요
-                </p>
-              </div>
+              <ExamPrepAssignmentGrid
+                occurrenceDate={scheduleOccurrence}
+                selectedTpl={selectedTpl}
+                templatesOnDay={templatesOnDay}
+                onAssignDay={onAssignDay}
+              />
             ) : (
               <p className="py-6 text-center text-[13px] text-[#F04452]">
                 시험 회차(시험일)를 먼저 정해 주세요.

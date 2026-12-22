@@ -111,9 +111,6 @@ export function ExamPrepMiniCalendar({
             ))}
           </div>
 
-          <p className="mt-2 px-1 text-center text-[11px] leading-relaxed text-[#8B95A1]">
-            날짜를 눌러 배정 · 같은 날 다시 누르면 해제
-          </p>
         </div>
       </div>
     </div>

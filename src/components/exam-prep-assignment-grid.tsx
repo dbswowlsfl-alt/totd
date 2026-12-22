@@ -7,8 +7,6 @@ import {
   formatExamPrepWindowSlashed,
   type ExamPrepDay,
 } from "@/lib/exam-prep-dates";
-import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
-import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const DOW = ["월", "화", "수", "목", "금", "토", "일"] as const;
@@ -52,9 +50,8 @@ export function ExamPrepAssignmentGrid({
 
   return (
     <>
-      <p className="mb-2 text-center text-[11px] font-semibold leading-relaxed text-[#6B7684]">
-        배정 가능 {formatExamPrepWindowSlashed(occurrenceDate)} · 시험 주(월~일) 전·후 3주 (
-        {cells.filter(Boolean).length}일)
+      <p className="mb-2 text-center text-[12px] font-bold text-[#3182F6]">
+        {formatExamPrepWindowSlashed(occurrenceDate)}
       </p>
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#8B95A1]">
         {DOW.map((d, i) => (
@@ -79,21 +76,6 @@ export function ExamPrepAssignmentGrid({
           />
         ))}
       </div>
-      <p className="mt-2 text-[12px] text-[#8B95A1]">
-        시험일 {formatKoreanDateShort(occurrenceDate)} · 같은 날 여러 업무 가능
-        {selectedTpl.daysBeforeExam != null ? (
-          <>
-            {" "}
-            ·{" "}
-            <span className="font-semibold text-[#4E5968]">
-              {formatDaysBeforeLabel(selectedTpl.daysBeforeExam)}
-            </span>{" "}
-            다시 누르면 배정 해제
-          </>
-        ) : (
-          " · 칸을 눌러 이 업무 배정"
-        )}
-      </p>
     </>
   );
 }
