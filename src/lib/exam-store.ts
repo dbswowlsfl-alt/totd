@@ -4,7 +4,7 @@ import {
   isDateInExamPrepWindow,
 } from "@/lib/exam-prep-dates";
 import { sql } from "@/lib/db";
-import type { Task } from "@/lib/types";
+import type { CalendarEvent, Task } from "@/lib/types";
 
 export type ExamProgram = {
   id: string;
@@ -72,6 +72,48 @@ export function listExamOccurrences(
     cursor = addDays(cursor, step);
   }
   return out;
+}
+
+export function collectExamOccurrenceDatesInRange(
+  programs: Pick<ExamProgram, "anchorDate" | "intervalWeeks">[],
+  from: string,
+  to: string,
+): string[] {
+  const dates = new Set<string>();
+  for (const program of programs) {
+    for (const date of listExamOccurrences(program, from, to, 120)) {
+      dates.add(date);
+    }
+  }
+  return [...dates].sort();
+}
+
+/** 시험 탭 프로그램 회차 — 캘린더 탭 근무 칩용 (DB calendar_events 와 별도) */
+export async function syntheticExamCalendarEvents(
+  ownerSub: string,
+  stage: string,
+  from: string,
+  to: string,
+): Promise<CalendarEvent[]> {
+  const bundle = await loadExamBundle(ownerSub, stage);
+  if (bundle.programs.length === 0) return [];
+  const dates = collectExamOccurrenceDatesInRange(
+    bundle.programs.map((p) => ({
+      anchorDate: p.anchorDate,
+      intervalWeeks: p.intervalWeeks,
+    })),
+    from,
+    to,
+  );
+  return dates.map((date) => ({
+    id: `exam-program:${date}`,
+    date,
+    kind: "work_exam",
+    title: "시험일",
+    sourceDay: null,
+    startTime: "",
+    leaveSlot: null,
+  }));
 }
 
 async function ensurePools(

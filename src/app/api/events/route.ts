@@ -3,6 +3,7 @@ import {
   guardLeaveRules,
   personalConflictsWithWork,
 } from "@/lib/conflicts";
+import { syntheticExamCalendarEvents } from "@/lib/exam-store";
 import { addEvent, deleteEvent, listEvents } from "@/lib/event-store";
 import { sundayNightFollowUp } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
@@ -42,7 +43,17 @@ export async function GET(request: Request) {
   const today = todayKeyKst();
   const from = url.searchParams.get("from") ?? `${today.slice(0, 7)}-01`;
   const to = url.searchParams.get("to") ?? today;
-  const events = await listEvents(viewer.sub, viewer.stage, from, to);
+  const [stored, examProgram] = await Promise.all([
+    listEvents(viewer.sub, viewer.stage, from, to),
+    syntheticExamCalendarEvents(viewer.sub, viewer.stage, from, to),
+  ]);
+  const manualExamDates = new Set(
+    stored.filter((e) => e.kind === "work_exam").map((e) => e.date),
+  );
+  const events = [
+    ...stored,
+    ...examProgram.filter((e) => !manualExamDates.has(e.date)),
+  ];
   return Response.json(
     { events },
     { headers: { "cache-control": "private, no-store" } },

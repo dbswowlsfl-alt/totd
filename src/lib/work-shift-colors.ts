@@ -29,7 +29,7 @@ export const DEFAULT_WORK_SHIFT_COLORS: WorkShiftColors = {
   work_day: "#3DDC97",
   work_night: "#5B8DEF",
   work_night_out: "#F25C9B",
-  work_exam: "#6E44FF",
+  work_exam: "#F5B942",
 };
 
 const WORK_SHIFT_KIND_SET = new Set<CalendarEventKind>(WORK_SHIFT_COLOR_ORDER);
