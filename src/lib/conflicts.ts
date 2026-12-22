@@ -1,3 +1,4 @@
+import { isExamDayNightShift } from "@/lib/exam-day-policy";
 import { validateNightOutLeave } from "@/lib/leave-balance";
 import {
   SCHEDULE_HOURS,
@@ -130,14 +131,17 @@ export function workBusyWindow(
     };
   }
 
-  if (form === "night_remote") {
-    if (weekend) {
+  if (form === "night_remote" || (form === "exam_day" && isExamDayNightShift())) {
+    if (weekend || form === "exam_day") {
       const hours = SCHEDULE_HOURS.weekend.night;
       return {
         allDay: false,
         start: hmToMinutes(hours.start) ?? 17 * 60,
         end: hmToMinutes(hours.end) ?? 25 * 60,
-        label: EVENT_KIND_LABEL.work_night,
+        label:
+          form === "exam_day"
+            ? EVENT_KIND_LABEL.work_exam
+            : EVENT_KIND_LABEL.work_night,
       };
     }
     return {
@@ -148,7 +152,7 @@ export function workBusyWindow(
     };
   }
 
-  // 일근 · 시험일
+  // 일근 · 시험일(일근 모드)
   const hours = weekend
     ? SCHEDULE_HOURS.weekend.day
     : SCHEDULE_HOURS.weekday.day;
@@ -215,8 +219,19 @@ function formatRange(start: number, end: number): string {
 }
 
 function workMapFromEvents(events: CalendarEvent[]): Map<string, WorkForm> {
+  const leaveDays = new Set<string>();
+  for (const e of events) {
+    if (
+      e.kind === "holiday" ||
+      e.kind === "annual_leave" ||
+      e.kind === "substitute_holiday"
+    ) {
+      leaveDays.add(e.date);
+    }
+  }
   const map = new Map<string, WorkForm>();
   for (const e of events) {
+    if (leaveDays.has(e.date)) continue;
     const form = eventKindToWorkForm(e.kind, e.date);
     if (form) map.set(e.date, form);
   }

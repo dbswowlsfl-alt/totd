@@ -93,6 +93,29 @@ export async function addEvent(
   };
 }
 
+const WORK_EVENT_KINDS = [
+  "work_day",
+  "work_night",
+  "work_night_out",
+  "work_exam",
+  "other",
+] as const;
+
+export async function deleteWorkEventsOnDate(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<number> {
+  const rows = await sql<{ id: string }>(
+    `delete from calendar_events
+     where owner_sub = $1 and stage = $2 and day = $3::date
+       and kind = any($4::text[])
+     returning id::text`,
+    [ownerSub, stage, day, [...WORK_EVENT_KINDS]],
+  );
+  return rows.length;
+}
+
 export async function deleteEvent(
   ownerSub: string,
   stage: string,

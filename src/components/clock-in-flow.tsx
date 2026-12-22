@@ -15,6 +15,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchEvents } from "@/lib/client-api";
 import {
+  countsAsNightShiftForm,
+  isExamDayNightShift,
+} from "@/lib/exam-day-policy";
+import {
   isFridayKst,
   isWeekendKst,
   previousDateKey,
@@ -134,9 +138,12 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
     const prevKey = previousDateKey(date);
     const prevWasSunday = weekdayKst(prevKey) === 0;
     const prevWasNight = prevWorkForm === "night_remote";
+    const prevWasNightShift = countsAsNightShiftForm(prevWorkForm);
     const suggestNightOut =
       !isWeekend &&
-      (prevWasNight || scheduledWorkEvent?.kind === "work_night_out");
+      (prevWasNightShift ||
+        prevWasNight ||
+        scheduledWorkEvent?.kind === "work_night_out");
 
     const dayOption: ShiftOption = holidaySchedule
       ? {
@@ -184,19 +191,27 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
           calendarMatch: scheduledWorkEvent?.kind === "work_night",
         };
 
+    const examNight = isExamDayNightShift();
+    const examHours = examNight
+      ? SCHEDULE_HOURS.weekend.night
+      : holidaySchedule
+        ? SCHEDULE_HOURS.weekend.day
+        : SCHEDULE_HOURS.weekday.day;
     const examOption: ShiftOption = {
       id: "exam_day",
       title: "시험일",
-      badge: "시험일 근무",
-      hoursLabel: holidaySchedule
-        ? `${SCHEDULE_HOURS.weekend.day.start} – ${SCHEDULE_HOURS.weekend.day.end} (8H)`
-        : `${SCHEDULE_HOURS.weekday.day.start} – ${SCHEDULE_HOURS.weekday.day.end} (8H)`,
-      detailNote: holidaySchedule
-        ? "주말·공휴일 시험일 · 8H → 대체휴무 1건"
-        : "시험일 근무 · 일근과 같은 시간",
-      defaultStart: holidaySchedule
-        ? SCHEDULE_HOURS.weekend.day.start
-        : SCHEDULE_HOURS.weekday.day.start,
+      badge: examNight ? "시험일 야근" : "시험일 근무",
+      hoursLabel: `${examHours.start} – ${examHours.end} (8H)`,
+      detailNote: examNight
+        ? holidaySchedule
+          ? "주말·공휴일 시험일 야근 · 8H → 대체휴무 1건"
+          : isFriday
+            ? "시험일 야근 · 금요일은 대체반차 1건(4H)"
+            : "시험일 야근 17:00–25:00 · 다음날 야출"
+        : holidaySchedule
+          ? "주말·공휴일 시험일 · 8H → 대체휴무 1건"
+          : "시험일 근무 · 일근과 같은 시간",
+      defaultStart: examHours.start,
       tone: "exam",
       calendarMatch: scheduledWorkEvent?.kind === "work_exam",
     };

@@ -605,7 +605,8 @@ export function CalendarPanel({ setError }: Props) {
         title: EVENT_KIND_LABEL.substitute_holiday,
         sourceDay: sourceDate,
       });
-      setEvents((prev) => [...prev, event, ...followUps]);
+      const refreshed = await fetchEvents(from, to);
+      setEvents(refreshed);
       setCompOffPickSource(null);
       setSelected(leaveDate);
       await reloadBalance(from, to);
@@ -1202,7 +1203,8 @@ export function CalendarPanel({ setError }: Props) {
             ? leaveSlot
             : null,
       });
-      setEvents((prev) => [...prev, event, ...followUps]);
+      const refreshed = await fetchEvents(from, to);
+      setEvents(refreshed);
       setTitle("");
       setStartTime("");
       setSourceDay("");

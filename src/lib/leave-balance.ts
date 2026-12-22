@@ -1,9 +1,11 @@
+import { isExamDayNightShift } from "@/lib/exam-day-policy";
 import {
   isFridayKst,
   isWeekendKst,
   nextDateKey,
   previousDateKey,
 } from "@/lib/schedule";
+import { isFullDayLeaveEventKind } from "@/lib/types";
 import type {
   CalendarEvent,
   CalendarEventKind,
@@ -125,7 +127,10 @@ export function substituteEarnedForWork(
     return earned;
   }
 
-  if (isFridayKst(dateKey) && form === "night_remote") {
+  if (
+    isFridayKst(dateKey) &&
+    (form === "night_remote" || (form === "exam_day" && isExamDayNightShift()))
+  ) {
     earned.half = 1; // 4H
   }
   return earned;
@@ -261,7 +266,14 @@ export function computeLeaveBalance(input: {
   for (const log of input.dayLogs) {
     if (log.workForm) workByDate.set(log.date, log.workForm);
   }
+  const fullLeaveDays = new Set<string>();
   for (const event of input.events) {
+    if (isFullDayLeaveEventKind(event.kind)) {
+      fullLeaveDays.add(event.date);
+    }
+  }
+  for (const event of input.events) {
+    if (fullLeaveDays.has(event.date)) continue;
     const form = workFormFromEventKind(event.kind);
     if (form) {
       // 주말 일근은 재택으로 취급

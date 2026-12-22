@@ -233,6 +233,15 @@ export function isSubstituteEventKind(kind: CalendarEventKind): boolean {
   );
 }
 
+/** 연차·대체휴무·공휴일 등 하루 종일 휴무 */
+export function isFullDayLeaveEventKind(kind: CalendarEventKind): boolean {
+  return (
+    kind === "holiday" ||
+    kind === "annual_leave" ||
+    kind === "substitute_holiday"
+  );
+}
+
 export function busyLevel(taskCount: number): BusyLevel {
   if (taskCount <= 0) return "empty";
   if (taskCount <= 2) return "light";

@@ -1,13 +1,26 @@
 import { requireViewer } from "@/lib/api-auth";
 import {
+  CALENDAR_WORK_EVENT_KINDS,
+  listEnrichedCalendarEvents,
+} from "@/lib/calendar-events-enrich";
+import {
   guardLeaveRules,
   personalConflictsWithWork,
 } from "@/lib/conflicts";
-import { syntheticExamCalendarEvents } from "@/lib/exam-store";
-import { addEvent, deleteEvent, listEvents } from "@/lib/event-store";
-import { sundayNightFollowUp } from "@/lib/schedule";
+import {
+  addEvent,
+  deleteEvent,
+  deleteWorkEventsOnDate,
+  listEvents,
+} from "@/lib/event-store";
+import { calendarNightOutFollowUp } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
-import type { CalendarEvent, CalendarEventKind, LeaveSlot } from "@/lib/types";
+import {
+  isFullDayLeaveEventKind,
+  type CalendarEvent,
+  type CalendarEventKind,
+  type LeaveSlot,
+} from "@/lib/types";
 
 const KINDS: CalendarEventKind[] = [
   "work_day",
@@ -35,6 +48,10 @@ const LEAVE_KINDS: CalendarEventKind[] = [
   "holiday",
 ];
 
+function isSyntheticEventId(id: string): boolean {
+  return id.startsWith("exam-program:") || id.startsWith("exam-night-out:");
+}
+
 export async function GET(request: Request) {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
@@ -43,17 +60,12 @@ export async function GET(request: Request) {
   const today = todayKeyKst();
   const from = url.searchParams.get("from") ?? `${today.slice(0, 7)}-01`;
   const to = url.searchParams.get("to") ?? today;
-  const [stored, examProgram] = await Promise.all([
-    listEvents(viewer.sub, viewer.stage, from, to),
-    syntheticExamCalendarEvents(viewer.sub, viewer.stage, from, to),
-  ]);
-  const manualExamDates = new Set(
-    stored.filter((e) => e.kind === "work_exam").map((e) => e.date),
+  const events = await listEnrichedCalendarEvents(
+    viewer.sub,
+    viewer.stage,
+    from,
+    to,
   );
-  const events = [
-    ...stored,
-    ...examProgram.filter((e) => !manualExamDates.has(e.date)),
-  ];
   return Response.json(
     { events },
     { headers: { "cache-control": "private, no-store" } },
@@ -88,11 +100,21 @@ export async function POST(request: Request) {
   const to = `${body.date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
   const existing = await listEvents(viewer.sub, viewer.stage, from, to);
 
+  const dayEvents = existing.filter((e) => e.date === body.date);
+  if (CALENDAR_WORK_EVENT_KINDS.includes(body.kind)) {
+    if (dayEvents.some((e) => isFullDayLeaveEventKind(e.kind))) {
+      return Response.json(
+        { error: "이 날은 이미 종일 휴무·대휴·연차가 있어요. 근무는 겹칠 수 없어요." },
+        { status: 400 },
+      );
+    }
+  }
+
   if (body.kind === "personal") {
     const conflict = personalConflictsWithWork(
       body.date,
       body.startTime ?? "",
-      existing.filter((e) => e.date === body.date),
+      dayEvents,
     );
     if (conflict) {
       return Response.json({ error: conflict }, { status: 400 });
@@ -104,6 +126,16 @@ export async function POST(request: Request) {
     if (rule) {
       return Response.json({ error: rule }, { status: 400 });
     }
+  }
+
+  const clearedWork: string[] = [];
+  if (isFullDayLeaveEventKind(body.kind)) {
+    const n = await deleteWorkEventsOnDate(
+      viewer.sub,
+      viewer.stage,
+      body.date!,
+    );
+    if (n > 0) clearedWork.push(body.date!);
   }
 
   const event = await addEvent(
@@ -118,39 +150,46 @@ export async function POST(request: Request) {
   );
 
   const followUps: CalendarEvent[] = [];
-  const follow = sundayNightFollowUp(body.date, body.kind);
+  const follow = calendarNightOutFollowUp(body.date, body.kind);
   if (follow) {
-    // 월요일 범위도 커버 (말일 일요일 → 다음 달 1일)
-    const monthEvents = await listEvents(
+    const followLeave = await listEvents(
       viewer.sub,
       viewer.stage,
-      follow.date.slice(0, 7) === body.date.slice(0, 7)
-        ? from
-        : `${follow.date.slice(0, 7)}-01`,
-      follow.date.slice(0, 7) === body.date.slice(0, 7)
-        ? to
-        : follow.date,
+      follow.date,
+      follow.date,
     );
-    const already = [...existing, ...monthEvents, event].some(
-      (e) => e.date === follow.date && e.kind === "work_night_out",
-    );
-    if (!already) {
-      const linked = await addEvent(
+    if (!followLeave.some((e) => isFullDayLeaveEventKind(e.kind))) {
+      const monthEvents = await listEvents(
         viewer.sub,
         viewer.stage,
-        follow.date,
-        follow.kind,
-        follow.title,
-        null,
-        "",
-        null,
+        follow.date.slice(0, 7) === body.date.slice(0, 7)
+          ? from
+          : `${follow.date.slice(0, 7)}-01`,
+        follow.date.slice(0, 7) === body.date.slice(0, 7)
+          ? to
+          : follow.date,
       );
-      followUps.push(linked);
+      const already = [...existing, ...monthEvents, event].some(
+        (e) => e.date === follow.date && e.kind === "work_night_out",
+      );
+      if (!already) {
+        const linked = await addEvent(
+          viewer.sub,
+          viewer.stage,
+          follow.date,
+          follow.kind,
+          follow.title,
+          null,
+          "",
+          null,
+        );
+        followUps.push(linked);
+      }
     }
   }
 
   return Response.json(
-    { event, followUps },
+    { event, followUps, clearedWork },
     { headers: { "cache-control": "private, no-store" } },
   );
 }
@@ -161,6 +200,15 @@ export async function DELETE(request: Request) {
 
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return Response.json({ error: "id_required" }, { status: 400 });
+  if (isSyntheticEventId(id)) {
+    return Response.json(
+      {
+        error:
+          "시험 프로그램에서 자동 표시되는 일정은 여기서 지울 수 없어요. 시험 설정이나 대휴 등록으로 조정해 주세요.",
+      },
+      { status: 400 },
+    );
+  }
   const ok = await deleteEvent(viewer.sub, viewer.stage, id);
   if (!ok) return Response.json({ error: "not_found" }, { status: 404 });
   return Response.json(

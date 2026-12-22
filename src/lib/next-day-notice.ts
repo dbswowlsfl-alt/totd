@@ -1,3 +1,4 @@
+import { isExamDayNightShift } from "@/lib/exam-day-policy";
 import {
   SCHEDULE_HOURS,
   eventKindToWorkForm,
@@ -80,6 +81,13 @@ export function workHoursForForm(
     return {
       start: SCHEDULE_HOURS.weekday.nightOffice.start,
       end: SCHEDULE_HOURS.weekday.nightRemote.end,
+    };
+  }
+
+  if (form === "exam_day" && isExamDayNightShift()) {
+    return {
+      start: SCHEDULE_HOURS.weekend.night.start,
+      end: SCHEDULE_HOURS.weekend.night.end,
     };
   }
 

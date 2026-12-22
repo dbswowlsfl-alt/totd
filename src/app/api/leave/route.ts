@@ -1,7 +1,7 @@
 import { requireViewer } from "@/lib/api-auth";
 import { computeLeaveBalance } from "@/lib/leave-balance";
 import { getLeaveSettings, saveLeaveSettings } from "@/lib/leave-store";
-import { listEvents } from "@/lib/event-store";
+import { listEnrichedCalendarEvents } from "@/lib/calendar-events-enrich";
 import { sql } from "@/lib/db";
 import type { WorkForm } from "@/lib/types";
 
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
   const [settings, events, dayLogs] = await Promise.all([
     getLeaveSettings(viewer.sub, viewer.stage),
-    listEvents(viewer.sub, viewer.stage, from, to),
+    listEnrichedCalendarEvents(viewer.sub, viewer.stage, from, to),
     listWorkLogs(viewer.sub, viewer.stage, from, to),
   ]);
 
