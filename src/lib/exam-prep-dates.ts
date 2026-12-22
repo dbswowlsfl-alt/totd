@@ -32,6 +32,17 @@ function sundayOnOrBefore(dateKey: string): string {
   return addDays(dateKey, -utcSunday(dateKey));
 }
 
+/**
+ * 시험 주(일~토)의 시작 일요일.
+ * 일요일 시험은 12/21~12/27처럼 그 주의 마지막 날로 본다. (시작일 = 시험일 - 6일)
+ */
+function examPrepWeekSunday(occurrenceDate: string): string {
+  if (utcSunday(occurrenceDate) === 0) {
+    return addDays(occurrenceDate, -6);
+  }
+  return sundayOnOrBefore(occurrenceDate);
+}
+
 export function daysBeforeExam(occurrenceDate: string, dateKey: string): number {
   const [oy, om, od] = occurrenceDate.split("-").map(Number);
   const [dy, dm, dd] = dateKey.split("-").map(Number);
@@ -49,10 +60,10 @@ export function clampDaysBeforeExam(value: number): number {
 
 /**
  * 시험일 포함 주(일~토)의 앞뒤 각 1주.
- * 예: 시험 12/27(토) → 12/14(일)~1/3(토)
+ * 예: 시험 12/27 → 12/14(일)~1/3(토) (토·일 시험 동일)
  */
 export function listExamPrepDates(occurrenceDate: string): ExamPrepDay[] {
-  const examWeekSunday = sundayOnOrBefore(occurrenceDate);
+  const examWeekSunday = examPrepWeekSunday(occurrenceDate);
   const start = addDays(examWeekSunday, -7);
   const windowEnd = addDays(examWeekSunday, 13);
   const out: ExamPrepDay[] = [];
