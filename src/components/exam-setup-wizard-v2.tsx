@@ -7,7 +7,10 @@ import { ExamTaskMasterList } from "@/components/exam-task-master-list";
 import { Button } from "@/components/ui/button";
 import { FEATURE_EXAM_PREP_MINI_CALENDAR } from "@/lib/features";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
-import type { ExamPrepDay } from "@/lib/exam-prep-dates";
+import {
+  formatExamPrepWindowSlashed,
+  type ExamPrepDay,
+} from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
 import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -385,6 +388,12 @@ function LegacyWeekGrid({
 }) {
   return (
     <>
+      {scheduleOccurrence ? (
+        <p className="mb-2 text-center text-[11px] font-semibold text-[#6B7684]">
+          배정 가능 {formatExamPrepWindowSlashed(scheduleOccurrence)} · 1주차=앞주
+          · 2주차=시험 주 · 3주차=다음 주
+        </p>
+      ) : null}
       <div className="mb-2 flex gap-2">
         {([1, 2, 3] as const).map((w) => (
           <button

@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import type { ExamTaskTemplateDto } from "@/lib/client-api";
 import {
   examPrepCalendarGrid,
+  formatExamPrepWindowSlashed,
   listExamPrepDates,
   type ExamPrepDay,
 } from "@/lib/exam-prep-dates";
@@ -57,11 +58,8 @@ export function ExamPrepMiniCalendar({
               {taskTitle}
             </p>
             <p className="mt-1 text-[11px] font-medium text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrenceDate)} · 시험 주 전후 3주 (
-              {formatDaysBeforeLabel(
-                listExamPrepDates(occurrenceDate)[0]?.daysBefore ?? 0,
-              )}{" "}
-              ~ {formatDaysBeforeLabel(-7)})
+              시험일 {formatKoreanDateShort(occurrenceDate)} ·{" "}
+              {formatExamPrepWindowSlashed(occurrenceDate)} (시험 주 전후 3주)
             </p>
           </div>
           <button
