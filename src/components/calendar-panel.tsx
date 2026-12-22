@@ -50,7 +50,11 @@ import {
   substituteEarnedForWork,
 } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
-import { suggestSubstituteLeaveDays } from "@/lib/leave-suggest";
+import {
+  listSubstituteSourceWorkOptions,
+  suggestSubstituteLeaveDays,
+  validateSubstituteSourceDay,
+} from "@/lib/leave-suggest";
 import {
   LEAVE_ROOT_OPTIONS,
   SUB_LEAVE_OPTIONS,
@@ -535,20 +539,29 @@ export function CalendarPanel({ setError }: Props) {
     [suggestedCompOff],
   );
 
-  /** 휴무 탭에서 고를 원근무일: 이 달 주말·공휴일 근무 */
+  const sourceSubKind = useMemo(() => {
+    if (workForm === "sub_full") return "substitute_holiday" as const;
+    if (workForm === "sub_half") return "substitute_half" as const;
+    if (workForm === "sub_quarter") return "substitute_quarter" as const;
+    return null;
+  }, [workForm]);
+
+  /** 휴무 탭: 대체가 실제 발생한 근무일만 (시험일 포함·이미 쓴 날 제외) */
   const sourceWorkOptions = useMemo(() => {
-    if (!selected) return [] as string[];
-    const month = selected.slice(0, 7);
-    const keys = new Set<string>();
-    for (const e of events) {
-      if (e.date.slice(0, 7) !== month) continue;
-      if (e.kind !== "work_day" && e.kind !== "work_night") continue;
-      if (isWeekendKst(e.date) || holidayDates.has(e.date)) {
-        keys.add(e.date);
-      }
+    if (!sourceSubKind || !isSubstituteEventKind(sourceSubKind)) return [];
+    return listSubstituteSourceWorkOptions(
+      events,
+      holidayDates,
+      sourceSubKind,
+    );
+  }, [events, holidayDates, sourceSubKind]);
+
+  useEffect(() => {
+    if (!sourceDay) return;
+    if (!sourceWorkOptions.some((o) => o.workDate === sourceDay)) {
+      setSourceDay("");
     }
-    return [...keys].sort();
-  }, [events, holidayDates, selected]);
+  }, [sourceDay, sourceWorkOptions]);
 
   const canAddLeave =
     workMode === "leave" &&
@@ -594,6 +607,17 @@ export function CalendarPanel({ setError }: Props) {
     const rule = guardLeaveRules(leaveDate, "substitute_holiday", events);
     if (rule) {
       setError(rule);
+      return;
+    }
+    const srcRule = validateSubstituteSourceDay(
+      leaveDate,
+      "substitute_holiday",
+      sourceDate,
+      events,
+      holidayDates,
+    );
+    if (srcRule) {
+      setError(srcRule);
       return;
     }
     setBusy(true);
@@ -1182,6 +1206,19 @@ export function CalendarPanel({ setError }: Props) {
       if (rule) {
         setError(rule);
         return;
+      }
+      if (needsSource) {
+        const srcRule = validateSubstituteSourceDay(
+          selected,
+          kindToSave,
+          sourceDay,
+          events,
+          holidayDates,
+        );
+        if (srcRule) {
+          setError(srcRule);
+          return;
+        }
       }
     }
     setBusy(true);
@@ -2759,26 +2796,30 @@ export function CalendarPanel({ setError }: Props) {
                         </p>
                         {sourceWorkOptions.length > 0 ? (
                           <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
-                            {sourceWorkOptions.map((day) => (
+                            {sourceWorkOptions.map((opt) => (
                               <button
-                                key={day}
+                                key={opt.workDate}
                                 type="button"
-                                onClick={() => setSourceDay(day)}
+                                onClick={() => setSourceDay(opt.workDate)}
                                 className={cn(
-                                  "rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums transition-colors",
-                                  sourceDay === day
+                                  "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                                  sourceDay === opt.workDate
                                     ? "bg-[#0B8FB8] text-white"
                                     : "bg-[#F2F4F6] text-[#4E5968]",
                                 )}
                               >
-                                {shortWeekdayLabel(day)}
+                                <span className="tabular-nums">{opt.workLabel}</span>
+                                <span className="ml-1 text-[10px] font-medium opacity-80">
+                                  ({opt.earnedLabel})
+                                </span>
                               </button>
                             ))}
                           </div>
                         ) : (
                           <p className="text-[11px] leading-snug text-[#8B95A1]">
-                            이 달에 등록된 주말·공휴일 근무가 없어요. 먼저
-                            근무를 넣으면 여기서 고를 수 있어요.
+                            쓸 수 있는 대체 근무일이 없어요. 주말·공휴일
+                            8시간 근무(일근·야근·시험일)를 넣거나, 이미 다
+                            쓴 근무일인지 확인해 주세요.
                           </p>
                         )}
                         <div className="mt-2 border-t border-[#F2F4F6] pt-2">

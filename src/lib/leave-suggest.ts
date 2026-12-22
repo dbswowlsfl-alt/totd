@@ -1,12 +1,30 @@
 import { guardLeaveRules } from "@/lib/conflicts";
+import { substituteEarnedForWork } from "@/lib/leave-balance";
 import {
+  eventKindToWorkForm,
   isWeekendKst,
   nextDateKey,
   previousDateKey,
+  shortWeekdayLabel,
   weekdayKeysInSameMonth,
   weekdayKst,
 } from "@/lib/schedule";
-import type { CalendarEvent } from "@/lib/types";
+import {
+  EVENT_KIND_LABEL,
+  type CalendarEvent,
+  type CalendarEventKind,
+  isSubstituteEventKind,
+} from "@/lib/types";
+
+const EARNING_WORK_KINDS: CalendarEventKind[] = [
+  "work_day",
+  "work_night",
+  "work_exam",
+];
+
+function workKindShortLabel(kind: CalendarEventKind): string {
+  return EVENT_KIND_LABEL[kind] ?? "근무";
+}
 
 function hasLeaveOn(events: CalendarEvent[], date: string): boolean {
   return events.some(
@@ -130,4 +148,125 @@ export function suggestSubstituteLeaveDays(
   }
 
   return scored.sort((a, b) => b.score - a.score || a.date.localeCompare(b.date)).slice(0, limit);
+}
+
+export type SubstituteSourceOption = {
+  workDate: string;
+  /** 예: 토 21 · 시험일 */
+  workLabel: string;
+  earnedLabel: string;
+};
+
+function countSubstituteUseBySource(
+  events: CalendarEvent[],
+  sourceDay: string,
+  kind: CalendarEventKind,
+): number {
+  return events.filter(
+    (e) => e.kind === kind && e.sourceDay === sourceDay,
+  ).length;
+}
+
+/**
+ * 대체 신청 시 고를 수 있는 원근무일 (발생한 만큼만, 이미 연결된 건 제외)
+ */
+export function listSubstituteSourceWorkOptions(
+  events: CalendarEvent[],
+  publicHolidays: Set<string>,
+  forKind: CalendarEventKind,
+): SubstituteSourceOption[] {
+  if (!isSubstituteEventKind(forKind)) return [];
+
+  const workByDate = new Map<string, CalendarEventKind>();
+  for (const e of events) {
+    if (!EARNING_WORK_KINDS.includes(e.kind)) continue;
+    if (!workByDate.has(e.date)) workByDate.set(e.date, e.kind);
+  }
+
+  const out: SubstituteSourceOption[] = [];
+
+  for (const [date, kind] of workByDate) {
+    const form = eventKindToWorkForm(kind, date);
+    if (!form) continue;
+    const earned = substituteEarnedForWork(date, form, {
+      isPublicHoliday: publicHolidays.has(date),
+    });
+
+    if (forKind === "substitute_holiday") {
+      if (earned.full < 1) continue;
+      const used = countSubstituteUseBySource(
+        events,
+        date,
+        "substitute_holiday",
+      );
+      if (used >= earned.full) continue;
+      out.push({
+        workDate: date,
+        workLabel: `${shortWeekdayLabel(date)} · ${workKindShortLabel(kind)}`,
+        earnedLabel: "대체휴무 1건",
+      });
+      continue;
+    }
+
+    if (forKind === "substitute_half") {
+      if (earned.half < 1) continue;
+      const used = countSubstituteUseBySource(events, date, "substitute_half");
+      if (used >= earned.half) continue;
+      out.push({
+        workDate: date,
+        workLabel: `${shortWeekdayLabel(date)} · ${workKindShortLabel(kind)}`,
+        earnedLabel: "대체반차 1건",
+      });
+      continue;
+    }
+
+    if (forKind === "substitute_quarter") {
+      if (earned.quarter < 1) continue;
+      const used = countSubstituteUseBySource(
+        events,
+        date,
+        "substitute_quarter",
+      );
+      if (used >= earned.quarter) continue;
+      out.push({
+        workDate: date,
+        workLabel: `${shortWeekdayLabel(date)} · ${workKindShortLabel(kind)}`,
+        earnedLabel: "대체반반차 1건",
+      });
+    }
+  }
+
+  return out.sort((a, b) => a.workDate.localeCompare(b.workDate));
+}
+
+/** 원근무일·중복 대체 검증 */
+export function validateSubstituteSourceDay(
+  leaveDate: string,
+  kind: CalendarEventKind,
+  sourceDay: string | null | undefined,
+  events: CalendarEvent[],
+  publicHolidays: Set<string>,
+): string | null {
+  if (!isSubstituteEventKind(kind)) return null;
+  const src = (sourceDay ?? "").trim();
+  if (!src) return "어느 날 근무의 대체인지 골라 주세요.";
+
+  const allowed = listSubstituteSourceWorkOptions(events, publicHolidays, kind);
+  if (!allowed.some((o) => o.workDate === src)) {
+    return "이미 대체로 쓴 근무이거나, 대체가 생기지 않은 날이에요.";
+  }
+
+  if (events.some((e) => e.date === leaveDate && e.kind === kind)) {
+    return "이 날에는 이미 같은 대체 휴무가 있어요.";
+  }
+
+  if (
+    events.some(
+      (e) => e.kind === kind && e.sourceDay === src && e.date !== leaveDate,
+    )
+  ) {
+    return "그 근무일의 대체는 이미 다른 날에 등록돼 있어요.";
+  }
+
+  return null;
 }

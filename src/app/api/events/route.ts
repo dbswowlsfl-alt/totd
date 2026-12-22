@@ -13,10 +13,12 @@ import {
   deleteWorkEventsOnDate,
   listEvents,
 } from "@/lib/event-store";
+import { validateSubstituteSourceDay } from "@/lib/leave-suggest";
 import { calendarNightOutFollowUp } from "@/lib/schedule";
 import { todayKeyKst } from "@/lib/time";
 import {
   isFullDayLeaveEventKind,
+  isSubstituteEventKind,
   type CalendarEvent,
   type CalendarEventKind,
   type LeaveSlot,
@@ -96,9 +98,23 @@ export async function POST(request: Request) {
   // 가드용으로 같은 달 이벤트 로드
   const [yy, mm] = body.date.split("-").map(Number);
   const last = new Date(Date.UTC(yy!, mm!, 0)).getUTCDate();
-  const from = `${body.date.slice(0, 7)}-01`;
-  const to = `${body.date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
-  const existing = await listEvents(viewer.sub, viewer.stage, from, to);
+  let from = `${body.date.slice(0, 7)}-01`;
+  let to = `${body.date.slice(0, 7)}-${String(last).padStart(2, "0")}`;
+  const src = (body.sourceDay ?? "").trim();
+  if (src && isSubstituteEventKind(body.kind)) {
+    const srcFrom = `${src.slice(0, 7)}-01`;
+    if (srcFrom < from) from = srcFrom;
+    if (src > to) to = src;
+  }
+  const existing = await listEnrichedCalendarEvents(
+    viewer.sub,
+    viewer.stage,
+    from,
+    to,
+  );
+  const publicHolidays = new Set(
+    existing.filter((e) => e.kind === "holiday").map((e) => e.date),
+  );
 
   const dayEvents = existing.filter((e) => e.date === body.date);
   if (CALENDAR_WORK_EVENT_KINDS.includes(body.kind)) {
@@ -125,6 +141,18 @@ export async function POST(request: Request) {
     const rule = guardLeaveRules(body.date, body.kind, existing);
     if (rule) {
       return Response.json({ error: rule }, { status: 400 });
+    }
+    if (isSubstituteEventKind(body.kind)) {
+      const srcRule = validateSubstituteSourceDay(
+        body.date,
+        body.kind,
+        body.sourceDay,
+        existing,
+        publicHolidays,
+      );
+      if (srcRule) {
+        return Response.json({ error: srcRule }, { status: 400 });
+      }
     }
   }
 
