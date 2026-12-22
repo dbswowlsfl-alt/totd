@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, MoreHorizontal } from "lucide-react";
 import type { ExamTaskTemplateDto } from "@/lib/client-api";
 import {
@@ -19,8 +19,6 @@ type Props = {
   className?: string;
 };
 
-const NEEDS_FILTER_MIN = 15;
-
 export function ExamTaskMasterList({
   templates,
   selectedId,
@@ -38,7 +36,14 @@ export function ExamTaskMasterList({
   }, [sorted, needsOnly]);
 
   const needsCount = countNeedsSetup(templates);
-  const showFilter = templates.length >= NEEDS_FILTER_MIN;
+  const completeCount = templates.length - needsCount;
+  /** 전체와 목록이 달라질 때만 필터 표시 */
+  const showFilter =
+    templates.length >= 2 && needsCount > 0 && completeCount > 0;
+
+  useEffect(() => {
+    if (!showFilter) setNeedsOnly(false);
+  }, [showFilter]);
 
   return (
     <div className={cn("space-y-2", className)}>
@@ -57,11 +62,15 @@ export function ExamTaskMasterList({
         {showFilter ? (
           <button
             type="button"
-            onClick={() => setNeedsOnly((v) => !v)}
+            aria-pressed={needsOnly}
+            onClick={(e) => {
+              e.preventDefault();
+              setNeedsOnly((v) => !v);
+            }}
             className={cn(
-              "rounded-lg px-2 py-0.5 text-[11px] font-bold",
+              "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold",
               needsOnly
-                ? "bg-[#EDF5FF] text-[#3182F6]"
+                ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#C5DCFF]"
                 : "bg-[#F2F4F6] text-[#6B7684]",
             )}
           >
@@ -69,6 +78,12 @@ export function ExamTaskMasterList({
           </button>
         ) : null}
       </div>
+
+      {needsOnly && showFilter ? (
+        <p className="px-0.5 text-[11px] font-semibold text-[#3182F6]">
+          설정 필요 {visible.length}개만 표시 중
+        </p>
+      ) : null}
 
       <ul className="max-h-[min(220px,40vh)] space-y-1.5 overflow-y-auto pr-0.5">
         {visible.length === 0 ? (

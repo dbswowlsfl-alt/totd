@@ -10,7 +10,7 @@ export type TemplateSetupStatus = {
 export function templateSetupStatus(
   t: ExamTaskTemplateDto,
 ): TemplateSetupStatus {
-  const hasSteps = t.stepChipIds.length > 0;
+  const hasSteps = (t.stepChipIds?.length ?? 0) > 0;
   const hasDay = t.daysBeforeExam != null;
   return {
     hasSteps,
