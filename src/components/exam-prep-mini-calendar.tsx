@@ -61,7 +61,7 @@ export function ExamPrepMiniCalendar({
               {formatExamPrepWindowSlashed(occurrenceDate)}
             </p>
             <p className="text-[11px] font-medium text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrenceDate)} · 시험 주 전후 3주
+              시험일 {formatKoreanDateShort(occurrenceDate)} · 전 주 월~다음 주 일(3주)
             </p>
           </div>
           <button

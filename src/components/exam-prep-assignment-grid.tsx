@@ -53,7 +53,7 @@ export function ExamPrepAssignmentGrid({
   return (
     <>
       <p className="mb-2 text-center text-[11px] font-semibold leading-relaxed text-[#6B7684]">
-        배정 가능 {formatExamPrepWindowSlashed(occurrenceDate)} · 시험 전·당·후 3주 (
+        배정 가능 {formatExamPrepWindowSlashed(occurrenceDate)} · 시험 주(월~일) 전·후 3주 (
         {cells.filter(Boolean).length}일)
       </p>
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#8B95A1]">

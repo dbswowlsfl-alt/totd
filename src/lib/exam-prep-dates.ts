@@ -8,10 +8,12 @@ export type ExamPrepDay = {
   isoWeekday: number;
 };
 
-/** 시험 주(일~토)를 가운데 두고 앞뒤 한 주씩 (총 3주 · 21일) */
+/** 시험 주(월~일) 앞·뒤 각 1주 (총 3주 · 21일) */
 export const EXAM_PREP_WINDOW_WEEKS = 3;
-export const EXAM_PREP_DAYS_BEFORE_MIN = -7;
-export const EXAM_PREP_DAYS_BEFORE_MAX = 20;
+/** 시험 다음 주 일요일까지 (최대 8일 후) */
+export const EXAM_PREP_DAYS_BEFORE_MIN = -8;
+/** 시험 전 주 월요일까지 (최대 13일 전, 일요일 시험 기준) */
+export const EXAM_PREP_DAYS_BEFORE_MAX = 13;
 
 const addDays = shiftDateKey;
 
@@ -22,25 +24,9 @@ function isoWeekday(dateKey: string): number {
   return dow === 0 ? 7 : dow;
 }
 
-function utcSunday(dateKey: string): number {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).getUTCDay();
-}
-
-/** 시험이 속한 일~토 주의 일요일 (schedule.weekKeysFor 와 동일 기준) */
-function sundayOnOrBefore(dateKey: string): string {
-  return addDays(dateKey, -utcSunday(dateKey));
-}
-
-/**
- * 시험 주(일~토)의 시작 일요일.
- * 일요일 시험은 12/21~12/27처럼 그 주의 마지막 날로 본다. (시작일 = 시험일 - 6일)
- */
-function examPrepWeekSunday(occurrenceDate: string): string {
-  if (utcSunday(occurrenceDate) === 0) {
-    return addDays(occurrenceDate, -6);
-  }
-  return sundayOnOrBefore(occurrenceDate);
+/** 시험일이 속한 주(월~일)의 월요일 */
+function mondayOfExamWeek(occurrenceDate: string): string {
+  return addDays(occurrenceDate, -(isoWeekday(occurrenceDate) - 1));
 }
 
 export function daysBeforeExam(occurrenceDate: string, dateKey: string): number {
@@ -59,17 +45,15 @@ export function clampDaysBeforeExam(value: number): number {
 }
 
 /**
- * 시험일 포함 주(일~토)의 앞뒤 각 1주.
- * 예: 시험 12/27 → 12/14(일)~1/3(토) (토·일 시험 동일)
+ * 시험일이 포함된 주(월~일)의 전 주 월요일 ~ 다음 주 일요일.
+ * 예: 시험 12/27(일) → 12/14(월)~1/4(일)
  */
 export function listExamPrepDates(occurrenceDate: string): ExamPrepDay[] {
-  const examWeekSunday = examPrepWeekSunday(occurrenceDate);
-  const start = addDays(examWeekSunday, -7);
-  const windowEnd = addDays(examWeekSunday, 13);
+  const examWeekMonday = mondayOfExamWeek(occurrenceDate);
+  const start = addDays(examWeekMonday, -7);
   const out: ExamPrepDay[] = [];
   for (let i = 0; i < 21; i++) {
     const dateKey = addDays(start, i);
-    if (dateKey > windowEnd) break;
     out.push({
       dateKey,
       daysBefore: daysBeforeExam(occurrenceDate, dateKey),
@@ -99,7 +83,7 @@ export function isDateInExamPrepWindow(
   return dateKey >= start && dateKey <= end;
 }
 
-/** 배정 가능 구간 라벨 (예: 12/14~1/3) */
+/** 배정 가능 구간 라벨 (예: 12/14~1/4) */
 export function formatExamPrepWindowSlashed(occurrenceDate: string): string {
   const { start, end } = examPrepDateRange(occurrenceDate);
   const sl = (key: string) => {
@@ -110,18 +94,13 @@ export function formatExamPrepWindowSlashed(occurrenceDate: string): string {
   return `${sl(start)}~${sl(end)}`;
 }
 
-/** 3주를 월~일 7열 달력 그리드로 (앞뒤 빈 칸 포함) */
+/** 3주를 월~일 7열 달력 그리드로 (시작·끝이 월요일·일요일이라 패딩 없음) */
 export function examPrepCalendarGrid(
   occurrenceDate: string,
 ): (ExamPrepDay | null)[] {
   const days = listExamPrepDates(occurrenceDate);
   if (days.length === 0) return [];
-  const grid: (ExamPrepDay | null)[] = [];
-  const pad = days[0]!.isoWeekday - 1;
-  for (let i = 0; i < pad; i++) grid.push(null);
-  for (const d of days) grid.push(d);
-  while (grid.length % 7 !== 0) grid.push(null);
-  return grid;
+  return days;
 }
 
 export function prepWeekGrid(
