@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   CalendarRange,
   Check,
@@ -13,11 +13,14 @@ import {
   Repeat,
   Trash2,
 } from "lucide-react";
-import { HalfHourTimeInput } from "@/components/half-hour-time-input";
+import {
+  HalfHourTimeInput,
+  normalizeHalfHourTime,
+} from "@/components/half-hour-time-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatChecklistTime } from "@/lib/checklist";
-import { postDay } from "@/lib/client-api";
+import { fetchDay, postDay } from "@/lib/client-api";
 import { todayKeyKst } from "@/lib/time";
 import type {
   DayLog,
@@ -36,6 +39,8 @@ type RowDraft = {
   checked: boolean;
   startTime: string;
   endTime: string;
+  /** 해당 날짜에 채널관리 할 일이 이미 있음 */
+  alreadyRegistered?: boolean;
 };
 
 const DOW_KO = ["월", "화", "수", "목", "금", "토", "일"] as const;
@@ -66,9 +71,34 @@ function emptyWeekDrafts(
 ): Record<string, RowDraft> {
   const out: Record<string, RowDraft> = {};
   for (const d of days) {
-    out[d.date] = { checked: false, startTime: "", endTime: "" };
+    out[d.date] = {
+      checked: false,
+      startTime: "",
+      endTime: "",
+      alreadyRegistered: false,
+    };
   }
   return out;
+}
+
+function channelRowFromDayLog(log: Awaited<ReturnType<typeof fetchDay>> | null): RowDraft {
+  const task = log?.tasks.find((t) => t.title === CHANNEL_TITLE);
+  if (!task?.scheduledTime) {
+    return {
+      checked: false,
+      startTime: "",
+      endTime: "",
+      alreadyRegistered: false,
+    };
+  }
+  return {
+    checked: false,
+    startTime: normalizeHalfHourTime(task.scheduledTime),
+    endTime: task.scheduledEndTime
+      ? normalizeHalfHourTime(task.scheduledEndTime)
+      : "",
+    alreadyRegistered: true,
+  };
 }
 
 function formatCadenceLabel(rule: RecurringTaskRule): string {
@@ -101,6 +131,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     emptyWeekDrafts(buildWeekDays(anchorDate, 0)),
   );
   const [weekSavedNotice, setWeekSavedNotice] = useState<string | null>(null);
+  const [weekLoading, setWeekLoading] = useState(false);
 
   // 정기 할 일(반복)
   const [recTitle, setRecTitle] = useState("");
@@ -118,14 +149,39 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     () => (includeWeekend ? weekDays : weekDays.slice(0, 5)),
     [weekDays, includeWeekend],
   );
-  const selectedWeekRows = visibleWeekDays.filter(
-    (d) => weekDrafts[d.date]?.checked,
-  );
+  const selectedWeekRows = visibleWeekDays.filter((d) => {
+    const row = weekDrafts[d.date];
+    return row?.checked && !row.alreadyRegistered;
+  });
+
+  const loadWeekDrafts = useCallback(async (days: ReturnType<typeof buildWeekDays>) => {
+    setWeekLoading(true);
+    try {
+      const logs = await Promise.all(
+        days.map((d) => fetchDay(d.date).catch(() => null)),
+      );
+      const next: Record<string, RowDraft> = {};
+      for (let i = 0; i < days.length; i++) {
+        const d = days[i]!;
+        next[d.date] = channelRowFromDayLog(logs[i] ?? null);
+      }
+      setWeekDrafts(next);
+    } finally {
+      setWeekLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!weekOpen) return;
+    void loadWeekDrafts(weekDays);
+  }, [weekOpen, weekDays, loadWeekDrafts]);
 
   function shiftWeek(nextOffset: number) {
     setWeekOffset(nextOffset);
-    setWeekDrafts(emptyWeekDrafts(buildWeekDays(anchorDate, nextOffset)));
     setWeekSavedNotice(null);
+    const days = buildWeekDays(anchorDate, nextOffset);
+    setWeekDrafts(emptyWeekDrafts(days));
+    void loadWeekDrafts(days);
   }
 
   function copyFirstTimeToChecked() {
@@ -136,9 +192,10 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     setWeekDrafts((prev) => {
       const next = { ...prev };
       for (const d of visibleWeekDays) {
-        if (next[d.date]?.checked) {
+        const row = next[d.date];
+        if (row?.checked && !row.alreadyRegistered) {
           next[d.date] = {
-            ...next[d.date],
+            ...row,
             startTime: source.startTime,
             endTime: source.endTime,
           };
@@ -185,7 +242,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
     setWeekSavedNotice(
       `${CHANNEL_TITLE} ${items.length}일치 등록 완료 (${rangeLabel})`,
     );
-    setWeekDrafts(emptyWeekDrafts(weekDays));
+    await loadWeekDrafts(weekDays);
   }
 
   function toggleWeekday(isoDay: number) {
@@ -319,44 +376,58 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
               </div>
             </div>
 
+            {weekLoading ? (
+              <p className="text-center text-[11px] font-medium text-[#8B95A1]">
+                이번 주 일정 불러오는 중…
+              </p>
+            ) : null}
+
             <ul className="space-y-1.5">
               {visibleWeekDays.map((d) => {
                 const draft = weekDrafts[d.date] ?? {
                   checked: false,
                   startTime: "",
                   endTime: "",
+                  alreadyRegistered: false,
                 };
                 const isTodayRow = d.date === anchorDate;
+                const isRegistered = Boolean(draft.alreadyRegistered);
                 return (
                   <li
                     key={d.date}
                     className={cn(
                       "flex flex-wrap items-center gap-1.5 rounded-xl px-2.5 py-1.5 transition-colors",
-                      draft.checked
-                        ? "bg-[#F8F5FF] ring-1 ring-[#6E44FF]/35 dark:bg-[#2B273A]"
-                        : "bg-[#F7F8FA] dark:bg-[#262C36]",
+                      isRegistered
+                        ? "bg-[#E8F6F0] ring-1 ring-[#1D8560]/25 dark:bg-[#1A2B24]"
+                        : draft.checked
+                          ? "bg-[#F8F5FF] ring-1 ring-[#6E44FF]/35 dark:bg-[#2B273A]"
+                          : "bg-[#F7F8FA] dark:bg-[#262C36]",
                     )}
                   >
                     <button
                       type="button"
-                      onClick={() =>
+                      disabled={isRegistered}
+                      onClick={() => {
+                        if (isRegistered) return;
                         setWeekDrafts((prev) => ({
                           ...prev,
                           [d.date]: { ...draft, checked: !draft.checked },
-                        }))
-                      }
-                      aria-pressed={draft.checked}
-                      className="flex min-w-[5.8rem] items-center gap-1.5 text-left"
+                        }));
+                      }}
+                      aria-pressed={isRegistered ? true : draft.checked}
+                      className="flex min-w-[5.8rem] items-center gap-1.5 text-left disabled:cursor-default"
                     >
                       <span
                         className={cn(
                           "grid size-4 shrink-0 place-items-center rounded-[5px] border-2",
-                          draft.checked
-                            ? "border-[#6E44FF] bg-[#6E44FF] text-white"
-                            : "border-[#C9D1DA] bg-white dark:border-[#4E5968] dark:bg-transparent",
+                          isRegistered
+                            ? "border-[#1D8560] bg-[#1D8560] text-white"
+                            : draft.checked
+                              ? "border-[#6E44FF] bg-[#6E44FF] text-white"
+                              : "border-[#C9D1DA] bg-white dark:border-[#4E5968] dark:bg-transparent",
                         )}
                       >
-                        {draft.checked ? (
+                        {isRegistered || draft.checked ? (
                           <Check className="size-2.5 stroke-[3]" />
                         ) : null}
                       </span>
@@ -380,17 +451,26 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                           오늘
                         </span>
                       ) : null}
+                      {isRegistered ? (
+                        <span className="rounded bg-[#1D8560]/12 px-1 text-[9px] font-extrabold text-[#1D8560]">
+                          등록됨
+                        </span>
+                      ) : null}
                     </button>
                     <div className="ml-auto flex items-center gap-1">
                       <HalfHourTimeInput
                         value={draft.startTime}
+                        disabled={isRegistered}
                         onChange={(val) => {
+                          if (isRegistered) return;
                           setWeekDrafts((prev) => ({
                             ...prev,
                             [d.date]: {
+                              ...draft,
                               checked: val ? true : draft.checked,
                               startTime: val,
                               endTime: val ? draft.endTime : "",
+                              alreadyRegistered: false,
                             },
                           }));
                         }}
@@ -401,13 +481,14 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                       </span>
                       <HalfHourTimeInput
                         value={draft.endTime}
-                        disabled={!draft.startTime}
-                        onChange={(val) =>
+                        disabled={isRegistered || !draft.startTime}
+                        onChange={(val) => {
+                          if (isRegistered) return;
                           setWeekDrafts((prev) => ({
                             ...prev,
                             [d.date]: { ...draft, endTime: val },
-                          }))
-                        }
+                          }));
+                        }}
                         aria-label={`${d.md} 채널관리 종료 시각`}
                       />
                     </div>
