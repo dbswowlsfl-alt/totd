@@ -13,6 +13,7 @@ import {
   Repeat,
   Trash2,
 } from "lucide-react";
+import { HalfHourTimeInput } from "@/components/half-hour-time-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatChecklistTime } from "@/lib/checklist";
@@ -381,11 +382,9 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                       ) : null}
                     </button>
                     <div className="ml-auto flex items-center gap-1">
-                      <Input
-                        type="time"
+                      <HalfHourTimeInput
                         value={draft.startTime}
-                        onChange={(event) => {
-                          const val = event.target.value;
+                        onChange={(val) => {
                           setWeekDrafts((prev) => ({
                             ...prev,
                             [d.date]: {
@@ -395,23 +394,20 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                             },
                           }));
                         }}
-                        className="h-7 w-[6.1rem] rounded-lg border-0 bg-white px-1.5 text-[11px] tabular-nums shadow-none"
                         aria-label={`${d.md} 채널관리 시작 시각`}
                       />
                       <span className="text-[10px] font-bold text-[#9B8AFB]">
                         ~
                       </span>
-                      <Input
-                        type="time"
+                      <HalfHourTimeInput
                         value={draft.endTime}
                         disabled={!draft.startTime}
-                        onChange={(event) =>
+                        onChange={(val) =>
                           setWeekDrafts((prev) => ({
                             ...prev,
-                            [d.date]: { ...draft, endTime: event.target.value },
+                            [d.date]: { ...draft, endTime: val },
                           }))
                         }
-                        className="h-7 w-[6.1rem] rounded-lg border-0 bg-white px-1.5 text-[11px] tabular-nums shadow-none disabled:opacity-40"
                         aria-label={`${d.md} 채널관리 종료 시각`}
                       />
                     </div>
