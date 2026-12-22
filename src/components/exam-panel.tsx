@@ -41,7 +41,11 @@ import {
   FEATURE_EXAM_SETUP_MASTER_DETAIL,
   FEATURE_EXAM_TAB_V2,
 } from "@/lib/features";
-import { listExamPrepDates, prepWeekGrid } from "@/lib/exam-prep-dates";
+import {
+  formatExamPrepWindowSlashed,
+  listExamPrepDates,
+  prepWeekGrid,
+} from "@/lib/exam-prep-dates";
 import { formatDaysBeforeLabel } from "@/lib/exam-setup-template-utils";
 import {
   examSyncHintLabel,
@@ -850,6 +854,12 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           value={occurrence}
           onChange={setOccurrence}
         />
+
+        {occurrence ? (
+          <p className="mb-1 text-center text-[11px] font-semibold text-[#6B7684]">
+            이 회차 배정·조회 {formatExamPrepWindowSlashed(occurrence)}
+          </p>
+        ) : null}
 
         {examSubTab === "today" || !FEATURE_EXAM_TAB_V2 ? (
           <>

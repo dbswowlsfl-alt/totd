@@ -4,7 +4,10 @@ import type { KeyboardEvent } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ExamStageChipDto, ExamTaskTemplateDto } from "@/lib/client-api";
-import type { ExamPrepDay } from "@/lib/exam-prep-dates";
+import {
+  formatExamPrepWindowSlashed,
+  type ExamPrepDay,
+} from "@/lib/exam-prep-dates";
 import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
@@ -319,9 +322,9 @@ export function ExamSetupWizardLegacy(props: Props) {
               })}
             </div>
             {scheduleOccurrence ? (
-              <p className="mt-2 text-[11px] text-[#8B95A1]">
-                시험일 {formatKoreanDateShort(scheduleOccurrence)} · 같은 날 여러
-                업무 가능
+              <p className="mt-2 text-center text-[11px] font-semibold text-[#6B7684]">
+                배정 {formatExamPrepWindowSlashed(scheduleOccurrence)} · 시험일{" "}
+                {formatKoreanDateShort(scheduleOccurrence)}
               </p>
             ) : null}
           </div>

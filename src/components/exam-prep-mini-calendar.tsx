@@ -57,9 +57,11 @@ export function ExamPrepMiniCalendar({
             <p className="mt-0.5 line-clamp-2 text-[13px] font-semibold text-[#4E5968]">
               {taskTitle}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrenceDate)} ·{" "}
-              {formatExamPrepWindowSlashed(occurrenceDate)} (시험 주 전후 3주)
+            <p className="mt-1 text-[12px] font-bold text-[#3182F6]">
+              {formatExamPrepWindowSlashed(occurrenceDate)}
+            </p>
+            <p className="text-[11px] font-medium text-[#8B95A1]">
+              시험일 {formatKoreanDateShort(occurrenceDate)} · 시험 주 전후 3주
             </p>
           </div>
           <button

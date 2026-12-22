@@ -317,8 +317,9 @@ export function ExamSetupWizardV2(props: Props) {
                     >
                       미니달력 열기
                     </Button>
-                    <p className="mt-2 text-[11px] text-[#B0B8C1]">
-                      시험일 {formatKoreanDateShort(scheduleOccurrence)}
+                    <p className="mt-2 text-[12px] font-semibold text-[#4E5968]">
+                      시험일 {formatKoreanDateShort(scheduleOccurrence)} · 배정{" "}
+                      {formatExamPrepWindowSlashed(scheduleOccurrence)}
                     </p>
                   </div>
                 ) : (
