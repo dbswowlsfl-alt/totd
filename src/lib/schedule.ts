@@ -383,11 +383,11 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
   }
   if (form === "exam_day") {
     if (isExamDayNightShift()) {
-      if (weekend) return "주말 시험일 야근 17:00–25:00 · 8H → 대체휴무 1건";
+      if (weekend) return "주말 시험일 야근 17:00–25:00 재택 · 8H → 대체휴무 1건";
       if (dateKey && isFridayKst(dateKey)) {
-        return "시험일 야근 17:00–25:00 · 금요일은 대체반차 1건(4H)";
+        return "시험일 야근 09–15 회사 / 15–18 이동·식사 / 18–25 재택 · 금요일 대체반차 1건";
       }
-      return "시험일 야근 17:00–25:00 · 다음날 야출 자동";
+      return "시험일 야근 · 회사→이동→재택(18–25) · 다음날 야출 자동";
     }
     if (weekend) return "주말 시험일 09:00–17:00 · 8H → 대체휴무 1건";
     return "시험일 근무 · 일근과 같은 시간";

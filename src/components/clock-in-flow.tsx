@@ -193,7 +193,9 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
 
     const examNight = isExamDayNightShift();
     const examHours = examNight
-      ? SCHEDULE_HOURS.weekend.night
+      ? holidaySchedule
+        ? SCHEDULE_HOURS.weekend.night
+        : SCHEDULE_HOURS.weekday.nightOffice
       : holidaySchedule
         ? SCHEDULE_HOURS.weekend.day
         : SCHEDULE_HOURS.weekday.day;
@@ -201,13 +203,17 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
       id: "exam_day",
       title: "시험일",
       badge: examNight ? "시험일 야근" : "시험일 근무",
-      hoursLabel: `${examHours.start} – ${examHours.end} (8H)`,
+      hoursLabel: examNight
+        ? holidaySchedule
+          ? `${SCHEDULE_HOURS.weekend.night.start} – ${SCHEDULE_HOURS.weekend.night.end} (8H)`
+          : `${SCHEDULE_HOURS.weekday.nightOffice.start}–${SCHEDULE_HOURS.weekday.nightOffice.end} 회사 · ${SCHEDULE_HOURS.weekday.nightRemote.start}–${SCHEDULE_HOURS.weekday.nightRemote.end} 재택`
+        : `${examHours.start} – ${examHours.end} (8H)`,
       detailNote: examNight
         ? holidaySchedule
           ? "주말·공휴일 시험일 야근 · 8H → 대체휴무 1건"
           : isFriday
             ? "시험일 야근 · 금요일은 대체반차 1건(4H)"
-            : "시험일 야근 17:00–25:00 · 다음날 야출"
+            : "09–15 회사 · 15–18 이동/식사 · 18–25 재택 · 다음날 야출"
         : holidaySchedule
           ? "주말·공휴일 시험일 · 8H → 대체휴무 1건"
           : "시험일 근무 · 일근과 같은 시간",

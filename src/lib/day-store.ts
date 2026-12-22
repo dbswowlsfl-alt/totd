@@ -12,6 +12,10 @@ import {
 import { sql } from "@/lib/db";
 import { attachExamStatusLogsToTasks } from "@/lib/exam-store";
 import { PLAN_MEAL_BLOCKS, PLAN_MEAL_TASK_TITLE } from "@/lib/plan-meal";
+import {
+  isSchedulableWorkForm,
+  workPlanLayoutHints,
+} from "@/lib/work-schedule";
 import { polishTip } from "@/lib/polish-tip";
 import { isFullDayLeave } from "@/lib/schedule";
 import { findTimeInsertIndex, taskTimeKey } from "@/lib/task-order";
@@ -351,7 +355,7 @@ async function ensurePlanMealBlockTask(
   if (existing[0]) {
     const blocks = existing[0].plan_blocks;
     const n = blocks == null || blocks === "" ? 0 : Number(blocks);
-    if (n !== PLAN_MEAL_BLOCKS) {
+    if (n <= 0) {
       await sql(
         `update tasks set plan_blocks = $4
          where id = $1::uuid and owner_sub = $2 and stage = $3`,
@@ -388,6 +392,39 @@ async function ensurePlanMealBlockTask(
   );
 }
 
+/** 캘린더·출근 근무형 → 블록 탭 🍙·타임라인 힌트 반영 (수동 배치한 식사는 건드리지 않음) */
+export async function syncWorkPlanLayout(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  workForm: WorkForm,
+): Promise<void> {
+  if (!isSchedulableWorkForm(workForm)) return;
+  const hints = workPlanLayoutHints(workForm, day);
+  await ensurePlanMealBlockTask(ownerSub, stage, day);
+  if (hints.mealStartHm && hints.mealBlocks) {
+    await sql(
+      `update tasks
+       set plan_start_time = $5,
+           plan_blocks = $6,
+           plan_lane_index = 0
+       where owner_sub = $1 and stage = $2 and day = $3::date and title = $4
+         and (
+           plan_start_time is null
+           or btrim(plan_start_time) = ''
+         )`,
+      [
+        ownerSub,
+        stage,
+        day,
+        PLAN_MEAL_TASK_TITLE,
+        hints.mealStartHm,
+        hints.mealBlocks,
+      ],
+    );
+  }
+}
+
 export async function getDayLog(
   ownerSub: string,
   stage: string,
@@ -409,6 +446,10 @@ export async function getDayLog(
     clockedIn: Boolean(row?.clock_in_at),
   });
   await ensurePlanMealBlockTask(ownerSub, stage, day);
+  const workForm = (row?.work_form as WorkForm | null) ?? null;
+  if (isSchedulableWorkForm(workForm)) {
+    await syncWorkPlanLayout(ownerSub, stage, day, workForm);
+  }
 
   const dayTasks = await sql<TaskRow>(
     `select ${TASK_SELECT}

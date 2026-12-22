@@ -50,6 +50,13 @@ import {
 } from "@/lib/client-api";
 import { taskScheduleConflict } from "@/lib/conflicts";
 import {
+  isSchedulableWorkForm,
+  resolveDisplayWorkForm,
+  workFormScheduleLabel,
+  workPlanLayoutHints,
+  workScheduleSegments,
+} from "@/lib/work-schedule";
+import {
   loadShortcuts,
   matchShortcut,
   SHORTCUTS_EVENT,
@@ -342,6 +349,9 @@ export function TodayPanel({
     | undefined
   >(undefined);
   const [tomorrowEvents, setTomorrowEvents] = useState<CalendarEvent[]>([]);
+  const [dayCalendarEvents, setDayCalendarEvents] = useState<CalendarEvent[]>(
+    [],
+  );
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editScheduledDate, setEditScheduledDate] = useState("");
@@ -400,6 +410,61 @@ export function TodayPanel({
       cancelled = true;
     };
   }, [day.date]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchEvents(day.date, day.date)
+      .then((rows) => {
+        if (!cancelled) setDayCalendarEvents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setDayCalendarEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [day.date]);
+
+  const planDisplayWorkForm = useMemo(
+    () =>
+      resolveDisplayWorkForm({
+        dateKey: day.date,
+        dayWorkForm: day.clockInAt ? day.workForm : null,
+        calendarEvents: dayCalendarEvents,
+      }),
+    [day.clockInAt, day.date, day.workForm, dayCalendarEvents],
+  );
+
+  const planWorkSchedule = useMemo(() => {
+    if (!planDisplayWorkForm) return [];
+    return workScheduleSegments(planDisplayWorkForm, day.date);
+  }, [day.date, planDisplayWorkForm]);
+
+  const planLayoutHints = useMemo(() => {
+    if (!planDisplayWorkForm) return null;
+    return workPlanLayoutHints(planDisplayWorkForm, day.date);
+  }, [day.date, planDisplayWorkForm]);
+
+  const planWorkSyncKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!planDisplayWorkForm || !isSchedulableWorkForm(planDisplayWorkForm)) {
+      return;
+    }
+    const key = `${day.date}:${planDisplayWorkForm}`;
+    if (planWorkSyncKeyRef.current === key) return;
+    planWorkSyncKeyRef.current = key;
+    void postDay({
+      action: "sync_work_plan_layout",
+      date: day.date,
+      workForm: planDisplayWorkForm,
+    })
+      .then((next) => {
+        if (dayRef.current.date === day.date) onChange(next);
+      })
+      .catch(() => {
+        planWorkSyncKeyRef.current = null;
+      });
+  }, [day.date, onChange, planDisplayWorkForm]);
 
   // 퇴근 후 "내일은 ○○" 안내 — 내일 캘린더 일정 로드
   useEffect(() => {
@@ -2298,6 +2363,13 @@ export function TodayPanel({
             viewDay={day.date}
             canEdit={canEditTasks}
             labelById={labelById}
+            workSchedule={planWorkSchedule}
+            workScheduleLabel={
+              planDisplayWorkForm
+                ? workFormScheduleLabel(planDisplayWorkForm)
+                : undefined
+            }
+            planLayoutHints={planLayoutHints ?? undefined}
             onPlanChange={applyPlanSchedule}
             onScheduleChange={applyScheduledFromPlan}
             onUnplace={applyUnplaceFromPlan}

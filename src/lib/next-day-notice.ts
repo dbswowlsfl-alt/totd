@@ -85,9 +85,15 @@ export function workHoursForForm(
   }
 
   if (form === "exam_day" && isExamDayNightShift()) {
+    if (weekend) {
+      return {
+        start: SCHEDULE_HOURS.weekend.night.start,
+        end: SCHEDULE_HOURS.weekend.night.end,
+      };
+    }
     return {
-      start: SCHEDULE_HOURS.weekend.night.start,
-      end: SCHEDULE_HOURS.weekend.night.end,
+      start: SCHEDULE_HOURS.weekday.nightOffice.start,
+      end: SCHEDULE_HOURS.weekday.nightRemote.end,
     };
   }
 

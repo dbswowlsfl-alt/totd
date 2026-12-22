@@ -36,6 +36,10 @@ import {
   type PlanPlacement,
 } from "@/lib/plan-blocks";
 import { isPlanMealTask } from "@/lib/plan-meal";
+import type {
+  WorkPlanLayoutHints,
+  WorkScheduleSegment,
+} from "@/lib/work-schedule";
 import { softLabelBlockStyle } from "@/lib/task-label-colors";
 import type { Task } from "@/lib/types";
 import { compareTasksForList } from "@/lib/task-order";
@@ -74,6 +78,10 @@ type Props = {
     },
   ) => void | Promise<void>;
   onResetPlanLayout: () => void | Promise<void>;
+  /** 캘린더·출근 근무형에 따른 고정 근무 구간 (편집 불가) */
+  workSchedule?: WorkScheduleSegment[];
+  workScheduleLabel?: string;
+  planLayoutHints?: WorkPlanLayoutHints;
 };
 
 type PlanClipboard = { op: "copy" | "cut"; taskId: string };
@@ -150,6 +158,9 @@ export function TodayPlanBlocksPanel({
   onUnplace,
   onDuplicatePlanBlock,
   onResetPlanLayout,
+  workSchedule = [],
+  workScheduleLabel,
+  planLayoutHints,
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
@@ -162,9 +173,12 @@ export function TodayPlanBlocksPanel({
     [tasks],
   );
 
+  const dayTimelineStart =
+    planLayoutHints?.dayTimelineStartHm ?? TIMELINE_START;
+
   const { placements, fixed } = useMemo(
-    () => autoPlacePlanBlocks(tasks, viewDay),
-    [tasks, viewDay],
+    () => autoPlacePlanBlocks(tasks, viewDay, dayTimelineStart),
+    [dayTimelineStart, tasks, viewDay],
   );
 
   const placementById = useMemo(
@@ -184,7 +198,18 @@ export function TodayPlanBlocksPanel({
       });
   }, [tasks, viewDay]);
 
-  const [eveningMode, setEveningMode] = useState(false);
+  const [eveningMode, setEveningMode] = useState(
+    () => planLayoutHints?.eveningTimelineDefault ?? false,
+  );
+  const eveningDefaultKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!planLayoutHints?.eveningTimelineDefault) return;
+    const key = `${viewDay}:${workScheduleLabel ?? ""}`;
+    if (eveningDefaultKeyRef.current === key) return;
+    eveningDefaultKeyRef.current = key;
+    setEveningMode(true);
+  }, [planLayoutHints?.eveningTimelineDefault, viewDay, workScheduleLabel]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [clipboard, setClipboard] = useState<PlanClipboard | null>(null);
   const [pasteSlot, setPasteSlot] = useState<PasteSlot | null>(null);
@@ -196,7 +221,7 @@ export function TodayPlanBlocksPanel({
   const pendingPasteSlotRef = useRef<PasteSlot | null>(null);
   const pasteAtRef = useRef<(slot: PasteSlot) => boolean>(() => false);
 
-  const timelineStartHm = eveningMode ? PLAN_EVENING_START : TIMELINE_START;
+  const timelineStartHm = eveningMode ? PLAN_EVENING_START : dayTimelineStart;
   const timelineEndHm = eveningMode ? PLAN_EVENING_END : PLAN_TIMELINE_END;
 
   const visibleFixed = useMemo(
@@ -226,8 +251,30 @@ export function TodayPlanBlocksPanel({
   const laneHeight = padPx + slotCount * pxPerSlot;
   const ticks = planTimelineAxisLabels(timelineStartHm, timelineEndHm);
 
+  const workScheduleInWindow = useMemo(() => {
+    const winStart = hmToMinutes(timelineStartHm);
+    const winEnd = hmToMinutes(timelineEndHm);
+    const out: Array<
+      WorkScheduleSegment & { start: number; end: number }
+    > = [];
+    for (const seg of workSchedule) {
+      const rawStart = hmToMinutes(seg.startHm);
+      const rawEnd = hmToMinutes(seg.endHm);
+      const start = Math.max(rawStart, winStart);
+      const end = Math.min(rawEnd, winEnd);
+      if (end <= start) continue;
+      out.push({ ...seg, start, end });
+    }
+    return out;
+  }, [timelineEndHm, timelineStartHm, workSchedule]);
+
   const dropBarsBase = useMemo((): PlanDropBar[] => {
     return [
+      ...workScheduleInWindow.map((seg) => ({
+        id: seg.id,
+        start: seg.start,
+        end: seg.end,
+      })),
       ...visibleFixed.map((f) => ({
         id: f.taskId,
         start: f.start,
@@ -239,7 +286,7 @@ export function TodayPlanBlocksPanel({
         end: hmToMinutes(p.endHm),
       })),
     ];
-  }, [visibleFixed, visiblePlacements]);
+  }, [visibleFixed, visiblePlacements, workScheduleInWindow]);
 
   const laneOrderById = useMemo(() => {
     const m = new Map<string, number>();
@@ -1106,6 +1153,24 @@ export function TodayPlanBlocksPanel({
 
   return (
     <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
+      {workScheduleLabel ? (
+        <div className="shrink-0 border-b border-[#F2F4F6] bg-[#F8FAFC] px-3 py-2 dark:border-white/[0.08] dark:bg-[#1c2029]">
+          <p className="text-[11px] font-bold text-[#3182F6]">오늘 근무</p>
+          <p className="text-[13px] font-extrabold text-[#191F28] dark:text-[#E8ECF2]">
+            {workScheduleLabel}
+          </p>
+          {planLayoutHints?.mealStartHm && planLayoutHints.mealBlocks ? (
+            <p className="mt-0.5 text-[10px] font-medium text-[#6B7684]">
+              🍙 이동·식사({planLayoutHints.mealStartHm}~18:00) 구간에{" "}
+              {planLayoutHints.mealBlocks}블록 자동 배치 · 아직 시간 안 정했을 때만
+            </p>
+          ) : planLayoutHints?.eveningTimelineDefault ? (
+            <p className="mt-0.5 text-[10px] font-medium text-[#6B7684]">
+              주말 야근은 17:00~25:00 · 18시 이후 타임라인으로 열어요
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {canEdit ? (
         <div className="flex shrink-0 justify-end border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
           <button
@@ -1296,6 +1361,26 @@ export function TodayPlanBlocksPanel({
                   } as CSSProperties
                 }
               >
+                {workScheduleInWindow.map((seg) => (
+                  <div
+                    key={seg.id}
+                    className="pointer-events-none absolute inset-x-1 z-0 flex flex-col justify-center rounded-md border border-[#CAD4E2]/90 bg-[#E9EEF5]/85 px-1.5 py-0.5"
+                    style={{
+                      top: topForMinutes(seg.start),
+                      height: Math.max(
+                        MIN_PX_PER_SLOT - 2,
+                        heightForMinutes(seg.end - seg.start),
+                      ),
+                    }}
+                  >
+                    <span className="text-[10px] leading-tight font-bold text-[#3D4A5C]">
+                      {seg.title}
+                    </span>
+                    <span className="text-[9px] font-semibold tabular-nums text-[#6B7684]">
+                      {minutesToHm(seg.start)}–{minutesToHm(seg.end)}
+                    </span>
+                  </div>
+                ))}
                 {visibleFixed
                   .filter(
                     (f) =>

@@ -18,6 +18,7 @@ import {
   resetChecklistTemplates,
   resetClock,
   resetManualPlanBlocks,
+  syncWorkPlanLayout,
   rolloverOpenTasks,
   seedChecklistTemplates,
   setRoutineChecks,
@@ -412,6 +413,22 @@ export async function POST(request: Request) {
       if (!log) {
         return Response.json({ error: "not_found" }, { status: 404 });
       }
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "sync_work_plan_layout") {
+      const form = body.workForm;
+      if (!form || typeof form !== "string") {
+        return Response.json({ error: "work_form_required" }, { status: 400 });
+      }
+      await syncWorkPlanLayout(
+        viewer.sub,
+        viewer.stage,
+        day,
+        form as WorkForm,
+      );
+      const log = await getDayLog(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

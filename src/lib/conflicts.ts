@@ -132,7 +132,7 @@ export function workBusyWindow(
   }
 
   if (form === "night_remote" || (form === "exam_day" && isExamDayNightShift())) {
-    if (weekend || form === "exam_day") {
+    if (weekend) {
       const hours = SCHEDULE_HOURS.weekend.night;
       return {
         allDay: false,
@@ -148,7 +148,10 @@ export function workBusyWindow(
       allDay: false,
       start: hmToMinutes(SCHEDULE_HOURS.weekday.nightOffice.start) ?? 9 * 60,
       end: hmToMinutes(SCHEDULE_HOURS.weekday.nightRemote.end) ?? 25 * 60,
-      label: EVENT_KIND_LABEL.work_night,
+      label:
+        form === "exam_day"
+          ? EVENT_KIND_LABEL.work_exam
+          : EVENT_KIND_LABEL.work_night,
     };
   }
 
