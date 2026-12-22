@@ -100,7 +100,11 @@ export function ExamPrepMiniCalendar({
                 assignedCount={
                   day != null ? templatesOnDay(day.daysBefore).length : 0
                 }
-                onPick={() => day && onPickDay(day.daysBefore)}
+                onPick={() => {
+                  if (!day) return;
+                  onPickDay(day.daysBefore);
+                  onClose();
+                }}
               />
             ))}
           </div>
