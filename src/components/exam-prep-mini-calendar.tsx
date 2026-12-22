@@ -13,12 +13,6 @@ import { cn } from "@/lib/utils";
 
 const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
-function slashedDay(dateKey: string): string {
-  const m = Number(dateKey.slice(5, 7));
-  const d = Number(dateKey.slice(8, 10));
-  return `${m}/${d}`;
-}
-
 type Props = {
   occurrenceDate: string;
   taskTitle: string;
@@ -28,7 +22,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** 시험 준비 3주 · 모달 전체가 스크롤 없이 보이도록 3행 고정 */
+/** 오늘 탭 미니달력 스타일 · 시험 전후 3주(월~일) · 화면 중앙 */
 export function ExamPrepMiniCalendar({
   occurrenceDate,
   taskTitle,
@@ -45,14 +39,14 @@ export function ExamPrepMiniCalendar({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4"
       role="dialog"
       aria-modal
       aria-label="시험 준비 날짜 선택"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[360px] rounded-t-[22px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.2)] ring-1 ring-black/[0.06] sm:rounded-[22px]"
+        className="w-full max-w-[340px] overflow-hidden rounded-[22px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.2)] ring-1 ring-black/[0.06]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2 border-b border-[#F2F4F6] px-4 py-3">
@@ -65,7 +59,7 @@ export function ExamPrepMiniCalendar({
               {formatExamPrepWindowSlashed(occurrenceDate)}
             </p>
             <p className="text-[11px] font-medium text-[#8B95A1]">
-              시험일 {formatKoreanDateShort(occurrenceDate)} · 전 주 월~다음 주 일
+              시험일 {formatKoreanDateShort(occurrenceDate)}
             </p>
           </div>
           <button
@@ -78,7 +72,7 @@ export function ExamPrepMiniCalendar({
           </button>
         </div>
 
-        <div className="px-3 pb-4 pt-2 sm:px-4">
+        <div className="px-3 py-3 sm:px-4">
           <div className="grid grid-cols-7 pb-1 text-center text-[10px] font-semibold text-[#8B95A1]">
             {WEEKDAYS.map((w, idx) => (
               <span
@@ -93,7 +87,7 @@ export function ExamPrepMiniCalendar({
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-0.5">
+          <div className="grid grid-cols-7 gap-y-0.5">
             {cells.map((day, index) => (
               <PrepCell
                 key={day?.dateKey ?? `blank-${index}`}
@@ -110,7 +104,6 @@ export function ExamPrepMiniCalendar({
               />
             ))}
           </div>
-
         </div>
       </div>
     </div>
@@ -133,7 +126,7 @@ function PrepCell({
   onPick: () => void;
 }) {
   if (!day) {
-    return <div className="h-[42px]" aria-hidden />;
+    return <div className="h-[44px] sm:h-[46px]" />;
   }
 
   const isToday = day.dateKey === today;
@@ -147,7 +140,7 @@ function PrepCell({
       type="button"
       onClick={onPick}
       className={cn(
-        "flex h-[42px] flex-col items-center justify-center rounded-lg transition-colors active:scale-95",
+        "relative flex h-[44px] flex-col items-center justify-center rounded-xl transition-colors active:scale-95 sm:h-[46px]",
         selected
           ? "bg-[#3182F6]"
           : isExam
@@ -157,11 +150,11 @@ function PrepCell({
     >
       <span
         className={cn(
-          "text-[10px] leading-none font-bold tabular-nums",
+          "grid size-[24px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums sm:size-[26px] sm:text-[12.5px]",
           selected
-            ? "text-white"
+            ? "bg-white text-[#3182F6]"
             : isToday
-              ? "text-[#1B64DA]"
+              ? "bg-[#E8F3FF] text-[#1B64DA]"
               : isSun
                 ? "text-[#F04452]"
                 : isSat
@@ -169,17 +162,18 @@ function PrepCell({
                   : "text-[#191F28]",
         )}
       >
-        {slashedDay(day.dateKey)}
+        {Number(day.dateKey.slice(8, 10))}
       </span>
-      <span className="mt-0.5 flex h-[11px] items-center justify-center leading-none">
+      <span
+        className="mt-0.5 flex h-[4px] items-center justify-center gap-0.5"
+        aria-hidden
+      >
         {selected ? (
           <span className="text-[9px] font-bold text-white">✓</span>
         ) : hasOthers ? (
-          <span className="text-[8px] font-semibold text-[#3182F6]">
-            {assignedCount}건
-          </span>
+          <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
         ) : isExam ? (
-          <span className="text-[7px] font-bold text-[#F59E0B]">시험</span>
+          <span className="text-[8px] font-bold text-[#F59E0B]">시험</span>
         ) : null}
       </span>
     </button>
