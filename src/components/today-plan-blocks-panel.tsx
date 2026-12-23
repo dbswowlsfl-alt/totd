@@ -268,13 +268,9 @@ export function TodayPlanBlocksPanel({
     return out;
   }, [timelineEndHm, timelineStartHm, workSchedule]);
 
+  /** 드롭·레인 배치용 — 근무 배경은 표시만 하고 겹침/2열 분할에 넣지 않음 */
   const dropBarsBase = useMemo((): PlanDropBar[] => {
     return [
-      ...workScheduleInWindow.map((seg) => ({
-        id: seg.id,
-        start: seg.start,
-        end: seg.end,
-      })),
       ...visibleFixed.map((f) => ({
         id: f.taskId,
         start: f.start,
@@ -286,7 +282,7 @@ export function TodayPlanBlocksPanel({
         end: hmToMinutes(p.endHm),
       })),
     ];
-  }, [visibleFixed, visiblePlacements, workScheduleInWindow]);
+  }, [visibleFixed, visiblePlacements]);
 
   const laneOrderById = useMemo(() => {
     const m = new Map<string, number>();
@@ -614,11 +610,11 @@ export function TodayPlanBlocksPanel({
 
   const offsetYForPasteSlot = useCallback(
     (slot: PasteSlot) => {
-      const winStart = slot.evening ? PLAN_EVENING_START : TIMELINE_START;
+      const winStart = slot.evening ? PLAN_EVENING_START : timelineStartHm;
       const minutes = hmToMinutes(slot.startHm) - hmToMinutes(winStart);
       return padPx + (minutes / PLAN_SLOT_MINUTES) * pxPerSlot;
     },
-    [padPx, pxPerSlot],
+    [padPx, pxPerSlot, timelineStartHm],
   );
 
   const clearClipboard = useCallback(() => {
