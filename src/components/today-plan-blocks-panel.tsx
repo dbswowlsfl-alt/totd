@@ -1007,7 +1007,7 @@ export function TodayPlanBlocksPanel({
         }}
         className={cn(
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
-          selected && "z-20 ring-2 ring-[#3182F6] ring-offset-1",
+          selected && "z-20 ring-1 ring-[#3182F6]",
           cutPending && "border-dashed opacity-45",
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
@@ -1017,8 +1017,8 @@ export function TodayPlanBlocksPanel({
             !customStyle &&
             !meal &&
             (auto
-              ? "border-dashed border-[#A8C9F5]/90 bg-[#EDF5FF]/95 text-[#1B3A66]"
-              : "border-[#C5DCFF] bg-[#DCEBFF] text-[#1B3A66]"),
+              ? "border-dashed border-[#C5DCFF]/80 bg-[#F5F9FF] text-[#1B3A66]"
+              : "border-[#C5DCFF] bg-[#EDF5FF] text-[#1B3A66]"),
         )}
         style={{
           top: topForHm(p.startHm),
@@ -1148,7 +1148,7 @@ export function TodayPlanBlocksPanel({
   }, [canEdit, onResetPlanLayout]);
 
   return (
-    <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6] dark:bg-[#171a21] dark:ring-white/[0.08]">
+    <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white ring-1 ring-[#E5E8EB] dark:bg-[#171a21] dark:ring-white/[0.08]">
       {workScheduleLabel ? (
         <div className="shrink-0 border-b border-[#F2F4F6] bg-[#F8FAFC] px-3 py-2 dark:border-white/[0.08] dark:bg-[#1c2029]">
           <p className="text-[11px] font-bold text-[#3182F6]">오늘 근무</p>

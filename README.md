@@ -74,6 +74,23 @@ npm run desktop:dist
 
 ## 롤백
 
+### UI anti-slop polish 되돌리기 (A·C·D, 이모지 유지)
+
+브랜치 `cursor/anti-slop-polish-4095`에만 있을 때 — `main`을 그대로 쓰면 됩니다.
+
+`main`에 merge한 뒤 되돌리려면 polish **직전** 커밋:
+
+`71ee30ff2140` (블록 탭 레인 수정)
+
+```bash
+git revert <anti-slop-polish-커밋-SHA>   # 한 번에 되돌리기 (권장)
+# 또는
+git reset --hard 71ee30ff2140
+git push -u origin main --force-with-lease
+```
+
+상세 규칙은 [DESIGN.md](./DESIGN.md) 참고.
+
 ### 오늘 탭 캘린더 실험만 되돌리기 (추천)
 
 오늘 탭에 미니캘린더/마감 시트를 넣기 **직전** 커밋:

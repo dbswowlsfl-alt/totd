@@ -263,7 +263,7 @@ function TodayWorkViewPills({
         className={cn(
           "rounded-full px-2 py-1 transition-colors",
           view === "list"
-            ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+            ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB] dark:bg-[#252b36] dark:text-[#e8ecf2] dark:ring-white/10"
             : "text-[#8B95A1]",
         )}
       >
@@ -277,7 +277,7 @@ function TodayWorkViewPills({
         className={cn(
           "rounded-full px-2 py-1 transition-colors",
           view === "plan"
-            ? "bg-white text-[#191F28] shadow-sm dark:bg-[#252b36] dark:text-[#e8ecf2]"
+            ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB] dark:bg-[#252b36] dark:text-[#e8ecf2] dark:ring-white/10"
             : "text-[#8B95A1]",
         )}
       >
@@ -1482,7 +1482,7 @@ export function TodayPanel({
               className={cn(
                 "rounded-xl py-2.5 text-[13px] font-bold transition-colors",
                 mode === tab.id
-                  ? "bg-white text-[#191F28] shadow-sm"
+                  ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB]"
                   : "text-[#8B95A1]",
               )}
             >
@@ -1507,7 +1507,7 @@ export function TodayPanel({
                   className={cn(
                     "h-12 rounded-2xl text-[15px] font-bold transition-colors",
                     workForm === opt.id
-                      ? "bg-[#3182F6] text-white"
+                      ? "bg-white text-[#3182F6] ring-1 ring-[#3182F6]"
                       : "bg-[#F2F4F6] text-[#4E5968]",
                   )}
                 >
@@ -2047,7 +2047,7 @@ export function TodayPanel({
                   className={cn(
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showScheduledPicker
-                      ? "bg-[#6E44FF] text-white shadow-xs"
+                      ? "bg-white text-[#6E44FF] ring-1 ring-[#6E44FF]"
                       : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                   )}
                 >
@@ -2071,7 +2071,7 @@ export function TodayPanel({
                   className={cn(
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showDuePicker
-                      ? "bg-[#3182F6] text-white shadow-xs"
+                      ? "bg-white text-[#3182F6] ring-1 ring-[#3182F6]"
                       : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                   )}
                 >
@@ -2093,7 +2093,7 @@ export function TodayPanel({
                   className={cn(
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showLinkMemo
-                      ? "bg-[#0F766E] text-white shadow-xs"
+                      ? "bg-white text-[#0F766E] ring-1 ring-[#0F766E]"
                       : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                   )}
                 >
@@ -2131,7 +2131,7 @@ export function TodayPanel({
                 className={cn(
                   "grid size-9 shrink-0 place-items-center rounded-xl transition-colors",
                   showLinkMemo
-                    ? "bg-[#0F766E] text-white shadow-xs"
+                    ? "bg-white text-[#0F766E] ring-1 ring-[#0F766E]"
                     : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
                 )}
               >

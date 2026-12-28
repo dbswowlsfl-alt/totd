@@ -346,7 +346,7 @@ export function TotdApp() {
             type="button"
             onClick={() => setPanelOpen(true)}
             className={cn(
-              "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[28px] bg-white px-4 py-3 shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03] transition-all duration-300 hover:scale-[1.015] active:scale-[0.985]",
+              "fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-[22px] bg-white px-4 py-3 ring-1 ring-[#E5E8EB] transition-all duration-300 active:scale-[0.985]",
               entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
             )}
             aria-label="totd 열기"
@@ -372,10 +372,10 @@ export function TotdApp() {
             "relative z-10 flex w-full flex-col overflow-hidden bg-white transition-all duration-400 ease-out",
             // exe(desktop): 프레임리스 + 둥근 팝업 / PWA: 창 꽉 채움 / 웹: 카드
             isTotdDesktop()
-              ? "h-dvh max-w-none rounded-[28px] shadow-[0_12px_40px_rgba(25,31,40,0.18)] ring-1 ring-black/[0.06]"
+              ? "h-dvh max-w-none rounded-[22px] ring-1 ring-black/[0.06]"
               : framed
                 ? "h-dvh max-w-none rounded-none shadow-none"
-                : "h-[min(760px,94vh)] max-w-[400px] rounded-[28px] shadow-[0_8px_28px_rgba(25,31,40,0.08),0_1px_2px_rgba(25,31,40,0.04)] ring-1 ring-black/[0.03]",
+                : "h-[min(760px,94vh)] max-w-[400px] rounded-[22px] ring-1 ring-[#E5E8EB]",
             entered
               ? "translate-y-0 scale-100 opacity-100"
               : "translate-y-6 scale-[0.985] opacity-0",
@@ -611,7 +611,7 @@ export function TotdApp() {
           </div>
           </div>
 
-          <nav className="shrink-0 border-t border-[#E5E8EB]/80 bg-white/90 px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+          <nav className="shrink-0 border-t border-[#E5E8EB] bg-white px-3 pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
             <div className="mx-auto grid w-full max-w-[560px] grid-cols-4">
               {(
                 [
@@ -629,8 +629,10 @@ export function TotdApp() {
                     type="button"
                     onClick={() => setTab(item.id)}
                     className={cn(
-                      "flex flex-col items-center gap-1 rounded-2xl py-2.5 text-[11px] font-semibold tracking-tight transition-colors duration-150",
-                      active ? "text-[#3182F6]" : "text-[#B0B8C1]",
+                      "flex flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-semibold tracking-tight transition-colors duration-150",
+                      active
+                        ? "bg-[#F4F5F7] text-[#191F28] ring-1 ring-[#E5E8EB]"
+                        : "text-[#8B95A1]",
                     )}
                   >
                     <Icon
