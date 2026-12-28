@@ -83,7 +83,7 @@ npm run desktop:dist
 `71ee30ff2140` (블록 탭 레인 수정)
 
 ```bash
-git revert <anti-slop-polish-커밋-SHA>   # 한 번에 되돌리기 (권장)
+git revert dfe5a7df5ee17a6e67e908180a2a2ae983cb044f   # 한 번에 되돌리기 (권장)
 # 또는
 git reset --hard 71ee30ff2140
 git push -u origin main --force-with-lease
