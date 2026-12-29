@@ -8,9 +8,11 @@ import {
   logExamTaskStatusChip,
   appendTaskMemoEvent,
   patchExamTaskStatus,
+  saveExamDayChecklist,
   saveExamProgram,
   syncExamOccurrenceTasks,
 } from "@/lib/exam-store";
+import { normalizeExamDayChecklist } from "@/lib/exam-day-checklist";
 import { todayKeyKst } from "@/lib/time";
 import type { TaskStatus } from "@/lib/types";
 
@@ -142,6 +144,7 @@ export async function PATCH(request: Request) {
     statusChipId?: string;
     status?: TaskStatus;
     memoBody?: string;
+    examDayChecklist?: { id?: string; label?: string }[];
   };
 
   if (body.action === "sync_occurrence") {
@@ -233,6 +236,23 @@ export async function PATCH(request: Request) {
     );
     return Response.json(
       { ok: true },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  if (body.action === "day_checklist") {
+    if (!body.programId || !UUID_RE.test(body.programId)) {
+      return Response.json({ error: "program_id_required" }, { status: 400 });
+    }
+    const items = normalizeExamDayChecklist(body.examDayChecklist ?? []);
+    const bundle = await saveExamDayChecklist(
+      viewer.sub,
+      viewer.stage,
+      body.programId,
+      items,
+    );
+    return Response.json(
+      { bundle },
       { headers: { "cache-control": "private, no-store" } },
     );
   }

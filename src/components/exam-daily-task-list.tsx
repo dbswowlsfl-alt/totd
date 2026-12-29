@@ -58,6 +58,8 @@ type Props = {
   onToggleMoveSelect?: (taskId: string) => void;
   onMoveSelectionToDate?: (targetDate: string) => void;
   prepDateKeys?: string[];
+  /** PC: 2열 그리드 */
+  denseGrid?: boolean;
 };
 
 export function ExamDailyTaskList({
@@ -74,6 +76,7 @@ export function ExamDailyTaskList({
   onMoveModeChange,
   selectedMoveIds,
   onToggleMoveSelect,
+  denseGrid = false,
 }: Props) {
   const [localDragId, setLocalDragId] = useState<string | null>(null);
   const [rankFocusTaskId, setRankFocusTaskId] = useState<string | null>(null);
@@ -163,7 +166,11 @@ export function ExamDailyTaskList({
         </div>
       ) : null}
 
-      <ul className="space-y-2">
+      <ul
+        className={cn(
+          denseGrid ? "grid grid-cols-2 gap-2" : "space-y-2",
+        )}
+      >
         {orderedTasks.map((task) => {
           const checked = task.status === "done";
           const selected = Boolean(moveMode && selectedMoveIds?.has(task.id));

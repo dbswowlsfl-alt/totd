@@ -20,6 +20,8 @@ type PromotePayload = {
 type HostRef = (el: HTMLDivElement | null) => void;
 
 type Props = {
+  /** 타임블록 열 너비(px) — 드래그로 조절 */
+  width: number;
   today: string | null;
   stickyOpen: boolean;
   stickyText: string;
@@ -69,6 +71,7 @@ function dueLabel(task: Task, today: string): string | null {
  * 스티커 메모(아래) + 접어 두는 다가오는 일정.
  */
 export function DesktopAuxPanel({
+  width,
   today,
   stickyOpen,
   stickyText,
@@ -90,7 +93,8 @@ export function DesktopAuxPanel({
   return (
     <aside
       aria-label="보조 패널"
-      className="hidden w-[400px] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3 pl-0 lg:flex xl:w-[436px] 2xl:w-[460px]"
+      style={{ width }}
+      className="hidden shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3 pl-0 lg:flex"
     >
       {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 */}
       <section

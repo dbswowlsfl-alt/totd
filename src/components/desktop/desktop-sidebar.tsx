@@ -236,20 +236,13 @@ export function DesktopSidebar({
               className={cn(
                 "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
                 active
-                  ? "bg-white font-semibold text-[#191F28]"
+                  ? "bg-white font-semibold text-[#191F28] md:border-l-[3px] md:border-[#3182F6] md:pl-[calc(0.5rem-3px)]"
                   : "font-medium text-[#4E5968] hover:bg-[#EFF2F6]",
               )}
             >
-              <span
-                className={cn(
-                  "grid size-8 shrink-0 place-items-center rounded-[10px]",
-                  active
-                    ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
-                    : "text-[#8B95A1]",
-                )}
-              >
+              <span className="grid size-8 shrink-0 place-items-center text-[#8B95A1]">
                 <Icon
-                  className="size-[18px]"
+                  className={cn("size-[18px]", active && "text-[#3182F6]")}
                   strokeWidth={active ? 2.25 : 1.75}
                 />
               </span>
@@ -261,7 +254,7 @@ export function DesktopSidebar({
 
       {showAgenda ? (
         <div className="hidden min-h-0 flex-1 flex-col px-4 pt-3 md:flex">
-          <p className="px-2 pb-2 text-[11px] font-semibold tracking-wide text-[#8B95A1]">
+          <p className="px-2 pb-2 text-[12px] font-medium text-[#8B95A1]">
             오늘 할 일
           </p>
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2">
@@ -317,7 +310,7 @@ export function DesktopSidebar({
       {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
         <div
-          className="flex items-center gap-2 rounded-xl bg-white px-2 py-2"
+          className="flex items-center gap-2 px-2 py-2"
           aria-label={`근무 상태: ${status.label}`}
         >
           <span className="grid size-8 shrink-0 place-items-center">

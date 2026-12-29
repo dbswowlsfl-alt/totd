@@ -98,7 +98,6 @@ import {
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
 import { isPlanMealTask } from "@/lib/plan-meal";
-import { DesktopTodayHub } from "@/components/desktop/desktop-today-hub";
 import { planBlockTimeLabel } from "@/lib/desktop-agenda";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
@@ -1903,10 +1902,6 @@ export function TodayPanel({
           )
         ) : null}
       </div>
-
-      {desktopSplit && !isPlanBlocksView ? (
-        <DesktopTodayHub tasks={day.tasks} viewDay={day.date} />
-      ) : null}
 
       {showRoutineRow ? (
         <div

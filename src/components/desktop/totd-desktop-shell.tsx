@@ -11,6 +11,7 @@ import { AuthGate } from "@/components/auth-gate";
 import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { DesktopAuxPanel } from "@/components/desktop/desktop-aux-panel";
+import { DesktopColumnResizer } from "@/components/desktop/desktop-column-resizer";
 import {
   DesktopSidebar,
   type DesktopTab,
@@ -34,6 +35,11 @@ import {
   setTheme,
   type ThemeMode,
 } from "@/lib/settings";
+import {
+  clampDesktopAuxWidth,
+  readDesktopAuxWidth,
+  writeDesktopAuxWidth,
+} from "@/lib/desktop-layout-prefs";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -100,6 +106,8 @@ export function TotdDesktopShell() {
     taskId: string;
     at: number;
   } | null>(null);
+  const [auxPanelWidth, setAuxPanelWidth] = useState(readDesktopAuxWidth);
+  const auxPanelWidthRef = useRef(auxPanelWidth);
   const stickyOpenRef = useRef(stickyOpen);
 
   const activeDate = viewDate ?? today;
@@ -376,10 +384,16 @@ export function TotdDesktopShell() {
               }}
             />
 
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+            <div className="flex min-h-0 min-w-0 flex-1">
+            <main
+              className={cn(
+                "flex min-h-0 min-w-0 flex-1 flex-col p-3",
+                tab === "today" && wide && "min-w-[320px]",
+              )}
+            >
               <section
                 aria-label="Totd — Task of the Day"
-                className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-white"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white"
               >
                 <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pt-5 pb-3">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -511,6 +525,7 @@ export function TotdDesktopShell() {
                     <div className="flex min-h-0 flex-1 flex-col">
                       <ExamPanel
                         setError={setError}
+                        desktopLayout={wide}
                         onTasksChanged={() =>
                           void reloadToday().catch(() => undefined)
                         }
@@ -537,23 +552,39 @@ export function TotdDesktopShell() {
               </section>
             </main>
 
-            {tab === "today" ? (
-              <DesktopAuxPanel
-                today={today}
-                stickyOpen={stickyOpen}
-                stickyText={stickyText}
-                stickyFocusSignal={stickyFocusSignal}
-                onStickyClose={() => setStickyOpenPersisted(false)}
-                onStickyTextChange={handleStickyTextChange}
-                onPromoteToTask={handlePromoteSticky}
-                upcoming={upcoming}
-                onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
-                onGoToDate={handleGoToDate}
-                planBlocksReady={planBlocksReady}
-                planBlocksEmptyText={planBlocksEmptyText}
-                onPlanBlocksHostChange={setPlanBlocksHost}
-              />
+            {tab === "today" && wide ? (
+              <>
+                <DesktopColumnResizer
+                  onResize={(delta) => {
+                    setAuxPanelWidth((w) => {
+                      const next = clampDesktopAuxWidth(w + delta);
+                      auxPanelWidthRef.current = next;
+                      return next;
+                    });
+                  }}
+                  onResizeEnd={() => {
+                    writeDesktopAuxWidth(auxPanelWidthRef.current);
+                  }}
+                />
+                <DesktopAuxPanel
+                  width={auxPanelWidth}
+                  today={today}
+                  stickyOpen={stickyOpen}
+                  stickyText={stickyText}
+                  stickyFocusSignal={stickyFocusSignal}
+                  onStickyClose={() => setStickyOpenPersisted(false)}
+                  onStickyTextChange={handleStickyTextChange}
+                  onPromoteToTask={handlePromoteSticky}
+                  upcoming={upcoming}
+                  onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
+                  onGoToDate={handleGoToDate}
+                  planBlocksReady={planBlocksReady}
+                  planBlocksEmptyText={planBlocksEmptyText}
+                  onPlanBlocksHostChange={setPlanBlocksHost}
+                />
+              </>
             ) : null}
+            </div>
 
             <WorkReminders
               viewDate={activeDate ?? undefined}

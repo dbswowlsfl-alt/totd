@@ -15,6 +15,10 @@ import {
   Settings2,
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
+import { ExamDayChecklistPanel } from "@/components/exam-day-checklist-panel";
+import { ExamPrepDateCalendar } from "@/components/exam-prep-date-calendar";
+import { ExamWeekdayBoard } from "@/components/exam-weekday-board";
+import type { ExamDayChecklistItem } from "@/lib/exam-day-checklist";
 import { ExamFlowTimeline } from "@/components/exam-flow-timeline";
 import { ExamPrepStrip } from "@/components/exam-prep-strip";
 import { ExamSetupWizardLegacy } from "@/components/exam-setup-wizard";
@@ -57,6 +61,8 @@ import { cn } from "@/lib/utils";
 type Props = {
   setError: (message: string | null) => void;
   onTasksChanged?: () => void;
+  /** PC /desktop: 좌 달력·회차 / 우 업무 목록 */
+  desktopLayout?: boolean;
 };
 
 const DEFAULT_POOL_A = [
@@ -186,7 +192,11 @@ function OccurrenceArrowNav({
   );
 }
 
-export function ExamPanel({ setError, onTasksChanged }: Props) {
+export function ExamPanel({
+  setError,
+  onTasksChanged,
+  desktopLayout = false,
+}: Props) {
   const [screen, setScreen] = useState<"main" | "settings">("main");
   const [bundle, setBundle] = useState<ExamBundleDto | null>(null);
   const [occurrenceMap, setOccurrenceMap] = useState<
@@ -214,7 +224,10 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [syncHintTick, setSyncHintTick] = useState(0);
   const [viewDate, setViewDate] = useState(todayKeyKst());
-  const [examSubTab, setExamSubTab] = useState<"today" | "flow">("today");
+  const [examSubTab, setExamSubTab] = useState<"board" | "today" | "flow">(
+    desktopLayout ? "board" : "today",
+  );
+  const [checklistOpen, setChecklistOpen] = useState(false);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropHoverDate, setDropHoverDate] = useState<string | null>(null);
   const [moveMode, setMoveMode] = useState(false);
@@ -777,10 +790,76 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
 
   const showProgramPicker = bundle.programs.length > 1;
 
+  const showBoardSub =
+    desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "board";
+  const showTodaySub =
+    examSubTab === "today" || !FEATURE_EXAM_TAB_V2 || !desktopLayout;
+
+  const examDayChecklist: ExamDayChecklistItem[] =
+    programId && bundle
+      ? (bundle.programs.find((p) => p.id === programId)?.examDayChecklist ?? [])
+      : [];
+
+  const dateNavRow = (
+    <div className="flex items-center gap-0.5 overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
+        className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+        aria-label="이전 날"
+      >
+        <ChevronLeft className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setViewDate(today)}
+        className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
+      >
+        {formatKoreanDateShort(viewDate)}
+      </button>
+      <button
+        type="button"
+        onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
+        className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
+        aria-label="다음 날"
+      >
+        <ChevronRight className="size-3.5" />
+      </button>
+      {viewDate !== today ? (
+        <button
+          type="button"
+          className="shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-[#3182F6]"
+          onClick={() => setViewDate(today)}
+        >
+          오늘로
+        </button>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-      <div className="shrink-0 px-3 pt-1 pb-2">
-        <div className="relative flex min-h-9 items-center justify-center px-10">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1",
+        desktopLayout
+          ? "flex-row overflow-hidden"
+          : "flex-col overflow-y-auto overscroll-contain",
+      )}
+    >
+      <div
+        className={cn(
+          "shrink-0",
+          desktopLayout
+            ? "flex w-[min(300px,30vw)] min-w-[260px] flex-col gap-3 overflow-y-auto border-r border-[#F2F4F6] px-4 py-3"
+            : "px-3 pt-1 pb-2",
+        )}
+      >
+        <div
+          className={cn(
+            "relative flex min-h-9 items-center",
+            desktopLayout ? "justify-between gap-2 px-0" : "justify-center px-10",
+          )}
+        >
           {showProgramPicker ? (
             <select
               value={programId ?? ""}
@@ -807,7 +886,10 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           <button
             type="button"
             onClick={() => setScreen("settings")}
-            className="absolute right-0 grid size-9 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]",
+              !desktopLayout && "absolute right-0",
+            )}
             aria-label="시험 설정"
             title="시험 설정"
           >
@@ -815,13 +897,38 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           </button>
         </div>
 
+        {desktopLayout && occurrence ? (
+          <p className="text-[22px] font-semibold tracking-tight text-[#191F28] tabular-nums">
+            {dDayLabel(occurrence, viewDate)}
+          </p>
+        ) : null}
+
         {FEATURE_EXAM_TAB_V2 ? (
-          <div className="mx-auto mb-2 flex max-w-[220px] gap-1 rounded-xl bg-[#F2F4F6] p-0.5">
+          <div
+            className={cn(
+              "mb-2 flex gap-1 rounded-xl bg-[#F2F4F6] p-0.5",
+              desktopLayout ? "w-full" : "mx-auto max-w-[220px]",
+            )}
+          >
+            {desktopLayout ? (
+              <button
+                type="button"
+                onClick={() => setExamSubTab("board")}
+                className={cn(
+                  "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                  examSubTab === "board"
+                    ? "bg-white text-[#191F28] shadow-sm"
+                    : "text-[#8B95A1]",
+                )}
+              >
+                보드
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setExamSubTab("today")}
               className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                 examSubTab === "today"
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
@@ -833,7 +940,7 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               type="button"
               onClick={() => setExamSubTab("flow")}
               className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-bold",
+                "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                 examSubTab === "flow"
                   ? "bg-white text-[#191F28] shadow-sm"
                   : "text-[#8B95A1]",
@@ -850,68 +957,70 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
           onChange={setOccurrence}
         />
 
-        {occurrence ? (
-          <p className="mb-1 text-center text-[11px] font-semibold text-[#6B7684]">
+        {occurrence && !desktopLayout ? (
+          <p className="mb-1 text-center text-[12px] font-medium text-[#6B7684]">
             이 회차 배정·조회 {formatExamPrepWindowSlashed(occurrence)}
           </p>
         ) : null}
 
-        {examSubTab === "today" || !FEATURE_EXAM_TAB_V2 ? (
+        {showTodaySub && occurrence && !desktopLayout ? (
+          <div className="mb-2 mt-1">
+            <ExamPrepStrip
+              occurrenceDate={occurrence}
+              viewDate={viewDate}
+              datesWithTasks={datesWithTasks}
+              onPickDate={pickPrepOrMove}
+              dropEnabled={
+                FEATURE_EXAM_TAB_V2 &&
+                (Boolean(dragTaskId) ||
+                  (moveMode && selectedMoveIds.size > 0))
+              }
+              dropHighlightDate={dropHoverDate}
+              onDragHoverDate={setDropHoverDate}
+              onDropOnDate={handlePrepDrop}
+            />
+          </div>
+        ) : null}
+
+        {desktopLayout && occurrence && examSubTab !== "board" ? (
           <>
-            {occurrence ? (
-              <div className="mb-2 mt-1">
-                <ExamPrepStrip
-                  occurrenceDate={occurrence}
-                  viewDate={viewDate}
-                  datesWithTasks={datesWithTasks}
-                  onPickDate={pickPrepOrMove}
-                  dropEnabled={
-                    FEATURE_EXAM_TAB_V2 &&
-                    (Boolean(dragTaskId) ||
-                      (moveMode && selectedMoveIds.size > 0))
-                  }
-                  dropHighlightDate={dropHoverDate}
-                  onDragHoverDate={setDropHoverDate}
-                  onDropOnDate={handlePrepDrop}
-                />
-              </div>
+            <ExamPrepDateCalendar
+              occurrenceDate={occurrence}
+              viewDate={viewDate}
+              datesWithTasks={datesWithTasks}
+              onPickDate={pickPrepOrMove}
+              dropEnabled={
+                FEATURE_EXAM_TAB_V2 &&
+                (Boolean(dragTaskId) ||
+                  (moveMode && selectedMoveIds.size > 0))
+              }
+              dropHighlightDate={dropHoverDate}
+              onDragHoverDate={setDropHoverDate}
+              onDropOnDate={handlePrepDrop}
+            />
+            <button
+              type="button"
+              disabled={busy || !programId}
+              onClick={() => void handleSync()}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F2F4F6] py-2.5 text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
+            >
+              <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
+              이 회차 할 일 가져오기
+            </button>
+            {programId && occurrence ? (
+              <p
+                className="text-center text-[12px] font-medium text-[#B0B8C1]"
+                key={syncHintTick}
+              >
+                {examSyncHintLabel(programId, occurrence)}
+              </p>
             ) : null}
+          </>
+        ) : null}
 
-            <div className="flex items-center gap-0.5 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
-                className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
-                aria-label="이전 날"
-              >
-                <ChevronLeft className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewDate(today)}
-                className="app-no-drag min-w-0 truncate rounded-md px-1 text-left text-[13px] font-medium text-[#8B95A1] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
-              >
-                {formatKoreanDateShort(viewDate)}
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
-                className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6]"
-                aria-label="다음 날"
-              >
-                <ChevronRight className="size-3.5" />
-              </button>
-              {viewDate !== today ? (
-                <button
-                  type="button"
-                  className="shrink-0 rounded-full bg-[#EDF5FF] px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-[#3182F6]"
-                  onClick={() => setViewDate(today)}
-                >
-                  오늘로
-                </button>
-              ) : null}
-            </div>
-
+        {!desktopLayout && showTodaySub ? (
+          <>
+            {dateNavRow}
             {moveToast ? (
               <p className="mt-2 rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
                 {moveToast}
@@ -921,7 +1030,28 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 pb-4">
+      <div
+        className={cn(
+          "min-h-0 flex-1",
+          desktopLayout ? "flex flex-col overflow-y-auto px-4 py-3" : "pb-4",
+        )}
+      >
+        {desktopLayout && showTodaySub ? (
+          <div className="mb-3 shrink-0 space-y-2">
+            {dateNavRow}
+            {moveToast ? (
+              <p className="rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+                {moveToast}
+              </p>
+            ) : null}
+            <p className="text-[12px] font-medium text-[#8B95A1]">
+              {dayTasks.length > 0
+                ? `${formatKoreanDateShort(viewDate)} 업무 ${dayTasks.length}개`
+                : `${formatKoreanDateShort(viewDate)} — 등록된 시험 업무 없음`}
+            </p>
+          </div>
+        ) : null}
+
         {FEATURE_EXAM_TAB_V2 && examSubTab === "flow" && occurrence ? (
           <ExamFlowTimeline
             occurrenceDate={occurrence}
@@ -930,8 +1060,19 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
             onPickDate={setViewDate}
             onOpenTodayTab={() => setExamSubTab("today")}
           />
+        ) : showBoardSub && occurrence ? (
+          <ExamWeekdayBoard
+            occurrenceDate={occurrence}
+            viewDate={viewDate}
+            tasks={tasks}
+            onPickDate={(dateKey) => {
+              setViewDate(dateKey);
+              setExamSubTab("today");
+            }}
+            onOpenExamDayChecklist={() => setChecklistOpen(true)}
+          />
         ) : (
-          <div className="px-3">
+          <div className={cn(!desktopLayout && "px-3")}>
             <ExamDailyTaskList
               tasks={dayTasks}
               viewDate={viewDate}
@@ -950,10 +1091,36 @@ export function ExamPanel({ setError, onTasksChanged }: Props) {
               selectedMoveIds={selectedMoveIds}
               onToggleMoveSelect={toggleMoveSelect}
               prepDateKeys={prepDateKeys}
+              denseGrid={desktopLayout}
             />
           </div>
         )}
       </div>
+
+      {programId && occurrence ? (
+        <ExamDayChecklistPanel
+          open={checklistOpen}
+          onClose={() => setChecklistOpen(false)}
+          programId={programId}
+          occurrence={occurrence}
+          items={examDayChecklist}
+          onSaved={(next) => {
+            setBundle((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    programs: prev.programs.map((p) =>
+                      p.id === programId
+                        ? { ...p, examDayChecklist: next }
+                        : p,
+                    ),
+                  }
+                : prev,
+            );
+          }}
+          setError={setError}
+        />
+      ) : null}
     </div>
   );
 }
