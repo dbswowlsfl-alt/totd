@@ -32,13 +32,11 @@ const NAV_ITEMS: {
   id: DesktopTab;
   label: string;
   icon: typeof SunMedium;
-  /** PC 단축키 힌트 (1~4) */
-  hint: string;
 }[] = [
-  { id: "today", label: "오늘", icon: SunMedium, hint: "1" },
-  { id: "exam", label: "시험일", icon: GraduationCap, hint: "2" },
-  { id: "calendar", label: "캘린더", icon: CalendarDays, hint: "3" },
-  { id: "settings", label: "설정", icon: Settings, hint: "4" },
+  { id: "today", label: "오늘", icon: SunMedium },
+  { id: "exam", label: "시험일", icon: GraduationCap },
+  { id: "calendar", label: "캘린더", icon: CalendarDays },
+  { id: "settings", label: "설정", icon: Settings },
 ];
 
 type WorkStatus = {
@@ -234,7 +232,7 @@ export function DesktopSidebar({
               type="button"
               onClick={() => onTabChange(item.id)}
               aria-current={active ? "page" : undefined}
-              title={`${item.label} (${item.hint})`}
+              title={item.label}
               className={cn(
                 "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
                 active
@@ -255,17 +253,7 @@ export function DesktopSidebar({
                   strokeWidth={active ? 2.25 : 1.75}
                 />
               </span>
-              <span className="hidden md:inline">{item.label}</span>
-              <kbd
-                className={cn(
-                  "ml-auto hidden h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-medium tabular-nums md:inline-grid",
-                  active
-                    ? "bg-[#F2F4F6] text-[#8B95A1]"
-                    : "bg-[#EFF2F6] text-[#B0B8C1]",
-                )}
-              >
-                {item.hint}
-              </kbd>
+              <span className="hidden min-w-0 md:inline">{item.label}</span>
             </button>
           );
         })}
@@ -355,11 +343,7 @@ export function DesktopSidebar({
             type="button"
             onClick={onToggleSticky}
             aria-pressed={stickyOpen}
-            title={
-              stickyOpen
-                ? "스티커 메모 숨기기 (Alt+M)"
-                : "스티커 메모 보기 (Alt+M)"
-            }
+            title={stickyOpen ? "메모 숨기기" : "메모 보기"}
             className={cn(
               "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[#EFF2F6] md:justify-start",
               stickyOpen
@@ -370,12 +354,9 @@ export function DesktopSidebar({
             <span className="grid size-8 shrink-0 place-items-center">
               <StickyNote className="size-4" />
             </span>
-            <span className="hidden md:inline">
-              {stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
+            <span className="hidden min-w-0 flex-1 text-left leading-snug break-keep md:inline">
+              {stickyOpen ? "메모 숨기기" : "메모 보기"}
             </span>
-            <kbd className="ml-auto hidden h-5 items-center rounded-md bg-[#EFF2F6] px-1 text-[11px] font-medium text-[#B0B8C1] md:inline-flex">
-              Alt M
-            </kbd>
           </button>
         ) : null}
 
