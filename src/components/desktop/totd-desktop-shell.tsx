@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -27,7 +27,7 @@ import {
   WorkReminders,
 } from "@/components/work-reminders";
 import { fetchDay, fetchUpcomingDueTasks, postDay } from "@/lib/client-api";
-import { nextDateKey, previousDateKey } from "@/lib/schedule";
+import { isFullDayLeave, nextDateKey, previousDateKey } from "@/lib/schedule";
 import {
   getTheme,
   SETTINGS_EVENT,
@@ -89,6 +89,14 @@ export function TotdDesktopShell() {
   const [stickyText, setStickyText] = useState("");
   const [theme, setThemeState] = useState<ThemeMode>(initialTheme);
   const [upcoming, setUpcoming] = useState<Task[]>([]);
+  // 1024px 이상(와이드)에서만 리스트+타임블록 Split View / 오른쪽 열 표시
+  const [wide, setWide] = useState(false);
+  // Alt+M·사이드바로 스티커 메모를 열 때마다 증가 → 그때만 메모로 포커스
+  const [stickyFocusSignal, setStickyFocusSignal] = useState(0);
+  const [planBlocksHost, setPlanBlocksHost] = useState<HTMLDivElement | null>(
+    null,
+  );
+  const stickyOpenRef = useRef(stickyOpen);
 
   const activeDate = viewDate ?? today;
 
@@ -105,8 +113,45 @@ export function TotdDesktopShell() {
     return () => window.removeEventListener(SETTINGS_EVENT, onSettings);
   }, []);
 
-  // Alt+M: 스티커 메모 보기/숨기기 (모바일 뷰와 동일 단축키)
   useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWide(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const applyStickyOpen = useCallback((next: boolean) => {
+    stickyOpenRef.current = next;
+    setStickyOpen(next);
+    try {
+      localStorage.setItem(STICKY_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+    if (next) setStickyFocusSignal((n) => n + 1);
+  }, []);
+
+  // PC 단축키 (입력 필드 밖 · 다이얼로그 없을 때만)
+  // Alt+M 스티커 메모 토글 / 1~4 오늘·시험일·캘린더·설정 / N 오늘 탭 할 일 입력 포커스
+  useEffect(() => {
+    function isEditableTarget(target: EventTarget | null): boolean {
+      const el = target as HTMLElement | null;
+      if (!el || typeof el.closest !== "function") return false;
+      if (el.isContentEditable) return true;
+      return Boolean(
+        el.closest(
+          "input, textarea, select, [contenteditable='true'], [contenteditable='']",
+        ),
+      );
+    }
+    const TAB_BY_KEY: Record<string, DesktopTab> = {
+      "1": "today",
+      "2": "exam",
+      "3": "calendar",
+      "4": "settings",
+    };
+
     function onShortcut(event: KeyboardEvent) {
       if (
         event.altKey &&
@@ -115,20 +160,39 @@ export function TotdDesktopShell() {
         event.key.toLowerCase() === "m"
       ) {
         event.preventDefault();
-        setStickyOpen((prev) => {
-          const next = !prev;
-          try {
-            localStorage.setItem(STICKY_OPEN_KEY, next ? "1" : "0");
-          } catch {
-            /* ignore */
-          }
-          return next;
-        });
+        applyStickyOpen(!stickyOpenRef.current);
+        return;
+      }
+      if (event.isComposing) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableTarget(event.target)) return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"]',
+        )
+      )
+        return;
+
+      const nextTab = TAB_BY_KEY[event.key];
+      if (nextTab) {
+        event.preventDefault();
+        setTab(nextTab);
+        return;
+      }
+      if (!event.shiftKey && event.key.toLowerCase() === "n" && tab === "today") {
+        const input = document.querySelector<HTMLInputElement>(
+          'input[placeholder="업무·회의·교육 입력"], input[placeholder="할 일을 입력하세요"]',
+        );
+        if (input) {
+          event.preventDefault();
+          input.focus();
+          input.select();
+        }
       }
     }
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  }, [applyStickyOpen, tab]);
 
   useEffect(() => {
     if (!activeDate) return;
@@ -167,14 +231,16 @@ export function TotdDesktopShell() {
     };
   }, [dayTasks]);
 
-  const setStickyOpenPersisted = useCallback((next: boolean) => {
-    setStickyOpen(next);
-    try {
-      localStorage.setItem(STICKY_OPEN_KEY, next ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const setStickyOpenPersisted = useCallback(
+    (next: boolean) => {
+      applyStickyOpen(next);
+    },
+    [applyStickyOpen],
+  );
+
+  useEffect(() => {
+    stickyOpenRef.current = stickyOpen;
+  }, [stickyOpen]);
 
   function handleDayChange(next: DayLog) {
     setDay(next);
@@ -262,6 +328,21 @@ export function TotdDesktopShell() {
         ? formatKoreanDate(activeDate)
         : "…"
       : TAB_TITLE[tab];
+
+  // TodayPanel 이 타임블록을 그리는 화면인지 — 출근 전(오늘)과 종일 휴무에는 안 뜬다
+  const planBlocksReady = Boolean(
+    wide &&
+      day &&
+      !(
+        (!day.clockInAt && day.date === todayKeyKst()) ||
+        (day.clockInAt && isFullDayLeave(day.workForm))
+      ),
+  );
+  const planBlocksEmptyText = !day
+    ? "불러오는 중"
+    : day.clockInAt && isFullDayLeave(day.workForm)
+      ? "오늘은 휴무예요"
+      : "출근하면 오늘 타임블록이 여기에 표시돼요";
 
   return (
     <AuthGate framed={false}>
@@ -405,6 +486,8 @@ export function TotdDesktopShell() {
                             setBusy={setBusy}
                             setError={setError}
                             miniCalOpenRequest={miniCalOpenRequest}
+                            desktopSplit={wide}
+                            planBlocksHost={planBlocksHost}
                           />
                         ) : (
                           <div className="flex flex-1 items-center justify-center">
@@ -450,12 +533,16 @@ export function TotdDesktopShell() {
                 today={today}
                 stickyOpen={stickyOpen}
                 stickyText={stickyText}
+                stickyFocusSignal={stickyFocusSignal}
                 onStickyClose={() => setStickyOpenPersisted(false)}
                 onStickyTextChange={handleStickyTextChange}
                 onPromoteToTask={handlePromoteSticky}
                 upcoming={upcoming}
                 onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
                 onGoToDate={handleGoToDate}
+                planBlocksReady={planBlocksReady}
+                planBlocksEmptyText={planBlocksEmptyText}
+                onPlanBlocksHostChange={setPlanBlocksHost}
               />
             ) : null}
 
