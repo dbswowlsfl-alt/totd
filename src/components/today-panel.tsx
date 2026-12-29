@@ -98,6 +98,8 @@ import {
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
 import { isPlanMealTask } from "@/lib/plan-meal";
+import { DesktopTodayHub } from "@/components/desktop/desktop-today-hub";
+import { planBlockTimeLabel } from "@/lib/desktop-agenda";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
   FEATURE_TASK_LIST_RANK,
@@ -242,6 +244,7 @@ type Props = {
   /** PC 와이드(/desktop): 리스트·블록 탭 대신 리스트 고정, 타임블록은 planBlocksHost 로 포털 */
   desktopSplit?: boolean;
   planBlocksHost?: HTMLElement | null;
+  scrollToTaskRequest?: { taskId: string; at: number } | null;
 };
 
 function TodayWorkViewPills({
@@ -303,7 +306,11 @@ export function TodayPanel({
   stickyNoteSlot,
   desktopSplit = false,
   planBlocksHost = null,
+  scrollToTaskRequest = null,
 }: Props) {
+  const [agendaFlashTaskId, setAgendaFlashTaskId] = useState<string | null>(
+    null,
+  );
   const [title, setTitle] = useState("");
   const [showScheduledPicker, setShowScheduledPicker] = useState(false);
   const [scheduledDate, setScheduledDate] = useState("");
@@ -652,6 +659,27 @@ export function TodayPanel({
     for (const label of taskLabels) map.set(label.id, label);
     return map;
   }, [taskLabels]);
+
+  useEffect(() => {
+    if (!scrollToTaskRequest?.taskId || !desktopSplit) return;
+    const { taskId } = scrollToTaskRequest;
+    const id = window.requestAnimationFrame(() => {
+      const el = document.querySelector(
+        `[data-today-task-id="${CSS.escape(taskId)}"]`,
+      );
+      if (el instanceof HTMLElement) {
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+        setAgendaFlashTaskId(taskId);
+      }
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [scrollToTaskRequest, desktopSplit]);
+
+  useEffect(() => {
+    if (!agendaFlashTaskId) return;
+    const t = window.setTimeout(() => setAgendaFlashTaskId(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [agendaFlashTaskId]);
 
   const tasksForList = useMemo(() => {
     const visible = day.tasks.filter((t) => !isPlanMealTask(t));
@@ -1787,6 +1815,7 @@ export function TodayPanel({
       onUnplace={applyUnplaceFromPlan}
       onDuplicatePlanBlock={duplicatePlanBlockAt}
       onResetPlanLayout={resetPlanLayout}
+      desktopLayout={desktopSplit}
     />
   );
 
@@ -1867,6 +1896,10 @@ export function TodayPanel({
           )
         ) : null}
       </div>
+
+      {desktopSplit && !isPlanBlocksView ? (
+        <DesktopTodayHub tasks={day.tasks} viewDay={day.date} />
+      ) : null}
 
       {showRoutineRow ? (
         <div
@@ -2780,9 +2813,17 @@ export function TodayPanel({
                       sectionForTask(dragSource!, day.date) ===
                         sectionForTask(task, day.date);
 
+                    const planTimeBadge =
+                      desktopSplit && FEATURE_TODAY_PLAN_BLOCKS
+                        ? planBlockTimeLabel(task)
+                        : null;
+
                     return (
                       <li
                         key={task.id}
+                        data-today-task-id={
+                          desktopSplit ? task.id : undefined
+                        }
                         tabIndex={FEATURE_TASK_LIST_RANK && canEditTasks ? 0 : undefined}
                         onClick={() => {
                           if (
@@ -2830,6 +2871,8 @@ export function TodayPanel({
                             taskListRankFocusClass(
                               rankFocusTaskId === task.id,
                             ),
+                          agendaFlashTaskId === task.id &&
+                            "ring-2 ring-[#3182F6]/50 ring-offset-2 ring-offset-white",
                         )}
                       >
                         {canDrag ? (
@@ -2906,6 +2949,17 @@ export function TodayPanel({
                               </p>
                             </button>
                             <div className="flex h-[20px] shrink-0 items-center gap-1">
+                              {planTimeBadge ? (
+                                <span className="inline-flex h-[20px] items-center rounded-[5px] bg-[#E8F1FF] px-1.5 text-[10px] font-semibold tabular-nums text-[#3182F6]">
+                                  {planTimeBadge}
+                                </span>
+                              ) : desktopSplit &&
+                                FEATURE_TODAY_PLAN_BLOCKS &&
+                                task.status !== "done" ? (
+                                <span className="inline-flex h-[20px] items-center rounded-[5px] bg-[#F2F4F6] px-1.5 text-[10px] font-medium text-[#B0B8C1]">
+                                  미배치
+                                </span>
+                              ) : null}
                               {scheduledLabel ? (
                                 <span
                                   className={cn(

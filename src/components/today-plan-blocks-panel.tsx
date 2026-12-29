@@ -43,6 +43,7 @@ import type {
 import { softLabelBlockStyle } from "@/lib/task-label-colors";
 import type { Task } from "@/lib/types";
 import { compareTasksForList } from "@/lib/task-order";
+import { formatNowKstHms, todayKeyKst } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const TIMELINE_START = DEFAULT_PLAN_DAY_START;
@@ -82,6 +83,8 @@ type Props = {
   workSchedule?: WorkScheduleSegment[];
   workScheduleLabel?: string;
   planLayoutHints?: WorkPlanLayoutHints;
+  /** PC /desktop 우측 열 — 지금 선·지금 스크롤 */
+  desktopLayout?: boolean;
 };
 
 type PlanClipboard = { op: "copy" | "cut"; taskId: string };
@@ -161,8 +164,10 @@ export function TodayPlanBlocksPanel({
   workSchedule = [],
   workScheduleLabel,
   planLayoutHints,
+  desktopLayout = false,
 }: Props) {
   const timelineWrapRef = useRef<HTMLDivElement>(null);
+  const timelineScrollRef = useRef<HTMLDivElement>(null);
   const timelineLaneRef = useRef<HTMLDivElement>(null);
   /** 드래그 시작 시 블록(또는 풀 칩) 안에서 잡은 Y — 드롭 시 블록 윗변 기준 스냅 */
   const dragGrabOffsetYRef = useRef(0);
@@ -420,6 +425,33 @@ export function TodayPlanBlocksPanel({
     (hm: string) => topForMinutes(hmToMinutes(hm)),
     [topForMinutes],
   );
+
+  const [nowHm, setNowHm] = useState(() => formatNowKstHms().slice(0, 5));
+  useEffect(() => {
+    const tick = () => setNowHm(formatNowKstHms().slice(0, 5));
+    tick();
+    const id = window.setInterval(tick, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const showNowMarker =
+    viewDay === todayKeyKst() &&
+    hmToMinutes(nowHm) >= dayStart &&
+    hmToMinutes(nowHm) <= dayEnd;
+
+  const scrollTimelineToNow = useCallback(() => {
+    if (!showNowMarker) return;
+    const el = timelineScrollRef.current;
+    if (!el) return;
+    const y = topForHm(nowHm);
+    el.scrollTop = Math.max(0, y - el.clientHeight / 3);
+  }, [nowHm, showNowMarker, topForHm]);
+
+  useEffect(() => {
+    if (!desktopLayout || !showNowMarker) return;
+    const id = window.setTimeout(scrollTimelineToNow, 400);
+    return () => window.clearTimeout(id);
+  }, [desktopLayout, showNowMarker, scrollTimelineToNow, viewDay]);
 
   const heightForBlocks = useCallback(
     (blocks: number) => blocks * pxPerSlot,
@@ -1167,15 +1199,26 @@ export function TodayPlanBlocksPanel({
           ) : null}
         </div>
       ) : null}
-      {canEdit ? (
-        <div className="flex shrink-0 justify-end border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
-          <button
-            type="button"
-            onClick={requestResetPlanLayout}
-            className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
-          >
-            재배치
-          </button>
+      {canEdit || (desktopLayout && showNowMarker) ? (
+        <div className="flex shrink-0 items-center justify-end gap-1 border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
+          {desktopLayout && showNowMarker ? (
+            <button
+              type="button"
+              onClick={scrollTimelineToNow}
+              className="mr-auto rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#F04452] hover:bg-[#FFF1F1]"
+            >
+              지금 {nowHm}
+            </button>
+          ) : null}
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={requestResetPlanLayout}
+              className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+            >
+              재배치
+            </button>
+          ) : null}
         </div>
       ) : null}
       {empty ? (
@@ -1294,7 +1337,10 @@ export function TodayPlanBlocksPanel({
                 </span>
               </button>
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div
+              ref={timelineScrollRef}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            >
               <div
                 className="grid grid-cols-[38px_1fr]"
                 style={{ height: laneHeight }}
@@ -1327,12 +1373,23 @@ export function TodayPlanBlocksPanel({
                 {ticks.map((t) => (
                   <span
                     key={t}
-                    className="absolute right-0.5 text-[9px] font-semibold tabular-nums text-[#8B95A1]"
+                    className={cn(
+                      "absolute right-0.5 font-semibold tabular-nums text-[#8B95A1]",
+                      desktopLayout ? "text-[10px]" : "text-[9px]",
+                    )}
                     style={{ top: topForHm(t) }}
                   >
                     {t}
                   </span>
                 ))}
+                {showNowMarker ? (
+                  <span
+                    className="absolute right-0 text-[10px] font-bold tabular-nums text-[#F04452]"
+                    style={{ top: topForHm(nowHm) }}
+                  >
+                    {nowHm}
+                  </span>
+                ) : null}
               </div>
               <div
                 ref={timelineLaneRef}
@@ -1357,6 +1414,17 @@ export function TodayPlanBlocksPanel({
                   } as CSSProperties
                 }
               >
+                {showNowMarker ? (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 z-[25]"
+                    style={{ top: topForHm(nowHm) }}
+                    aria-hidden
+                  >
+                    <div className="relative -translate-y-1/2">
+                      <div className="h-[2px] bg-[#F04452]/90 shadow-[0_0_0_1px_rgba(240,68,82,0.15)]" />
+                    </div>
+                  </div>
+                ) : null}
                 {workScheduleInWindow.map((seg) => (
                   <div
                     key={seg.id}

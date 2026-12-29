@@ -83,7 +83,7 @@ export function DesktopAuxPanel({
   planBlocksEmptyText,
   onPlanBlocksHostChange,
 }: Props) {
-  const [upcomingOpen, setUpcomingOpen] = useState(false);
+  const [upcomingOpen, setUpcomingOpen] = useState(true);
   const baseDay = today ?? "";
   const items = upcoming.filter((task) => task.status !== "done").slice(0, 8);
 

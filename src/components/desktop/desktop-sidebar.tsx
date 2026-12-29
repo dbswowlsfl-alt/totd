@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -12,8 +12,14 @@ import {
   Sun,
   SunMedium,
 } from "lucide-react";
+import {
+  pickAgendaTasks,
+  planBlockTimeLabel,
+} from "@/lib/desktop-agenda";
+import { fetchTaskLabels } from "@/lib/client-api";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
+import { TASK_LABELS_UPDATED_EVENT } from "@/lib/task-label-colors";
 import type { ThemeMode } from "@/lib/settings";
 import {
   formatKstClock,
@@ -82,6 +88,7 @@ type Props = {
   onToggleTheme: () => void;
   stickyOpen: boolean;
   onToggleSticky: () => void;
+  onAgendaTaskFocus: (taskId: string) => void;
 };
 
 export function DesktopSidebar({
@@ -93,9 +100,13 @@ export function DesktopSidebar({
   onToggleTheme,
   stickyOpen,
   onToggleSticky,
+  onAgendaTaskFocus,
 }: Props) {
   const [clock, setClock] = useState<string | null>(null);
   const [widePane, setWidePane] = useState(false);
+  const [taskLabels, setTaskLabels] = useState<
+    { id: string; name: string; color: string }[]
+  >([]);
 
   useEffect(() => {
     const tick = () => setClock(formatNowKstHms());
@@ -112,6 +123,31 @@ export function DesktopSidebar({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      void fetchTaskLabels()
+        .then((labels) => {
+          if (!cancelled) setTaskLabels(labels);
+        })
+        .catch(() => {
+          if (!cancelled) setTaskLabels([]);
+        });
+    };
+    load();
+    window.addEventListener(TASK_LABELS_UPDATED_EVENT, load);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(TASK_LABELS_UPDATED_EVENT, load);
+    };
+  }, []);
+
+  const labelById = useMemo(() => {
+    const map = new Map<string, { name: string; color: string }>();
+    for (const label of taskLabels) map.set(label.id, label);
+    return map;
+  }, [taskLabels]);
+
   const status = resolveWorkStatus(day);
   const dateLabel = today ? formatKoreanDate(today) : "";
 
@@ -125,6 +161,12 @@ export function DesktopSidebar({
   ).length;
   const progressPct =
     totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+  const viewDay = day?.date ?? today ?? "";
+  const agendaTasks = viewDay
+    ? pickAgendaTasks(day?.tasks ?? [], viewDay, 7)
+    : [];
+  const showAgenda = tab === "today" && agendaTasks.length > 0;
 
   return (
     <aside
@@ -232,11 +274,59 @@ export function DesktopSidebar({
         })}
       </nav>
 
-      <p className="hidden shrink-0 px-6 pt-2 text-[11px] font-medium break-keep text-[#B0B8C1] md:block">
-        N 새 할 일
-      </p>
-
-      <div className="min-h-0 flex-1" />
+      {showAgenda ? (
+        <div className="hidden min-h-0 flex-1 flex-col px-4 pt-3 md:flex">
+          <p className="px-2 pb-2 text-[11px] font-semibold tracking-wide text-[#8B95A1]">
+            오늘 할 일
+          </p>
+          <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2">
+            {agendaTasks.map((task) => {
+              const plan = planBlockTimeLabel(task);
+              const label = task.labelId
+                ? labelById.get(task.labelId)
+                : undefined;
+              return (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    onClick={() => onAgendaTaskFocus(task.id)}
+                    title={task.title}
+                    className="flex w-full min-h-[36px] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.06]"
+                  >
+                    {label ? (
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: label.color }}
+                        aria-hidden
+                      />
+                    ) : (
+                      <span
+                        className="size-2 shrink-0 rounded-full bg-[#D1D6DB]"
+                        aria-hidden
+                      />
+                    )}
+                    <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[#191F28] dark:text-[#E8ECF2]">
+                      {task.title}
+                    </span>
+                    <span
+                      className={cn(
+                        "shrink-0 text-[10px] font-semibold tabular-nums",
+                        plan
+                          ? "text-[#3182F6]"
+                          : "text-[#B0B8C1]",
+                      )}
+                    >
+                      {plan ?? "미배치"}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1" />
+      )}
 
       {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">

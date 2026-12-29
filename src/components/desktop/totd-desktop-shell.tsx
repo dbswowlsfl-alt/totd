@@ -96,6 +96,10 @@ export function TotdDesktopShell() {
   const [planBlocksHost, setPlanBlocksHost] = useState<HTMLDivElement | null>(
     null,
   );
+  const [scrollToTaskRequest, setScrollToTaskRequest] = useState<{
+    taskId: string;
+    at: number;
+  } | null>(null);
   const stickyOpenRef = useRef(stickyOpen);
 
   const activeDate = viewDate ?? today;
@@ -366,6 +370,10 @@ export function TotdDesktopShell() {
               onToggleTheme={toggleTheme}
               stickyOpen={stickyOpen}
               onToggleSticky={toggleSticky}
+              onAgendaTaskFocus={(taskId) => {
+                setTab("today");
+                setScrollToTaskRequest({ taskId, at: Date.now() });
+              }}
             />
 
             <main className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
@@ -488,6 +496,7 @@ export function TotdDesktopShell() {
                             miniCalOpenRequest={miniCalOpenRequest}
                             desktopSplit={wide}
                             planBlocksHost={planBlocksHost}
+                            scrollToTaskRequest={scrollToTaskRequest}
                           />
                         ) : (
                           <div className="flex flex-1 items-center justify-center">
