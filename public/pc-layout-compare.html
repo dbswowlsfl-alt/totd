@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>totd PC 레이아웃 비교 (와이어프레임)</title>
+</head>
+<body style="margin: 0; padding: 16px; background: light-dark(#f9fafb, #121316);">
+  <p style="font: 14px/1.5 system-ui, sans-serif; color: light-dark(#4e5968, #b0b8c1); max-width: 52rem;">
+    PC 개편 논의용 와이어프레임입니다. totd 본 기능과 무관하며, 레이아웃 확정 후 삭제 예정입니다.
+  </p>
+<div id="totd-pc-layout-compare" style="--bg: light-dark(#ffffff, #1b1c1e); --surface: light-dark(#f2f4f6, #26282c); --border: light-dark(#e5e8eb, #3a3d44); --text: light-dark(#191f28, #e8eaed); --muted: light-dark(#6b7684, #9aa0a6); --accent: light-dark(#3182f6, #4593fc); --warn: light-dark(#ff6b35, #ff8c5a); --ok: light-dark(#00c471, #34d399); font: 14px/1.45 system-ui, sans-serif; color: var(--text); max-width: 52rem;">
+  <p class="vis-sr-only">totd PC 레이아웃 네 가지(지금 구조와 세 가지 개선안)를 탭으로 바꿔 보며, 할 일이 보이는 영역과 스크롤이 필요한 영역을 비교합니다.</p>
+
+  <div class="vis-column" style="gap: 12px;">
+    <p style="margin: 0; font-size: 15px; font-weight: 500;">불편했던 점: 할 일 전체를 보려면 아래로 스크롤 · 정보가 좌·중·우로 흩어짐 · 블록이 리스트와 따로 노는 느낌</p>
+
+    <div class="vis-row" role="tablist" aria-label="레이아웃 후보" style="gap: 6px; flex-wrap: wrap;">
+      <button type="button" role="tab" aria-selected="true" data-panel="now" class="tab-btn">① 지금 PC</button>
+      <button type="button" role="tab" aria-selected="false" data-panel="workbench" class="tab-btn">② 워크벤치 (추천)</button>
+      <button type="button" role="tab" aria-selected="false" data-panel="tall" class="tab-btn">③ 3열 + 리스트 키움</button>
+      <button type="button" role="tab" aria-selected="false" data-panel="board" class="tab-btn">④ 보드형</button>
+    </div>
+
+    <h2 id="panel-title" style="margin: 0; font-size: 16px; font-weight: 500;">① 지금 PC — 3열, 가운데 위쪽이 카드·배너로 길다</h2>
+    <p id="panel-desc" class="vis-text-muted" style="margin: 0;">타임블록은 오른쪽에 있지만, 할 일 목록은 가운데만 스크롤하고 위쪽 Cheer·D-day·루틴이 먼저 보입니다.</p>
+
+    <div id="wire-host"></div>
+
+    <div class="legend vis-row" style="gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted);">
+      <span><span class="sw" style="background: var(--ok);"></span> 한 화면에 잘 들어오는 할 일</span>
+      <span><span class="sw" style="background: var(--warn);"></span> 스크롤해야 보이는 할 일</span>
+      <span><span class="sw" style="background: var(--accent);"></span> 타임블록</span>
+      <span><span class="sw" style="background: var(--surface); border: 1px solid var(--border);"></span> 내비·부가 정보</span>
+    </div>
+  </div>
+
+  <style>
+    #totd-pc-layout-compare .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    #totd-pc-layout-compare .tab-btn[aria-selected="true"] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+      font-weight: 500;
+    }
+    #totd-pc-layout-compare .tab-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    #totd-pc-layout-compare .screen {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1fr;
+      min-height: 320px;
+    }
+    #totd-pc-layout-compare .screen-inner {
+      display: grid;
+      min-height: 300px;
+      height: 360px;
+    }
+    #totd-pc-layout-compare .col {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      font-size: 11px;
+    }
+    #totd-pc-layout-compare .col:last-child { border-right: none; }
+    #totd-pc-layout-compare .col-h {
+      padding: 6px 8px;
+      background: var(--surface);
+      font-weight: 500;
+      font-size: 10px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    #totd-pc-layout-compare .block {
+      margin: 4px 6px;
+      padding: 5px 7px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    #totd-pc-layout-compare .block.banner {
+      background: light-dark(#fff8e6, #3d3520);
+      border-color: light-dark(#ffe0a3, #5c4d2a);
+      font-size: 10px;
+    }
+    #totd-pc-layout-compare .block.task-visible {
+      background: light-dark(#e8faf3, #163d2e);
+      border-color: light-dark(#a8e6cf, #2d6a4f);
+    }
+    #totd-pc-layout-compare .block.task-scroll {
+      background: light-dark(#fff0e8, #3d2518);
+      border-color: light-dark(#ffccb8, #8b4513);
+    }
+    #totd-pc-layout-compare .block.timeline {
+      background: light-dark(#e8f2ff, #1a2d4a);
+      border-color: light-dark(#b8d4ff, #2d5a9e);
+      flex: 1;
+      margin-bottom: 6px;
+      position: relative;
+    }
+    #totd-pc-layout-compare .now-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 42%;
+      height: 2px;
+      background: #f04452;
+    }
+    #totd-pc-layout-compare .fold {
+      display: flex;
+      gap: 4px;
+      padding: 4px 6px;
+      font-size: 10px;
+      color: var(--muted);
+      border-bottom: 1px dashed var(--border);
+    }
+    #totd-pc-layout-compare .scroll-hint {
+      text-align: center;
+      font-size: 10px;
+      color: var(--warn);
+      padding: 2px;
+      border-top: 1px dashed var(--warn);
+    }
+    #totd-pc-layout-compare .sw {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    #totd-pc-layout-compare .metric {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    #totd-pc-layout-compare .metric > div {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 12px;
+    }
+    @media (max-width: 520px) {
+      #totd-pc-layout-compare .screen-inner { height: 420px; }
+    }
+  </style>
+
+  <script>
+    (function () {
+      var root = document.getElementById("totd-pc-layout-compare");
+      var host = root.querySelector("#wire-host");
+      var titleEl = root.querySelector("#panel-title");
+      var descEl = root.querySelector("#panel-desc");
+      var tabs = root.querySelectorAll(".tab-btn");
+
+      var panels = {
+        now: {
+          title: "① 지금 PC — 3열, 가운데 위쪽이 카드·배너로 길다",
+          desc: "왼쪽에 오늘 목차, 가운데에 배너+할 일, 오른쪽에 블록·스티커·다가오는 일정. 할 일 5개 중 아래쪽은 스크롤해야 보입니다.",
+          metrics: ["보이는 할 일: 약 3개", "눈 돌리는 곳: 3열", "블록: 오른쪽 (리스트와 분리)"],
+          html: screen3col({
+            leftW: "14%",
+            midW: "46%",
+            rightW: "40%",
+            left: [
+              { t: "내비", c: "nav" },
+              { t: "오늘 목차 7줄", c: "nav" },
+            ],
+            midTop: [
+              { t: "응원 카드", c: "banner" },
+              { t: "D-day · 근무 알림", c: "banner" },
+              { t: "루틴 바", c: "banner" },
+              { t: "한 줄 요약", c: "nav" },
+            ],
+            midTasks: ["할 일 1", "할 일 2", "할 일 3", "할 일 4 ↓스크롤", "할 일 5 ↓스크롤"],
+            right: [
+              { t: "타임블록", c: "timeline", tall: true },
+              { t: "다가오는 일정", c: "nav" },
+              { t: "스티커 메모", c: "nav" },
+            ],
+          }),
+        },
+        workbench: {
+          title: "② 워크벤치 — 할 일 | 타임블록 두 덩어리",
+          desc: "왼쪽은 얇은 탭만. 본문은 «할 일 리스트»와 «타임블록»이 같은 높이로 나란히. 배너는 한 줄로 접거나 상단만.",
+          metrics: ["보이는 할 일: 약 6~7개", "눈 돌리는 곳: 2열", "블록: 리스트 옆 (같은 시선)"],
+          html: screen2col({
+            leftW: "8%",
+            mainSplit: ["38%", "54%"],
+            midFold: "D-day · 응원 · 루틴 (접힘 한 줄)",
+            midTasks: ["할 일 1", "할 일 2", "할 일 3", "할 일 4", "할 일 5", "할 일 6", "할 일 7"],
+            note: "스티커·다가오는 일정 → 접기 패널 또는 탭",
+          }),
+        },
+        tall: {
+          title: "③ 3열 유지 — 가운데만 «할 일 전용» 세로 최대화",
+          desc: "지금 구조와 비슷하지만, 가운데 배너를 기본 접음 + 리스트 행을 촘촘하게. 오른쪽 블록은 그대로.",
+          metrics: ["보이는 할 일: 약 5개", "눈 돌리는 곳: 여전히 3열", "블록: 오른쪽 (약간 개선)"],
+          html: screen3col({
+            leftW: "12%",
+            midW: "48%",
+            rightW: "40%",
+            left: [
+              { t: "내비", c: "nav" },
+              { t: "짧은 목차", c: "nav" },
+            ],
+            midTop: [
+              { t: "배너 (접힘) ▸ 펼치기", c: "fold" },
+              { t: "한 줄 요약", c: "nav" },
+            ],
+            midTasks: ["할 일 1", "할 일 2", "할 일 3", "할 일 4", "할 일 5 ↓스크롤"],
+            right: [
+              { t: "타임블록", c: "timeline", tall: true },
+              { t: "보조 (접기)", c: "nav" },
+            ],
+            compact: true,
+          }),
+        },
+        board: {
+          title: "④ 보드형 — 왼쪽 목차, 가운데 넓은 리스트",
+          desc: "왼쪽은 «오늘 N개» 목차만 고정. 가운데 리스트를 최대 넓이. 블록은 오른쪽 — ③보다 리스트는 넓지만 여전히 3시선.",
+          metrics: ["보이는 할 일: 약 5~6개", "눈 돌리는 곳: 3열 (가운데 넓음)", "블록: 오른쪽"],
+          html: screen3col({
+            leftW: "18%",
+            midW: "42%",
+            rightW: "40%",
+            left: [
+              { t: "오늘 할 일 목차 (전체)", c: "nav", list: true },
+            ],
+            midTop: [{ t: "날짜 · 한 줄 요약", c: "nav" }],
+            midTasks: ["할 일 1 (상세)", "할 일 2", "할 일 3", "할 일 4", "할 일 5", "할 일 6 ↓"],
+            right: [
+              { t: "타임블록", c: "timeline", tall: true },
+            ],
+          }),
+        },
+      };
+
+      function taskBlocks(names, visibleCount) {
+        var v = visibleCount == null ? 3 : visibleCount;
+        return names
+          .map(function (name, i) {
+            var cls = i < v ? "task-visible" : "task-scroll";
+            return '<div class="block ' + cls + '">' + name + "</div>";
+          })
+          .join("");
+      }
+
+      function screen3col(opts) {
+        var midBody = "";
+        (opts.midTop || []).forEach(function (b) {
+          if (b.c === "fold") {
+            midBody += '<div class="fold">' + b.t + "</div>";
+          } else {
+            midBody += '<div class="block banner">' + b.t + "</div>";
+          }
+        });
+        var scrollAt = opts.compact ? 5 : 3;
+        midBody += taskBlocks(opts.midTasks, scrollAt);
+        if (opts.midTasks.length > scrollAt) {
+          midBody += '<div class="scroll-hint">↓ 가운데만 스크롤</div>';
+        }
+
+        var leftBody = "";
+        (opts.left || []).forEach(function (b) {
+          leftBody += '<div class="block">' + b.t + "</div>";
+          if (b.list) {
+            for (var i = 1; i <= 6; i++) {
+              leftBody += '<div class="block" style="font-size:10px">· 항목 ' + i + "</div>";
+            }
+          }
+        });
+
+        var rightBody = "";
+        (opts.right || []).forEach(function (b) {
+          if (b.c === "timeline") {
+            rightBody +=
+              '<div class="block timeline"><span style="font-size:10px">09:00 ─</span><div class="now-line"></div><span style="position:absolute;top:38%;right:6px;font-size:10px;color:#f04452">지금</span></div>';
+          } else {
+            rightBody += '<div class="block">' + b.t + "</div>";
+          }
+        });
+
+        return (
+          '<div class="screen"><div class="screen-inner" style="grid-template-columns:' +
+          opts.leftW +
+          " " +
+          opts.midW +
+          " " +
+          opts.rightW +
+          '">' +
+          '<div class="col"><div class="col-h">왼쪽</div><div style="flex:1;overflow:hidden">' +
+          leftBody +
+          "</div></div>" +
+          '<div class="col"><div class="col-h">가운데 · 할 일</div><div style="flex:1;overflow:auto;display:flex;flex-direction:column">' +
+          midBody +
+          "</div></div>" +
+          '<div class="col"><div class="col-h">오른쪽 · 블록</div><div style="flex:1;display:flex;flex-direction:column">' +
+          rightBody +
+          "</div></div>" +
+          "</div></div>"
+        );
+      }
+
+      function screen2col(opts) {
+        var tasks = taskBlocks(opts.midTasks, opts.midTasks.length);
+        return (
+          '<div class="screen"><div class="screen-inner" style="grid-template-columns:' +
+          opts.leftW +
+          " " +
+          (parseFloat(opts.mainSplit[0]) + parseFloat(opts.mainSplit[1])) +
+          '%">' +
+          '<div class="col"><div class="col-h">내비</div><div class="block">오늘</div><div class="block">캘린더</div></div>' +
+          '<div class="col" style="border-right:none"><div class="col-h">본문 2열</div><div style="display:grid;grid-template-columns:' +
+          opts.mainSplit[0] +
+          " " +
+          opts.mainSplit[1] +
+          ';flex:1;min-height:0">' +
+          '<div style="border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0">' +
+          '<div class="fold">' +
+          opts.midFold +
+          "</div>" +
+          '<div style="flex:1;overflow:auto;padding-bottom:4px">' +
+          tasks +
+          "</div></div>" +
+          '<div style="display:flex;flex-direction:column;padding:4px"><div class="block timeline" style="min-height:200px"><div class="now-line"></div><span style="position:absolute;top:4px;left:6px;font-size:10px">타임블록 (전체 높이)</span></div></div>' +
+          "</div><div class=\"block\" style=\"margin:4px 6px;font-size:10px;color:var(--muted)\">" +
+          opts.note +
+          "</div></div></div></div>"
+        );
+      }
+
+      function render(key) {
+        var p = panels[key];
+        titleEl.textContent = p.title;
+        descEl.textContent = p.desc;
+        host.innerHTML =
+          p.html +
+          '<div class="metric">' +
+          p.metrics
+            .map(function (m) {
+              return "<div>" + m + "</div>";
+            })
+            .join("") +
+          "</div>";
+      }
+
+      tabs.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          tabs.forEach(function (b) {
+            b.setAttribute("aria-selected", "false");
+          });
+          btn.setAttribute("aria-selected", "true");
+          render(btn.getAttribute("data-panel"));
+        });
+      });
+
+      render("now");
+    })();
+  </script>
+</div>
+</body>
+</html>
