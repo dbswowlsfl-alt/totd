@@ -1,0 +1,266 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CalendarDays,
+  GraduationCap,
+  Moon,
+  Settings,
+  Smartphone,
+  StickyNote,
+  Sun,
+  SunMedium,
+} from "lucide-react";
+import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
+import type { ThemeMode } from "@/lib/settings";
+import {
+  formatKstClock,
+  formatKoreanDate,
+  formatNowKstHms,
+} from "@/lib/time";
+import type { DayLog } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export type DesktopTab = "today" | "exam" | "calendar" | "settings";
+
+const NAV_ITEMS: {
+  id: DesktopTab;
+  label: string;
+  icon: typeof SunMedium;
+}[] = [
+  { id: "today", label: "오늘", icon: SunMedium },
+  { id: "exam", label: "시험일", icon: GraduationCap },
+  { id: "calendar", label: "캘린더", icon: CalendarDays },
+  { id: "settings", label: "설정", icon: Settings },
+];
+
+type WorkStatus = {
+  label: string;
+  dotClass: string;
+  detail: string;
+};
+
+/** 출근 전 / 근무 중 / 퇴근 완료 / 휴무 — 보던 날짜의 DayLog 기준 */
+function resolveWorkStatus(day: DayLog | null): WorkStatus {
+  if (!day) {
+    return { label: "불러오는 중", dotClass: "bg-[#B0B8C1]", detail: "" };
+  }
+  const formLabel = WORK_FORM_LABEL[day.workForm] ?? "일근";
+  const inText = day.clockInAt ? `출근 ${formatKstClock(day.clockInAt)}` : "";
+  const outText = day.clockOutAt ? `퇴근 ${formatKstClock(day.clockOutAt)}` : "";
+
+  if (day.clockInAt && isFullDayLeave(day.workForm)) {
+    return { label: "휴무", dotClass: "bg-[#F5B942]", detail: formLabel };
+  }
+  if (day.clockOutAt) {
+    return {
+      label: "퇴근 완료",
+      dotClass: "bg-[#8B95A1]",
+      detail: [inText, outText].filter(Boolean).join(" · ") || formLabel,
+    };
+  }
+  if (day.clockInAt) {
+    return {
+      label: "근무 중",
+      dotClass: "bg-[#3182F6]",
+      detail: `${inText} · ${formLabel}`,
+    };
+  }
+  return { label: "출근 전", dotClass: "bg-[#B0B8C1]", detail: formLabel };
+}
+
+type Props = {
+  tab: DesktopTab;
+  onTabChange: (tab: DesktopTab) => void;
+  today: string | null;
+  day: DayLog | null;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  stickyOpen: boolean;
+  onToggleSticky: () => void;
+};
+
+export function DesktopSidebar({
+  tab,
+  onTabChange,
+  today,
+  day,
+  theme,
+  onToggleTheme,
+  stickyOpen,
+  onToggleSticky,
+}: Props) {
+  const [clock, setClock] = useState<string | null>(null);
+  const [widePane, setWidePane] = useState(false);
+
+  useEffect(() => {
+    const tick = () => setClock(formatNowKstHms());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setWidePane(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const status = resolveWorkStatus(day);
+  const dateLabel = today ? formatKoreanDate(today) : "";
+
+  return (
+    <aside
+      aria-label="totd PC 메뉴"
+      className="flex w-[72px] shrink-0 flex-col bg-[#F7F8FA] md:w-[240px]"
+    >
+      {/* 워드마크 */}
+      <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:px-6">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#3182F6] text-[15px] leading-none font-semibold text-white md:hidden"
+        >
+          t
+        </span>
+        <div className="hidden items-center gap-2 md:flex">
+          <span className="text-[20px] leading-none font-semibold tracking-tight text-[#191F28]">
+            totd
+          </span>
+          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[10px] leading-none font-semibold text-[#3182F6]">
+            PC
+          </span>
+        </div>
+      </div>
+
+      {/* 현재 날짜 · 실시간 시계 */}
+      <div className="hidden shrink-0 px-6 pb-5 md:block">
+        <p className="text-[12px] font-medium break-keep text-[#8B95A1] tabular-nums">
+          {dateLabel || "\u00A0"}
+        </p>
+        <p className="mt-1 text-[22px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
+          {clock ?? "--:--:--"}
+        </p>
+      </div>
+
+      {/* 핵심 메뉴 */}
+      <nav aria-label="주요 메뉴" className="flex shrink-0 flex-col gap-1 px-4">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTabChange(item.id)}
+              aria-current={active ? "page" : undefined}
+              title={item.label}
+              className={cn(
+                "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
+                active
+                  ? "bg-white font-semibold text-[#191F28]"
+                  : "font-medium text-[#4E5968] hover:bg-[#EFF2F6]",
+              )}
+            >
+              <span
+                className={cn(
+                  "grid size-8 shrink-0 place-items-center rounded-[10px]",
+                  active
+                    ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
+                    : "text-[#8B95A1]",
+                )}
+              >
+                <Icon
+                  className="size-[18px]"
+                  strokeWidth={active ? 2.25 : 1.75}
+                />
+              </span>
+              <span className="hidden md:inline">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="min-h-0 flex-1" />
+
+      {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
+      <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
+        <div
+          className="flex items-center gap-2 rounded-xl bg-white px-2 py-2"
+          aria-label={`근무 상태: ${status.label}`}
+        >
+          <span className="grid size-8 shrink-0 place-items-center">
+            <span
+              className={cn("size-2 rounded-full", status.dotClass)}
+              aria-hidden
+            />
+          </span>
+          <span className="hidden min-w-0 flex-col md:flex">
+            <span className="text-[13px] font-semibold text-[#191F28]">
+              {status.label}
+            </span>
+            {status.detail ? (
+              <span className="truncate text-[11px] font-medium text-[#8B95A1] tabular-nums">
+                {status.detail}
+              </span>
+            ) : null}
+          </span>
+        </div>
+
+        {widePane ? (
+          <button
+            type="button"
+            onClick={onToggleSticky}
+            aria-pressed={stickyOpen}
+            title={stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
+            className={cn(
+              "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[#EFF2F6] md:justify-start",
+              stickyOpen
+                ? "font-semibold text-[#191F28]"
+                : "font-medium text-[#8B95A1]",
+            )}
+          >
+            <span className="grid size-8 shrink-0 place-items-center">
+              <StickyNote className="size-4" />
+            </span>
+            <span className="hidden md:inline">
+              {stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
+            </span>
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-pressed={theme === "dark"}
+          title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EFF2F6] md:justify-start"
+        >
+          <span className="grid size-8 shrink-0 place-items-center">
+            {theme === "dark" ? (
+              <Sun className="size-4" />
+            ) : (
+              <Moon className="size-4" />
+            )}
+          </span>
+          <span className="hidden md:inline">
+            {theme === "dark" ? "라이트 모드" : "다크 모드"}
+          </span>
+        </button>
+
+        <Link
+          href="/"
+          title="모바일 뷰로 열기"
+          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EFF2F6] md:justify-start"
+        >
+          <span className="grid size-8 shrink-0 place-items-center">
+            <Smartphone className="size-4" />
+          </span>
+          <span className="hidden md:inline">모바일 뷰로 열기</span>
+        </Link>
+      </div>
+    </aside>
+  );
+}

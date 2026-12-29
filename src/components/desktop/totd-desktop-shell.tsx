@@ -1,0 +1,474 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  RefreshCw,
+} from "lucide-react";
+import { AuthGate } from "@/components/auth-gate";
+import { CalendarPanel } from "@/components/calendar-panel";
+import { DdayBanner } from "@/components/dday-banner";
+import { DesktopAuxPanel } from "@/components/desktop/desktop-aux-panel";
+import {
+  DesktopSidebar,
+  type DesktopTab,
+} from "@/components/desktop/desktop-sidebar";
+import { ExamPanel } from "@/components/exam-panel";
+import {
+  hasCompletedOnboarding,
+  OnboardingGuide,
+} from "@/components/onboarding-guide";
+import { SettingsPanel } from "@/components/settings-panel";
+import { TodayPanel } from "@/components/today-panel";
+import {
+  WorkReminderBanner,
+  WorkReminders,
+} from "@/components/work-reminders";
+import { fetchDay, fetchUpcomingDueTasks, postDay } from "@/lib/client-api";
+import { nextDateKey, previousDateKey } from "@/lib/schedule";
+import {
+  getTheme,
+  SETTINGS_EVENT,
+  setTheme,
+  type ThemeMode,
+} from "@/lib/settings";
+import { formatKoreanDate, todayKeyKst } from "@/lib/time";
+import type { DayLog, Task } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const STICKY_OPEN_KEY = "totd-desktop-sticky-open";
+
+const TAB_TITLE: Record<DesktopTab, string> = {
+  today: "",
+  exam: "시험일",
+  calendar: "캘린더",
+  settings: "설정",
+};
+
+// 초기값은 클라이언트에서만 읽는다. 서버 렌더와 첫 클라이언트 렌더 모두
+// 로딩 스켈레톤만 그리므로 하이드레이션 불일치가 없다.
+function initialDate(): string | null {
+  if (typeof window === "undefined") return null;
+  return todayKeyKst();
+}
+
+function initialShowGuide(): boolean {
+  if (typeof window === "undefined") return false;
+  return !hasCompletedOnboarding();
+}
+
+function initialTheme(): ThemeMode {
+  if (typeof window === "undefined") return "light";
+  return getTheme();
+}
+
+function initialStickyOpen(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return localStorage.getItem(STICKY_OPEN_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** PC 와이드 버전 (/desktop) — 좌측 사이드바 · 가운데 본문 · 우측 보조 패널 3단 레이아웃 */
+export function TotdDesktopShell() {
+  const [mounted, setMounted] = useState(false);
+  const [tab, setTab] = useState<DesktopTab>("today");
+  const [day, setDay] = useState<DayLog | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cheerKey, setCheerKey] = useState(0);
+  const [today] = useState<string | null>(initialDate);
+  const [viewDate, setViewDate] = useState<string | null>(initialDate);
+  const [showGuide, setShowGuide] = useState<boolean>(initialShowGuide);
+  const [miniCalOpenRequest, setMiniCalOpenRequest] = useState(0);
+  const [stickyOpen, setStickyOpen] = useState<boolean>(initialStickyOpen);
+  const [stickyText, setStickyText] = useState("");
+  const [theme, setThemeState] = useState<ThemeMode>(initialTheme);
+  const [upcoming, setUpcoming] = useState<Task[]>([]);
+
+  const activeDate = viewDate ?? today;
+
+  const reloadToday = useCallback(async () => {
+    if (!activeDate) return;
+    const log = await fetchDay(activeDate);
+    setDay(log);
+    setStickyText(log.stickyNote ?? "");
+  }, [activeDate]);
+
+  useEffect(() => {
+    const onSettings = () => setThemeState(getTheme());
+    window.addEventListener(SETTINGS_EVENT, onSettings);
+    return () => window.removeEventListener(SETTINGS_EVENT, onSettings);
+  }, []);
+
+  // Alt+M: 스티커 메모 보기/숨기기 (모바일 뷰와 동일 단축키)
+  useEffect(() => {
+    function onShortcut(event: KeyboardEvent) {
+      if (
+        event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        event.key.toLowerCase() === "m"
+      ) {
+        event.preventDefault();
+        setStickyOpen((prev) => {
+          const next = !prev;
+          try {
+            localStorage.setItem(STICKY_OPEN_KEY, next ? "1" : "0");
+          } catch {
+            /* ignore */
+          }
+          return next;
+        });
+      }
+    }
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!activeDate) return;
+    let cancelled = false;
+    fetchDay(activeDate)
+      .then((log) => {
+        if (cancelled) return;
+        setDay(log);
+        setStickyText(log.stickyNote ?? "");
+        setMounted(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : "불러오지 못했어요.",
+        );
+        setMounted(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeDate]);
+
+  const dayTasks = day?.tasks;
+  useEffect(() => {
+    let cancelled = false;
+    fetchUpcomingDueTasks()
+      .then((tasks) => {
+        if (!cancelled) setUpcoming(tasks);
+      })
+      .catch(() => {
+        if (!cancelled) setUpcoming([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dayTasks]);
+
+  const setStickyOpenPersisted = useCallback((next: boolean) => {
+    setStickyOpen(next);
+    try {
+      localStorage.setItem(STICKY_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  function handleDayChange(next: DayLog) {
+    setDay(next);
+  }
+
+  function handleGoToDate(date: string) {
+    setViewDate(date);
+    setTab("today");
+  }
+
+  function handleStickyTextChange(next: string) {
+    setStickyText(next);
+    setDay((prev) => (prev ? { ...prev, stickyNote: next } : prev));
+  }
+
+  const handlePromoteSticky = useCallback(
+    async ({
+      title,
+      startTime,
+      endTime,
+    }: {
+      title: string;
+      startTime: string;
+      endTime: string;
+    }): Promise<boolean> => {
+      if (!activeDate) return false;
+      try {
+        const targetDate = today ?? activeDate;
+        const next = await postDay({
+          action: "add_task",
+          date: targetDate,
+          title,
+          scheduledDate: startTime ? targetDate : null,
+          scheduledTime: startTime,
+          scheduledEndTime: startTime ? endTime : "",
+        });
+        if (targetDate === activeDate) {
+          setDay(next);
+        }
+        return true;
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "할 일로 옮기지 못했어요.",
+        );
+        return false;
+      }
+    },
+    [activeDate, today],
+  );
+
+  async function handleRefresh() {
+    if (!activeDate || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // 출근 상태면 다시 입력(근무형태 재선택), 항상 사진 카드도 새로고침
+      if (day?.clockInAt) {
+        const next = await postDay({
+          action: "reset_clock",
+          date: activeDate,
+        });
+        setDay(next);
+      }
+      setCheerKey((value) => value + 1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "새로고침 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleTheme() {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setThemeState(next);
+  }
+
+  function toggleSticky() {
+    setStickyOpenPersisted(!stickyOpen);
+  }
+
+  const headerTitle =
+    tab === "today"
+      ? activeDate
+        ? formatKoreanDate(activeDate)
+        : "…"
+      : TAB_TITLE[tab];
+
+  return (
+    <AuthGate framed={false}>
+      {!mounted ? (
+        <div className="flex min-h-full flex-1 items-center justify-center bg-[#F4F5F7]">
+          <div className="h-9 w-9 animate-pulse rounded-full bg-[#E5E8EB]" />
+        </div>
+      ) : (
+        <>
+          {showGuide ? (
+            <OnboardingGuide onDone={() => setShowGuide(false)} />
+          ) : null}
+
+          <div className="flex h-dvh w-full overflow-hidden bg-background text-[#191F28]">
+            <DesktopSidebar
+              tab={tab}
+              onTabChange={setTab}
+              today={today}
+              day={day}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              stickyOpen={stickyOpen}
+              onToggleSticky={toggleSticky}
+            />
+
+            <main className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+              <section
+                aria-label="Totd — Task of the Day"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-white"
+              >
+                <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pt-5 pb-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <h1 className="min-w-0 truncate text-[20px] font-semibold tracking-tight break-keep text-[#191F28]">
+                      {headerTitle}
+                    </h1>
+                    {tab === "today" && today && activeDate !== today ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewDate(today);
+                          setTab("today");
+                        }}
+                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-xl bg-[#EBF4FF] px-3 text-[12px] font-semibold text-[#3182F6] transition-colors hover:bg-[#E8F3FF]"
+                      >
+                        오늘로
+                      </button>
+                    ) : null}
+                  </div>
+
+                  {tab === "today" ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={busy || !activeDate}
+                        onClick={() => {
+                          if (!activeDate) return;
+                          setViewDate(previousDateKey(activeDate));
+                          setTab("today");
+                        }}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="이전 날"
+                        title="이전 날"
+                      >
+                        <ChevronLeft className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!activeDate}
+                        onClick={() => setMiniCalOpenRequest((n) => n + 1)}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="미니달력에서 날짜 고르기"
+                        title="눌러서 미니달력 열기"
+                      >
+                        <CalendarDays className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || !activeDate}
+                        onClick={() => {
+                          if (!activeDate) return;
+                          setViewDate(nextDateKey(activeDate));
+                          setTab("today");
+                        }}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="다음 날"
+                        title="다음 날"
+                      >
+                        <ChevronRight className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleRefresh()}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="새로고침"
+                        title={
+                          day?.clockInAt
+                            ? "다시 입력 · 사진 바꾸기"
+                            : "사진 바꾸기"
+                        }
+                      >
+                        <RefreshCw
+                          className={cn("size-4", busy && "animate-spin")}
+                        />
+                      </button>
+                    </div>
+                  ) : null}
+                </header>
+
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                  {error ? (
+                    <div className="mx-6 mb-2 flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-[#FFF1F1] px-4 py-2 text-[12px] text-[#F04452]">
+                      <span className="min-w-0 break-keep">{error}</span>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-[40px] shrink-0 items-center px-2 font-semibold underline"
+                        onClick={() => {
+                          setError(null);
+                          void reloadToday().catch(() => undefined);
+                        }}
+                      >
+                        다시 시도
+                      </button>
+                    </div>
+                  ) : null}
+
+                  {tab === "today" ? (
+                    <>
+                      <div className="shrink-0">
+                        <DdayBanner onGoToDate={handleGoToDate} />
+                        <WorkReminderBanner />
+                      </div>
+                      <div className="flex min-h-0 flex-1 flex-col">
+                        {day ? (
+                          <TodayPanel
+                            day={day}
+                            cheerKey={cheerKey}
+                            onChange={handleDayChange}
+                            onGoToDate={handleGoToDate}
+                            busy={busy}
+                            setBusy={setBusy}
+                            setError={setError}
+                            miniCalOpenRequest={miniCalOpenRequest}
+                          />
+                        ) : (
+                          <div className="flex flex-1 items-center justify-center">
+                            <div className="h-9 w-9 animate-pulse rounded-full bg-[#E5E8EB]" />
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : null}
+
+                  {tab === "exam" ? (
+                    <div className="flex min-h-0 flex-1 flex-col">
+                      <ExamPanel
+                        setError={setError}
+                        onTasksChanged={() =>
+                          void reloadToday().catch(() => undefined)
+                        }
+                      />
+                    </div>
+                  ) : null}
+
+                  {tab === "calendar" ? (
+                    <div className="flex min-h-0 flex-1 flex-col">
+                      <CalendarPanel setError={setError} />
+                    </div>
+                  ) : null}
+
+                  {tab === "settings" ? (
+                    <div className="flex min-h-0 flex-1 flex-col">
+                      <SettingsPanel
+                        day={day}
+                        onDayChange={handleDayChange}
+                        setError={setError}
+                      />
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            </main>
+
+            {tab === "today" ? (
+              <DesktopAuxPanel
+                today={today}
+                stickyOpen={stickyOpen}
+                stickyText={stickyText}
+                onStickyClose={() => setStickyOpenPersisted(false)}
+                onStickyTextChange={handleStickyTextChange}
+                onPromoteToTask={handlePromoteSticky}
+                upcoming={upcoming}
+                onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
+                onGoToDate={handleGoToDate}
+              />
+            ) : null}
+
+            <WorkReminders
+              viewDate={activeDate ?? undefined}
+              onDayUpdated={handleDayChange}
+              onUrgentAlert={() => {
+                void reloadToday().catch(() => undefined);
+              }}
+            />
+          </div>
+        </>
+      )}
+    </AuthGate>
+  );
+}
