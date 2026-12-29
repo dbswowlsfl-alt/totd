@@ -12,10 +12,7 @@ import {
   Sun,
   SunMedium,
 } from "lucide-react";
-import {
-  pickAgendaTasks,
-  planBlockTimeLabel,
-} from "@/lib/desktop-agenda";
+import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
 import { fetchTaskLabels } from "@/lib/client-api";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
@@ -281,7 +278,8 @@ export function DesktopSidebar({
           </p>
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2">
             {agendaTasks.map((task) => {
-              const plan = planBlockTimeLabel(task);
+              const timeLabel = agendaTimeLabel(task, viewDay);
+              const isUnplaced = timeLabel === "미배치";
               const label = task.labelId
                 ? labelById.get(task.labelId)
                 : undefined;
@@ -311,12 +309,12 @@ export function DesktopSidebar({
                     <span
                       className={cn(
                         "shrink-0 text-[10px] font-semibold tabular-nums",
-                        plan
-                          ? "text-[#3182F6]"
-                          : "text-[#B0B8C1]",
+                        isUnplaced
+                          ? "text-[#B0B8C1]"
+                          : "text-[#3182F6]",
                       )}
                     >
-                      {plan ?? "미배치"}
+                      {timeLabel}
                     </span>
                   </button>
                 </li>

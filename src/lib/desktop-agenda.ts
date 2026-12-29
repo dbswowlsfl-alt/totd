@@ -32,6 +32,18 @@ function sortForAgenda(a: Task, b: Task, viewDay: string): number {
   return a.createdAt - b.createdAt;
 }
 
+/** 사이드바·목차용 — plan 블록 우선, 오늘 일시 다음, 없으면 미배치 */
+export function agendaTimeLabel(task: Task, viewDay: string): string {
+  const plan = planBlockTimeLabel(task);
+  if (plan) return plan;
+  if (task.scheduledDate === viewDay && task.scheduledTime) {
+    return task.scheduledEndTime
+      ? `${task.scheduledTime}~${task.scheduledEndTime}`
+      : task.scheduledTime;
+  }
+  return "미배치";
+}
+
 export function planBlockTimeLabel(task: Task): string | null {
   if (!task.planStartTime || !task.planBlocks || task.planBlocks <= 0) {
     return null;

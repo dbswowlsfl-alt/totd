@@ -1382,7 +1382,7 @@ export function TodayPlanBlocksPanel({
                     {t}
                   </span>
                 ))}
-                {showNowMarker ? (
+                {showNowMarker && !ticks.includes(nowHm) ? (
                   <span
                     className="absolute right-0 text-[10px] font-bold tabular-nums text-[#F04452]"
                     style={{ top: topForHm(nowHm) }}
