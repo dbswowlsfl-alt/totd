@@ -12,6 +12,7 @@ import {
   Sun,
   SunMedium,
 } from "lucide-react";
+import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
 import type { ThemeMode } from "@/lib/settings";
 import {
@@ -28,11 +29,13 @@ const NAV_ITEMS: {
   id: DesktopTab;
   label: string;
   icon: typeof SunMedium;
+  /** PC 단축키 힌트 (1~4) */
+  hint: string;
 }[] = [
-  { id: "today", label: "오늘", icon: SunMedium },
-  { id: "exam", label: "시험일", icon: GraduationCap },
-  { id: "calendar", label: "캘린더", icon: CalendarDays },
-  { id: "settings", label: "설정", icon: Settings },
+  { id: "today", label: "오늘", icon: SunMedium, hint: "1" },
+  { id: "exam", label: "시험일", icon: GraduationCap, hint: "2" },
+  { id: "calendar", label: "캘린더", icon: CalendarDays, hint: "3" },
+  { id: "settings", label: "설정", icon: Settings, hint: "4" },
 ];
 
 type WorkStatus = {
@@ -112,6 +115,17 @@ export function DesktopSidebar({
   const status = resolveWorkStatus(day);
   const dateLabel = today ? formatKoreanDate(today) : "";
 
+  // 오늘 완료 진행률 — 식사 블록(plan meal)은 목록처럼 제외하고 센다
+  const progressTasks = (day?.tasks ?? []).filter(
+    (task) => !isPlanMealTask(task),
+  );
+  const totalCount = progressTasks.length;
+  const doneCount = progressTasks.filter(
+    (task) => task.status === "done",
+  ).length;
+  const progressPct =
+    totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
   return (
     <aside
       aria-label="totd PC 메뉴"
@@ -145,6 +159,31 @@ export function DesktopSidebar({
         </p>
       </div>
 
+      {/* 오늘 완료 진행률 */}
+      <div className="hidden shrink-0 flex-col gap-2 px-6 pb-5 md:flex">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[12px] font-medium break-keep text-[#8B95A1]">
+            오늘 완료
+          </span>
+          <span className="text-[12px] font-semibold text-[#191F28] tabular-nums">
+            완료 {doneCount}/{totalCount}
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="오늘 완료 진행률"
+          aria-valuemin={0}
+          aria-valuemax={totalCount}
+          aria-valuenow={doneCount}
+          className="h-1 w-full overflow-hidden rounded-full bg-[#E5E8EB] dark:bg-white/[0.1]"
+        >
+          <div
+            className="h-full rounded-full bg-[#3182F6] transition-[width] duration-300 ease-out dark:bg-[#4B8FFF]"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+      </div>
+
       {/* 핵심 메뉴 */}
       <nav aria-label="주요 메뉴" className="flex shrink-0 flex-col gap-1 px-4">
         {NAV_ITEMS.map((item) => {
@@ -156,7 +195,7 @@ export function DesktopSidebar({
               type="button"
               onClick={() => onTabChange(item.id)}
               aria-current={active ? "page" : undefined}
-              title={item.label}
+              title={`${item.label} (${item.hint})`}
               className={cn(
                 "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
                 active
@@ -178,10 +217,24 @@ export function DesktopSidebar({
                 />
               </span>
               <span className="hidden md:inline">{item.label}</span>
+              <kbd
+                className={cn(
+                  "ml-auto hidden h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-medium tabular-nums md:inline-grid",
+                  active
+                    ? "bg-[#F2F4F6] text-[#8B95A1]"
+                    : "bg-[#EFF2F6] text-[#B0B8C1]",
+                )}
+              >
+                {item.hint}
+              </kbd>
             </button>
           );
         })}
       </nav>
+
+      <p className="hidden shrink-0 px-6 pt-2 text-[11px] font-medium break-keep text-[#B0B8C1] md:block">
+        N 새 할 일
+      </p>
 
       <div className="min-h-0 flex-1" />
 
@@ -214,7 +267,11 @@ export function DesktopSidebar({
             type="button"
             onClick={onToggleSticky}
             aria-pressed={stickyOpen}
-            title={stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
+            title={
+              stickyOpen
+                ? "스티커 메모 숨기기 (Alt+M)"
+                : "스티커 메모 보기 (Alt+M)"
+            }
             className={cn(
               "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[#EFF2F6] md:justify-start",
               stickyOpen
@@ -228,6 +285,9 @@ export function DesktopSidebar({
             <span className="hidden md:inline">
               {stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
             </span>
+            <kbd className="ml-auto hidden h-5 items-center rounded-md bg-[#EFF2F6] px-1 text-[11px] font-medium text-[#B0B8C1] md:inline-flex">
+              Alt M
+            </kbd>
           </button>
         ) : null}
 

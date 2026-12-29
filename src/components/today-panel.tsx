@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarDays,
   Check,
@@ -238,6 +239,9 @@ type Props = {
   /** 헤더 날짜 클릭 등으로 미니달력 열기 요청(증가할 때마다 오픈) */
   miniCalOpenRequest?: number;
   stickyNoteSlot?: ReactNode;
+  /** PC 와이드(/desktop): 리스트·블록 탭 대신 리스트 고정, 타임블록은 planBlocksHost 로 포털 */
+  desktopSplit?: boolean;
+  planBlocksHost?: HTMLElement | null;
 };
 
 function TodayWorkViewPills({
@@ -297,6 +301,8 @@ export function TodayPanel({
   setError,
   miniCalOpenRequest = 0,
   stickyNoteSlot,
+  desktopSplit = false,
+  planBlocksHost = null,
 }: Props) {
   const [title, setTitle] = useState("");
   const [showScheduledPicker, setShowScheduledPicker] = useState(false);
@@ -1165,8 +1171,10 @@ export function TodayPanel({
 
   const canEditTasks = Boolean(!day.clockOutAt || isPlanningDay);
   const isPlanBlocksView =
-    FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan";
-  const showWorkViewToggle = FEATURE_TODAY_PLAN_BLOCKS && canEditTasks;
+    FEATURE_TODAY_PLAN_BLOCKS && todayWorkView === "plan" && !desktopSplit;
+  const showWorkViewToggle =
+    FEATURE_TODAY_PLAN_BLOCKS && canEditTasks && !desktopSplit;
+  // PC 와이드 Split: 오른쪽 열 호스트(DesktopAuxPanel)가 넘겨 준 DOM 노드로 타임블록 패널을 포털
   const showRoutineRow =
     !isPlanBlocksView && !isPlanningDay && routines.length > 0;
   const workViewPills = showWorkViewToggle ? (
@@ -1761,8 +1769,32 @@ export function TodayPanel({
   }
 
   // 근무 · 반차 → 할 일 페이지 (미래·과거는 출근 전 미리보기)
+  const planBlocksPanel = (
+    <TodayPlanBlocksPanel
+      tasks={day.tasks}
+      viewDay={day.date}
+      canEdit={canEditTasks}
+      labelById={labelById}
+      workSchedule={planWorkSchedule}
+      workScheduleLabel={
+        planDisplayWorkForm
+          ? workFormScheduleLabel(planDisplayWorkForm)
+          : undefined
+      }
+      planLayoutHints={planLayoutHints ?? undefined}
+      onPlanChange={applyPlanSchedule}
+      onScheduleChange={applyScheduledFromPlan}
+      onUnplace={applyUnplaceFromPlan}
+      onDuplicatePlanBlock={duplicatePlanBlockAt}
+      onResetPlanLayout={resetPlanLayout}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      {desktopSplit && planBlocksHost
+        ? createPortal(planBlocksPanel, planBlocksHost)
+        : null}
       <div
         className={cn(
           "flex min-h-0 flex-1 flex-col overscroll-contain",
@@ -2358,24 +2390,7 @@ export function TodayPanel({
           </div>
         ) : null}
         {isPlanBlocksView ? (
-          <TodayPlanBlocksPanel
-            tasks={day.tasks}
-            viewDay={day.date}
-            canEdit={canEditTasks}
-            labelById={labelById}
-            workSchedule={planWorkSchedule}
-            workScheduleLabel={
-              planDisplayWorkForm
-                ? workFormScheduleLabel(planDisplayWorkForm)
-                : undefined
-            }
-            planLayoutHints={planLayoutHints ?? undefined}
-            onPlanChange={applyPlanSchedule}
-            onScheduleChange={applyScheduledFromPlan}
-            onUnplace={applyUnplaceFromPlan}
-            onDuplicatePlanBlock={duplicatePlanBlockAt}
-            onResetPlanLayout={resetPlanLayout}
-          />
+          planBlocksPanel
         ) : sortedTasks.length === 0 ? (
           <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
