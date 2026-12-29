@@ -725,6 +725,13 @@ export function TodayPanel({
       .filter((section) => section.tasks.length > 0);
   }, [day.date, sortedTasks]);
 
+  /** PC(/desktop): 2열 그리드 — 섹션 헤더 없이 sortedTasks 순(완료는 맨 아래·연하게) */
+  const taskListSections = useMemo(() => {
+    if (!desktopSplit) return taskSections;
+    if (sortedTasks.length === 0) return [];
+    return [{ id: "active" as const, tasks: sortedTasks }];
+  }, [desktopSplit, sortedTasks, taskSections]);
+
   const shortcutMatch = useMemo(
     () => matchShortcut(title, shortcuts, dismissedShortcutKey),
     [title, shortcuts, dismissedShortcutKey],
@@ -2442,10 +2449,11 @@ export function TodayPanel({
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {taskSections.map((section) => (
-              <div key={section.id}>
-                {taskSections.length > 1 || section.id === "pinned" ? (
+          <div className={cn(desktopSplit ? "px-1" : "space-y-3")}>
+            {taskListSections.map((section) => (
+              <div key={desktopSplit ? "desktop-grid" : section.id}>
+                {!desktopSplit &&
+                (taskSections.length > 1 || section.id === "pinned") ? (
                   <p
                     className={cn(
                       "mb-1 flex items-center gap-1 px-2 text-[11px] font-bold tracking-wide",
@@ -2465,7 +2473,13 @@ export function TodayPanel({
                     </span>
                   </p>
                 ) : null}
-                <ul className="space-y-1">
+                <ul
+                  className={cn(
+                    desktopSplit
+                      ? "grid grid-cols-2 gap-2 content-start"
+                      : "space-y-1",
+                  )}
+                >
                   {section.tasks.map((task) => {
                     const checked = task.status === "done";
                     const dueLabel = formatDueLabel(task, day.date);
@@ -2491,7 +2505,10 @@ export function TodayPanel({
                       return (
                         <li
                           key={task.id}
-                          className="rounded-2xl bg-[#F2F8FF] p-3 ring-1 ring-[#3182F6]/30"
+                          className={cn(
+                            "rounded-2xl bg-[#F2F8FF] p-3 ring-1 ring-[#3182F6]/30",
+                            desktopSplit && "col-span-2",
+                          )}
                         >
                           <form
                             className="space-y-2"
@@ -2855,6 +2872,10 @@ export function TodayPanel({
                         onDragEnd={() => setDragId(null)}
                         className={cn(
                           "group flex items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors",
+                          desktopSplit && "min-w-0",
+                          desktopSplit &&
+                            task.status === "done" &&
+                            "opacity-75",
                           task.status === "doing"
                             ? "border-[#E3EEFE] bg-[#F8FBFF]"
                             : task.status === "done"
