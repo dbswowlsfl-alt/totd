@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
 import { ExamDayChecklistPanel } from "@/components/exam-day-checklist-panel";
-import { ExamPrepDateCalendar } from "@/components/exam-prep-date-calendar";
 import { ExamWeekdayBoard } from "@/components/exam-weekday-board";
 import type { ExamDayChecklistItem } from "@/lib/exam-day-checklist";
 import { ExamFlowTimeline } from "@/components/exam-flow-timeline";
@@ -897,8 +896,8 @@ export function ExamPanel({
           </button>
         </div>
 
-        {desktopLayout && occurrence ? (
-          <p className="text-[22px] font-semibold tracking-tight text-[#191F28] tabular-nums">
+        {desktopLayout && occurrence && examSubTab !== "board" ? (
+          <p className="text-[17px] font-semibold tracking-tight text-[#191F28] tabular-nums">
             {dDayLabel(occurrence, viewDate)}
           </p>
         ) : null}
@@ -936,18 +935,20 @@ export function ExamPanel({
             >
               오늘
             </button>
-            <button
-              type="button"
-              onClick={() => setExamSubTab("flow")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
-                examSubTab === "flow"
-                  ? "bg-white text-[#191F28] shadow-sm"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              흐름
-            </button>
+            {!desktopLayout ? (
+              <button
+                type="button"
+                onClick={() => setExamSubTab("flow")}
+                className={cn(
+                  "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                  examSubTab === "flow"
+                    ? "bg-white text-[#191F28] shadow-sm"
+                    : "text-[#8B95A1]",
+                )}
+              >
+                흐름
+              </button>
+            ) : null}
           </div>
         ) : null}
 
@@ -982,40 +983,16 @@ export function ExamPanel({
           </div>
         ) : null}
 
-        {desktopLayout && occurrence && examSubTab !== "board" ? (
-          <>
-            <ExamPrepDateCalendar
-              occurrenceDate={occurrence}
-              viewDate={viewDate}
-              datesWithTasks={datesWithTasks}
-              onPickDate={pickPrepOrMove}
-              dropEnabled={
-                FEATURE_EXAM_TAB_V2 &&
-                (Boolean(dragTaskId) ||
-                  (moveMode && selectedMoveIds.size > 0))
-              }
-              dropHighlightDate={dropHoverDate}
-              onDragHoverDate={setDropHoverDate}
-              onDropOnDate={handlePrepDrop}
-            />
-            <button
-              type="button"
-              disabled={busy || !programId}
-              onClick={() => void handleSync()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F2F4F6] py-2.5 text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:opacity-40"
-            >
-              <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
-              이 회차 할 일 가져오기
-            </button>
-            {programId && occurrence ? (
-              <p
-                className="text-center text-[12px] font-medium text-[#B0B8C1]"
-                key={syncHintTick}
-              >
-                {examSyncHintLabel(programId, occurrence)}
-              </p>
-            ) : null}
-          </>
+        {desktopLayout && occurrence && examSubTab === "today" ? (
+          <button
+            type="button"
+            disabled={busy || !programId}
+            onClick={() => void handleSync()}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white py-2 text-[12px] font-medium text-[#6B7684] transition-colors hover:bg-[#F7F8FA] disabled:opacity-40"
+          >
+            <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
+            이 회차 할 일 가져오기
+          </button>
         ) : null}
 
         {!desktopLayout && showTodaySub ? (
@@ -1040,7 +1017,7 @@ export function ExamPanel({
           <div className="mb-3 shrink-0 space-y-2">
             {dateNavRow}
             {moveToast ? (
-              <p className="rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+              <p className="rounded-lg bg-[#F2F4F6] px-3 py-2 text-center text-[12px] font-medium text-[#4E5968]">
                 {moveToast}
               </p>
             ) : null}

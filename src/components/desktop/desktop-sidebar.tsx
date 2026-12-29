@@ -234,16 +234,19 @@ export function DesktopSidebar({
               aria-current={active ? "page" : undefined}
               title={item.label}
               className={cn(
-                "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
+                "flex min-h-[40px] w-full items-center justify-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D1D6DB] md:justify-start",
                 active
-                  ? "bg-white font-semibold text-[#191F28] md:border-l-[3px] md:border-[#3182F6] md:pl-[calc(0.5rem-3px)]"
-                  : "font-medium text-[#4E5968] hover:bg-[#EFF2F6]",
+                  ? "bg-[#EBEEF2] font-medium text-[#191F28]"
+                  : "font-medium text-[#6B7684] hover:bg-[#EFF2F6]",
               )}
             >
-              <span className="grid size-8 shrink-0 place-items-center text-[#8B95A1]">
+              <span className="grid size-7 shrink-0 place-items-center">
                 <Icon
-                  className={cn("size-[18px]", active && "text-[#3182F6]")}
-                  strokeWidth={active ? 2.25 : 1.75}
+                  className={cn(
+                    "size-[17px] text-[#8B95A1]",
+                    active && "text-[#4E5968]",
+                  )}
+                  strokeWidth={1.75}
                 />
               </span>
               <span className="hidden min-w-0 md:inline">{item.label}</span>

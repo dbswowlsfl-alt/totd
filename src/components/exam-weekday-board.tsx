@@ -45,7 +45,7 @@ export function ExamWeekdayBoard({
             {label}
           </div>
         ))}
-        <div className="bg-[#EBF4FF] px-1 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+        <div className="bg-[#F2F4F6] px-1 py-2 text-center text-[11px] font-medium text-[#6B7684]">
           시험일
         </div>
 
@@ -62,7 +62,7 @@ export function ExamWeekdayBoard({
                   onClick={() => dateKey && onPickDate(dateKey)}
                   className={cn(
                     "flex min-h-[88px] flex-col items-stretch bg-white p-2 text-left transition-colors disabled:cursor-default disabled:opacity-50",
-                    active && "ring-2 ring-inset ring-[#3182F6]",
+                    active && "bg-[#FAFBFC] outline outline-1 -outline-offset-1 outline-[#D1D6DB]",
                     cell.isScoreRelease && "bg-[#FFF8ED]",
                   )}
                 >
@@ -100,7 +100,7 @@ export function ExamWeekdayBoard({
                         </li>
                       ))}
                       {total > 4 ? (
-                        <li className="text-[11px] font-medium text-[#3182F6]">
+                        <li className="text-[11px] font-medium text-[#6B7684]">
                           +{total - 4}개
                         </li>
                       ) : null}
@@ -119,8 +119,8 @@ export function ExamWeekdayBoard({
             type="button"
             onClick={onOpenExamDayChecklist}
             className={cn(
-              "flex min-h-[88px] flex-col items-center justify-center bg-[#F8FBFF] p-2 text-center text-[11px] font-medium text-[#3182F6] transition-colors hover:bg-[#EBF4FF]",
-              row.weekIndex === 2 && "font-semibold",
+              "flex min-h-[88px] flex-col items-center justify-center bg-[#F7F8FA] p-2 text-center text-[11px] font-medium text-[#6B7684] transition-colors hover:bg-[#EFF2F6]",
+              row.weekIndex === 2 && "font-medium text-[#4E5968]",
             )}
           >
             {row.weekIndex === 2 ? (

@@ -557,7 +557,7 @@ export function TotdDesktopShell() {
                 <DesktopColumnResizer
                   onResize={(delta) => {
                     setAuxPanelWidth((w) => {
-                      const next = clampDesktopAuxWidth(w + delta);
+                      const next = clampDesktopAuxWidth(w - delta);
                       auxPanelWidthRef.current = next;
                       return next;
                     });

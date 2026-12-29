@@ -66,11 +66,11 @@ export function DesktopColumnResizer({ onResize, onResizeEnd }: Props) {
       onKeyDown={(e) => {
         if (e.key === "ArrowLeft") {
           e.preventDefault();
-          onResize(-16);
+          onResize(16);
           onResizeEnd?.();
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          onResize(16);
+          onResize(-16);
           onResizeEnd?.();
         }
       }}
