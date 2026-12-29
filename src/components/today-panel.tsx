@@ -98,7 +98,10 @@ import {
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
 import { isPlanMealTask } from "@/lib/plan-meal";
-import { planBlockTimeLabel } from "@/lib/desktop-agenda";
+import {
+  isTaskPlacedOnPlan,
+  planBlockTimeLabel,
+} from "@/lib/desktop-agenda";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
   FEATURE_TASK_LIST_RANK,
@@ -1917,7 +1920,10 @@ export function TodayPanel({
                 onClick={() => toggleRoutineOptimistic(item.id, !done)}
                 title={`${item.phase === "clock_in" ? "출근 루틴 · 5분 후 알림" : "퇴근 루틴 · 퇴근 시 확인"} · 클릭해서 ${done ? "해제" : "완료"}`}
                 className={cn(
-                  "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2.5 text-[11px] leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
+                  "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 leading-none font-bold tracking-tight transition-all active:scale-95 disabled:opacity-50",
+                  desktopSplit
+                    ? "min-h-[32px] text-[11px]"
+                    : "h-6 text-[11px]",
                   done
                     ? "border-[#3182F6] bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[#3182F6] dark:bg-[#3182F6] dark:text-white"
                     : item.phase === "clock_in"
@@ -2402,7 +2408,8 @@ export function TodayPanel({
               type="button"
               onClick={() => setExamListFilter("all")}
               className={cn(
-                "h-7 rounded-lg px-2.5 text-[11px] font-bold",
+                "rounded-lg px-2.5 text-[11px] font-bold",
+                desktopSplit ? "min-h-[32px]" : "h-7",
                 examListFilter === "all"
                   ? "bg-[#191F28] text-white"
                   : "bg-[#F2F4F6] text-[#6B7684]",
@@ -2414,7 +2421,8 @@ export function TodayPanel({
               type="button"
               onClick={() => setExamListFilter("exam")}
               className={cn(
-                "h-7 rounded-lg px-2.5 text-[11px] font-bold",
+                "rounded-lg px-2.5 text-[11px] font-bold",
+                desktopSplit ? "min-h-[32px]" : "h-7",
                 examListFilter === "exam"
                   ? "bg-[#3182F6] text-white"
                   : "bg-[#F2F4F6] text-[#6B7684]",
@@ -2964,22 +2972,50 @@ export function TodayPanel({
                                 <span className="min-w-0">{task.title}</span>
                               </p>
                             </button>
-                            <div className="flex h-[20px] shrink-0 items-center gap-1">
+                            <div
+                              className={cn(
+                                "flex shrink-0 flex-wrap items-center justify-end gap-1",
+                                desktopSplit ? "min-h-[32px]" : "h-[20px]",
+                              )}
+                            >
                               {planTimeBadge ? (
-                                <span className="inline-flex h-[20px] items-center rounded-[5px] bg-[#E8F1FF] px-1.5 text-[10px] font-semibold tabular-nums text-[#3182F6]">
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center rounded-[5px] bg-[#E8F1FF] px-1.5 font-semibold tabular-nums text-[#3182F6]",
+                                    desktopSplit
+                                      ? "min-h-[32px] text-[11px]"
+                                      : "h-[20px] text-[10px]",
+                                  )}
+                                >
                                   {planTimeBadge}
                                 </span>
                               ) : desktopSplit &&
                                 FEATURE_TODAY_PLAN_BLOCKS &&
-                                task.status !== "done" ? (
-                                <span className="inline-flex h-[20px] items-center rounded-[5px] bg-[#F2F4F6] px-1.5 text-[10px] font-medium text-[#B0B8C1]">
+                                task.status !== "done" &&
+                                !isTaskPlacedOnPlan(task) &&
+                                !scheduledLabel ? (
+                                <span
+                                  className={cn(
+                                    "inline-flex items-center rounded-[5px] bg-[#F2F4F6] px-1.5 font-medium text-[#B0B8C1]",
+                                    desktopSplit
+                                      ? "min-h-[32px] text-[11px]"
+                                      : "h-[20px] text-[10px]",
+                                  )}
+                                >
                                   미배치
                                 </span>
                               ) : null}
-                              {scheduledLabel ? (
+                              {scheduledLabel &&
+                              !(
+                                desktopSplit &&
+                                (planTimeBadge || isTaskPlacedOnPlan(task))
+                              ) ? (
                                 <span
                                   className={cn(
-                                    "inline-flex h-[20px] items-center gap-1 rounded-md px-1.5 text-[10px] leading-none font-semibold tabular-nums",
+                                    "inline-flex items-center gap-1 rounded-md px-1.5 leading-none font-semibold tabular-nums",
+                                    desktopSplit
+                                      ? "min-h-[32px] text-[11px]"
+                                      : "h-[20px] text-[10px]",
                                     inProgressNow
                                       ? "bg-[#6E44FF] text-white shadow-[0_2px_8px_rgba(110,68,255,0.32)]"
                                       : "bg-[#F3EEFF] text-[#6E44FF]",
@@ -3002,7 +3038,10 @@ export function TodayPanel({
                               {dueLabel ? (
                                 <span
                                   className={cn(
-                                    "inline-flex h-[20px] items-center rounded-[5px] px-1.5 text-[10px] leading-none tabular-nums",
+                                    "inline-flex items-center rounded-[5px] px-1.5 leading-none tabular-nums",
+                                    desktopSplit
+                                      ? "min-h-[32px] text-[11px]"
+                                      : "h-[20px] text-[10px]",
                                     isOverdue
                                       ? "bg-[#3182F6]/[0.11] font-semibold text-[#3B7CE0] dark:bg-[#4B8FFF]/18 dark:text-[#93BCFF]"
                                       : "bg-[#3182F6]/[0.06] font-medium text-[#5A8AD6] dark:bg-[#4B8FFF]/10 dark:text-[#82ADEE]",
@@ -3025,7 +3064,9 @@ export function TodayPanel({
                                     variant="ghost"
                                     size="icon-xs"
                                     className={cn(
-                                      "size-5 hover:bg-transparent",
+                                      desktopSplit
+                                        ? "size-8 min-h-[32px] min-w-[32px] hover:bg-transparent"
+                                        : "size-5 hover:bg-transparent",
                                       task.pinned
                                         ? "text-[#3182F6]"
                                         : "text-[#B0B8C1] hover:text-[#3182F6]",
@@ -3054,7 +3095,9 @@ export function TodayPanel({
                                     variant="ghost"
                                     size="icon-xs"
                                     className={cn(
-                                      "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]",
+                                      desktopSplit
+                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]"
+                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]",
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
@@ -3070,7 +3113,9 @@ export function TodayPanel({
                                     variant="ghost"
                                     size="icon-xs"
                                     className={cn(
-                                      "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]",
+                                      desktopSplit
+                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]"
+                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]",
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
@@ -3107,7 +3152,10 @@ export function TodayPanel({
                                         )
                                       }
                                       className={cn(
-                                        "inline-flex h-[20px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/35",
+                                        "inline-flex items-center justify-center rounded-[5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/35",
+                                        desktopSplit
+                                          ? "min-h-[32px] px-2.5 text-[11px]"
+                                          : "h-[20px] px-2 text-[10.5px]",
                                         active
                                           ? status === "done"
                                             ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#1D8560]/12 dark:bg-[#1D8560]/22 dark:text-[#6FD4AE] dark:ring-[#6FD4AE]/20"
@@ -3138,7 +3186,10 @@ export function TodayPanel({
                                     startInlineMemo(task);
                                   }}
                                   className={cn(
-                                    "grid size-5 shrink-0 place-items-center rounded-[5px] transition-colors disabled:opacity-40",
+                                    "grid shrink-0 place-items-center rounded-[5px] transition-colors disabled:opacity-40",
+                                    desktopSplit
+                                      ? "size-8 min-h-[32px] min-w-[32px]"
+                                      : "size-5",
                                     (task.linkMemo ?? "").trim() ||
                                       memoDraftTaskId === task.id
                                       ? "text-[#0F766E] hover:bg-[#ECFDF5] dark:text-[#5EEAD4] dark:hover:bg-[#14241F]"
@@ -3168,7 +3219,12 @@ export function TodayPanel({
                                       task.linkMemo,
                                     )
                                   }
-                                  className="grid size-5 shrink-0 place-items-center rounded-[5px] text-[#B0B8C1] hover:bg-black/[0.04] hover:text-[#0F766E] dark:text-[#6E7785] dark:hover:bg-white/[0.08] dark:hover:text-[#5EEAD4]"
+                                  className={cn(
+                                    "grid shrink-0 place-items-center rounded-[5px] text-[#B0B8C1] hover:bg-black/[0.04] hover:text-[#0F766E] dark:text-[#6E7785] dark:hover:bg-white/[0.08] dark:hover:text-[#5EEAD4]",
+                                    desktopSplit
+                                      ? "size-8 min-h-[32px] min-w-[32px]"
+                                      : "size-5",
+                                  )}
                                   title="링크/메모 복사"
                                   aria-label="링크/메모 복사"
                                 >
@@ -3266,7 +3322,7 @@ export function TodayPanel({
           </div>
         )}
 
-        {!isPlanBlocksView && FEATURE_TASK_WORK_DESK ? (
+        {!isPlanBlocksView && FEATURE_TASK_WORK_DESK && !desktopSplit ? (
           <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-[11px] font-bold tracking-wide text-[#8B95A1]">

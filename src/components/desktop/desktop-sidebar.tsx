@@ -180,7 +180,7 @@ export function DesktopSidebar({
           <span className="text-[20px] leading-none font-semibold tracking-tight text-[#191F28]">
             totd
           </span>
-          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[10px] leading-none font-semibold text-[#3182F6]">
+          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[11px] leading-none font-semibold text-[#3182F6]">
             PC
           </span>
         </div>
@@ -292,7 +292,7 @@ export function DesktopSidebar({
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 text-[10px] font-semibold tabular-nums",
+                        "shrink-0 text-[11px] font-semibold tabular-nums",
                         isUnplaced
                           ? "text-[#B0B8C1]"
                           : "text-[#3182F6]",

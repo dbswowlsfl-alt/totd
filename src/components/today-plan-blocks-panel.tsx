@@ -48,6 +48,8 @@ import { cn } from "@/lib/utils";
 
 const TIMELINE_START = DEFAULT_PLAN_DAY_START;
 const MIN_PX_PER_SLOT = 13;
+const DESKTOP_MIN_BLOCK_PX = 40;
+const DESKTOP_MIN_PX_PER_SLOT = 18;
 const TIMELINE_PAD_SLOTS = 0.5;
 
 type LabelInfo = { name: string; color: string };
@@ -128,10 +130,12 @@ function PlanTimelineTitle({
   title,
   meal,
   narrow,
+  desktopLayout,
 }: {
   title: string;
   meal?: boolean;
   narrow: boolean;
+  desktopLayout?: boolean;
 }) {
   if (meal) {
     return (
@@ -141,10 +145,14 @@ function PlanTimelineTitle({
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 block leading-tight",
-        narrow ? "truncate" : "line-clamp-2",
+        "min-w-0 flex-1 block text-[11px] leading-snug",
+        desktopLayout
+          ? "line-clamp-2 break-words whitespace-normal"
+          : narrow
+            ? "truncate"
+            : "line-clamp-2",
       )}
-      title={narrow ? title : undefined}
+      title={narrow && !desktopLayout ? title : undefined}
     >
       {title}
     </span>
@@ -403,8 +411,9 @@ export function TodayPlanBlocksPanel({
       const h = el.clientHeight;
       if (h < 40) return;
       const slotsWithPad = slotCount + TIMELINE_PAD_SLOTS;
+      const floor = desktopLayout ? DESKTOP_MIN_PX_PER_SLOT : MIN_PX_PER_SLOT;
       const next = Math.max(
-        MIN_PX_PER_SLOT,
+        floor,
         Math.floor(h / Math.max(1, slotsWithPad)),
       );
       setPxPerSlot(next);
@@ -413,7 +422,7 @@ export function TodayPlanBlocksPanel({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [slotCount]);
+  }, [slotCount, desktopLayout]);
 
   const topForMinutes = useCallback(
     (minutes: number) =>
@@ -435,6 +444,7 @@ export function TodayPlanBlocksPanel({
   }, []);
 
   const showNowMarker =
+    !desktopLayout &&
     viewDay === todayKeyKst() &&
     hmToMinutes(nowHm) >= dayStart &&
     hmToMinutes(nowHm) <= dayEnd;
@@ -1054,7 +1064,10 @@ export function TodayPlanBlocksPanel({
         )}
         style={{
           top: topForHm(p.startHm),
-          height: Math.max(MIN_PX_PER_SLOT - 2, heightForBlocks(blocks)),
+          height: Math.max(
+            desktopLayout ? DESKTOP_MIN_BLOCK_PX : MIN_PX_PER_SLOT - 2,
+            heightForBlocks(blocks),
+          ),
           ...laneBoxStyle(lay.lane, lay.laneCount),
           ...customStyle,
         }}
@@ -1064,11 +1077,21 @@ export function TodayPlanBlocksPanel({
             <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
           ) : null}
           {!meal && p.listRank != null && p.listRank > 0 ? (
-            <span className="rounded bg-[#191F28] px-1 text-[9px] font-extrabold text-white tabular-nums">
+            <span
+              className={cn(
+                "rounded bg-[#191F28] px-1 font-extrabold text-white tabular-nums",
+                desktopLayout ? "text-[11px]" : "text-[9px]",
+              )}
+            >
               {p.listRank}
             </span>
           ) : null}
-          <PlanTimelineTitle title={p.title} meal={meal} narrow={narrow} />
+          <PlanTimelineTitle
+            title={p.title}
+            meal={meal}
+            narrow={narrow}
+            desktopLayout={desktopLayout}
+          />
         </div>
         {canEdit ? (
           <div
@@ -1123,7 +1146,11 @@ export function TodayPlanBlocksPanel({
       >
         <div className="flex min-h-0 items-start gap-0.5">
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
-          <PlanTimelineTitle title={f.title} narrow={narrow} />
+          <PlanTimelineTitle
+            title={f.title}
+            narrow={narrow}
+            desktopLayout={desktopLayout}
+          />
         </div>
         {canEdit ? (
           <div
@@ -1188,37 +1215,26 @@ export function TodayPlanBlocksPanel({
             {workScheduleLabel}
           </p>
           {planLayoutHints?.mealStartHm && planLayoutHints.mealBlocks ? (
-            <p className="mt-0.5 text-[10px] font-medium text-[#6B7684]">
+            <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
               🍙 이동·식사({planLayoutHints.mealStartHm}~18:00) 구간에{" "}
               {planLayoutHints.mealBlocks}블록 자동 배치 · 아직 시간 안 정했을 때만
             </p>
           ) : planLayoutHints?.eveningTimelineDefault ? (
-            <p className="mt-0.5 text-[10px] font-medium text-[#6B7684]">
+            <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
               주말 야근은 17:00~25:00 · 18시 이후 타임라인으로 열어요
             </p>
           ) : null}
         </div>
       ) : null}
-      {canEdit || (desktopLayout && showNowMarker) ? (
+      {canEdit ? (
         <div className="flex shrink-0 items-center justify-end gap-1 border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
-          {desktopLayout && showNowMarker ? (
-            <button
-              type="button"
-              onClick={scrollTimelineToNow}
-              className="mr-auto rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#F04452] hover:bg-[#FFF1F1]"
-            >
-              지금 {nowHm}
-            </button>
-          ) : null}
-          {canEdit ? (
-            <button
-              type="button"
-              onClick={requestResetPlanLayout}
-              className="rounded-md px-2 py-0.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
-            >
-              재배치
-            </button>
-          ) : null}
+          <button
+            type="button"
+            onClick={requestResetPlanLayout}
+            className="min-h-[32px] rounded-md px-2.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+          >
+            재배치
+          </button>
         </div>
       ) : null}
       {empty ? (
@@ -1233,7 +1249,9 @@ export function TodayPlanBlocksPanel({
             "grid min-h-0 flex-1 divide-x divide-[#F2F4F6] transition-[grid-template-columns] duration-200 ease-out",
             poolCollapsed
               ? "grid-cols-[28px_minmax(0,1fr)]"
-              : "grid-cols-[minmax(0,38%)_minmax(0,1fr)]",
+              : desktopLayout
+                ? "grid-cols-[minmax(7.5rem,40%)_minmax(0,1fr)]"
+                : "grid-cols-[minmax(0,38%)_minmax(0,1fr)]",
           )}
         >
           {poolCollapsed ? (
@@ -1279,7 +1297,10 @@ export function TodayPlanBlocksPanel({
                         {...dragMimeHandlers(task.id)}
                         disabled={!canEdit}
                         className={cn(
-                          "flex w-full items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          "flex w-full gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          desktopLayout
+                            ? "items-start"
+                            : "items-center",
                           meal &&
                             "justify-center bg-[#FFF8ED] py-2 text-[18px] ring-[#F5D9A8]/80",
                           !canEdit && "opacity-60",
@@ -1298,12 +1319,19 @@ export function TodayPlanBlocksPanel({
                           <GripVertical className="size-3.5 shrink-0 text-[#B0B8C1]" />
                         )}
                         {!meal ? (
-                          <span className="min-w-0 flex-1 truncate">
+                          <span
+                            className={cn(
+                              "min-w-0 flex-1",
+                              desktopLayout
+                                ? "break-words leading-snug"
+                                : "truncate",
+                            )}
+                          >
                             {task.title}
                           </span>
                         ) : null}
                         {!meal && task.planBlocks && task.planBlocks > 0 ? (
-                          <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[10px] font-bold tabular-nums text-[#3182F6]">
+                          <span className="shrink-0 rounded bg-[#E8F1FF] px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[#3182F6]">
                             {task.planBlocks}
                           </span>
                         ) : null}
@@ -1375,21 +1403,13 @@ export function TodayPlanBlocksPanel({
                     key={t}
                     className={cn(
                       "absolute right-0.5 font-semibold tabular-nums text-[#8B95A1]",
-                      desktopLayout ? "text-[10px]" : "text-[9px]",
+                      desktopLayout ? "text-[11px]" : "text-[9px]",
                     )}
                     style={{ top: topForHm(t) }}
                   >
                     {t}
                   </span>
                 ))}
-                {showNowMarker && !ticks.includes(nowHm) ? (
-                  <span
-                    className="absolute right-0 text-[10px] font-bold tabular-nums text-[#F04452]"
-                    style={{ top: topForHm(nowHm) }}
-                  >
-                    {nowHm}
-                  </span>
-                ) : null}
               </div>
               <div
                 ref={timelineLaneRef}
@@ -1414,17 +1434,6 @@ export function TodayPlanBlocksPanel({
                   } as CSSProperties
                 }
               >
-                {showNowMarker ? (
-                  <div
-                    className="pointer-events-none absolute inset-x-0 z-[25]"
-                    style={{ top: topForHm(nowHm) }}
-                    aria-hidden
-                  >
-                    <div className="relative -translate-y-1/2">
-                      <div className="h-[2px] bg-[#F04452]/90 shadow-[0_0_0_1px_rgba(240,68,82,0.15)]" />
-                    </div>
-                  </div>
-                ) : null}
                 {workScheduleInWindow.map((seg) => (
                   <div
                     key={seg.id}
@@ -1437,10 +1446,20 @@ export function TodayPlanBlocksPanel({
                       ),
                     }}
                   >
-                    <span className="text-[10px] leading-tight font-bold text-[#3D4A5C]">
+                    <span
+                      className={cn(
+                        "leading-tight font-bold text-[#3D4A5C]",
+                        desktopLayout ? "text-[11px]" : "text-[10px]",
+                      )}
+                    >
                       {seg.title}
                     </span>
-                    <span className="text-[9px] font-semibold tabular-nums text-[#6B7684]">
+                    <span
+                      className={cn(
+                        "font-semibold tabular-nums text-[#6B7684]",
+                        desktopLayout ? "text-[11px]" : "text-[9px]",
+                      )}
+                    >
                       {minutesToHm(seg.start)}–{minutesToHm(seg.end)}
                     </span>
                   </div>

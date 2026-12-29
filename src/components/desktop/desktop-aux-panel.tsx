@@ -88,7 +88,7 @@ export function DesktopAuxPanel({
 }: Props) {
   const [upcomingOpen, setUpcomingOpen] = useState(true);
   const baseDay = today ?? "";
-  const items = upcoming.filter((task) => task.status !== "done").slice(0, 8);
+  const items = upcoming.filter((task) => task.status !== "done").slice(0, 4);
 
   return (
     <aside

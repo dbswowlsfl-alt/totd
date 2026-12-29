@@ -98,7 +98,7 @@ export function CheerCard({
   return (
     <div className={cn("flex items-start gap-3", className)}>
       {/* 사진 + 바깥 우하단 새로고침 */}
-      <div className="relative w-[112px] shrink-0 pb-3 pr-3">
+      <div className="relative w-[112px] min-w-[112px] shrink-0 pb-3 pr-3">
         <div className="overflow-hidden rounded-2xl bg-[#EBF4FF] dark:bg-[#1A2740]">
           <div className="relative aspect-square">
             {cheer?.src ? (
@@ -114,7 +114,7 @@ export function CheerCard({
             ) : (
               <div className="flex size-full flex-col items-center justify-center gap-1 px-2 text-center">
                 <div className="size-8 rounded-full bg-white/70 ring-1 ring-black/[0.04] dark:bg-white/10 dark:ring-white/10" />
-                <p className="text-[10px] font-medium text-[#B0B8C1] dark:text-[#6B7684]">
+                <p className="text-[11px] font-medium text-[#B0B8C1] dark:text-[#6B7684]">
                   사진
                 </p>
               </div>
@@ -124,7 +124,7 @@ export function CheerCard({
         <button
           type="button"
           onClick={reshuffle}
-          className="absolute right-0 bottom-0 z-10 grid size-7 place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6] dark:bg-[#252B36] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[#4B8FFF]"
+          className="absolute right-0 bottom-0 z-10 grid size-8 min-h-[32px] min-w-[32px] place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6] dark:bg-[#252B36] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[#4B8FFF]"
           aria-label="다른 사진"
           title="다른 사진 보기"
         >
