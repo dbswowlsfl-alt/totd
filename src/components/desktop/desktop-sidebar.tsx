@@ -16,7 +16,6 @@ import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
 import { desktopShiftProgress } from "@/lib/desktop-work-shift-progress";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { fetchTaskLabels } from "@/lib/client-api";
-import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
 import { TASK_LABELS_UPDATED_EVENT } from "@/lib/task-label-colors";
 import type { ThemeMode } from "@/lib/settings";
