@@ -247,6 +247,8 @@ type Props = {
   desktopSplit?: boolean;
   planBlocksHost?: HTMLElement | null;
   scrollToTaskRequest?: { taskId: string; at: number } | null;
+  /** /desktop-design-lead 전용; 기본 라우트에는 전달하지 않음 */
+  designLeadPreview?: boolean;
 };
 
 function TodayWorkViewPills({
@@ -309,6 +311,7 @@ export function TodayPanel({
   desktopSplit = false,
   planBlocksHost = null,
   scrollToTaskRequest = null,
+  designLeadPreview = false,
 }: Props) {
   const [agendaFlashTaskId, setAgendaFlashTaskId] = useState<string | null>(
     null,
@@ -1883,7 +1886,12 @@ export function TodayPanel({
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+    <div
+      className={cn(
+        "flex h-full min-h-0 flex-1 flex-col overflow-hidden",
+        designLeadPreview && "design-lead-today",
+      )}
+    >
       {desktopSplit && planBlocksHost
         ? createPortal(planBlocksPanel, planBlocksHost)
         : null}
