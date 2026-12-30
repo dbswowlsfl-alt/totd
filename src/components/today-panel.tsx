@@ -1841,8 +1841,9 @@ export function TodayPanel({
       >
       <div
         className={cn(
-          "shrink-0 px-5",
-          isPlanBlocksView ? "pb-2 pt-1" : "pb-3 pt-1",
+          "shrink-0",
+          desktopSplit ? "px-3 pb-1 pt-0" : "px-5 pb-3 pt-1",
+          isPlanBlocksView && !desktopSplit && "pb-2 pt-1",
         )}
       >
         {showWorkViewToggle ? (
@@ -1891,8 +1892,9 @@ export function TodayPanel({
             </div>
           ) : (
             <CheerCard
+              dense={desktopSplit}
               refreshKey={cheerKey}
-              rightSlot={stickyNoteSlot}
+              rightSlot={desktopSplit ? undefined : stickyNoteSlot}
               note={isPartialLeave(day.workForm) ? "반차 출근" : null}
               meta={`${
                 day.workForm === "other" && day.workNote
@@ -1908,7 +1910,10 @@ export function TodayPanel({
 
       {showRoutineRow ? (
         <div
-          className="flex shrink-0 flex-wrap items-center gap-1.5 px-5 pt-0.5 pb-2.5"
+          className={cn(
+            "flex shrink-0 flex-wrap items-center gap-1.5 pt-0.5",
+            desktopSplit ? "px-3 pb-1.5" : "px-5 pb-2.5",
+          )}
           aria-label="출퇴근 반복 루틴"
         >
           {routines.map((item) => {
@@ -2479,7 +2484,7 @@ export function TodayPanel({
                 <ul
                   className={cn(
                     desktopSplit
-                      ? "grid grid-cols-2 gap-2 content-start"
+                      ? "grid grid-cols-1 gap-2 content-start min-[1180px]:grid-cols-2"
                       : "space-y-1",
                   )}
                 >
@@ -2874,8 +2879,10 @@ export function TodayPanel({
                         }}
                         onDragEnd={() => setDragId(null)}
                         className={cn(
-                          "group flex items-start gap-2 rounded-xl border px-2.5 py-2 transition-colors",
-                          desktopSplit && "min-w-0",
+                          "group flex items-start gap-2 rounded-xl border transition-colors",
+                          desktopSplit
+                            ? "min-w-0 px-2 py-1.5"
+                            : "px-2.5 py-2",
                           desktopSplit &&
                             task.status === "done" &&
                             "opacity-75",
@@ -2975,7 +2982,7 @@ export function TodayPanel({
                             <div
                               className={cn(
                                 "flex shrink-0 flex-wrap items-center justify-end gap-1",
-                                desktopSplit ? "min-h-[32px]" : "h-[20px]",
+                                desktopSplit ? "min-h-[26px]" : "h-[20px]",
                               )}
                             >
                               {planTimeBadge ? (
@@ -2983,7 +2990,7 @@ export function TodayPanel({
                                   className={cn(
                                     "inline-flex items-center rounded-[5px] bg-[#E8F1FF] px-1.5 font-semibold tabular-nums text-[#3182F6]",
                                     desktopSplit
-                                      ? "min-h-[32px] text-[11px]"
+                                      ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                   )}
                                 >
@@ -2998,7 +3005,7 @@ export function TodayPanel({
                                   className={cn(
                                     "inline-flex items-center rounded-[5px] bg-[#F2F4F6] px-1.5 font-medium text-[#B0B8C1]",
                                     desktopSplit
-                                      ? "min-h-[32px] text-[11px]"
+                                      ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                   )}
                                 >
@@ -3014,7 +3021,7 @@ export function TodayPanel({
                                   className={cn(
                                     "inline-flex items-center gap-1 rounded-md px-1.5 leading-none font-semibold tabular-nums",
                                     desktopSplit
-                                      ? "min-h-[32px] text-[11px]"
+                                      ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                     inProgressNow
                                       ? "bg-[#6E44FF] text-white shadow-[0_2px_8px_rgba(110,68,255,0.32)]"
@@ -3040,7 +3047,7 @@ export function TodayPanel({
                                   className={cn(
                                     "inline-flex items-center rounded-[5px] px-1.5 leading-none tabular-nums",
                                     desktopSplit
-                                      ? "min-h-[32px] text-[11px]"
+                                      ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                     isOverdue
                                       ? "bg-[#3182F6]/[0.11] font-semibold text-[#3B7CE0] dark:bg-[#4B8FFF]/18 dark:text-[#93BCFF]"
@@ -3134,7 +3141,12 @@ export function TodayPanel({
                               ) : null}
                             </div>
                           </div>
-                          <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <div
+                            className={cn(
+                              "flex items-center justify-between gap-2",
+                              desktopSplit ? "mt-1" : "mt-1.5",
+                            )}
+                          >
                             <div className="flex min-w-0 items-center gap-1">
                               <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px] dark:bg-white/[0.06]">
                                 {STATUS_CYCLE.map((status) => {
@@ -3154,7 +3166,7 @@ export function TodayPanel({
                                       className={cn(
                                         "inline-flex items-center justify-center rounded-[5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/35",
                                         desktopSplit
-                                          ? "min-h-[32px] px-2.5 text-[11px]"
+                                          ? "min-h-[26px] px-2 text-[11px]"
                                           : "h-[20px] px-2 text-[10.5px]",
                                         active
                                           ? status === "done"

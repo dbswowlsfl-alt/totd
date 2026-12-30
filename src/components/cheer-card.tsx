@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   className?: string;
+  /** PC /desktop — 한 줄 헤더로 세로 여백 축소 */
+  dense?: boolean;
   /** 반차 등 보조 한 줄 (있으면 캡션 위에 작게) */
   note?: string | null;
   meta?: string | null;
@@ -28,6 +30,7 @@ let lastHandledRefreshKey = 0;
 
 export function CheerCard({
   className,
+  dense = false,
   note,
   meta,
   refreshKey = 0,
@@ -96,9 +99,20 @@ export function CheerCard({
   }
 
   return (
-    <div className={cn("flex items-start gap-3", className)}>
+    <div
+      className={cn(
+        "flex gap-3",
+        dense ? "items-center" : "items-start",
+        className,
+      )}
+    >
       {/* 사진 + 바깥 우하단 새로고침 */}
-      <div className="relative w-[112px] min-w-[112px] shrink-0 pb-3 pr-3">
+      <div
+        className={cn(
+          "relative w-[112px] min-w-[112px] shrink-0",
+          dense ? "pb-2 pr-2" : "pb-3 pr-3",
+        )}
+      >
         <div className="overflow-hidden rounded-2xl bg-[#EBF4FF] dark:bg-[#1A2740]">
           <div className="relative aspect-square">
             {cheer?.src ? (
@@ -131,21 +145,42 @@ export function CheerCard({
           <RefreshCw className="size-3.5" />
         </button>
       </div>
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className={cn("min-w-0 flex-1", !dense && "pt-0.5")}>
         {rightSlot ? (
           rightSlot
         ) : (
           <>
             {note ? (
-              <p className="mb-0.5 text-[11px] font-semibold text-[#3182F6] dark:text-[#7BB4FF]">
+              <p
+                className={cn(
+                  "font-semibold text-[#3182F6] dark:text-[#7BB4FF]",
+                  dense
+                    ? "mb-0 text-[11px] leading-tight"
+                    : "mb-0.5 text-[11px]",
+                )}
+              >
                 {note}
               </p>
             ) : null}
-            <p className="text-[15px] leading-5 font-bold tracking-tight text-[#191F28] dark:text-[#F2F4F6]">
+            <p
+              className={cn(
+                "font-bold tracking-tight text-[#191F28] dark:text-[#F2F4F6]",
+                dense
+                  ? "text-[14px] leading-snug line-clamp-2"
+                  : "text-[15px] leading-5",
+              )}
+            >
               {cheer?.caption ?? ""}
             </p>
             {meta ? (
-              <p className="mt-1 text-[12px] leading-4 text-[#8B95A1] dark:text-[#8B95A1]">
+              <p
+                className={cn(
+                  "text-[#8B95A1] dark:text-[#8B95A1]",
+                  dense
+                    ? "mt-0.5 truncate text-[11px] leading-tight"
+                    : "mt-1 text-[12px] leading-4",
+                )}
+              >
                 {meta}
               </p>
             ) : null}

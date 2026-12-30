@@ -201,8 +201,12 @@ export function TodayPlanBlocksPanel({
 
   const poolTasks = useMemo(() => {
     return tasks
-      .filter((t) => t.status !== "done" && !t.planStartTime)
-      .filter((t) => !isScheduledOnDay(t, viewDay))
+      .filter((t) => {
+        if (t.status === "done") return false;
+        if (isPlanMealTask(t)) return true;
+        if (t.planStartTime) return false;
+        return !isScheduledOnDay(t, viewDay);
+      })
       .sort((a, b) => {
         const mealA = isPlanMealTask(a);
         const mealB = isPlanMealTask(b);
@@ -239,22 +243,26 @@ export function TodayPlanBlocksPanel({
 
   const visibleFixed = useMemo(
     () =>
-      fixed.filter((f) =>
-        eveningMode
+      fixed.filter((f) => {
+        const t = taskById.get(f.taskId);
+        if (t && isPlanMealTask(t)) return false;
+        return eveningMode
           ? planBlockStartsInEvening(minutesToHm(f.start))
-          : !planBlockStartsInEvening(minutesToHm(f.start)),
-      ),
-    [eveningMode, fixed],
+          : !planBlockStartsInEvening(minutesToHm(f.start));
+      }),
+    [eveningMode, fixed, taskById],
   );
 
   const visiblePlacements = useMemo(
     () =>
-      placements.filter((p) =>
-        eveningMode
+      placements.filter((p) => {
+        const t = taskById.get(p.taskId);
+        if (t && isPlanMealTask(t)) return false;
+        return eveningMode
           ? planBlockStartsInEvening(p.startHm)
-          : !planBlockStartsInEvening(p.startHm),
-      ),
-    [eveningMode, placements],
+          : !planBlockStartsInEvening(p.startHm);
+      }),
+    [eveningMode, placements, taskById],
   );
 
   const dayStart = hmToMinutes(timelineStartHm);
@@ -504,7 +512,7 @@ export function TodayPlanBlocksPanel({
   const applyTaskAtTimelinePoint = useCallback(
     (taskId: string, offsetY: number, clientX: number) => {
       const task = tasks.find((t) => t.id === taskId);
-      if (!task) return false;
+      if (!task || isPlanMealTask(task)) return false;
 
       const durationMin = durationMinForTask(task);
       const laneFromX = laneIndexFromClientX(clientX);
@@ -1216,8 +1224,7 @@ export function TodayPlanBlocksPanel({
           </p>
           {planLayoutHints?.mealStartHm && planLayoutHints.mealBlocks ? (
             <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
-              🍙 이동·식사({planLayoutHints.mealStartHm}~18:00) 구간에{" "}
-              {planLayoutHints.mealBlocks}블록 자동 배치 · 아직 시간 안 정했을 때만
+              🍙 식사는 왼쪽 풀에서만 — 타임라인·캘린더에는 표시하지 않아요
             </p>
           ) : planLayoutHints?.eveningTimelineDefault ? (
             <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">

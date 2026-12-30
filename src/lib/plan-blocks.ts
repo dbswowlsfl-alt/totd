@@ -85,6 +85,7 @@ export function fixedSpansForDay(
 ): PlanFixedSpan[] {
   const spans: PlanFixedSpan[] = [];
   for (const t of tasks) {
+    if (isPlanMealTask(t)) continue;
     if (t.scheduledDate !== viewDay || !t.scheduledTime) continue;
     const start = hmToMinutes(t.scheduledTime);
     let end = start + PLAN_SLOT_MINUTES;
@@ -220,6 +221,7 @@ export function autoPlacePlanBlocks(
   const placements: PlanPlacement[] = [];
 
   for (const task of planTasks) {
+    if (isPlanMealTask(task)) continue;
     if (!task.planStartTime) continue;
     const blocks = Number(task.planBlocks);
     if (!blocks || blocks <= 0) continue;

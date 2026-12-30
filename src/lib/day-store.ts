@@ -355,13 +355,14 @@ async function ensurePlanMealBlockTask(
   if (existing[0]) {
     const blocks = existing[0].plan_blocks;
     const n = blocks == null || blocks === "" ? 0 : Number(blocks);
-    if (n <= 0) {
-      await sql(
-        `update tasks set plan_blocks = $4
-         where id = $1::uuid and owner_sub = $2 and stage = $3`,
-        [existing[0].id, ownerSub, stage, PLAN_MEAL_BLOCKS],
-      );
-    }
+    await sql(
+      `update tasks
+       set plan_start_time = null,
+           plan_lane_index = null,
+           plan_blocks = case when $4::numeric <= 0 then $5 else plan_blocks end
+       where id = $1::uuid and owner_sub = $2 and stage = $3`,
+      [existing[0].id, ownerSub, stage, n, PLAN_MEAL_BLOCKS],
+    );
     return;
   }
 
@@ -402,27 +403,17 @@ export async function syncWorkPlanLayout(
   if (!isSchedulableWorkForm(workForm)) return;
   const hints = workPlanLayoutHints(workForm, day);
   await ensurePlanMealBlockTask(ownerSub, stage, day);
-  if (hints.mealStartHm && hints.mealBlocks) {
-    await sql(
-      `update tasks
-       set plan_start_time = $5,
-           plan_blocks = $6,
-           plan_lane_index = 0
-       where owner_sub = $1 and stage = $2 and day = $3::date and title = $4
-         and (
-           plan_start_time is null
-           or btrim(plan_start_time) = ''
-         )`,
-      [
-        ownerSub,
-        stage,
-        day,
-        PLAN_MEAL_TASK_TITLE,
-        hints.mealStartHm,
-        hints.mealBlocks,
-      ],
-    );
-  }
+  await sql(
+    `update tasks
+     set plan_start_time = null,
+         plan_lane_index = null,
+         plan_blocks = case
+           when plan_blocks is null or plan_blocks <= 0 then $5
+           else plan_blocks
+         end
+     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
+    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE, hints.mealBlocks ?? PLAN_MEAL_BLOCKS],
+  );
 }
 
 export async function getDayLog(

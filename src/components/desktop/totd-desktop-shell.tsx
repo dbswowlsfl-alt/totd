@@ -393,10 +393,7 @@ export function TotdDesktopShell() {
             >
               <section
                 aria-label="Totd — Task of the Day"
-                className={cn(
-                  "flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white",
-                  wide && "mx-auto w-full max-w-5xl",
-                )}
+                className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white"
               >
                 <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pt-5 pb-3">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
