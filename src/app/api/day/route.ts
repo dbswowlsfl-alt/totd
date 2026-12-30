@@ -18,6 +18,7 @@ import {
   resetChecklistTemplates,
   resetClock,
   resetManualPlanBlocks,
+  skipPlanMealForDay,
   syncWorkPlanLayout,
   rolloverOpenTasks,
   seedChecklistTemplates,
@@ -429,6 +430,12 @@ export async function POST(request: Request) {
         form as WorkForm,
       );
       const log = await getDayLog(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "skip_plan_meal") {
+      const log = await skipPlanMealForDay(viewer.sub, viewer.stage, day);
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

@@ -94,6 +94,8 @@ export type DayLog = {
   tasks: Task[];
   routineChecks?: Record<string, boolean>;
   checklist?: ChecklistItem[];
+  /** 오늘 식사(🍙) 블록 생략 */
+  planMealSkipped?: boolean;
   checklistTemplates?: ChecklistTemplate[];
   recurringTasks?: RecurringTaskRule[];
   stickyNote?: string;
