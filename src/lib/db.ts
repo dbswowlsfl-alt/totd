@@ -34,7 +34,10 @@ async function runPostgresMigrations(): Promise<void> {
         .rows.map((r) => r.name),
     );
     for (const file of files.filter((f) => !done.has(f))) {
-      const sqlText = await readFile(path.join(migDir, file), "utf8");
+      const sqlText = await readFile(
+        path.join(/* turbopackIgnore: true */ migDir, file),
+        "utf8",
+      );
       await client.query("begin");
       try {
         await client.query(sqlText);
