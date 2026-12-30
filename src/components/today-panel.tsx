@@ -1343,6 +1343,58 @@ export function TodayPanel({
     [canEditTasks, day.date, patchTaskOptimistic, syncTaskDetails],
   );
 
+  const applyDismissFromPlanPool = useCallback(
+    (taskId: string) => {
+      if (!canEditTasks) return;
+      const task = dayRef.current.tasks.find((t) => t.id === taskId);
+      if (!task) return;
+      if (isPlanMealTask(task)) {
+        void run(() => removeTask(taskId, day.date));
+        return;
+      }
+      patchTaskOptimistic(taskId, {
+        planStartTime: null,
+        planBlocks: null,
+        planLaneIndex: null,
+      });
+      syncTaskDetails(taskId, {
+        planStartTime: null,
+        planBlocks: null,
+        planLaneIndex: null,
+      });
+    },
+    [canEditTasks, day.date, patchTaskOptimistic, run, syncTaskDetails],
+  );
+
+  const applyAddToPlanPool = useCallback(
+    (taskId: string) => {
+      if (!canEditTasks) return;
+      const task = dayRef.current.tasks.find((t) => t.id === taskId);
+      if (!task || isPlanMealTask(task)) return;
+      const blocks =
+        task.planBlocks && task.planBlocks > 0 ? Number(task.planBlocks) : 1;
+      const scheduledToday =
+        task.scheduledDate === day.date && Boolean(task.scheduledTime);
+      const patch = scheduledToday
+        ? {
+            scheduledDate: null,
+            scheduledTime: "",
+            scheduledEndTime: "",
+            planStartTime: null,
+            planBlocks: blocks,
+            planLaneIndex: null,
+          }
+        : {
+            planStartTime: null,
+            planBlocks: blocks,
+            planLaneIndex: null,
+          };
+      patchTaskOptimistic(taskId, patch);
+      syncTaskDetails(taskId, patch);
+    },
+    [canEditTasks, day.date, patchTaskOptimistic, syncTaskDetails],
+  );
+
   const duplicatePlanBlockAt = useCallback(
     (
       sourceTaskId: string,
@@ -1822,6 +1874,8 @@ export function TodayPanel({
       onPlanChange={applyPlanSchedule}
       onScheduleChange={applyScheduledFromPlan}
       onUnplace={applyUnplaceFromPlan}
+      onDismissFromPool={applyDismissFromPlanPool}
+      onAddToPool={desktopSplit ? applyAddToPlanPool : undefined}
       onDuplicatePlanBlock={duplicatePlanBlockAt}
       onResetPlanLayout={resetPlanLayout}
       desktopLayout={desktopSplit}

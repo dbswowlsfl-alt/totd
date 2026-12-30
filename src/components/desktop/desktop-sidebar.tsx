@@ -13,6 +13,8 @@ import {
   SunMedium,
 } from "lucide-react";
 import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
+import { desktopShiftProgress } from "@/lib/desktop-work-shift-progress";
+import { isPlanMealTask } from "@/lib/plan-meal";
 import { fetchTaskLabels } from "@/lib/client-api";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
@@ -145,6 +147,21 @@ export function DesktopSidebar({
 
   const status = resolveWorkStatus(day);
   const dateLabel = today ? formatKoreanDate(today) : "";
+  const clockHm = clock?.slice(0, 5) ?? formatNowKstHms().slice(0, 5);
+  const hasMealInPool = (day?.tasks ?? []).some(
+    (t) => isPlanMealTask(t) && t.status !== "done",
+  );
+  const shiftProgress =
+    today && day?.workForm
+      ? desktopShiftProgress({
+          nowHm: clockHm,
+          dateKey: day.date,
+          workForm: day.workForm,
+          clockInAt: day.clockInAt,
+          clockOutAt: day.clockOutAt,
+          hasMealInPool,
+        })
+      : null;
 
   // 오늘 완료 진행률 — 식사 블록(plan meal)은 목록처럼 제외하고 센다
   const progressTasks = (day?.tasks ?? []).filter(
@@ -186,14 +203,84 @@ export function DesktopSidebar({
         </div>
       </div>
 
-      {/* 현재 날짜 · 실시간 시계 */}
-      <div className="hidden shrink-0 px-6 pb-5 md:block">
+      {/* 현재 날짜 · 시계 · 근무 진행 */}
+      <div className="hidden shrink-0 px-6 pb-4 md:block">
         <p className="text-[12px] font-medium break-keep text-[#8B95A1] tabular-nums">
           {dateLabel || "\u00A0"}
         </p>
         <p className="mt-1 text-[22px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
           {clock ?? "--:--:--"}
         </p>
+        {shiftProgress ? (
+          <div className="mt-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-lg leading-none" aria-hidden>
+                {shiftProgress.inMealNow
+                  ? "🍙"
+                  : shiftProgress.statusEmoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-[#191F28]">
+                  {shiftProgress.statusLabel}
+                </p>
+                <p className="truncate text-[11px] font-medium tabular-nums text-[#6B7684]">
+                  {shiftProgress.detail}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  status.dotClass,
+                )}
+                aria-hidden
+              />
+            </div>
+            {shiftProgress.nowPct != null ? (
+              <div
+                className="relative mt-2.5 h-2 overflow-hidden rounded-full bg-[#E5E8EB]"
+                role="progressbar"
+                aria-valuenow={shiftProgress.nowPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="오늘 근무 진행"
+              >
+                {shiftProgress.mealStartPct != null &&
+                shiftProgress.mealEndPct != null ? (
+                  <div
+                    className="absolute inset-y-0 bg-[#FFF4D6]"
+                    style={{
+                      left: `${shiftProgress.mealStartPct}%`,
+                      width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
+                    }}
+                    aria-hidden
+                  />
+                ) : null}
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
+                  style={{ width: `${shiftProgress.nowPct}%` }}
+                />
+                {shiftProgress.mealStartPct != null ? (
+                  <span
+                    className="absolute top-1/2 -translate-y-1/2 text-[10px] leading-none"
+                    style={{
+                      left: `clamp(4px, ${shiftProgress.mealStartPct}%, calc(100% - 14px))`,
+                    }}
+                    aria-hidden
+                  >
+                    🍙
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2">
+            <span className={cn("size-2 rounded-full", status.dotClass)} />
+            <span className="text-[12px] font-medium text-[#4E5968]">
+              {status.label}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 오늘 완료 진행률 */}
@@ -310,30 +397,8 @@ export function DesktopSidebar({
         <div className="min-h-0 flex-1" />
       )}
 
-      {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
+      {/* 하단: 메모 · 다크 모드 · 모바일 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
-        <div
-          className="flex items-center gap-2 px-2 py-2"
-          aria-label={`근무 상태: ${status.label}`}
-        >
-          <span className="grid size-8 shrink-0 place-items-center">
-            <span
-              className={cn("size-2 rounded-full", status.dotClass)}
-              aria-hidden
-            />
-          </span>
-          <span className="hidden min-w-0 flex-col md:flex">
-            <span className="text-[13px] font-semibold text-[#191F28]">
-              {status.label}
-            </span>
-            {status.detail ? (
-              <span className="truncate text-[11px] font-medium text-[#8B95A1] tabular-nums">
-                {status.detail}
-              </span>
-            ) : null}
-          </span>
-        </div>
-
         {widePane ? (
           <button
             type="button"

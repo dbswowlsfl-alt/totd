@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronRight, GripVertical } from "lucide-react";
+import { ChevronRight, GripVertical, X } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_EVENING_END,
@@ -72,6 +72,10 @@ type Props = {
     patch: { scheduledTime: string; scheduledEndTime: string },
   ) => void | Promise<void>;
   onUnplace: (taskId: string) => void | Promise<void>;
+  /** 왼쪽 풀에서 제거(🍙은 할 일 삭제, 그 외 plan_blocks 해제) */
+  onDismissFromPool?: (taskId: string) => void | Promise<void>;
+  /** 가운데 할 일 목록에서 풀로 끌어오기 */
+  onAddToPool?: (taskId: string) => void | Promise<void>;
   onDuplicatePlanBlock: (
     sourceTaskId: string,
     placement: {
@@ -167,6 +171,8 @@ export function TodayPlanBlocksPanel({
   onPlanChange,
   onScheduleChange,
   onUnplace,
+  onDismissFromPool,
+  onAddToPool,
   onDuplicatePlanBlock,
   onResetPlanLayout,
   workSchedule = [],
@@ -1192,10 +1198,16 @@ export function TodayPlanBlocksPanel({
     onDragOver: allowDrop,
     onDrop: (e: React.DragEvent) => {
       if (!canEdit) return;
-      const taskId = e.dataTransfer.getData(DRAG_TASK_MIME);
+      const fromPlan = e.dataTransfer.getData(DRAG_TASK_MIME);
+      const plain = e.dataTransfer.getData("text/plain");
+      const taskId = fromPlan || plain;
       if (!taskId) return;
       e.preventDefault();
-      void onUnplace(taskId);
+      if (fromPlan) {
+        void onUnplace(taskId);
+        return;
+      }
+      if (onAddToPool) void onAddToPool(taskId);
     },
   };
 
@@ -1285,6 +1297,11 @@ export function TodayPlanBlocksPanel({
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
+            {desktopLayout && canEdit ? (
+              <p className="px-2 pt-2 text-[11px] leading-snug font-medium text-[#B0B8C1]">
+                할 일 카드를 여기로 끌면 대기 목록에 넣어요
+              </p>
+            ) : null}
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
                 <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">
@@ -1298,13 +1315,13 @@ export function TodayPlanBlocksPanel({
                     ? labelById.get(task.labelId)
                     : undefined;
                   return (
-                    <li key={task.id}>
+                    <li key={task.id} className="flex items-stretch gap-0.5">
                       <button
                         type="button"
                         {...dragMimeHandlers(task.id)}
                         disabled={!canEdit}
                         className={cn(
-                          "flex w-full gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                          "flex min-w-0 flex-1 gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
                           desktopLayout
                             ? "items-start"
                             : "items-center",
@@ -1343,6 +1360,19 @@ export function TodayPlanBlocksPanel({
                           </span>
                         ) : null}
                       </button>
+                      {canEdit && onDismissFromPool ? (
+                        <button
+                          type="button"
+                          onClick={() => void onDismissFromPool(task.id)}
+                          className="grid size-8 shrink-0 place-items-center rounded-lg text-[#B0B8C1] ring-1 ring-[#ECEEF2] transition-colors hover:bg-[#FFF1F1] hover:text-[#F04452] dark:ring-white/10"
+                          aria-label={
+                            meal ? "식사 항목 제거" : "대기 목록에서 빼기"
+                          }
+                          title={meal ? "풀에서 삭제" : "대기에서 제거"}
+                        >
+                          <X className="size-4" />
+                        </button>
+                      ) : null}
                     </li>
                   );
                 })

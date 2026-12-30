@@ -355,13 +355,20 @@ async function ensurePlanMealBlockTask(
   if (existing[0]) {
     const blocks = existing[0].plan_blocks;
     const n = blocks == null || blocks === "" ? 0 : Number(blocks);
+    const keepId = existing[0].id;
     await sql(
       `update tasks
        set plan_start_time = null,
            plan_lane_index = null,
            plan_blocks = case when $4::numeric <= 0 then $5 else plan_blocks end
        where id = $1::uuid and owner_sub = $2 and stage = $3`,
-      [existing[0].id, ownerSub, stage, n, PLAN_MEAL_BLOCKS],
+      [keepId, ownerSub, stage, n, PLAN_MEAL_BLOCKS],
+    );
+    await sql(
+      `delete from tasks
+       where owner_sub = $1 and stage = $2 and day = $3::date and title = $4
+         and id <> $5::uuid`,
+      [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE, keepId],
     );
     return;
   }

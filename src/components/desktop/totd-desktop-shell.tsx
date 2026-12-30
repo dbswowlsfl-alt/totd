@@ -395,7 +395,77 @@ export function TotdDesktopShell() {
                 aria-label="Totd — Task of the Day"
                 className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white"
               >
-                <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pt-5 pb-3">
+                {tab === "today" && wide ? (
+                  <div className="flex shrink-0 items-center justify-end gap-1 px-3 pt-2 pb-0">
+                    {today && activeDate !== today ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewDate(today);
+                          setTab("today");
+                        }}
+                        className="mr-auto inline-flex min-h-[36px] items-center rounded-lg bg-[#EBF4FF] px-2.5 text-[11px] font-semibold text-[#3182F6]"
+                      >
+                        오늘로
+                      </button>
+                    ) : null}
+                      <button
+                        type="button"
+                        disabled={busy || !activeDate}
+                        onClick={() => {
+                          if (!activeDate) return;
+                          setViewDate(previousDateKey(activeDate));
+                          setTab("today");
+                        }}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="이전 날"
+                        title="이전 날"
+                      >
+                        <ChevronLeft className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!activeDate}
+                        onClick={() => setMiniCalOpenRequest((n) => n + 1)}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="미니달력에서 날짜 고르기"
+                        title="눌러서 미니달력 열기"
+                      >
+                        <CalendarDays className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || !activeDate}
+                        onClick={() => {
+                          if (!activeDate) return;
+                          setViewDate(nextDateKey(activeDate));
+                          setTab("today");
+                        }}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="다음 날"
+                        title="다음 날"
+                      >
+                        <ChevronRight className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleRefresh()}
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        aria-label="새로고침"
+                        title={
+                          day?.clockInAt
+                            ? "다시 입력 · 사진 바꾸기"
+                            : "사진 바꾸기"
+                        }
+                      >
+                        <RefreshCw
+                          className={cn("size-4", busy && "animate-spin")}
+                        />
+                      </button>
+                  </div>
+                ) : (
+                <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pb-3 pt-5">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <h1 className="min-w-0 truncate text-[20px] font-semibold tracking-tight break-keep text-[#191F28]">
                       {headerTitle}
@@ -413,7 +483,6 @@ export function TotdDesktopShell() {
                       </button>
                     ) : null}
                   </div>
-
                   {tab === "today" ? (
                     <div className="flex shrink-0 items-center gap-1">
                       <button
@@ -473,6 +542,7 @@ export function TotdDesktopShell() {
                     </div>
                   ) : null}
                 </header>
+                )}
 
                 <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   {error ? (
