@@ -1267,16 +1267,6 @@ export function TodayPlanBlocksPanel({
           <p className="text-[13px] font-extrabold text-[#191F28] dark:text-[#E8ECF2]">
             {workScheduleLabel}
           </p>
-          {planLayoutHints?.mealStartHm && planLayoutHints.mealBlocks ? (
-            <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
-              출근 후 실행 블록은 직접 올려요 — 완료해도 타임라인에 남고 흐리게
-              표시됩니다 (× = 오늘 식사 안 함)
-            </p>
-          ) : planLayoutHints?.eveningTimelineDefault ? (
-            <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
-              주말 야근은 17:00~25:00 · 18시 이후 타임라인으로 열어요
-            </p>
-          ) : null}
         </div>
       ) : null}
       {canEdit ? (
@@ -1331,11 +1321,6 @@ export function TodayPlanBlocksPanel({
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
-            {desktopLayout && canEdit ? (
-              <p className="px-2 pt-2 text-[11px] leading-snug font-medium text-[#B0B8C1]">
-                할 일 카드를 여기로 끌면 대기 목록에 넣어요
-              </p>
-            ) : null}
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
                 <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">

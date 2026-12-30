@@ -12,7 +12,12 @@ import {
   Sun,
   SunMedium,
 } from "lucide-react";
+import {
+  minutesUntilShiftEnd,
+  WorkShiftClock,
+} from "@/components/desktop/work-shift-clock";
 import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
+import { isSchedulableWorkForm, workScheduleSegments } from "@/lib/work-schedule";
 import { fetchTaskLabels } from "@/lib/client-api";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
@@ -156,10 +161,17 @@ export function DesktopSidebar({
   const doneCount = progressTasks.filter(
     (task) => task.status === "done",
   ).length;
-  const progressPct =
-    totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
   const viewDay = day?.date ?? today ?? "";
+  const workSegments =
+    day && isSchedulableWorkForm(day.workForm)
+      ? workScheduleSegments(day.workForm, day.date)
+      : [];
+  const nowHm = clock ? clock.slice(0, 5) : "00:00";
+  const remainMin =
+    day?.clockInAt && !day.clockOutAt && workSegments.length > 0
+      ? minutesUntilShiftEnd(nowHm, workSegments)
+      : null;
   const agendaTasks = viewDay
     ? pickAgendaTasks(day?.tasks ?? [], viewDay, 7)
     : [];
@@ -196,31 +208,6 @@ export function DesktopSidebar({
         <p className="mt-1 text-[22px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
           {clock ?? "--:--:--"}
         </p>
-      </div>
-
-      {/* 오늘 완료 진행률 */}
-      <div className="hidden shrink-0 flex-col gap-2 px-6 pb-5 md:flex">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[12px] font-medium break-keep text-[#8B95A1]">
-            오늘 완료
-          </span>
-          <span className="text-[12px] font-semibold text-[#191F28] tabular-nums">
-            완료 {doneCount}/{totalCount}
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="오늘 완료 진행률"
-          aria-valuemin={0}
-          aria-valuemax={totalCount}
-          aria-valuenow={doneCount}
-          className="h-1 w-full overflow-hidden rounded-full bg-[#E5E8EB] dark:bg-white/[0.1]"
-        >
-          <div
-            className="h-full rounded-full bg-[#3182F6] transition-[width] duration-300 ease-out dark:bg-[#4B8FFF]"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
       </div>
 
       {/* 핵심 메뉴 */}
@@ -329,22 +316,45 @@ export function DesktopSidebar({
       {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
         <div
-          className="flex items-center gap-2 rounded-xl bg-white px-2 py-2"
+          className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2.5 dark:bg-[#1c2029]"
           aria-label={`근무 상태: ${status.label}`}
         >
-          <span className="grid size-8 shrink-0 place-items-center">
-            <span
-              className={cn("size-2 rounded-full", status.dotClass)}
-              aria-hidden
+          {workSegments.length > 0 ? (
+            <WorkShiftClock
+              nowHm={nowHm}
+              segments={workSegments}
+              clockInAt={day?.clockInAt ?? null}
+              clockOutAt={day?.clockOutAt ?? null}
+              className="hidden md:block"
             />
-          </span>
+          ) : (
+            <span className="grid size-8 shrink-0 place-items-center">
+              <span
+                className={cn("size-2 rounded-full", status.dotClass)}
+                aria-hidden
+              />
+            </span>
+          )}
           <span className="hidden min-w-0 flex-col md:flex">
-            <span className="text-[13px] font-semibold text-[#191F28]">
+            <span className="text-[13px] font-semibold text-[#191F28] dark:text-[#E8ECF2]">
               {status.label}
             </span>
+            {remainMin != null ? (
+              <span className="text-[11px] font-semibold text-[#F4849E] tabular-nums">
+                퇴근까지{" "}
+                {remainMin >= 60
+                  ? `${Math.floor(remainMin / 60)}시간 ${remainMin % 60}분`
+                  : `${remainMin}분`}
+              </span>
+            ) : null}
             {status.detail ? (
               <span className="truncate text-[11px] font-medium text-[#8B95A1] tabular-nums">
                 {status.detail}
+              </span>
+            ) : null}
+            {totalCount > 0 ? (
+              <span className="text-[11px] font-medium text-[#B0B8C1] tabular-nums">
+                완료 {doneCount}/{totalCount}
               </span>
             ) : null}
           </span>
