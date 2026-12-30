@@ -105,7 +105,7 @@ export function DesktopSidebar({
   onAgendaTaskFocus,
 }: Props) {
   const [clock, setClock] = useState<string | null>(null);
-  const [widePane, setWidePane] = useState(false);
+  const [widePane] = useState(true);
   const [taskLabels, setTaskLabels] = useState<
     { id: string; name: string; color: string }[]
   >([]);
@@ -115,14 +115,6 @@ export function DesktopSidebar({
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setWidePane(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
   }, []);
 
   useEffect(() => {
@@ -409,7 +401,7 @@ export function DesktopSidebar({
         </button>
 
         <Link
-          href="/"
+          href="/?view=mobile"
           title="모바일 뷰로 열기"
           className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EFF2F6] md:justify-start"
         >

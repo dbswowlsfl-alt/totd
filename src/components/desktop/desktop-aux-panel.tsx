@@ -90,7 +90,7 @@ export function DesktopAuxPanel({
   return (
     <aside
       aria-label="보조 패널"
-      className="hidden w-[400px] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3 pl-0 lg:flex xl:w-[436px] 2xl:w-[460px]"
+      className="flex w-[400px] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3 pl-0 xl:w-[436px] 2xl:w-[460px]"
     >
       {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 */}
       <section

@@ -89,8 +89,8 @@ export function TotdDesktopShell() {
   const [stickyText, setStickyText] = useState("");
   const [theme, setThemeState] = useState<ThemeMode>(initialTheme);
   const [upcoming, setUpcoming] = useState<Task[]>([]);
-  // 1024px 이상(와이드)에서만 리스트+타임블록 Split View / 오른쪽 열 표시
-  const [wide, setWide] = useState(false);
+  // /desktop 은 PC 와이드 화면. 미리보기 창이 좁아도 보드·타임블록을 유지한다.
+  const [wide] = useState(true);
   // Alt+M·사이드바로 스티커 메모를 열 때마다 증가 → 그때만 메모로 포커스
   const [stickyFocusSignal, setStickyFocusSignal] = useState(0);
   const [planBlocksHost, setPlanBlocksHost] = useState<HTMLDivElement | null>(
@@ -115,14 +115,6 @@ export function TotdDesktopShell() {
     const onSettings = () => setThemeState(getTheme());
     window.addEventListener(SETTINGS_EVENT, onSettings);
     return () => window.removeEventListener(SETTINGS_EVENT, onSettings);
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setWide(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
   }, []);
 
   const applyStickyOpen = useCallback((next: boolean) => {
@@ -511,6 +503,7 @@ export function TotdDesktopShell() {
                     <div className="flex min-h-0 flex-1 flex-col">
                       <ExamPanel
                         setError={setError}
+                        desktopLayout={wide}
                         onTasksChanged={() =>
                           void reloadToday().catch(() => undefined)
                         }
