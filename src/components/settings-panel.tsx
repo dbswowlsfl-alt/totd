@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { AdminPanel } from "@/components/admin-panel";
 import { AutoTaskLabelSettings } from "@/components/auto-task-label-settings";
+import { BackupSettingsSection } from "@/components/backup-settings-section";
 import { SettingsQuickTasks } from "@/components/settings-quick-tasks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -1539,6 +1540,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
           </div>
         ) : null}
       </section>
+
+      <BackupSettingsSection />
 
       <p className="mt-8 pb-2 text-center text-[11px] leading-relaxed text-[#B0B8C1]">
         응원 사진 추가는 이 기기에만 저장돼요. 일정·할 일은 계정으로
