@@ -32,6 +32,7 @@ import {
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
+import { isPlanMealTask } from "@/lib/plan-meal";
 import {
   buildWorkShiftBubbles,
   DEFAULT_WORK_SHIFT_COLORS,
@@ -1091,6 +1092,7 @@ export function CalendarPanel({ setError }: Props) {
         (a.startTime || "").localeCompare(b.startTime || ""),
       );
       const tasks = [...(taskMap.get(date) ?? [])]
+        .filter((task) => !isPlanMealTask(task))
         .filter((task) => {
           if (timelineLabelFilter === "all") return true;
           if (timelineLabelFilter === "none") return !task.labelId;

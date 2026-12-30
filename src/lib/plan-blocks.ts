@@ -89,6 +89,7 @@ export function fixedSpansForDay(
 ): PlanFixedSpan[] {
   const spans: PlanFixedSpan[] = [];
   for (const t of tasks) {
+    if (isPlanMealTask(t)) continue;
     if (t.scheduledDate !== viewDay || !t.scheduledTime) continue;
     const start = hmToMinutes(t.scheduledTime);
     let end = start + PLAN_SLOT_MINUTES;

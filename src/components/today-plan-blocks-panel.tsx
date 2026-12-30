@@ -543,7 +543,7 @@ export function TodayPlanBlocksPanel({
   const applyTaskAtTimelinePoint = useCallback(
     (taskId: string, offsetY: number, clientX: number) => {
       const task = tasks.find((t) => t.id === taskId);
-      if (!task) return false;
+      if (!task || isPlanMealTask(task)) return false;
 
       const durationMin = durationMinForTask(task);
       const laneFromX = laneIndexFromClientX(clientX);
@@ -1321,6 +1321,11 @@ export function TodayPlanBlocksPanel({
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
+            {desktopLayout && canEdit ? (
+              <p className="px-2 pt-2 text-[11px] leading-snug font-medium text-[#B0B8C1]">
+                할 일 카드를 여기로 끌면 대기 목록에 넣어요
+              </p>
+            ) : null}
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
                 <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">

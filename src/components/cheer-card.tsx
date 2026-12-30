@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   className?: string;
+  /** PC /desktop — 한 줄 헤더로 세로 여백 축소 */
+  dense?: boolean;
   /** 반차 등 보조 한 줄 (있으면 캡션 위에 작게) */
   note?: string | null;
   meta?: string | null;
@@ -20,8 +22,6 @@ type Props = {
   refreshKey?: number;
   /** 전달 시 사진 오른쪽 문구 영역을 대체(예: 펼쳐진 스티키 메모) */
   rightSlot?: ReactNode;
-  /** PC 와이드 — 여백 축소 */
-  dense?: boolean;
 };
 
 /** 앱 실행 세션 동안 선택한 사진 유지 (탭 전환 시 자동 새로고침 방지) */
@@ -30,11 +30,11 @@ let lastHandledRefreshKey = 0;
 
 export function CheerCard({
   className,
+  dense = false,
   note,
   meta,
   refreshKey = 0,
   rightSlot,
-  dense = false,
 }: Props) {
   const [cheer, setCheer] = useState<Cheer | null>(() => sessionCheer);
   const [ready, setReady] = useState(() => Boolean(sessionCheer));
@@ -99,9 +99,20 @@ export function CheerCard({
   }
 
   return (
-    <div className={cn("flex items-start gap-3", dense && "gap-2", className)}>
+    <div
+      className={cn(
+        "flex gap-3",
+        dense ? "items-center" : "items-start",
+        className,
+      )}
+    >
       {/* 사진 + 바깥 우하단 새로고침 */}
-      <div className="relative w-[112px] shrink-0 pb-3 pr-3">
+      <div
+        className={cn(
+          "relative w-[112px] min-w-[112px] shrink-0",
+          dense ? "pb-2 pr-2" : "pb-3 pr-3",
+        )}
+      >
         <div className="overflow-hidden rounded-2xl bg-[#EBF4FF] dark:bg-[#1A2740]">
           <div className="relative aspect-square">
             {cheer?.src ? (
@@ -117,7 +128,7 @@ export function CheerCard({
             ) : (
               <div className="flex size-full flex-col items-center justify-center gap-1 px-2 text-center">
                 <div className="size-8 rounded-full bg-white/70 ring-1 ring-black/[0.04] dark:bg-white/10 dark:ring-white/10" />
-                <p className="text-[10px] font-medium text-[#B0B8C1] dark:text-[#6B7684]">
+                <p className="text-[11px] font-medium text-[#B0B8C1] dark:text-[#6B7684]">
                   사진
                 </p>
               </div>
@@ -127,28 +138,49 @@ export function CheerCard({
         <button
           type="button"
           onClick={reshuffle}
-          className="absolute right-0 bottom-0 z-10 grid size-7 place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6] dark:bg-[#252B36] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[#4B8FFF]"
+          className="absolute right-0 bottom-0 z-10 grid size-8 min-h-[32px] min-w-[32px] place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6] dark:bg-[#252B36] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[#4B8FFF]"
           aria-label="다른 사진"
           title="다른 사진 보기"
         >
           <RefreshCw className="size-3.5" />
         </button>
       </div>
-      <div className="min-w-0 flex-1 pt-0.5">
+      <div className={cn("min-w-0 flex-1", !dense && "pt-0.5")}>
         {rightSlot ? (
           rightSlot
         ) : (
           <>
             {note ? (
-              <p className="mb-0.5 text-[11px] font-semibold text-[#3182F6] dark:text-[#7BB4FF]">
+              <p
+                className={cn(
+                  "font-semibold text-[#3182F6] dark:text-[#7BB4FF]",
+                  dense
+                    ? "mb-0 text-[11px] leading-tight"
+                    : "mb-0.5 text-[11px]",
+                )}
+              >
                 {note}
               </p>
             ) : null}
-            <p className="text-[15px] leading-5 font-bold tracking-tight text-[#191F28] dark:text-[#F2F4F6]">
+            <p
+              className={cn(
+                "font-bold tracking-tight text-[#191F28] dark:text-[#F2F4F6]",
+                dense
+                  ? "text-[14px] leading-snug line-clamp-2"
+                  : "text-[15px] leading-5",
+              )}
+            >
               {cheer?.caption ?? ""}
             </p>
             {meta ? (
-              <p className="mt-1 text-[12px] leading-4 text-[#8B95A1] dark:text-[#8B95A1]">
+              <p
+                className={cn(
+                  "text-[#8B95A1] dark:text-[#8B95A1]",
+                  dense
+                    ? "mt-0.5 truncate text-[11px] leading-tight"
+                    : "mt-1 text-[12px] leading-4",
+                )}
+              >
                 {meta}
               </p>
             ) : null}

@@ -18,8 +18,9 @@ import {
 } from "@/components/desktop/work-shift-clock";
 import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
 import { isSchedulableWorkForm, workScheduleSegments } from "@/lib/work-schedule";
-import { fetchTaskLabels } from "@/lib/client-api";
+import { desktopShiftProgress } from "@/lib/desktop-work-shift-progress";
 import { isPlanMealTask } from "@/lib/plan-meal";
+import { fetchTaskLabels } from "@/lib/client-api";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
 import { TASK_LABELS_UPDATED_EVENT } from "@/lib/task-label-colors";
 import type { ThemeMode } from "@/lib/settings";
@@ -37,13 +38,11 @@ const NAV_ITEMS: {
   id: DesktopTab;
   label: string;
   icon: typeof SunMedium;
-  /** PC 단축키 힌트 (1~4) */
-  hint: string;
 }[] = [
-  { id: "today", label: "오늘", icon: SunMedium, hint: "1" },
-  { id: "exam", label: "시험일", icon: GraduationCap, hint: "2" },
-  { id: "calendar", label: "캘린더", icon: CalendarDays, hint: "3" },
-  { id: "settings", label: "설정", icon: Settings, hint: "4" },
+  { id: "today", label: "오늘", icon: SunMedium },
+  { id: "exam", label: "시험일", icon: GraduationCap },
+  { id: "calendar", label: "캘린더", icon: CalendarDays },
+  { id: "settings", label: "설정", icon: Settings },
 ];
 
 type WorkStatus = {
@@ -144,6 +143,21 @@ export function DesktopSidebar({
 
   const status = resolveWorkStatus(day);
   const dateLabel = today ? formatKoreanDate(today) : "";
+  const clockHm = clock?.slice(0, 5) ?? formatNowKstHms().slice(0, 5);
+  const hasMealInPool = (day?.tasks ?? []).some(
+    (t) => isPlanMealTask(t) && t.status !== "done",
+  );
+  const shiftProgress =
+    today && day?.workForm
+      ? desktopShiftProgress({
+          nowHm: clockHm,
+          dateKey: day.date,
+          workForm: day.workForm,
+          clockInAt: day.clockInAt,
+          clockOutAt: day.clockOutAt,
+          hasMealInPool,
+        })
+      : null;
 
   // 오늘 완료 진행률 — 식사 블록(plan meal)은 목록처럼 제외하고 센다
   const progressTasks = (day?.tasks ?? []).filter(
@@ -186,20 +200,90 @@ export function DesktopSidebar({
           <span className="text-[20px] leading-none font-semibold tracking-tight text-[#191F28]">
             totd
           </span>
-          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[10px] leading-none font-semibold text-[#3182F6]">
+          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[11px] leading-none font-semibold text-[#3182F6]">
             PC
           </span>
         </div>
       </div>
 
-      {/* 현재 날짜 · 실시간 시계 */}
-      <div className="hidden shrink-0 px-6 pb-5 md:block">
+      {/* 현재 날짜 · 시계 · 근무 진행 */}
+      <div className="hidden shrink-0 px-6 pb-4 md:block">
         <p className="text-[12px] font-medium break-keep text-[#8B95A1] tabular-nums">
           {dateLabel || "\u00A0"}
         </p>
         <p className="mt-1 text-[22px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
           {clock ?? "--:--:--"}
         </p>
+        {shiftProgress ? (
+          <div className="mt-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-lg leading-none" aria-hidden>
+                {shiftProgress.inMealNow
+                  ? "🍙"
+                  : shiftProgress.statusEmoji}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-[#191F28]">
+                  {shiftProgress.statusLabel}
+                </p>
+                <p className="truncate text-[11px] font-medium tabular-nums text-[#6B7684]">
+                  {shiftProgress.detail}
+                </p>
+              </div>
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  status.dotClass,
+                )}
+                aria-hidden
+              />
+            </div>
+            {shiftProgress.nowPct != null ? (
+              <div
+                className="relative mt-2.5 h-2 overflow-hidden rounded-full bg-[#E5E8EB]"
+                role="progressbar"
+                aria-valuenow={shiftProgress.nowPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="오늘 근무 진행"
+              >
+                {shiftProgress.mealStartPct != null &&
+                shiftProgress.mealEndPct != null ? (
+                  <div
+                    className="absolute inset-y-0 bg-[#FFF4D6]"
+                    style={{
+                      left: `${shiftProgress.mealStartPct}%`,
+                      width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
+                    }}
+                    aria-hidden
+                  />
+                ) : null}
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
+                  style={{ width: `${shiftProgress.nowPct}%` }}
+                />
+                {shiftProgress.mealStartPct != null ? (
+                  <span
+                    className="absolute top-1/2 -translate-y-1/2 text-[10px] leading-none"
+                    style={{
+                      left: `clamp(4px, ${shiftProgress.mealStartPct}%, calc(100% - 14px))`,
+                    }}
+                    aria-hidden
+                  >
+                    🍙
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2">
+            <span className={cn("size-2 rounded-full", status.dotClass)} />
+            <span className="text-[12px] font-medium text-[#4E5968]">
+              {status.label}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 핵심 메뉴 */}
@@ -213,38 +297,24 @@ export function DesktopSidebar({
               type="button"
               onClick={() => onTabChange(item.id)}
               aria-current={active ? "page" : undefined}
-              title={`${item.label} (${item.hint})`}
+              title={item.label}
               className={cn(
-                "flex min-h-[44px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[14px] transition-colors md:justify-start",
+                "flex min-h-[40px] w-full items-center justify-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D1D6DB] md:justify-start",
                 active
-                  ? "bg-white font-semibold text-[#191F28]"
-                  : "font-medium text-[#4E5968] hover:bg-[#EFF2F6]",
+                  ? "bg-[#EBEEF2] font-medium text-[#191F28]"
+                  : "font-medium text-[#6B7684] hover:bg-[#EFF2F6]",
               )}
             >
-              <span
-                className={cn(
-                  "grid size-8 shrink-0 place-items-center rounded-[10px]",
-                  active
-                    ? "bg-[#3182F6] text-white dark:bg-[#4B8FFF]"
-                    : "text-[#8B95A1]",
-                )}
-              >
+              <span className="grid size-7 shrink-0 place-items-center">
                 <Icon
-                  className="size-[18px]"
-                  strokeWidth={active ? 2.25 : 1.75}
+                  className={cn(
+                    "size-[17px] text-[#8B95A1]",
+                    active && "text-[#4E5968]",
+                  )}
+                  strokeWidth={1.75}
                 />
               </span>
-              <span className="hidden md:inline">{item.label}</span>
-              <kbd
-                className={cn(
-                  "ml-auto hidden h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-medium tabular-nums md:inline-grid",
-                  active
-                    ? "bg-[#F2F4F6] text-[#8B95A1]"
-                    : "bg-[#EFF2F6] text-[#B0B8C1]",
-                )}
-              >
-                {item.hint}
-              </kbd>
+              <span className="hidden min-w-0 md:inline">{item.label}</span>
             </button>
           );
         })}
@@ -252,7 +322,7 @@ export function DesktopSidebar({
 
       {showAgenda ? (
         <div className="hidden min-h-0 flex-1 flex-col px-4 pt-3 md:flex">
-          <p className="px-2 pb-2 text-[11px] font-semibold tracking-wide text-[#8B95A1]">
+          <p className="px-2 pb-2 text-[12px] font-medium text-[#8B95A1]">
             오늘 할 일
           </p>
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2">
@@ -287,7 +357,7 @@ export function DesktopSidebar({
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 text-[10px] font-semibold tabular-nums",
+                        "shrink-0 text-[11px] font-semibold tabular-nums",
                         isUnplaced
                           ? "text-[#B0B8C1]"
                           : "text-[#3182F6]",
@@ -305,7 +375,7 @@ export function DesktopSidebar({
         <div className="min-h-0 flex-1" />
       )}
 
-      {/* 하단: 근무 상태 · 메모 토글 · 다크 모드 · 모바일 뷰 */}
+      {/* 하단: 메모 · 다크 모드 · 모바일 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
         <div
           className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2.5 dark:bg-[#1c2029]"
@@ -357,11 +427,7 @@ export function DesktopSidebar({
             type="button"
             onClick={onToggleSticky}
             aria-pressed={stickyOpen}
-            title={
-              stickyOpen
-                ? "스티커 메모 숨기기 (Alt+M)"
-                : "스티커 메모 보기 (Alt+M)"
-            }
+            title={stickyOpen ? "메모 숨기기" : "메모 보기"}
             className={cn(
               "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[#EFF2F6] md:justify-start",
               stickyOpen
@@ -372,12 +438,9 @@ export function DesktopSidebar({
             <span className="grid size-8 shrink-0 place-items-center">
               <StickyNote className="size-4" />
             </span>
-            <span className="hidden md:inline">
-              {stickyOpen ? "스티커 메모 숨기기" : "스티커 메모 보기"}
+            <span className="hidden min-w-0 flex-1 text-left leading-snug break-keep md:inline">
+              {stickyOpen ? "메모 숨기기" : "메모 보기"}
             </span>
-            <kbd className="ml-auto hidden h-5 items-center rounded-md bg-[#EFF2F6] px-1 text-[11px] font-medium text-[#B0B8C1] md:inline-flex">
-              Alt M
-            </kbd>
           </button>
         ) : null}
 
