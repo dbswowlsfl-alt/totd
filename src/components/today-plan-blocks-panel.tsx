@@ -209,7 +209,7 @@ export function TodayPlanBlocksPanel({
     return tasks
       .filter((t) => {
         if (t.status === "done") return false;
-        if (isPlanMealTask(t)) return true;
+        if (isPlanMealTask(t)) return !t.planStartTime;
         if (t.planStartTime) return false;
         return !isScheduledOnDay(t, viewDay);
       })
@@ -250,8 +250,6 @@ export function TodayPlanBlocksPanel({
   const visibleFixed = useMemo(
     () =>
       fixed.filter((f) => {
-        const t = taskById.get(f.taskId);
-        if (t && isPlanMealTask(t)) return false;
         return eveningMode
           ? planBlockStartsInEvening(minutesToHm(f.start))
           : !planBlockStartsInEvening(minutesToHm(f.start));
@@ -262,8 +260,6 @@ export function TodayPlanBlocksPanel({
   const visiblePlacements = useMemo(
     () =>
       placements.filter((p) => {
-        const t = taskById.get(p.taskId);
-        if (t && isPlanMealTask(t)) return false;
         return eveningMode
           ? planBlockStartsInEvening(p.startHm)
           : !planBlockStartsInEvening(p.startHm);

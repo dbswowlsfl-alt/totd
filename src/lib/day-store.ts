@@ -340,7 +340,7 @@ async function listLearnings(
   return rows.map(mapLearning);
 }
 
-/** 블록 탭 왼쪽 풀용 🍙 — 리스트·일정에는 쓰지 않음 */
+/** 출근일 🍙 타임블록(자동 시각은 syncWorkPlanLayout) */
 async function ensurePlanMealBlockTask(
   ownerSub: string,
   stage: string,
@@ -358,9 +358,7 @@ async function ensurePlanMealBlockTask(
     const keepId = existing[0].id;
     await sql(
       `update tasks
-       set plan_start_time = null,
-           plan_lane_index = null,
-           plan_blocks = case when $4::numeric <= 0 then $5 else plan_blocks end
+       set plan_blocks = case when $4::numeric <= 0 then $5 else plan_blocks end
        where id = $1::uuid and owner_sub = $2 and stage = $3`,
       [keepId, ownerSub, stage, n, PLAN_MEAL_BLOCKS],
     );
@@ -410,16 +408,27 @@ export async function syncWorkPlanLayout(
   if (!isSchedulableWorkForm(workForm)) return;
   const hints = workPlanLayoutHints(workForm, day);
   await ensurePlanMealBlockTask(ownerSub, stage, day);
+  const mealStartHm = hints.mealStartHm?.trim()
+    ? normalizeHm(hints.mealStartHm)
+    : "";
+  const mealBlocks = hints.mealBlocks ?? PLAN_MEAL_BLOCKS;
   await sql(
     `update tasks
-     set plan_start_time = null,
-         plan_lane_index = null,
+     set plan_start_time = case when $6::text <> '' then $6::time else plan_start_time end,
+         plan_lane_index = case when $6::text <> '' then 0 else plan_lane_index end,
          plan_blocks = case
            when plan_blocks is null or plan_blocks <= 0 then $5
            else plan_blocks
          end
      where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
-    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE, hints.mealBlocks ?? PLAN_MEAL_BLOCKS],
+  [
+      ownerSub,
+      stage,
+      day,
+      PLAN_MEAL_TASK_TITLE,
+      mealBlocks,
+      mealStartHm,
+    ],
   );
 }
 

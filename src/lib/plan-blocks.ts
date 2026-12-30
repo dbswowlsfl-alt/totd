@@ -221,7 +221,6 @@ export function autoPlacePlanBlocks(
   const placements: PlanPlacement[] = [];
 
   for (const task of planTasks) {
-    if (isPlanMealTask(task)) continue;
     if (!task.planStartTime) continue;
     const blocks = Number(task.planBlocks);
     if (!blocks || blocks <= 0) continue;
