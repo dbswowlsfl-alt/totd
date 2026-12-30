@@ -20,6 +20,8 @@ type Props = {
   refreshKey?: number;
   /** 전달 시 사진 오른쪽 문구 영역을 대체(예: 펼쳐진 스티키 메모) */
   rightSlot?: ReactNode;
+  /** PC 와이드 — 여백 축소 */
+  dense?: boolean;
 };
 
 /** 앱 실행 세션 동안 선택한 사진 유지 (탭 전환 시 자동 새로고침 방지) */
@@ -32,6 +34,7 @@ export function CheerCard({
   meta,
   refreshKey = 0,
   rightSlot,
+  dense = false,
 }: Props) {
   const [cheer, setCheer] = useState<Cheer | null>(() => sessionCheer);
   const [ready, setReady] = useState(() => Boolean(sessionCheer));
@@ -96,7 +99,7 @@ export function CheerCard({
   }
 
   return (
-    <div className={cn("flex items-start gap-3", className)}>
+    <div className={cn("flex items-start gap-3", dense && "gap-2", className)}>
       {/* 사진 + 바깥 우하단 새로고침 */}
       <div className="relative w-[112px] shrink-0 pb-3 pr-3">
         <div className="overflow-hidden rounded-2xl bg-[#EBF4FF] dark:bg-[#1A2740]">

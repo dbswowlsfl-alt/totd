@@ -18,6 +18,7 @@ import {
   resetChecklistTemplates,
   resetClock,
   resetManualPlanBlocks,
+  setPlanRunChoice,
   skipPlanMealForDay,
   syncWorkPlanLayout,
   rolloverOpenTasks,
@@ -436,6 +437,17 @@ export async function POST(request: Request) {
     }
     if (body.action === "skip_plan_meal") {
       const log = await skipPlanMealForDay(viewer.sub, viewer.stage, day);
+      return Response.json(log, {
+        headers: { "cache-control": "private, no-store" },
+      });
+    }
+    if (body.action === "plan_run_begin" || body.action === "plan_run_decline") {
+      const log = await setPlanRunChoice(
+        viewer.sub,
+        viewer.stage,
+        day,
+        body.action === "plan_run_begin" ? "begin" : "decline",
+      );
       return Response.json(log, {
         headers: { "cache-control": "private, no-store" },
       });

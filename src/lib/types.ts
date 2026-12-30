@@ -96,6 +96,18 @@ export type DayLog = {
   checklist?: ChecklistItem[];
   /** 오늘 식사(🍙) 블록 생략 */
   planMealSkipped?: boolean;
+  planBoard?: {
+    v: 1;
+    items: Array<{
+      taskId: string;
+      startSlot: number;
+      blocks: number;
+      lane?: 0 | 1;
+    }>;
+  };
+  planRunPrompted?: boolean;
+  /** 출근 후 런스루 거절 — 자동 올리기 없음 */
+  planRunDeclined?: boolean;
   checklistTemplates?: ChecklistTemplate[];
   recurringTasks?: RecurringTaskRule[];
   stickyNote?: string;

@@ -11,6 +11,15 @@ import {
 } from "@/lib/auto-task-label-store";
 import { sql } from "@/lib/db";
 import { attachExamStatusLogsToTasks } from "@/lib/exam-store";
+import {
+  emptyPlanBoard,
+  hmToStartSlot,
+  parsePlanBoard,
+  planBoardFromLegacyTasks,
+  removePlanBoardItem,
+  upsertPlanBoardItem,
+  type PlanBoard,
+} from "@/lib/plan-board";
 import { PLAN_MEAL_BLOCKS, PLAN_MEAL_TASK_TITLE } from "@/lib/plan-meal";
 import {
   isSchedulableWorkForm,
@@ -43,6 +52,9 @@ type DayRow = {
   work_form: string | null;
   work_note: string | null;
   plan_meal_skipped: boolean | null;
+  plan_board: unknown;
+  plan_run_prompted: boolean | null;
+  plan_run_declined: boolean | null;
   leave_slot: string | null;
   clock_in_at: string | Date | null;
   clock_in_message: string | null;
@@ -413,8 +425,56 @@ async function planMealSkippedForDay(
   return Boolean(rows[0]?.plan_meal_skipped);
 }
 
-/** 🍙 태스크가 아예 없을 때만 최초 1회 생성·배치 (풀에 내린 뒤에는 다시 올리지 않음) */
-async function bootstrapWorkPlanLayoutIfNeeded(
+async function planRunDeclinedForDay(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<boolean> {
+  const rows = await sql<{ plan_run_declined: boolean | null }>(
+    `select plan_run_declined
+     from day_logs
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  return Boolean(rows[0]?.plan_run_declined);
+}
+
+async function loadPlanBoardRow(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<PlanBoard | null> {
+  const rows = await sql<{ plan_board: unknown }>(
+    `select plan_board from day_logs
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  return parsePlanBoard(rows[0]?.plan_board);
+}
+
+async function savePlanBoardRow(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  board: PlanBoard,
+): Promise<void> {
+  await sql(
+    `update day_logs
+     set plan_board = $4::jsonb
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day, JSON.stringify(board)],
+  );
+}
+
+function dayTimelineStartHm(workForm: WorkForm | null, day: string): string {
+  if (!workForm || !isSchedulableWorkForm(workForm)) {
+    return workPlanLayoutHints("day_office", day).dayTimelineStartHm;
+  }
+  return workPlanLayoutHints(workForm, day).dayTimelineStartHm;
+}
+
+/** 출근일 🍙 칩만 풀에 준비 (타임라인 자동 올리기 없음) */
+async function ensurePlanMealInPoolIfNeeded(
   ownerSub: string,
   stage: string,
   day: string,
@@ -422,17 +482,11 @@ async function bootstrapWorkPlanLayoutIfNeeded(
 ): Promise<void> {
   if (!isSchedulableWorkForm(workForm)) return;
   if (await planMealSkippedForDay(ownerSub, stage, day)) return;
-  const existing = await sql<{ id: string }>(
-    `select id::text from tasks
-     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4
-     limit 1`,
-    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
-  );
-  if (existing[0]) return;
-  await syncWorkPlanLayout(ownerSub, stage, day, workForm);
+  if (await planRunDeclinedForDay(ownerSub, stage, day)) return;
+  await ensurePlanMealBlockTask(ownerSub, stage, day);
 }
 
-/** 캘린더·출근 근무형 → 블록 탭 🍙 최초 배치 (이미 시각·열이 있으면 덮어쓰지 않음) */
+/** 하위 호환: 명시적 sync 요청 시 풀에 🍙만 보장 */
 export async function syncWorkPlanLayout(
   ownerSub: string,
   stage: string,
@@ -441,40 +495,42 @@ export async function syncWorkPlanLayout(
 ): Promise<void> {
   if (!isSchedulableWorkForm(workForm)) return;
   if (await planMealSkippedForDay(ownerSub, stage, day)) return;
-  const hints = workPlanLayoutHints(workForm, day);
   await ensurePlanMealBlockTask(ownerSub, stage, day);
-  const mealStartHm = hints.mealStartHm?.trim()
-    ? normalizeHm(hints.mealStartHm)
-    : "";
-  const mealBlocks = hints.mealBlocks ?? PLAN_MEAL_BLOCKS;
-  await sql(
-    `update tasks
-     set plan_start_time = case
-           when $6::text <> ''
-             and (plan_start_time is null or btrim(plan_start_time) = '')
-           then $6
-           else plan_start_time
-         end,
-         plan_lane_index = case
-           when $6::text <> ''
-             and (plan_start_time is null or btrim(plan_start_time) = '')
-           then 0
-           else plan_lane_index
-         end,
-         plan_blocks = case
-           when plan_blocks is null or plan_blocks <= 0 then $5
-           else plan_blocks
-         end
-     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
-    [
-      ownerSub,
-      stage,
-      day,
-      PLAN_MEAL_TASK_TITLE,
-      mealBlocks,
-      mealStartHm,
-    ],
-  );
+}
+
+/** 출근 후 「오늘 런스루」 선택 */
+export async function setPlanRunChoice(
+  ownerSub: string,
+  stage: string,
+  day: string,
+  choice: "begin" | "decline",
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  if (choice === "begin") {
+    await sql(
+      `update day_logs
+       set plan_run_prompted = true,
+           plan_run_declined = false
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, day],
+    );
+    const rows = await sql<{ work_form: string | null }>(
+      `select work_form from day_logs
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, day],
+    );
+    const workForm = (rows[0]?.work_form as WorkForm | null) ?? null;
+    await ensurePlanMealInPoolIfNeeded(ownerSub, stage, day, workForm);
+  } else {
+    await sql(
+      `update day_logs
+       set plan_run_prompted = true,
+           plan_run_declined = true
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, day],
+    );
+  }
+  return getDayLog(ownerSub, stage, day);
 }
 
 /** 오늘 식사 블록 생략 — 태스크는 풀에 두고 타임라인에 다시 올리지 않음 */
@@ -507,7 +563,8 @@ export async function getDayLog(
 ): Promise<DayLog> {
   await ensureDay(ownerSub, stage, day);
   const days = await sql<DayRow>(
-    `select day::text, work_form, work_note, plan_meal_skipped, leave_slot, clock_in_at, clock_in_message,
+    `select day::text, work_form, work_note, plan_meal_skipped, plan_board, plan_run_prompted,
+            plan_run_declined, leave_slot, clock_in_at, clock_in_message,
             clock_out_at, clock_out_message, clock_out_summary, learned, routine_checks, checklist
      from day_logs
      where owner_sub = $1 and stage = $2 and day = $3::date`,
@@ -521,7 +578,7 @@ export async function getDayLog(
     workForm,
     clockedIn: Boolean(row?.clock_in_at),
   });
-  await bootstrapWorkPlanLayoutIfNeeded(ownerSub, stage, day, workForm);
+  await ensurePlanMealInPoolIfNeeded(ownerSub, stage, day, workForm);
 
   const dayTasks = await sql<TaskRow>(
     `select ${TASK_SELECT}
@@ -569,6 +626,20 @@ export async function getDayLog(
     mergeTasksById(dueOrScheduledToday.map(mapTask), overdue.map(mapTask)),
   );
   await attachExamStatusLogsToTasks(tasks);
+
+  let planBoard = parsePlanBoard(row?.plan_board);
+  if (!planBoard || planBoard.items.length === 0) {
+    const legacy = planBoardFromLegacyTasks(
+      tasks,
+      day,
+      dayTimelineStartHm(workForm, day),
+    );
+    if (legacy.items.length > 0) {
+      planBoard = legacy;
+      await savePlanBoardRow(ownerSub, stage, day, planBoard);
+    }
+  }
+
   const learnings = await listLearnings(ownerSub, stage, day);
   const slot = row?.leave_slot;
   return {
@@ -587,6 +658,9 @@ export async function getDayLog(
     routineChecks: normalizeRoutineChecks(row?.routine_checks),
     checklist: normalizeChecklistItems(row?.checklist),
     planMealSkipped: Boolean(row?.plan_meal_skipped),
+    planBoard: planBoard ?? emptyPlanBoard(),
+    planRunPrompted: Boolean(row?.plan_run_prompted),
+    planRunDeclined: Boolean(row?.plan_run_declined),
     checklistTemplates: await listChecklistTemplates(ownerSub, stage),
     recurringTasks: await listRecurringTasks(ownerSub, stage),
     stickyNote: await getStickyNote(ownerSub, stage),
@@ -1306,8 +1380,23 @@ export async function resetManualPlanBlocks(
        )`,
     [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
   );
+  const mealRows = await sql<{ id: string }>(
+    `select id::text from tasks
+     where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
+    [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
+  );
+  const mealIds = new Set(mealRows.map((r) => r.id));
+  const board = await loadPlanBoardRow(ownerSub, stage, day);
+  if (board) {
+    await savePlanBoardRow(ownerSub, stage, day, {
+      v: 1,
+      items: board.items.filter((i) => mealIds.has(i.taskId)),
+    });
+  }
+
   if (
     !(await planMealSkippedForDay(ownerSub, stage, day)) &&
+    !(await planRunDeclinedForDay(ownerSub, stage, day)) &&
     isSchedulableWorkForm(
       (
         await sql<{ work_form: string | null }>(
@@ -1352,12 +1441,7 @@ export async function setWorkForm(
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day, workForm],
   );
-  if (
-    isSchedulableWorkForm(workForm) &&
-    !(await planMealSkippedForDay(ownerSub, stage, day))
-  ) {
-    await syncWorkPlanLayout(ownerSub, stage, day, workForm);
-  }
+  await ensurePlanMealInPoolIfNeeded(ownerSub, stage, day, workForm);
   return getDayLog(ownerSub, stage, day);
 }
 
@@ -2017,6 +2101,34 @@ export async function updateTask(
        where owner_sub = $1 and stage = $2 and day = $3::date`,
       [ownerSub, stage, currentDay],
     );
+  }
+
+  if (
+    patch.planStartTime !== undefined ||
+    patch.planBlocks !== undefined ||
+    patch.planLaneIndex !== undefined
+  ) {
+    const wfRows = await sql<{ work_form: string | null }>(
+      `select work_form from day_logs
+       where owner_sub = $1 and stage = $2 and day = $3::date`,
+      [ownerSub, stage, currentDay],
+    );
+    const wf = (wfRows[0]?.work_form as WorkForm | null) ?? null;
+    const dayStart = dayTimelineStartHm(wf, currentDay);
+    let board =
+      (await loadPlanBoardRow(ownerSub, stage, currentDay)) ?? emptyPlanBoard();
+    if (!nextPlanStart || !nextPlanBlocks) {
+      board = removePlanBoardItem(board, taskId);
+    } else {
+      board = upsertPlanBoardItem(board, {
+        taskId,
+        startSlot: hmToStartSlot(nextPlanStart, dayStart),
+        blocks: nextPlanBlocks,
+        lane:
+          nextPlanLane === 0 || nextPlanLane === 1 ? nextPlanLane : undefined,
+      });
+    }
+    await savePlanBoardRow(ownerSub, stage, currentDay, board);
   }
 
   const target =

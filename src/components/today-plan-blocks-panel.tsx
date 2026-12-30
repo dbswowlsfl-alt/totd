@@ -35,6 +35,11 @@ import {
   type PlanFixedSpan,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
+import {
+  planBoardOnTimelineIds,
+  planTimelineHalfHourMarkMinutes,
+  type PlanBoard,
+} from "@/lib/plan-board";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import type {
   WorkPlanLayoutHints,
@@ -48,7 +53,7 @@ import { cn } from "@/lib/utils";
 
 const TIMELINE_START = DEFAULT_PLAN_DAY_START;
 const MIN_PX_PER_SLOT = 13;
-const DESKTOP_MIN_BLOCK_PX = 40;
+const DESKTOP_MIN_BLOCK_PX = 16;
 const DESKTOP_MIN_PX_PER_SLOT = 18;
 const TIMELINE_PAD_SLOTS = 0.5;
 
@@ -56,6 +61,7 @@ type LabelInfo = { name: string; color: string };
 
 type Props = {
   tasks: Task[];
+  planBoard?: PlanBoard | null;
   viewDay: string;
   canEdit: boolean;
   labelById: Map<string, LabelInfo>;
@@ -133,23 +139,34 @@ function laneBoxStyle(lane: number, laneCount: number): CSSProperties {
 function PlanTimelineTitle({
   title,
   meal,
+  done,
   narrow,
   desktopLayout,
 }: {
   title: string;
   meal?: boolean;
+  done?: boolean;
   narrow: boolean;
   desktopLayout?: boolean;
 }) {
+  const display = done && !meal ? `– ${title}` : title;
   if (meal) {
     return (
-      <span className="min-w-0 flex-1 text-center leading-none">{title}</span>
+      <span
+        className={cn(
+          "min-w-0 flex-1 text-center leading-none",
+          done && "opacity-60 line-through",
+        )}
+      >
+        {title}
+      </span>
     );
   }
   return (
     <span
       className={cn(
         "min-w-0 flex-1 block text-[11px] leading-snug",
+        done && "line-through opacity-70",
         desktopLayout
           ? "line-clamp-2 break-words whitespace-normal"
           : narrow
@@ -158,13 +175,14 @@ function PlanTimelineTitle({
       )}
       title={narrow && !desktopLayout ? title : undefined}
     >
-      {title}
+      {display}
     </span>
   );
 }
 
 export function TodayPlanBlocksPanel({
   tasks,
+  planBoard,
   viewDay,
   canEdit,
   labelById,
@@ -195,9 +213,15 @@ export function TodayPlanBlocksPanel({
   const dayTimelineStart =
     planLayoutHints?.dayTimelineStartHm ?? TIMELINE_START;
 
+  const boardOnTimeline = useMemo(
+    () => planBoardOnTimelineIds(planBoard),
+    [planBoard],
+  );
+
   const { placements, fixed } = useMemo(
-    () => autoPlacePlanBlocks(tasks, viewDay, dayTimelineStart),
-    [dayTimelineStart, tasks, viewDay],
+    () =>
+      autoPlacePlanBlocks(tasks, viewDay, dayTimelineStart, planBoard ?? null),
+    [dayTimelineStart, planBoard, tasks, viewDay],
   );
 
   const placementById = useMemo(
@@ -208,8 +232,9 @@ export function TodayPlanBlocksPanel({
   const poolTasks = useMemo(() => {
     return tasks
       .filter((t) => {
+        if (boardOnTimeline.has(t.id)) return false;
         if (t.status === "done") return false;
-        if (isPlanMealTask(t)) return !t.planStartTime;
+        if (isPlanMealTask(t)) return true;
         if (t.planStartTime) return false;
         return !isScheduledOnDay(t, viewDay);
       })
@@ -219,7 +244,7 @@ export function TodayPlanBlocksPanel({
         if (mealA !== mealB) return mealA ? -1 : 1;
         return compareTasksForList(a, b, viewDay);
       });
-  }, [tasks, viewDay]);
+  }, [boardOnTimeline, tasks, viewDay]);
 
   const [eveningMode, setEveningMode] = useState(
     () => planLayoutHints?.eveningTimelineDefault ?? false,
@@ -273,6 +298,10 @@ export function TodayPlanBlocksPanel({
   const padPx = TIMELINE_PAD_SLOTS * pxPerSlot;
   const laneHeight = padPx + slotCount * pxPerSlot;
   const ticks = planTimelineAxisLabels(timelineStartHm, timelineEndHm);
+  const halfHourMarks = useMemo(
+    () => planTimelineHalfHourMarkMinutes(timelineStartHm, timelineEndHm),
+    [timelineEndHm, timelineStartHm],
+  );
 
   const workScheduleInWindow = useMemo(() => {
     const winStart = hmToMinutes(timelineStartHm);
@@ -1038,6 +1067,8 @@ export function TodayPlanBlocksPanel({
         : p.blocks;
     const auto = !p.manual;
     const meal = isPlanMealTask({ title: p.title });
+    const taskRow = taskById.get(p.taskId);
+    const done = taskRow?.status === "done";
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
     const narrow = lay.laneCount > 1;
     const selected = selectedTaskId === p.taskId && !opts?.preview;
@@ -1061,6 +1092,7 @@ export function TodayPlanBlocksPanel({
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           selected && "z-20 ring-1 ring-[#3182F6]",
           cutPending && "border-dashed opacity-45",
+          done && !opts?.preview && "opacity-50 saturate-75",
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
@@ -1099,11 +1131,12 @@ export function TodayPlanBlocksPanel({
           <PlanTimelineTitle
             title={p.title}
             meal={meal}
+            done={done}
             narrow={narrow}
             desktopLayout={desktopLayout}
           />
         </div>
-        {canEdit && !meal ? (
+        {canEdit && !meal && !done ? (
           <div
             role="separator"
             aria-label="길이 조절"
@@ -1131,6 +1164,8 @@ export function TodayPlanBlocksPanel({
     const cutPending =
       clipboard?.op === "cut" && clipboard.taskId === f.taskId;
     const customStyle = stylesForTask(f.taskId);
+    const fixedTask = taskById.get(f.taskId);
+    const fixedDone = fixedTask?.status === "done";
 
     return (
       <div
@@ -1145,6 +1180,7 @@ export function TodayPlanBlocksPanel({
           "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
           selected && "z-20 ring-2 ring-[#6E44FF] ring-offset-1",
           cutPending && "border-dashed opacity-45",
+          fixedDone && "opacity-50 saturate-75",
           !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
@@ -1158,11 +1194,12 @@ export function TodayPlanBlocksPanel({
           <GripVertical className="mt-0.5 size-3 shrink-0 opacity-40" />
           <PlanTimelineTitle
             title={f.title}
+            done={fixedDone}
             narrow={narrow}
             desktopLayout={desktopLayout}
           />
         </div>
-        {canEdit ? (
+        {canEdit && !fixedDone ? (
           <div
             role="separator"
             aria-label="일정 길이 조절"
@@ -1232,8 +1269,8 @@ export function TodayPlanBlocksPanel({
           </p>
           {planLayoutHints?.mealStartHm && planLayoutHints.mealBlocks ? (
             <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
-              🍙 점심은 타임라인 왼쪽·같은 시각 할 일은 오른쪽 — 풀로 끌면
-              타임라인에서만 내림 (× = 오늘 식사 안 함)
+              출근 후 실행 블록은 직접 올려요 — 완료해도 타임라인에 남고 흐리게
+              표시됩니다 (× = 오늘 식사 안 함)
             </p>
           ) : planLayoutHints?.eveningTimelineDefault ? (
             <p className="mt-0.5 text-[11px] font-medium text-[#6B7684]">
@@ -1432,6 +1469,14 @@ export function TodayPlanBlocksPanel({
                 className="relative border-r border-[#F2F4F6]"
                 style={{ height: laneHeight }}
               >
+                {halfHourMarks.map((min) => (
+                  <div
+                    key={`half-${min}`}
+                    className="pointer-events-none absolute right-0 h-px w-2.5 bg-[#D1D6DB] dark:bg-white/20"
+                    style={{ top: topForMinutes(min) }}
+                    aria-hidden
+                  />
+                ))}
                 {ticks.map((t) => (
                   <span
                     key={t}

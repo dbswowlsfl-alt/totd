@@ -1,3 +1,7 @@
+import {
+  placementsFromPlanBoard,
+  type PlanBoard,
+} from "@/lib/plan-board";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import { compareTasksForList } from "@/lib/task-order";
 import type { Task } from "@/lib/types";
@@ -204,30 +208,41 @@ export function resolvePlanStartMinutes(
   );
 }
 
-/** 수동 시작 시각 + 나머지 자동 배치 */
+/** 타임라인 실행 블록 — 보드에 올린 것만 (자동 빈칸 채우기 없음, 완료도 유지) */
 export function autoPlacePlanBlocks(
   tasks: Task[],
   viewDay: string,
   dayStartHm = DEFAULT_PLAN_DAY_START,
+  planBoard?: PlanBoard | null,
 ): { placements: PlanPlacement[]; fixed: PlanFixedSpan[] } {
   const fixed = fixedSpansForDay(tasks, viewDay);
-  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
 
+  if (planBoard && planBoard.items.length > 0) {
+    return {
+      placements: placementsFromPlanBoard(
+        planBoard,
+        tasks,
+        dayStartHm,
+        PLAN_TIMELINE_END,
+      ),
+      fixed,
+    };
+  }
+
+  const endLimit = hmToMinutes(PLAN_TIMELINE_END);
   const planTasks = tasks
-    .filter((t) => t.status !== "done" && (t.planBlocks ?? 0) > 0)
+    .filter((t) => (t.planBlocks ?? 0) > 0 && t.planStartTime)
     .sort((a, b) => compareTasksForList(a, b, viewDay));
 
   const placements: PlanPlacement[] = [];
 
   for (const task of planTasks) {
-    if (!task.planStartTime) continue;
     const blocks = Number(task.planBlocks);
     if (!blocks || blocks <= 0) continue;
     const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
-    const start = hmToMinutes(task.planStartTime);
+    const start = hmToMinutes(task.planStartTime!);
     const end = start + durationMin;
     if (end > endLimit) continue;
-    // 같은 시각 동시 배치 허용 (타임라인에서 레인으로 나란히 표시)
     placements.push({
       taskId: task.id,
       title: task.title,
@@ -237,51 +252,6 @@ export function autoPlacePlanBlocks(
       listRank: task.listRank,
       manual: true,
     });
-  }
-
-  const occupied = placements.map(placementToSpan);
-  let cursor = hmToMinutes(dayStartHm);
-
-  for (const task of planTasks) {
-    if (task.planStartTime) continue;
-    if (isPlanMealTask(task)) continue;
-    const blocks = Number(task.planBlocks);
-    if (!blocks || blocks <= 0) continue;
-    const durationMin = Math.round(blocks * PLAN_SLOT_MINUTES);
-
-    cursor = bumpPastFixed(cursor, fixed);
-    cursor = bumpPastSpans(cursor, occupied);
-    let start = cursor;
-    let end = start + durationMin;
-
-    while (
-      overlapsFixed(start, end, fixed) ||
-      overlapsAny(start, end, occupied)
-    ) {
-      const candidates = [
-        ...fixed.filter((f) => start < f.end && end > f.start),
-        ...occupied.filter((o) => start < o.end && end > o.start),
-      ].sort((a, b) => a.end - b.end);
-      const blocker = candidates[0];
-      if (!blocker) break;
-      start = blocker.end;
-      end = start + durationMin;
-    }
-
-    if (end > endLimit) break;
-
-    const placement: PlanPlacement = {
-      taskId: task.id,
-      title: task.title,
-      blocks,
-      startHm: minutesToHm(start),
-      endHm: minutesToHm(end),
-      listRank: task.listRank,
-      manual: false,
-    };
-    placements.push(placement);
-    occupied.push(placementToSpan(placement));
-    cursor = end;
   }
 
   return { placements, fixed };

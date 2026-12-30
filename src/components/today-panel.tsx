@@ -102,6 +102,7 @@ import {
   isTaskPlacedOnPlan,
   planBlockTimeLabel,
 } from "@/lib/desktop-agenda";
+import { PlanRunPrompt } from "@/components/plan-run-prompt";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
   FEATURE_TASK_LIST_RANK,
@@ -460,26 +461,7 @@ export function TodayPanel({
     return workPlanLayoutHints(planDisplayWorkForm, day.date);
   }, [day.date, planDisplayWorkForm]);
 
-  const planWorkSyncKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!planDisplayWorkForm || !isSchedulableWorkForm(planDisplayWorkForm)) {
-      return;
-    }
-    const key = `${day.date}:${planDisplayWorkForm}`;
-    if (planWorkSyncKeyRef.current === key) return;
-    planWorkSyncKeyRef.current = key;
-    void postDay({
-      action: "sync_work_plan_layout",
-      date: day.date,
-      workForm: planDisplayWorkForm,
-    })
-      .then((next) => {
-        if (dayRef.current.date === day.date) onChange(next);
-      })
-      .catch(() => {
-        planWorkSyncKeyRef.current = null;
-      });
-  }, [day.date, onChange, planDisplayWorkForm]);
+  const [planRunPromptOpen, setPlanRunPromptOpen] = useState(false);
 
   // 퇴근 후 "내일은 ○○" 안내 — 내일 캘린더 일정 로드
   useEffect(() => {
@@ -1082,6 +1064,18 @@ export function TodayPanel({
     }
   }
 
+  const answerPlanRun = useCallback(
+    (action: "plan_run_begin" | "plan_run_decline") => {
+      void run(async () => {
+        const next = await postDay({ action, date: day.date });
+        setPlanRunPromptOpen(false);
+        if (action === "plan_run_begin") setTodayWorkView("plan");
+        return next;
+      });
+    },
+    [day.date],
+  );
+
   function ownedTasksInOrder(): Task[] {
     return sortedTasks.filter(
       (task) => (task.day ?? day.date) === day.date,
@@ -1167,6 +1161,21 @@ export function TodayPanel({
   const viewingToday = day.date === todayKeyKst();
   /** 오늘만 출근 게이트. 과거·미래는 미리보기/계획 모드로 할 일 편집 가능 */
   const isPlanningDay = !day.clockInAt && !viewingToday;
+
+  const clockInAtRef = useRef<string | null>(day.clockInAt);
+  useEffect(() => {
+    const prev = clockInAtRef.current;
+    clockInAtRef.current = day.clockInAt;
+    if (
+      day.clockInAt &&
+      !prev &&
+      viewingToday &&
+      FEATURE_TODAY_PLAN_BLOCKS &&
+      !day.planRunPrompted
+    ) {
+      setPlanRunPromptOpen(true);
+    }
+  }, [day.clockInAt, day.planRunPrompted, viewingToday]);
 
   const clockOutBubbleItems = useMemo<ClockOutBubbleItem[]>(
     () =>
@@ -1863,6 +1872,7 @@ export function TodayPanel({
   const planBlocksPanel = (
     <TodayPlanBlocksPanel
       tasks={day.tasks}
+      planBoard={day.planBoard}
       viewDay={day.date}
       canEdit={canEditTasks}
       labelById={labelById}
@@ -1886,6 +1896,12 @@ export function TodayPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+      <PlanRunPrompt
+        open={planRunPromptOpen}
+        busy={busy}
+        onBegin={() => answerPlanRun("plan_run_begin")}
+        onDecline={() => answerPlanRun("plan_run_decline")}
+      />
       {desktopSplit && planBlocksHost
         ? createPortal(planBlocksPanel, planBlocksHost)
         : null}
