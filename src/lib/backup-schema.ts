@@ -82,6 +82,10 @@ export const BACKUP_TABLES: BackupTableDef[] = [
       c("work_note", "text"),
       c("routine_checks", "jsonb"),
       c("checklist", "jsonb"),
+      c("plan_meal_skipped", "bool"),
+      c("plan_board", "jsonb", true),
+      c("plan_run_prompted", "bool"),
+      c("plan_run_declined", "bool"),
     ],
   },
   {
@@ -351,6 +355,7 @@ export const BACKUP_TABLES: BackupTableDef[] = [
       c("interval_weeks", "int"),
       c("anchor_date", "date"),
       c("created_at", "timestamptz"),
+      c("exam_day_checklist", "jsonb"),
     ],
   },
   {
