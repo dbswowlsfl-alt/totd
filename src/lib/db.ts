@@ -55,24 +55,74 @@ async function runPostgresMigrations(): Promise<void> {
   }
 }
 
+function ensurePool(): pg.Pool {
+  pool ??= new pg.Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    connectionTimeoutMillis: 10_000,
+  });
+  return pool;
+}
+
 export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
   if (databaseUrl !== "") {
     await ensurePostgresMigrations();
-    pool ??= new pg.Pool({
-      connectionString: databaseUrl,
-      max: 5,
-      connectionTimeoutMillis: 10_000,
-    });
-    return (await pool.query(text, params)).rows as T[];
+    return (await ensurePool().query(text, params)).rows as T[];
   }
   local ??= startLocal().catch((error: unknown) => {
     local = undefined;
     throw error;
   });
   return (await (await local).query<T>(text, params)).rows;
+}
+
+export type DbTx = {
+  query<T = Record<string, unknown>>(
+    text: string,
+    params?: unknown[],
+  ): Promise<T[]>;
+};
+
+/**
+ * 단일 연결에서 BEGIN ~ COMMIT 트랜잭션을 실행한다. 콜백이 던지면 ROLLBACK.
+ * (Postgres는 전용 커넥션, 로컬 PGlite는 배타적 트랜잭션을 사용)
+ */
+export async function withTransaction<T>(
+  fn: (tx: DbTx) => Promise<T>,
+): Promise<T> {
+  if (databaseUrl !== "") {
+    await ensurePostgresMigrations();
+    const client = await ensurePool().connect();
+    try {
+      await client.query("begin");
+      const result = await fn({
+        query: async <R>(text: string, params: unknown[] = []) =>
+          (await client.query(text, params)).rows as R[],
+      });
+      await client.query("commit");
+      return result;
+    } catch (error) {
+      await client.query("rollback").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  local ??= startLocal().catch((error: unknown) => {
+    local = undefined;
+    throw error;
+  });
+  const db = await local;
+  return db.transaction(async (tx) =>
+    fn({
+      query: async <R>(text: string, params: unknown[] = []) =>
+        (await tx.query<R>(text, params)).rows,
+    }),
+  );
 }
 
 async function resolveMigrationsDir(): Promise<string | null> {
