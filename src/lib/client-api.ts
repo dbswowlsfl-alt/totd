@@ -144,11 +144,17 @@ export async function saveAutoTaskLabelRules(
   return data.rules;
 }
 
+export type ExamDayChecklistItemDto = {
+  id: string;
+  label: string;
+};
+
 export type ExamProgramDto = {
   id: string;
   name: string;
   intervalWeeks: number;
   anchorDate: string;
+  examDayChecklist: ExamDayChecklistItemDto[];
 };
 
 export type ExamStageChipDto = {
@@ -215,6 +221,24 @@ export async function saveExamProgramApi(payload: {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
+    }),
+  );
+  return data.bundle;
+}
+
+export async function saveExamDayChecklistApi(
+  programId: string,
+  items: ExamDayChecklistItemDto[],
+): Promise<ExamBundleDto> {
+  const data = await parse<{ bundle: ExamBundleDto }>(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "day_checklist",
+        programId,
+        examDayChecklist: items,
+      }),
     }),
   );
   return data.bundle;

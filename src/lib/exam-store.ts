@@ -4,6 +4,10 @@ import {
   isDateInExamPrepWindow,
 } from "@/lib/exam-prep-dates";
 import { sql } from "@/lib/db";
+import {
+  normalizeExamDayChecklist,
+  type ExamDayChecklistItem,
+} from "@/lib/exam-day-checklist";
 import type { CalendarEvent, Task } from "@/lib/types";
 
 export type ExamProgram = {
@@ -11,6 +15,7 @@ export type ExamProgram = {
   name: string;
   intervalWeeks: number;
   anchorDate: string;
+  examDayChecklist: ExamDayChecklistItem[];
 };
 
 export type ExamPoolCode = "A" | "B";
@@ -196,8 +201,9 @@ export async function loadExamBundle(
     name: string;
     interval_weeks: number;
     anchor_date: string | Date;
+    exam_day_checklist: unknown;
   }>(
-    `select id::text, name, interval_weeks, anchor_date
+    `select id::text, name, interval_weeks, anchor_date, exam_day_checklist
      from exam_programs
      where owner_sub = $1 and stage = $2
      order by created_at asc`,
@@ -268,6 +274,7 @@ export async function loadExamBundle(
       name: p.name,
       intervalWeeks: Number(p.interval_weeks) || 2,
       anchorDate: toDateKey(p.anchor_date),
+      examDayChecklist: normalizeExamDayChecklist(p.exam_day_checklist),
     })),
     chips: chipRows.map((c) => ({
       id: c.id,
@@ -910,4 +917,23 @@ export async function patchExamTaskStatus(
      where owner_sub = $1 and stage = $2 and id = $3::uuid`,
     [ownerSub, stage, taskId, status],
   );
+}
+
+export async function saveExamDayChecklist(
+  ownerSub: string,
+  stage: string,
+  programId: string,
+  items: ExamDayChecklistItem[],
+): Promise<ExamBundle> {
+  if (!/^[0-9a-f-]{36}$/i.test(programId)) {
+    throw new Error("invalid_program");
+  }
+  const normalized = normalizeExamDayChecklist(items);
+  await sql(
+    `update exam_programs
+     set exam_day_checklist = $4::jsonb
+     where id = $1::uuid and owner_sub = $2 and stage = $3`,
+    [programId, ownerSub, stage, JSON.stringify(normalized)],
+  );
+  return loadExamBundle(ownerSub, stage);
 }
