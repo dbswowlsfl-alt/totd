@@ -414,7 +414,7 @@ export async function syncWorkPlanLayout(
   const mealBlocks = hints.mealBlocks ?? PLAN_MEAL_BLOCKS;
   await sql(
     `update tasks
-     set plan_start_time = case when $6::text <> '' then $6::time else plan_start_time end,
+     set plan_start_time = case when $6::text <> '' then $6 else plan_start_time end,
          plan_lane_index = case when $6::text <> '' then 0 else plan_lane_index end,
          plan_blocks = case
            when plan_blocks is null or plan_blocks <= 0 then $5
