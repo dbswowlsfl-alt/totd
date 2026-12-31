@@ -83,6 +83,15 @@
   --totd-warm-soft: #FFF8ED;
   --totd-warm-soft-2: #FFF1D6;
   --totd-warm-ink: #96631E;
+  /* 의미색 — 추천(골든스팟) 초록 / 주의·차단 빨강. 표면은 card·foreground 기준 파생 */
+  --totd-good-soft: color-mix(in srgb, #14B87A 12%, var(--card));
+  --totd-good-soft-2: color-mix(in srgb, #14B87A 20%, var(--card));
+  --totd-good-border: color-mix(in srgb, #14B87A 32%, var(--card));
+  --totd-good-ink: color-mix(in srgb, #14B87A 58%, var(--foreground));
+  --totd-danger: #F04452;
+  --totd-danger-soft: color-mix(in srgb, #F04452 11%, var(--card));
+  --totd-danger-border: color-mix(in srgb, #F04452 30%, var(--card));
+  --totd-danger-ink: color-mix(in srgb, #F04452 72%, var(--foreground));
 
   /* 레거시 별칭 — shadcn 변수 */
   --card-foreground: var(--foreground);
@@ -197,6 +206,13 @@
   --totd-warm-soft: color-mix(in srgb, #FF9F43 18%, var(--card));
   --totd-warm-soft-2: color-mix(in srgb, #FF9F43 26%, var(--card));
   --totd-warm-ink: color-mix(in srgb, #FFB35C 82%, #FFFFFF);
+  --totd-good-soft: color-mix(in srgb, #34D399 16%, var(--card));
+  --totd-good-soft-2: color-mix(in srgb, #34D399 24%, var(--card));
+  --totd-good-border: color-mix(in srgb, #34D399 36%, var(--card));
+  --totd-good-ink: color-mix(in srgb, #34D399 78%, #FFFFFF);
+  --totd-danger-soft: color-mix(in srgb, #F04452 18%, var(--card));
+  --totd-danger-border: color-mix(in srgb, #F04452 38%, var(--card));
+  --totd-danger-ink: color-mix(in srgb, #FF7B86 78%, #FFFFFF);
 
   --totd-gray-50: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --totd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);

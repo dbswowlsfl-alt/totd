@@ -4,11 +4,12 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { leaveFormTitle, type LeaveFormKind } from "@/lib/leave-forms";
 import {
-  buildLeaveApplicationForm,
-  leaveFormTitle,
-  type LeaveFormKind,
-} from "@/lib/leave-forms";
+  buildLeaveComment,
+  copyTextToClipboard,
+  loadApplicantName,
+} from "@/lib/leave-comment-template";
 import type { LeaveSlot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,8 @@ type Props = {
   /** 근무 변경: 상대 이름 */
   swapWith?: string;
   onSwapWithChange?: (value: string) => void;
+  /** 신청자 이름 (없으면 localStorage에 저장된 이름) */
+  applicantName?: string;
   className?: string;
 };
 
@@ -35,6 +38,7 @@ export function CopyFormButton({
   onSwapDateChange,
   swapWith = "",
   onSwapWithChange,
+  applicantName,
   className,
 }: Props) {
   const [copied, setCopied] = useState(false);
@@ -42,24 +46,17 @@ export function CopyFormButton({
 
   async function onCopy() {
     if (isSwap && !swapWith.trim()) return;
-    const text = buildLeaveApplicationForm({
+    const text = buildLeaveComment({
       kind,
       applyDate,
       sourceDate,
       swapDate,
       swapWith,
       leaveSlot,
+      name: applicantName ?? loadApplicantName(),
     });
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
+    const ok = await copyTextToClipboard(text);
+    if (!ok) return;
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }
@@ -74,7 +71,7 @@ export function CopyFormButton({
           <Input
             value={swapWith}
             onChange={(e) => onSwapWithChange?.(e.target.value)}
-            placeholder="대체자 이름 (예: 김원필)"
+            placeholder="대체자 이름"
             className="h-9 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[13px] shadow-none"
           />
           <p className="pt-1 text-[11px] font-semibold text-[#4E5968]">

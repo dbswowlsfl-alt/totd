@@ -2,16 +2,30 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  CalendarCheck,
   CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  FileUp,
   List,
   Trash2,
   X,
 } from "lucide-react";
 /* CheckSquare · List used as collapsed peek icons */
+import { AttendanceTab } from "@/components/calendar/attendance-tab";
+import {
+  CalendarSidePanel,
+  type StampTool,
+} from "@/components/calendar/calendar-side-panel";
+import {
+  KIND_TONE,
+  MonthCalendarGrid,
+  WEEKDAYS,
+  dayCellTags,
+} from "@/components/calendar/month-calendar-grid";
+import { SchedulePdfImport } from "@/components/calendar/schedule-pdf-import";
 import { CopyFormButton } from "@/components/copy-form-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,36 +35,22 @@ import {
   fetchDay,
   fetchEvents,
   fetchLeaveBalance,
-  fetchTaskLabels,
   fetchTasksInRange,
   fetchUpcomingDueTasks,
   removeEvent,
-  type TaskLabelDto,
 } from "@/lib/client-api";
+import { recommendCompOffDays } from "@/lib/comp-off-rules";
 import {
   guardLeaveRules,
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
-import { isPlanMealTask } from "@/lib/plan-meal";
-import {
-  buildWorkShiftBubbles,
-  DEFAULT_WORK_SHIFT_COLORS,
-  getWorkShiftColors,
-  isWorkShiftSurfaceKind,
-  textColorOnBar,
-  WORK_SHIFT_COLOR_ORDER,
-  WORK_SHIFT_COLORS_EVENT,
-  type WorkShiftBubble,
-  type WorkShiftColorKey,
-  type WorkShiftColors,
-} from "@/lib/work-shift-colors";
-import {
-  formatLeaveDays,
-  formatSubBuckets,
-  substituteEarnedForWork,
-} from "@/lib/leave-balance";
+import { substituteEarnedForWork } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
+import {
+  loadApplicantName,
+  saveApplicantName,
+} from "@/lib/leave-comment-template";
 import {
   listSubstituteSourceWorkOptions,
   suggestSubstituteLeaveDays,
@@ -68,10 +68,12 @@ import {
   shiftDateKey,
   shortWeekdayLabel,
   weekKeysFor,
+  weekdayKst,
   workChoicesForDay,
   workFormToEventKind,
   eventKindToWorkForm,
 } from "@/lib/schedule";
+import type { ScheduleApplyRow } from "@/lib/schedule-pdf-parser";
 import {
   formatHm,
   formatKoreanDate,
@@ -95,7 +97,6 @@ import {
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const SLOT_LABEL: Record<LeaveSlot, string> = { am: "오전", pm: "오후" };
 
 const BUSY_DOT: Record<BusyLevel, string | null> = {
@@ -105,238 +106,24 @@ const BUSY_DOT: Record<BusyLevel, string | null> = {
   busy: "bg-[var(--totd-blue-press)]",
 };
 
-/** 캘린더 칸·하단 목록 공통 색 */
-const KIND_TONE: Record<CalendarEventKind, string> = {
-  work_day: "bg-[#E6F7F1] text-[#0B9B6B]",
-  work_night: "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]",
-  work_night_out: "bg-[#FFE4EF] text-[#E84B8A]",
-  work_exam: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
-  holiday: "bg-[#EEF0F3] text-[#6B7684]",
-  annual_leave: "bg-[#FFF1E0] text-[var(--totd-warm-ink)]",
-  substitute_holiday: "bg-[#E4F6FB] text-[#0B8FB8]",
-  substitute_half: "bg-[#E4F6FB] text-[#0B8FB8]",
-  substitute_quarter: "bg-[#E4F6FB] text-[#0B8FB8]",
-  half_day: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
-  quarter_day: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
-  other: "bg-[#F0EBE3] text-[#78716C]",
-  personal: "bg-[var(--totd-gray-100)] text-[#4E5968]",
-};
-
-const KIND_SHORT: Record<CalendarEventKind, string> = {
-  work_day: "일근",
-  work_night: "야근",
-  work_night_out: "야출",
-  work_exam: "시험일",
-  holiday: "휴무",
-  annual_leave: "연차",
-  substitute_holiday: "대휴",
-  substitute_half: "대반",
-  substitute_quarter: "대반반",
-  half_day: "반차",
-  quarter_day: "반반",
-  other: "기타",
-  personal: "개인",
-};
-
-const KIND_PRIORITY: CalendarEventKind[] = [
-  "work_night_out",
-  "work_exam",
-  "work_night",
-  "substitute_holiday",
-  "substitute_half",
-  "substitute_quarter",
-  "annual_leave",
-  "half_day",
-  "quarter_day",
-  "work_day",
-  "other",
-  "holiday",
-  "personal",
-];
-
 function agendaRowClass(kind: CalendarEventKind): string {
   return KIND_TONE[kind];
 }
 
-type CellTag = { key: string; kind: CalendarEventKind; label: string };
-
-function dayCellTags(
-  events: CalendarEvent[],
-  showWork: boolean,
-  showPersonal: boolean,
-): CellTag[] {
-  const visible = events.filter((e) => {
-    const cat = eventCategory(e.kind);
-    if (cat === "personal") return showPersonal;
-    return showWork;
-  });
-  const kinds = [...new Set(visible.map((e) => e.kind))];
-  return KIND_PRIORITY.filter((k) => kinds.includes(k))
-    .slice(0, 2)
-    .map((kind) => {
-      if (kind === "other") {
-        const memo = visible.find(
-          (e) => e.kind === "other" && e.title.trim(),
-        )?.title;
-        const label = (memo ?? KIND_SHORT.other).trim();
-        return { key: `other:${label}`, kind, label };
-      }
-      return { key: kind, kind, label: KIND_SHORT[kind] };
-    });
-}
-
-const WORK_BAR: Record<CalendarEventKind, string> = {
-  work_day: "#3DDC97",
-  work_night: "#5B8DEF",
-  work_night_out: "#F25C9B",
-  work_exam: "#F5B942",
-  holiday: "#C5CDD6",
-  annual_leave: "#F5B942",
-  substitute_holiday: "#3EC6E0",
-  substitute_half: "#3EC6E0",
-  substitute_quarter: "#7DD3E8",
-  half_day: "#F6C945",
-  quarter_day: "#F6C945",
-  other: "#C4B5A5",
-  personal: "#D1D6DB",
-};
-
-const WORK_BUBBLE_ORDER: WorkShiftColorKey[] = [
+/** 도장(스탬프)으로 찍거나 지울 수 있는 근무·휴무 종류 */
+const STAMPABLE_KINDS = new Set<CalendarEventKind>([
+  "work_day",
+  "work_night",
   "work_night_out",
   "work_exam",
-  "work_night",
-  "work_day",
-];
-
-/** 여러 날에 걸친 기간만 막대로 잇는다. 일근처럼 날마다 등록한 근무는 잇지 않는다. */
-const SPAN_WORK_KINDS = new Set<CalendarEventKind>([
   "holiday",
   "annual_leave",
   "substitute_holiday",
+  "substitute_half",
+  "substitute_quarter",
+  "half_day",
+  "quarter_day",
 ]);
-
-function workDateBubble(
-  events: CalendarEvent[] | undefined,
-  bubbles: Partial<Record<WorkShiftColorKey, WorkShiftBubble>>,
-) {
-  if (!events) return null;
-  for (const kind of WORK_BUBBLE_ORDER) {
-    if (events.some((event) => event.kind === kind)) {
-      return bubbles[kind] ?? null;
-    }
-  }
-  return null;
-}
-
-type FlowBar = {
-  id: string;
-  start: number;
-  span: number;
-  lane: number;
-  label: string;
-  bg: string;
-  date: string;
-};
-
-function flowBarsForWeek(
-  dates: (string | null)[],
-  byDate: Map<string, { work: CalendarEvent[]; tasks: Task[] }>,
-  labelById: Map<string, { color: string; name: string }>,
-  maxLanes = 3,
-): FlowBar[] {
-  const seeds: {
-    col: number;
-    key: string;
-    label: string;
-    bg: string;
-    date: string;
-  }[] = [];
-  dates.forEach((date, col) => {
-    if (!date) return;
-    const row = byDate.get(date);
-    if (!row) return;
-    for (const event of row.work) {
-      if (isWorkShiftSurfaceKind(event.kind)) continue;
-      const spans = SPAN_WORK_KINDS.has(event.kind);
-      seeds.push({
-        col,
-        key: spans
-          ? `w:${event.kind}:${event.leaveSlot ?? ""}`
-          : `w:${event.id}`,
-        label: `${KIND_SHORT[event.kind]}${
-          event.leaveSlot ? ` ${SLOT_LABEL[event.leaveSlot]}` : ""
-        }`,
-        bg: WORK_BAR[event.kind],
-        date,
-      });
-    }
-    for (const task of row.tasks) {
-      const named = task.labelId ? labelById.get(task.labelId) : undefined;
-      seeds.push({
-        col,
-        key: `t:${task.id}`,
-        label: task.title,
-        bg: named?.color ?? "#8B95A1",
-        date,
-      });
-    }
-  });
-
-  const grouped = new Map<string, typeof seeds>();
-  for (const seed of seeds) {
-    const list = grouped.get(seed.key) ?? [];
-    list.push(seed);
-    grouped.set(seed.key, list);
-  }
-
-  const merged: Omit<FlowBar, "lane">[] = [];
-  for (const [key, list] of grouped) {
-    const cols = [...list].sort((a, b) => a.col - b.col);
-    let run = cols[0];
-    if (!run) continue;
-    let end = run.col;
-    for (const item of cols.slice(1)) {
-      if (item.col === end + 1) {
-        end = item.col;
-        continue;
-      }
-      merged.push({
-        id: `${key}:${run.col}`,
-        start: run.col,
-        span: end - run.col + 1,
-        label: run.label,
-        bg: run.bg,
-        date: run.date,
-      });
-      run = item;
-      end = item.col;
-    }
-    merged.push({
-      id: `${key}:${run.col}`,
-      start: run.col,
-      span: end - run.col + 1,
-      label: run.label,
-      bg: run.bg,
-      date: run.date,
-    });
-  }
-
-  merged.sort((a, b) => a.start - b.start || b.span - a.span);
-  const laneEnds: number[] = [];
-  const placed: FlowBar[] = [];
-  for (const bar of merged) {
-    let lane = laneEnds.findIndex((end) => end < bar.start);
-    if (lane < 0) {
-      lane = laneEnds.length;
-      laneEnds.push(bar.start + bar.span - 1);
-    } else {
-      laneEnds[lane] = bar.start + bar.span - 1;
-    }
-    if (lane >= maxLanes) continue;
-    placed.push({ ...bar, lane });
-  }
-  return placed;
-}
 
 function calendarEventLabel(event: CalendarEvent): string {
   if (event.kind === "other") {
@@ -350,7 +137,7 @@ function calendarEventLabel(event: CalendarEvent): string {
 }
 
 type ViewMode = "month" | "week";
-type LayoutMode = "calendar" | "schedule";
+type LayoutMode = "calendar" | "attendance";
 type LeaveStep = "root" | "sub" | "slot";
 type WorkComposeMode = "work" | "leave";
 type ComposeChip = "work" | "leave";
@@ -391,7 +178,7 @@ function leavePaneClass(step: LeaveStep, current: LeaveStep) {
 const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
   [
     { id: "calendar", label: "달력", icon: CalendarDays },
-    { id: "schedule", label: "타임라인", icon: List },
+    { id: "attendance", label: "근태·연차", icon: CalendarCheck },
   ];
 
 function eventLabel(event: CalendarEvent): string {
@@ -406,9 +193,11 @@ function shortMd(dateKey: string): string {
 
 type Props = {
   setError: (message: string | null) => void;
+  /** /desktop PC 와이드: 달력 날짜를 누르면 오른쪽 패널에서 날짜를 선택한다 */
+  wide?: boolean;
 };
 
-export function CalendarPanel({ setError }: Props) {
+export function CalendarPanel({ setError, wide = false }: Props) {
   const [today, setToday] = useState<string | null>(null);
   const [cursor, setCursor] = useState<{ year: number; month: number } | null>(
     null,
@@ -426,26 +215,13 @@ export function CalendarPanel({ setError }: Props) {
   const [dayEventsOpen, setDayEventsOpen] = useState(false);
   /** 대휴 검토용: 그주 마감 할 일 */
   const [weekDueRef, setWeekDueRef] = useState<Task[]>([]);
-  /** 타임라인: 오늘 탭 할 일 흐름 */
-  const [timelineTasks, setTimelineTasks] = useState<Task[]>([]);
-  const [taskLabels, setTaskLabels] = useState<TaskLabelDto[]>([]);
-  /** 타임라인 할 일 카테고리 필터: all | none(미분류) | labelId */
-  const [timelineLabelFilter, setTimelineLabelFilter] = useState<
-    "all" | "none" | string
-  >("all");
   const [loading, setLoading] = useState(true);
-  const [workShiftColors, setWorkShiftColorsState] = useState<WorkShiftColors>(
-    () =>
-      typeof window === "undefined"
-        ? { ...DEFAULT_WORK_SHIFT_COLORS }
-        : getWorkShiftColors(),
-  );
-  const workShiftBubbles = useMemo(
-    () => buildWorkShiftBubbles(workShiftColors),
-    [workShiftColors],
-  );
   const [showBottomList, setShowBottomList] = useState(false);
-  const [showLeaveBalance, setShowLeaveBalance] = useState(false);
+  /** 도장(스탬프) 빠른 입력 도구 */
+  const [stampTool, setStampTool] = useState<StampTool | null>(null);
+  /** 양식·PDF에 쓰는 내 이름 (localStorage에만 저장) */
+  const [applicantName, setApplicantName] = useState(() => loadApplicantName());
+  const [pdfOpen, setPdfOpen] = useState(false);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
   const [bulkKind, setBulkKind] = useState<BulkWorkKind>("day");
@@ -473,6 +249,8 @@ export function CalendarPanel({ setError }: Props) {
       sub: { full: number; half: number; quarter: number };
     };
     earned: { full: number; half: number; quarter: number };
+    usedSub: { full: number; half: number; quarter: number };
+    usedAnnual: number;
     warnings: string[];
   } | null>(null);
 
@@ -539,6 +317,28 @@ export function CalendarPanel({ setError }: Props) {
     () => new Set(suggestedCompOff.map((s) => s.date)),
     [suggestedCompOff],
   );
+
+  /** 월·금 추천 대체휴무 (골든스팟) */
+  const recommendations = useMemo(() => {
+    if (!cursor) return [];
+    return recommendCompOffDays({
+      year: cursor.year,
+      month: cursor.month + 1,
+      events,
+      remaining: balance?.remaining.sub ?? null,
+      limit: 4,
+    });
+  }, [cursor, events, balance]);
+
+  const recommendedSet = useMemo(
+    () => new Set(recommendations.map((r) => r.date)),
+    [recommendations],
+  );
+
+  function onApplicantNameChange(name: string) {
+    setApplicantName(name);
+    saveApplicantName(name);
+  }
 
   const sourceSubKind = useMemo(() => {
     if (workForm === "sub_full") return "substitute_holiday" as const;
@@ -691,12 +491,6 @@ export function CalendarPanel({ setError }: Props) {
     }
   }, []);
 
-  useEffect(() => {
-    const sync = () => setWorkShiftColorsState(getWorkShiftColors());
-    window.addEventListener(WORK_SHIFT_COLORS_EVENT, sync);
-    return () => window.removeEventListener(WORK_SHIFT_COLORS_EVENT, sync);
-  }, []);
-
   function openWeek(date: string) {
     setSelected(date);
     setWeekAnchor(date);
@@ -735,15 +529,176 @@ export function CalendarPanel({ setError }: Props) {
       void registerCompOff(date, compOffPickSource);
       return;
     }
-    if (!bulkMode) {
-      openWeek(date);
+    if (bulkMode) {
+      setBulkSelected((prev) =>
+        prev.includes(date)
+          ? prev.filter((d) => d !== date)
+          : [...prev, date].sort(),
+      );
       return;
     }
-    setBulkSelected((prev) =>
-      prev.includes(date)
-        ? prev.filter((d) => d !== date)
-        : [...prev, date].sort(),
+    if (stampTool) {
+      void onStampDate(date);
+      return;
+    }
+    if (wide) {
+      setSelected(date);
+      return;
+    }
+    openWeek(date);
+  }
+
+  /** 도장(스탬프): 같은 도장이 이미 있으면 지우고, 없으면 다른 도장을 바꿔 찍는다 */
+  async function onStampDate(date: string) {
+    if (!stampTool || busy || !from || !to) return;
+    const dayEvents = events.filter(
+      (e) => e.date === date && STAMPABLE_KINDS.has(e.kind),
     );
+    if (stampTool === "erase") {
+      if (dayEvents.length === 0) return;
+      setBusy(true);
+      setError(null);
+      try {
+        for (const event of dayEvents) await removeEvent(event.id);
+        setEvents(await fetchEvents(from, to));
+        await reloadBalance(from, to);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "지우기 실패");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (stampTool === "fridayNight" && weekdayKst(date) !== 5) {
+      setError("금 야근(4H) 도장은 금요일에만 찍을 수 있어요.");
+      return;
+    }
+    const kind: CalendarEventKind =
+      stampTool === "day"
+        ? "work_day"
+        : stampTool === "night" || stampTool === "fridayNight"
+          ? "work_night"
+          : stampTool === "exam"
+            ? "work_exam"
+            : "holiday";
+    const same = dayEvents.filter((e) => e.kind === kind);
+    setBusy(true);
+    setError(null);
+    try {
+      if (same.length > 0) {
+        for (const event of same) await removeEvent(event.id);
+      } else {
+        for (const event of dayEvents) await removeEvent(event.id);
+        await createEvent({
+          date,
+          kind,
+          title: EVENT_KIND_LABEL[kind],
+        });
+      }
+      setSelected(date);
+      setEvents(await fetchEvents(from, to));
+      await reloadBalance(from, to);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "도장 찍기 실패");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 오른쪽 패널에서 고른 휴무(대체휴무 연결 포함)를 달력에 등록 */
+  async function onRegisterLeaveFromPanel(input: {
+    date: string;
+    kind: CalendarEventKind;
+    leaveSlot: LeaveSlot | null;
+    sourceDay: string | null;
+    title: string;
+  }): Promise<boolean> {
+    if (!from || !to) return false;
+    const rule = guardLeaveRules(input.date, input.kind, events);
+    if (rule) {
+      setError(rule);
+      return false;
+    }
+    if (isSubstituteEventKind(input.kind)) {
+      const srcRule = validateSubstituteSourceDay(
+        input.date,
+        input.kind,
+        input.sourceDay,
+        events,
+        holidayDates,
+      );
+      if (srcRule) {
+        setError(srcRule);
+        return false;
+      }
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await createEvent({
+        date: input.date,
+        kind: input.kind,
+        title: input.title,
+        sourceDay: isSubstituteEventKind(input.kind) ? input.sourceDay : null,
+        leaveSlot: input.leaveSlot,
+      });
+      setEvents(await fetchEvents(from, to));
+      await reloadBalance(from, to);
+      return true;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "일정 추가 실패");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** PDF 미리보기 체크리스트에서 고른 행들을 /api/events로 반영 (DB 마이그레이션 없음) */
+  async function applyPdfRows(rows: ScheduleApplyRow[], year: number, month: number) {
+    const mm = String(month).padStart(2, "0");
+    const mFrom = `${year}-${mm}-01`;
+    const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const mTo = `${year}-${mm}-${String(lastDayOfMonth).padStart(2, "0")}`;
+    const existing = await fetchEvents(mFrom, mTo);
+    const have = new Set(existing.map((e) => `${e.date}|${e.kind}`));
+    let created = 0;
+    let skipped = 0;
+    const failures: string[] = [];
+    for (const row of rows) {
+      const key = `${row.date}|${row.kind}`;
+      if (have.has(key)) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        await createEvent({
+          date: row.date,
+          kind: row.kind,
+          title: row.title,
+          leaveSlot: row.leaveSlot,
+        });
+        have.add(key);
+        created += 1;
+      } catch (error) {
+        failures.push(
+          `${row.label}: ${error instanceof Error ? error.message : "실패"}`,
+        );
+      }
+    }
+    setError(null);
+    if (failures.length > 0) {
+      setError(
+        `${created}건 반영 · ${skipped}건 건너뜀 · ${failures.length}건 실패 (${failures[0]})`,
+      );
+    }
+    setLayout("calendar");
+    setView("month");
+    if (cursor && cursor.year === year && cursor.month === month - 1 && from && to) {
+      setEvents(await fetchEvents(from, to));
+      await reloadBalance(from, to);
+    } else {
+      setCursor({ year, month: month - 1 });
+    }
   }
 
   async function onBulkRegister() {
@@ -881,6 +836,8 @@ export function CalendarPanel({ setError }: Props) {
     setBalance({
       remaining: data.report.remaining,
       earned: data.report.earned,
+      usedSub: data.report.usedSub,
+      usedAnnual: data.report.usedAnnual,
       warnings: data.report.warnings,
     });
   }
@@ -893,18 +850,16 @@ export function CalendarPanel({ setError }: Props) {
       fetchCalendar(from, to),
       fetchEvents(from, to),
       fetchLeaveBalance(from, to),
-      fetchTasksInRange(from, to),
-      fetchTaskLabels().catch(() => [] as TaskLabelDto[]),
     ])
-      .then(([dayRows, eventRows, leave, tasks, labels]) => {
+      .then(([dayRows, eventRows, leave]) => {
         if (cancelled) return;
         setDays(dayRows);
         setEvents(eventRows);
-        setTimelineTasks(tasks);
-        setTaskLabels(labels);
         setBalance({
           remaining: leave.report.remaining,
           earned: leave.report.earned,
+          usedSub: leave.report.usedSub,
+          usedAnnual: leave.report.usedAnnual,
           warnings: leave.report.warnings,
         });
       })
@@ -989,6 +944,8 @@ export function CalendarPanel({ setError }: Props) {
     return map;
   }, [events]);
 
+  const selectedEvents = selected ? (eventsByDate.get(selected) ?? []) : [];
+
   const cells = useMemo(() => {
     if (!cursor) return [] as (string | null)[];
     const firstWeekday = new Date(
@@ -1033,95 +990,6 @@ export function CalendarPanel({ setError }: Props) {
         return (a.startTime || "").localeCompare(b.startTime || "");
       });
   }, [visibleEvents, cursor, isWeekScope, activeWeekKeys]);
-
-  const labelById = useMemo(() => {
-    const map = new Map<string, TaskLabelDto>();
-    for (const label of taskLabels) map.set(label.id, label);
-    return map;
-  }, [taskLabels]);
-
-  const timelineRows = useMemo(() => {
-    const rangeStart =
-      isWeekScope && activeWeekKeys.length === 7
-        ? activeWeekKeys[0]!
-        : monthFrom;
-    const rangeEnd =
-      isWeekScope && activeWeekKeys.length === 7
-        ? activeWeekKeys[6]!
-        : monthTo;
-    if (!rangeStart || !rangeEnd) {
-      return [] as {
-        date: string;
-        work: CalendarEvent[];
-        tasks: Task[];
-      }[];
-    }
-
-    const workMap = new Map<string, CalendarEvent[]>();
-    for (const event of monthAgenda) {
-      if (eventCategory(event.kind) !== "work") continue;
-      const list = workMap.get(event.date) ?? [];
-      list.push(event);
-      workMap.set(event.date, list);
-    }
-
-    const taskMap = new Map<string, Task[]>();
-    for (const task of timelineTasks) {
-      const date = task.scheduledDate || task.dueDate || task.day || null;
-      if (!date || date < rangeStart || date > rangeEnd) continue;
-      const list = taskMap.get(date) ?? [];
-      list.push(task);
-      taskMap.set(date, list);
-    }
-
-    const dates: string[] =
-      isWeekScope && activeWeekKeys.length === 7
-        ? [...activeWeekKeys]
-        : (() => {
-            const out: string[] = [];
-            let cursorDate = rangeStart;
-            while (cursorDate <= rangeEnd) {
-              out.push(cursorDate);
-              cursorDate = shiftDateKey(cursorDate, 1);
-            }
-            return out;
-          })();
-
-    return dates.map((date) => {
-      const work = [...(workMap.get(date) ?? [])].sort((a, b) =>
-        (a.startTime || "").localeCompare(b.startTime || ""),
-      );
-      const tasks = [...(taskMap.get(date) ?? [])]
-        .filter((task) => !isPlanMealTask(task))
-        .filter((task) => {
-          if (timelineLabelFilter === "all") return true;
-          if (timelineLabelFilter === "none") return !task.labelId;
-          return task.labelId === timelineLabelFilter;
-        })
-        .sort((a, b) => {
-          const ta =
-            a.scheduledTime ||
-            a.time ||
-            (a.status === "done" ? "99:99" : "00:00");
-          const tb =
-            b.scheduledTime ||
-            b.time ||
-            (b.status === "done" ? "99:99" : "00:00");
-          const byTime = ta.localeCompare(tb);
-          if (byTime !== 0) return byTime;
-          return a.sortOrder - b.sortOrder;
-        });
-      return { date, work, tasks };
-    });
-  }, [
-    monthAgenda,
-    timelineTasks,
-    timelineLabelFilter,
-    isWeekScope,
-    activeWeekKeys,
-    monthFrom,
-    monthTo,
-  ]);
 
   function shiftMonth(delta: number) {
     if (!cursor) return;
@@ -1273,8 +1141,18 @@ export function CalendarPanel({ setError }: Props) {
     }
   }
 
-  const selectedMeta = selected ? byDate.get(selected) : undefined;
-  const selectedEvents = selected ? (eventsByDate.get(selected) ?? []) : [];
+  function goToDayFromAttendance(date: string) {
+    setLayout("calendar");
+    const [y, m] = date.split("-").map(Number);
+    if (y && m) setCursor({ year: y, month: m - 1 });
+    setWeekAnchor(date);
+    if (wide) {
+      setView("month");
+      setSelected(date);
+    } else {
+      openWeek(date);
+    }
+  }
 
   if (!cursor || !today || !selected) {
     return (
@@ -1482,62 +1360,63 @@ export function CalendarPanel({ setError }: Props) {
       ) : null}
 
       {view === "month" ? (
-        <div
-          key={`month-${layout}`}
-          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto"
-        >
-          <div className="shrink-0 px-4 pb-2">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLeaveBalance((v) => !v)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
-                    showLeaveBalance
-                      ? "bg-[var(--totd-accent)] text-white"
-                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
-                  )}
-                >
-                  연차보기
-                </button>
-                {layout === "calendar" ? (
+        layout === "attendance" ? (
+          <AttendanceTab
+            year={cursor.year}
+            month={cursor.month + 1}
+            monthPrefix={`${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`}
+            events={visibleEvents}
+            balance={balance}
+            applicantName={applicantName}
+            onApplicantNameChange={onApplicantNameChange}
+            busy={busy}
+            onOpenPdfImport={() => setPdfOpen(true)}
+            onDeleteEvent={(id) => void onDeleteEvent(id)}
+            onGoDay={(date) => goToDayFromAttendance(date)}
+          />
+        ) : (
+          <div
+            key="month-calendar"
+            className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:overflow-hidden"
+          >
+            <div className="flex min-h-0 flex-col pb-2 lg:overflow-y-auto lg:pr-1">
+              <div className="shrink-0 px-4 pb-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={toggleBulkMode}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
+                      "inline-flex min-h-8 items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold transition-colors",
                       bulkMode
-                        ? "bg-[var(--totd-accent)] text-white"
-                        : "bg-[var(--totd-gray-100)] text-[#4E5968]",
+                        ? "bg-[var(--totd-accent)] text-[var(--totd-on-accent)]"
+                        : "bg-[var(--totd-hover)] text-[var(--foreground)]",
                     )}
                   >
                     <CheckSquare className="size-3.5" />
                     일괄등록
                   </button>
-                ) : null}
-                {bulkMode ? (
-                  <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[#8B95A1]">
-                    날짜를 눌러 선택하세요
-                  </p>
-                ) : null}
-              </div>
-              {showLeaveBalance && balance ? (
-                <div className="mt-2 rounded-2xl bg-[var(--totd-accent-wash-2)] px-3 py-2.5">
-                  <p className="text-[13px] font-bold text-[#191F28]">
-                    연차 {formatLeaveDays(balance.remaining.annual)}
-                  </p>
-                  <p className="mt-0.5 text-[12px] font-semibold text-[#4E5968]">
-                    대체휴무 {formatSubBuckets(balance.remaining.sub)}
-                  </p>
-                  <p className="mt-1 text-[10px] leading-snug text-[#8B95A1]">
-                    기초값 변경은 설정 탭에서 할 수 있어요.
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPdfOpen(true)}
+                    className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-[var(--totd-hover)] px-2.5 text-[12px] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--totd-accent-wash-2)]"
+                  >
+                    <FileUp className="size-3.5" />
+                    근무표 PDF
+                  </button>
+                  {stampTool ? (
+                    <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--totd-accent-ink)]">
+                      도장 선택됨 — 달력 날짜를 누르면 바로 찍혀요
+                    </p>
+                  ) : null}
+                  {bulkMode ? (
+                    <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--totd-muted)]">
+                      날짜를 눌러 선택하세요
+                    </p>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
+              </div>
 
-          {layout === "calendar" ? (
-            <div className="shrink-0 px-4 pb-2">
+              <div className="shrink-0 px-4 pb-2">
               {bulkMode ? (
                 <div className="mb-2 rounded-2xl bg-[var(--totd-accent-wash-2)] px-3 py-2.5">
                   <p className="text-[12px] font-bold text-[#191F28]">
@@ -1591,13 +1470,13 @@ export function CalendarPanel({ setError }: Props) {
                   </div>
                 </div>
               ) : null}
-              {isWeekScope && activeWeekKeys.length === 7 ? (
+                {isWeekScope && activeWeekKeys.length === 7 ? (
                 <div className="grid grid-cols-7 border-b border-[var(--totd-border)]/70 pb-2">
                   {activeWeekKeys.map((date, idx) => {
                     const meta = byDate.get(date);
                     const level = busyLevel(meta?.taskCount ?? 0);
                     const dayEvents = allEventsByDate.get(date) ?? [];
-                    const tags = dayCellTags(dayEvents, true, false);
+                    const tags = dayCellTags(dayEvents);
                     const isToday = date === today;
                     const isBulkPick = bulkMode && bulkSelected.includes(date);
                     const hasAny =
@@ -1697,486 +1576,28 @@ export function CalendarPanel({ setError }: Props) {
                     );
                   })}
                 </div>
-              ) : (
-                <div className="border-b border-[var(--totd-border)]/70 pb-2">
-                  <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-semibold">
-                    {WEEKDAYS.map((day, idx) => (
-                      <div
-                        key={day}
-                        className={cn(
-                          "py-0.5",
-                          idx === 0
-                            ? "text-[#F04452] dark:text-[#FF6B78]"
-                            : idx === 6
-                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                              : "text-[#8B95A1]",
-                        )}
-                      >
-                        {day}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-7 gap-y-1">
-                    {cells.map((date, index) => {
-                      if (!date)
-                        return (
-                          <div
-                            key={`blank-${index}`}
-                            className="h-[clamp(50px,12vw,60px)]"
-                          />
-                        );
-                      const meta = byDate.get(date);
-                      const level = busyLevel(meta?.taskCount ?? 0);
-                      const dayEvents = allEventsByDate.get(date) ?? [];
-                      const tags = dayCellTags(dayEvents, true, false);
-                      const isToday = date === today;
-                      const inMonth =
-                        Number(date.slice(5, 7)) === cursor.month + 1;
-                      const isBulkPick =
-                        bulkMode && bulkSelected.includes(date);
-                      const hasAny =
-                        tags.length > 0 ||
-                        level !== "empty" ||
-                        (meta?.dueOpenCount ?? 0) > 0;
-                      const busyDot = BUSY_DOT[level];
-                      const col = index % 7;
-                      const isSun = col === 0;
-                      const isSat = col === 6;
-                      const isCompSuggest =
-                        Boolean(compOffPickSource) &&
-                        suggestedCompOffSet.has(date);
-                      const isCompPickMode = Boolean(compOffPickSource);
-                      const isCompWeekendBlocked =
-                        isCompPickMode && isWeekendKst(date);
-                      return (
-                        <button
-                          key={date}
-                          type="button"
-                          onClick={() => onDayPress(date)}
-                          disabled={busy && isCompPickMode}
-                          className={cn(
-                            "relative flex h-[clamp(50px,12vw,60px)] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 pb-0.5 transition-colors hover:bg-[var(--totd-gray-50)] active:scale-95",
-                            isBulkPick && "bg-[var(--totd-gray-100)] ring-1 ring-[#191F28]/30",
-                            isCompSuggest &&
-                              "bg-[#E4F6FB] ring-1 ring-[#0B8FB8]/40",
-                            isCompWeekendBlocked && "opacity-30",
-                            !inMonth && "opacity-35",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "grid size-[24px] shrink-0 place-items-center rounded-full text-[12.5px] leading-none tabular-nums transition-colors",
-                              isBulkPick
-                                ? "bg-[#191F28] font-bold text-white"
-                                : isCompSuggest
-                                  ? "bg-[#0B8FB8] font-bold text-white"
-                                  : isToday
-                                    ? "bg-[var(--totd-accent)] font-bold text-white"
-                                    : hasAny
-                                      ? cn(
-                                          "font-bold",
-                                          isSun
-                                            ? "text-[#F04452] dark:text-[#FF6B78]"
-                                            : isSat
-                                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                              : "text-[#191F28]",
-                                        )
-                                      : cn(
-                                          "font-medium",
-                                          isSun
-                                            ? "text-[#F04452] dark:text-[#FF6B78]"
-                                            : isSat
-                                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                              : "text-[#4E5968]",
-                                        ),
-                            )}
-                          >
-                            {Number(date.slice(8))}
-                          </span>
-                          {tags.length > 0 ? (
-                            <span className="flex w-full flex-col items-center gap-0.5 px-0.5">
-                              {tags.map((tag) => (
-                                <span
-                                  key={tag.key}
-                                  className={cn(
-                                    "w-full truncate rounded-[4px] px-1 py-px text-center text-[8.5px] font-bold leading-tight tracking-tight",
-                                    KIND_TONE[tag.kind],
-                                  )}
-                                >
-                                  {tag.label}
-                                </span>
-                              ))}
-                            </span>
-                          ) : null}
-                          {(meta?.dueOpenCount ?? 0) > 0 ||
-                          (tags.length === 0 && busyDot) ? (
-                            <span
-                              className="mt-auto flex h-[5px] items-center justify-center gap-0.5"
-                              aria-hidden
-                            >
-                              {(meta?.dueOpenCount ?? 0) > 0 ? (
-                                <span
-                                  className="size-[4px] rounded-full bg-[var(--totd-accent)]"
-                                  title={`마감 할 일 ${meta?.dueOpenCount}개`}
-                                />
-                              ) : null}
-                              {tags.length === 0 &&
-                              busyDot &&
-                              (meta?.dueOpenCount ?? 0) === 0 ? (
-                                <span
-                                  className={cn(
-                                    "size-[4px] rounded-full",
-                                    busyDot,
-                                  )}
-                                />
-                              ) : null}
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          <div
-            className={cn(
-              "mb-3 space-y-1",
-              layout === "calendar" ? "mx-4 mt-1" : "mx-3 mt-0",
-            )}
-          >
-            {layout === "schedule" ? (
-              cells.length === 0 ? (
-                <p className="px-1 py-8 text-center text-[13px] text-[#8B95A1]">
-                  달력을 불러오는 중이에요.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                {taskLabels.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1.5 px-0.5">
-                    <span className="text-[11px] font-bold text-[#8B95A1]">
-                      할 일
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTimelineLabelFilter("all")}
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-                        timelineLabelFilter === "all"
-                          ? "bg-[#191F28] text-white"
-                          : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
-                      )}
-                    >
-                      전체
-                    </button>
-                    {taskLabels.map((label) => (
-                      <button
-                        key={label.id}
-                        type="button"
-                        onClick={() =>
-                          setTimelineLabelFilter((prev) =>
-                            prev === label.id ? "all" : label.id,
-                          )
-                        }
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-                          timelineLabelFilter === label.id
-                            ? "text-white"
-                            : "bg-[var(--totd-gray-100)] text-[#4E5968]",
-                        )}
-                        style={
-                          timelineLabelFilter === label.id
-                            ? { backgroundColor: label.color }
-                            : undefined
-                        }
-                      >
-                        <span
-                          className="size-1.5 rounded-full"
-                          style={{ backgroundColor: label.color }}
-                        />
-                        {label.name}
-                      </button>
-                    ))}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setTimelineLabelFilter((prev) =>
-                          prev === "none" ? "all" : "none",
-                        )
-                      }
-                      className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
-                        timelineLabelFilter === "none"
-                          ? "bg-[#4E5968] text-white"
-                          : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
-                      )}
-                    >
-                      미분류
-                    </button>
-                  </div>
-                ) : null}
-                {isWeekScope && activeWeekKeys.length === 7 ? (
-                  <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[var(--totd-border)]">
-                    {activeWeekKeys.map((date, idx) => {
-                      const row = timelineRows.find((item) => item.date === date);
-                      const work = row?.work ?? [];
-                      const tasks = row?.tasks ?? [];
-                      const shift = workDateBubble(work, workShiftBubbles);
-                      const otherWork = work.filter(
-                        (event) => !isWorkShiftSurfaceKind(event.kind),
-                      );
-                      const empty =
-                        !shift && otherWork.length === 0 && tasks.length === 0;
-                      const isToday = date === today;
-                      const isSun = idx === 0;
-                      const isSat = idx === 6;
-                      return (
-                        <button
-                          key={`tl-wk-${date}`}
-                          type="button"
-                          onClick={() => onDayPress(date)}
-                          className={cn(
-                            "flex w-full items-stretch text-left transition-colors hover:bg-[var(--totd-gray-50)]",
-                            isToday && "bg-[var(--totd-accent-wash)]",
-                            empty ? "min-h-8" : "min-h-11",
-                          )}
-                        >
-                          <div className="flex w-12 shrink-0 flex-col items-center justify-center py-1">
-                            <span
-                              className={cn(
-                                "grid size-5 place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
-                                isToday
-                                  ? "bg-[#F04452] text-white"
-                                  : isSun
-                                    ? "text-[#F04452] dark:text-[#FF6B78]"
-                                    : isSat
-                                      ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                      : "text-[#191F28]",
-                              )}
-                            >
-                              {Number(date.slice(8))}
-                            </span>
-                            <span
-                              className={cn(
-                                "mt-0.5 text-[10px] font-semibold leading-none",
-                                isToday
-                                  ? "text-[#F04452]"
-                                  : isSun
-                                    ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
-                                    : isSat
-                                      ? "text-[var(--totd-accent)]/75 dark:text-[var(--totd-accent-light)]/75"
-                                      : "text-[#8B95A1]",
-                              )}
-                            >
-                              {WEEKDAYS[idx]}
-                            </span>
-                            {shift ? (
-                              <span
-                                className="mt-0.5 text-[10px] leading-none font-bold"
-                                style={{ color: shift.ink }}
-                              >
-                                {shift.label}
-                              </span>
-                            ) : null}
-                            {otherWork.map((event) => (
-                              <span
-                                key={event.id}
-                                className="mt-0.5 max-w-full truncate px-0.5 text-[10px] leading-none font-bold text-[#4E5968]"
-                              >
-                                {KIND_SHORT[event.kind]}
-                                {event.leaveSlot
-                                  ? SLOT_LABEL[event.leaveSlot]
-                                  : ""}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-1 pr-2 pl-1">
-                            {tasks.map((task) => {
-                              const label = task.labelId
-                                ? labelById.get(task.labelId)
-                                : undefined;
-                              const when =
-                                task.scheduledTime ||
-                                (task.dueDate === date && task.time
-                                  ? task.time
-                                  : "");
-                              return (
-                                <div
-                                  key={task.id}
-                                  className={cn(
-                                    "flex min-w-0 items-center gap-1.5 border-l-2 pl-1.5 text-[12px] font-semibold text-[#191F28]",
-                                    task.status === "done" &&
-                                      "text-[#8B95A1] line-through opacity-60",
-                                  )}
-                                  style={{
-                                    borderLeftColor: label?.color ?? "transparent",
-                                  }}
-                                >
-                                  {when ? (
-                                    <span className="shrink-0 text-[11px] tabular-nums text-[#8B95A1]">
-                                      {formatHm(when)}
-                                    </span>
-                                  ) : null}
-                                  <span className="min-w-0 truncate">
-                                    {task.title}
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
                 ) : (
-                <div className="overflow-hidden">
-                  <div className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-0.5">
-                    {WORK_SHIFT_COLOR_ORDER.map((kind) => {
-                      const chip = workShiftBubbles[kind];
-                      if (!chip) return null;
-                      return (
-                        <span
-                          key={kind}
-                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#8B95A1]"
-                        >
-                          <span
-                            className="h-2 w-3.5 rounded-[3px]"
-                            style={{ backgroundColor: chip.bg }}
-                          />
-                          {chip.label}
-                        </span>
-                      );
-                    })}
-                  </div>
-                  <div className="grid grid-cols-7 pb-1">
-                    {WEEKDAYS.map((day, index) => (
-                      <div
-                        key={`flow-${day}`}
-                        className={cn(
-                          "text-center text-[11px] font-bold",
-                          index === 0
-                            ? "text-[#F04452]"
-                            : index === 6
-                              ? "text-[var(--totd-accent)]"
-                              : "text-[#B0B8C1]",
-                        )}
-                      >
-                        {day}
-                      </div>
-                    ))}
-                  </div>
-                  {(() => {
-                    const weeks: (string | null)[][] =
-                      isWeekScope && activeWeekKeys.length === 7
-                        ? [activeWeekKeys]
-                        : Array.from(
-                            { length: Math.ceil(cells.length / 7) },
-                            (_, week) => cells.slice(week * 7, week * 7 + 7),
-                          );
-                    const laneCap = weeks.length === 1 ? 8 : 3;
-                    return weeks.map((slice, week) => {
-                    const byDate = new Map(
-                      timelineRows.map((row) => [row.date, row] as const),
-                    );
-                    const bars = flowBarsForWeek(slice, byDate, labelById, laneCap);
-                    const lanes = bars.reduce((max, bar) => Math.max(max, bar.lane), -1) + 1;
-                    return (
-                      <div key={`flow-week-${slice[0] ?? week}`} className="mb-2">
-                        <div className="grid grid-cols-7">
-                          {slice.map((date, index) => {
-                            if (!date) {
-                              return <div key={`flow-blank-${week}-${index}`} className="h-7" />;
-                            }
-                            const inMonth = date.slice(0, 7) === (monthFrom ?? "").slice(0, 7);
-                            const isSun = index === 0;
-                            const isSat = index === 6;
-                            const isToday = date === today;
-                            const shift = workDateBubble(
-                              byDate.get(date)?.work,
-                              workShiftBubbles,
-                            );
-                            return (
-                              <button
-                                key={date}
-                                type="button"
-                                onClick={() => openWeek(date)}
-                                title={shift?.label}
-                                className={cn(
-                                  "flex h-7 w-full items-center justify-center px-1",
-                                  !inMonth && !isWeekScope && "opacity-35",
-                                )}
-                              >
-                                <span
-                                  className="flex h-4 w-full items-center justify-center rounded-[4px]"
-                                  style={
-                                    shift
-                                      ? { backgroundColor: shift.bg }
-                                      : undefined
-                                  }
-                                >
-                                  <span
-                                    className={cn(
-                                      "grid size-4 place-items-center rounded-full text-[11px] font-semibold tabular-nums leading-none",
-                                      isToday
-                                        ? "bg-[#F04452] text-white"
-                                        : shift
-                                          ? ""
-                                          : isSun
-                                            ? "text-[#F04452]"
-                                            : isSat
-                                              ? "text-[var(--totd-accent)]"
-                                              : "text-[#191F28]",
-                                    )}
-                                    style={
-                                      !isToday && shift
-                                        ? { color: shift.text }
-                                        : undefined
-                                    }
-                                  >
-                                    {Number(date.slice(8))}
-                                  </span>
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <div
-                          className="relative mt-0.5"
-                          style={{ height: Math.max(lanes, 0) * 18 }}
-                        >
-                          {bars.map((bar) => (
-                            <button
-                              key={bar.id}
-                              type="button"
-                              onClick={() => openWeek(bar.date)}
-                              title={bar.label}
-                              className="absolute truncate rounded-[4px] px-1 text-left text-[10px] font-bold leading-4"
-                              style={{
-                                left: `calc(${bar.start} * 100% / 7 + 1px)`,
-                                width: `calc(${bar.span} * 100% / 7 - 2px)`,
-                                top: bar.lane * 18,
-                                height: 16,
-                                backgroundColor: bar.bg,
-                                color: textColorOnBar(bar.bg),
-                              }}
-                            >
-                              {bar.span === 1 && bar.label.length > 6
-                                ? `${bar.label.slice(0, 5)}…`
-                                : bar.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                    });
-                  })()}
-                </div>
+                  <MonthCalendarGrid
+                    monthIndex={cursor.month}
+                    cells={cells}
+                    today={today}
+                    selected={selected}
+                    byDate={byDate}
+                    allEventsByDate={allEventsByDate}
+                    recommendedSet={recommendedSet}
+                    suggestedSet={suggestedCompOffSet}
+                    pickMode={Boolean(compOffPickSource)}
+                    bulkMode={bulkMode}
+                    bulkSelected={bulkSelected}
+                    stampTool={stampTool}
+                    busy={busy}
+                    onDayPress={onDayPress}
+                  />
                 )}
-                </div>
-              )
-            ) : isWeekScope && activeWeekKeys.length === 7 ? (
+              </div>
+
+          <div className="mx-4 mt-1 mb-3 space-y-1">
+            {isWeekScope && activeWeekKeys.length === 7 ? (
               <div className="mt-1 overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[var(--totd-border)]">
                 {activeWeekKeys.map((date, idx) => {
                   const dayEvents = eventsByDate.get(date) ?? [];
@@ -2330,11 +1751,37 @@ export function CalendarPanel({ setError }: Props) {
             )}
           </div>
 
-        </div>
+            </div>
+
+            <aside className="shrink-0 border-t border-[var(--totd-border)] lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l">
+              <CalendarSidePanel
+                selected={selected}
+                selectedEvents={selectedEvents}
+                events={visibleEvents}
+                balance={balance}
+                applicantName={applicantName}
+                stampTool={stampTool}
+                onStampToolChange={setStampTool}
+                busy={busy}
+                recommendations={recommendations}
+                onSelectDate={(date) => {
+                  setView("month");
+                  setSelected(date);
+                }}
+                onDeleteEvent={(id) => void onDeleteEvent(id)}
+                onWeekView={(date) => openWeek(date)}
+                onRegisterLeave={onRegisterLeaveFromPanel}
+              />
+            </aside>
+          </div>
+        )
       ) : (
         <div
           key="week"
-          className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+          className={cn(
+            "totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain",
+            wide && "mx-auto w-full max-w-[760px]",
+          )}
         >
           <div className="sticky top-0 z-[1] shrink-0 bg-white px-3 pb-1.5">
             <div className="grid grid-cols-7 border-b border-[var(--totd-border)]/70 pb-1.5">
@@ -2622,6 +2069,7 @@ export function CalendarPanel({ setError }: Props) {
                             onSwapWithChange={setSwapWith}
                             swapDate={swapDate}
                             onSwapDateChange={setSwapDate}
+                            applicantName={applicantName}
                           />
                         </div>
                       ) : null}
@@ -2886,6 +2334,7 @@ export function CalendarPanel({ setError }: Props) {
                               applyDate={selected}
                               sourceDate={sourceDay || null}
                               leaveSlot={leaveSlot}
+                              applicantName={applicantName}
                             />
                           </div>
                         ) : null}
@@ -2980,6 +2429,15 @@ export function CalendarPanel({ setError }: Props) {
           </div>
         </div>
       )}
+
+      {pdfOpen ? (
+        <SchedulePdfImport
+          applicantName={applicantName}
+          onApplicantNameChange={onApplicantNameChange}
+          onClose={() => setPdfOpen(false)}
+          onApply={applyPdfRows}
+        />
+      ) : null}
     </div>
   );
 }
