@@ -1609,7 +1609,7 @@ export function TodayPlanBlocksPanel({
             >
               <div className="pb-3">
               <div
-                className="grid grid-cols-[38px_1fr]"
+                className="grid grid-cols-[56px_1fr]"
                 style={{ height: laneHeight }}
                 onDragOver={onTimelineDragOver}
                 onDragLeave={(e) => {
@@ -1650,7 +1650,7 @@ export function TodayPlanBlocksPanel({
                     />
                     <span
                       className={cn(
-                        "pointer-events-none absolute right-2 -translate-y-1/2 text-[11px] leading-none tabular-nums text-[#191F28] dark:text-[#E8ECF2]",
+                        "pointer-events-none absolute right-3 -translate-y-1/2 text-[11px] leading-none tabular-nums text-[#191F28] dark:text-[#E8ECF2]",
                         major ? "font-semibold" : "font-medium",
                       )}
                       style={{ top: topForMinutes(min) }}
