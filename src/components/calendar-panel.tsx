@@ -31,6 +31,7 @@ import {
   createEvent,
   fetchCalendar,
   fetchDay,
+  fetchDayLogs,
   fetchEvents,
   fetchLeaveBalance,
   fetchTasksInRange,
@@ -50,6 +51,20 @@ import {
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
+import {
+  EXAM_KEYWORD_STORAGE_KEY,
+  examKeywordMatches,
+  filterEventsByExamKeyword,
+  loadExamKeyword,
+  saveExamKeyword,
+} from "@/lib/exam-keyword-filter";
+import {
+  gtelp2027ExamDays,
+  gtelp2027ExamTitle,
+  gtelp2027ScoreDays,
+  gtelp2027ScoreTitle,
+  type GtelpBulkSummary,
+} from "@/lib/gtelp-2027-schedule";
 import { collectPublicHolidayDates } from "@/lib/korean-holidays";
 import { substituteEarnedForWork } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
@@ -96,6 +111,7 @@ import {
   type CalendarEvent,
   type CalendarEventCategory,
   type CalendarEventKind,
+  type DayClockLog,
   type DayLog,
   type LeaveSlot,
   type Task,
@@ -237,6 +253,12 @@ export function CalendarPanel({ setError, wide = false }: Props) {
   const [applicantName, setApplicantName] = useState(() => loadApplicantName());
   /** 1년 미만 월차 자동 계산용 입사일 (localStorage에만 저장) */
   const [hireDate, setHireDate] = useState(() => loadHireDate());
+  /** 담당 시험 키워드 (localStorage에만 저장, 기본 빈 값) */
+  const [examKeyword, setExamKeyword] = useState(() => loadExamKeyword());
+  /** 이번 달 실제 출퇴근 기록 (day_logs) */
+  const [clockLogs, setClockLogs] = useState<DayClockLog[]>([]);
+  /** 오른쪽 패널에서 대휴 칩을 고른 동안에만 달력에 추천 점을 표시 */
+  const [compOffPickActive, setCompOffPickActive] = useState(false);
   const [pdfOpen, setPdfOpen] = useState(false);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
@@ -360,10 +382,18 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     saveHireDate(date);
   }
 
-  /** 다른 창·탭에서 입사일을 바꾼 경우에도 달력·근태 화면이 함께 맞춰지게 */
+  function onExamKeywordChange(keyword: string) {
+    setExamKeyword(keyword);
+    saveExamKeyword(keyword);
+  }
+
+  /** 다른 창·탭에서 입사일·담당 시험을 바꾼 경우에도 달력·근태 화면이 함께 맞춰지게 */
   useEffect(() => {
     function onStorage(event: StorageEvent) {
       if (event.key === HIRE_DATE_STORAGE_KEY) setHireDate(loadHireDate());
+      if (event.key === EXAM_KEYWORD_STORAGE_KEY) {
+        setExamKeyword(loadExamKeyword());
+      }
     }
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -793,6 +823,155 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     }
   }
 
+  /**
+   * 2027 지텔프 정기시험 25회 일괄 등록 (idempotent).
+   * - 시험일(일요일): work_exam (17:00–25:00)
+   * - 다음 날 월요일: work_night_out (12:00–17:30), 월요일이 공휴일이면 건너뜀
+   * - 점수발표일(금요일): other “지텔프 점수발표 (제N회)”
+   * 이미 등록된 날짜는 /api/events를 호출하지 않고 건너뛴다.
+   */
+  async function registerGtelp2027(): Promise<GtelpBulkSummary> {
+    const summary: GtelpBulkSummary = {
+      examCreated: 0,
+      examSkipped: 0,
+      nightOutCreated: 0,
+      nightOutSkipped: 0,
+      nightOutHolidaySkipped: 0,
+      nightOutHolidayDates: [],
+      scoreCreated: 0,
+      scoreSkipped: 0,
+      failures: [],
+    };
+    setBusy(true);
+    setError(null);
+    try {
+      const existing = await fetchEvents("2027-01-01", "2027-12-31");
+      // 저장된 이벤트만 (시험 프로그램·자동 야출 합성 이벤트 id에는 ":"가 들어간다)
+      const stored = existing.filter((event) => !event.id.includes(":"));
+      const keys = new Set(stored.map((e) => `${e.date}|${e.kind}`));
+      const examDays = gtelp2027ExamDays();
+      const createdNightOuts = new Set<string>();
+
+      for (const day of examDays) {
+        const key = `${day.examDate}|work_exam`;
+        if (keys.has(key)) {
+          summary.examSkipped += 1;
+          continue;
+        }
+        try {
+          const { followUps } = await createEvent({
+            date: day.examDate,
+            kind: "work_exam",
+            title: gtelp2027ExamTitle(day.round),
+          });
+          keys.add(key);
+          summary.examCreated += 1;
+          for (const follow of followUps) {
+            if (
+              follow.kind === "work_night_out" &&
+              follow.date === day.nightOutDate
+            ) {
+              createdNightOuts.add(follow.date);
+            }
+          }
+        } catch (error) {
+          summary.failures.push(
+            `${day.examDate.slice(5)} 시험일: ${
+              error instanceof Error ? error.message : "실패"
+            }`,
+          );
+        }
+      }
+
+      for (const day of examDays) {
+        if (day.nightOutSkipped) {
+          summary.nightOutHolidaySkipped += 1;
+          summary.nightOutHolidayDates.push(day.nightOutDate);
+          continue;
+        }
+        const key = `${day.nightOutDate}|work_night_out`;
+        if (keys.has(key)) {
+          summary.nightOutSkipped += 1;
+          continue;
+        }
+        if (createdNightOuts.has(day.nightOutDate)) {
+          keys.add(key);
+          summary.nightOutCreated += 1;
+          continue;
+        }
+        const fullLeaveOnMonday = stored.some(
+          (event) =>
+            event.date === day.nightOutDate &&
+            (event.kind === "holiday" ||
+              event.kind === "annual_leave" ||
+              event.kind === "substitute_holiday"),
+        );
+        if (fullLeaveOnMonday) {
+          summary.nightOutSkipped += 1;
+          continue;
+        }
+        try {
+          await createEvent({
+            date: day.nightOutDate,
+            kind: "work_night_out",
+            title: EVENT_KIND_LABEL.work_night_out,
+          });
+          keys.add(key);
+          summary.nightOutCreated += 1;
+        } catch (error) {
+          summary.failures.push(
+            `${day.nightOutDate.slice(5)} 야출: ${
+              error instanceof Error ? error.message : "실패"
+            }`,
+          );
+        }
+      }
+
+      const storedScoreDates = new Set(
+        stored
+          .filter(
+            (event) =>
+              event.kind === "other" &&
+              event.title.includes("점수발표") &&
+              examKeywordMatches(event.title, "지텔프"),
+          )
+          .map((event) => event.date),
+      );
+      for (const score of gtelp2027ScoreDays()) {
+        if (storedScoreDates.has(score.scoreDate)) {
+          summary.scoreSkipped += 1;
+          continue;
+        }
+        try {
+          await createEvent({
+            date: score.scoreDate,
+            kind: "other",
+            title: gtelp2027ScoreTitle(score.round),
+          });
+          storedScoreDates.add(score.scoreDate);
+          summary.scoreCreated += 1;
+        } catch (error) {
+          summary.failures.push(
+            `${score.scoreDate.slice(5)} 점수발표: ${
+              error instanceof Error ? error.message : "실패"
+            }`,
+          );
+        }
+      }
+
+      if (from && to) {
+        setEvents(await fetchEvents(from, to));
+        await reloadBalance(from, to);
+      }
+      if (summary.failures.length > 0) {
+        setError(`일부 등록 실패: ${summary.failures[0]}`);
+      }
+      return summary;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onBulkRegister() {
     if (!from || !to || bulkSelected.length === 0) return;
     setBusy(true);
@@ -922,6 +1101,25 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     activeWeekKeys[6] > monthTo
       ? activeWeekKeys[6]
       : monthTo;
+  const monthKey = cursor
+    ? `${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`
+    : null;
+
+  // 이번 달 실제 출퇴근 기록(day_logs)을 불러와 근태 탭에 넘긴다
+  useEffect(() => {
+    if (!monthKey) return;
+    let cancelled = false;
+    fetchDayLogs(monthKey)
+      .then((logs) => {
+        if (!cancelled) setClockLogs(logs);
+      })
+      .catch(() => {
+        if (!cancelled) setClockLogs([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [monthKey, events]);
 
   // 입사일이 있으면 입사일부터 지금 보고 있는 기간 끝(또는 오늘)까지의 연차 사용 누계를 따로 센다
   useEffect(() => {
@@ -1031,9 +1229,21 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     return map;
   }, [days]);
 
-  const visibleEvents = useMemo(
+  const workEvents = useMemo(
     () => events.filter((e) => eventCategory(e.kind) === "work"),
     [events],
+  );
+
+  /** 화면 표시용: 담당 시험 키워드가 있으면 다른 시험 공지는 숨긴다 */
+  const displayEvents = useMemo(
+    () => filterEventsByExamKeyword(events, examKeyword),
+    [events, examKeyword],
+  );
+
+  /** 표시용 근무·휴무 이벤트 (개인 일정 제외) */
+  const visibleEvents = useMemo(
+    () => displayEvents.filter((e) => eventCategory(e.kind) === "work"),
+    [displayEvents],
   );
 
   const eventsByDate = useMemo(() => {
@@ -1048,13 +1258,13 @@ export function CalendarPanel({ setError, wide = false }: Props) {
 
   const allEventsByDate = useMemo(() => {
     const map = new Map<string, CalendarEvent[]>();
-    for (const event of events) {
+    for (const event of displayEvents) {
       const list = map.get(event.date) ?? [];
       list.push(event);
       map.set(event.date, list);
     }
     return map;
-  }, [events]);
+  }, [displayEvents]);
 
   const selectedEvents = selected ? (eventsByDate.get(selected) ?? []) : [];
 
@@ -1481,10 +1691,14 @@ export function CalendarPanel({ setError, wide = false }: Props) {
             onApplicantNameChange={onApplicantNameChange}
             hireDate={hireDate}
             onHireDateChange={onHireDateChange}
+            examKeyword={examKeyword}
+            onExamKeywordChange={onExamKeywordChange}
+            clockLogs={clockLogs}
             busy={busy}
             onOpenPdfImport={() => setPdfOpen(true)}
             onDeleteEvent={(id) => void onDeleteEvent(id)}
             onGoDay={(date) => goToDayFromAttendance(date)}
+            onBulkRegisterGtelp2027={registerGtelp2027}
           />
         ) : (
           <div
@@ -1683,6 +1897,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                     byDate={byDate}
                     allEventsByDate={allEventsByDate}
                     recommendedSet={recommendedSet}
+                    showRecommended={compOffPickActive}
                     suggestedSet={suggestedCompOffSet}
                     pickMode={Boolean(compOffPickSource)}
                     bulkMode={bulkMode}
@@ -1855,7 +2070,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
               <CalendarSidePanel
                 selected={selected}
                 selectedEvents={selectedEvents}
-                events={visibleEvents}
+                events={workEvents}
                 balance={displayBalance}
                 applicantName={applicantName}
                 stampTool={stampTool}
@@ -1870,6 +2085,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                 onWeekView={(date) => openWeek(date)}
                 onRegisterLeave={onRegisterLeaveFromPanel}
                 onToggleWorkShift={onToggleWorkShift}
+                onCompOffPickChange={setCompOffPickActive}
               />
             </aside>
           </div>
@@ -2533,6 +2749,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
           onApplicantNameChange={onApplicantNameChange}
           onClose={() => setPdfOpen(false)}
           onApply={applyPdfRows}
+          examKeyword={examKeyword}
         />
       ) : null}
     </div>

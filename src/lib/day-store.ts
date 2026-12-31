@@ -34,6 +34,7 @@ import type {
   CalendarDay,
   ChecklistItem,
   ChecklistTemplate,
+  DayClockLog,
   DayLog,
   Learning,
   LeaveSlot,
@@ -2553,6 +2554,37 @@ export async function listCalendar(
   }
 
   return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 월별 실제 출퇴근 기록 (clock_in_at / clock_out_at 이 있는 날만) */
+export async function listDayClockLogs(
+  ownerSub: string,
+  stage: string,
+  from: string,
+  to: string,
+): Promise<DayClockLog[]> {
+  const rows = await sql<{
+    day: string | Date;
+    work_form: string | null;
+    clock_in_at: string | Date | null;
+    clock_out_at: string | Date | null;
+  }>(
+    `select day::text as day, work_form, clock_in_at, clock_out_at
+     from day_logs
+     where owner_sub = $1
+       and stage = $2
+       and day >= $3::date
+       and day <= $4::date
+       and (clock_in_at is not null or clock_out_at is not null)
+     order by day asc`,
+    [ownerSub, stage, from, to],
+  );
+  return rows.map((row) => ({
+    date: toDateKey(row.day),
+    workForm: (row.work_form as WorkForm | null) ?? "day_office",
+    clockInAt: toIso(row.clock_in_at),
+    clockOutAt: toIso(row.clock_out_at),
+  }));
 }
 
 export async function listTips(

@@ -8,6 +8,7 @@ import {
   type PdfTextItem,
   type ScheduleApplyRow,
 } from "@/lib/schedule-pdf-parser";
+import { isExamNoticeHidden } from "@/lib/exam-keyword-filter";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   onApplicantNameChange: (name: string) => void;
   onClose: () => void;
   onApply: (rows: ScheduleApplyRow[], year: number, month: number) => Promise<void>;
+  /** 담당 시험 키워드 — 비어 있으면 모든 공지를 보여준다 */
+  examKeyword: string;
 };
 
 /** 브라우저에서 pdfjs로 텍스트 아이템(위치 포함)을 뽑는다 (서버 비용 0 · 로컬 처리) */
@@ -62,6 +65,7 @@ export function SchedulePdfImport({
   onApplicantNameChange,
   onClose,
   onApply,
+  examKeyword,
 }: Props) {
   const [items, setItems] = useState<PdfTextItem[] | null>(null);
   const [unchecked, setUnchecked] = useState<Set<string>>(() => new Set());
@@ -80,9 +84,20 @@ export function SchedulePdfImport({
     () => (result ? scheduleApplyRows(result) : []),
     [result],
   );
-  const checkedRows = rows.filter((r) => !unchecked.has(r.id));
-  const shiftRows = rows.filter((r) => r.category === "shift");
-  const noticeRows = rows.filter((r) => r.category === "notice");
+  /** 담당 시험 키워드가 있으면 다른 시험일·점수발표일 공지는 미리보기에서 숨긴다 */
+  const visibleRows = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          row.category === "shift" ||
+          !isExamNoticeHidden(row.title || row.label, examKeyword),
+      ),
+    [rows, examKeyword],
+  );
+  const hiddenNoticeCount = rows.length - visibleRows.length;
+  const checkedRows = visibleRows.filter((r) => !unchecked.has(r.id));
+  const shiftRows = visibleRows.filter((r) => r.category === "shift");
+  const noticeRows = visibleRows.filter((r) => r.category === "notice");
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -267,20 +282,27 @@ export function SchedulePdfImport({
                   {result.monthLabel}
                 </p>
                 <p className="text-[11px] font-medium text-[var(--totd-muted)]">
-                  내 근무·휴무 {result.shifts.length}건 · 공지 {result.notices.length}건
+                  내 근무·휴무 {shiftRows.length}건 · 공지 {noticeRows.length}건
                 </p>
               </div>
 
               {result.warnings.map((w) => (
                 <p
                   key={w}
-                  className="rounded-xl bg-[var(--totd-warm-soft)] px-3 py-2 text-[11px] font-medium leading-relaxed text-[var(--totd-warm-ink)]"
+                  className="rounded-xl bg-[var(--totd-danger-soft)] px-3 py-2 text-[11px] font-medium leading-relaxed text-[var(--totd-danger-ink)]"
                 >
                   {w}
                 </p>
               ))}
 
-              {rows.length > 0 ? (
+              {examKeyword.trim() ? (
+                <p className="px-1 text-[11px] font-medium leading-relaxed text-[var(--totd-muted)]">
+                  담당 시험 “{examKeyword.trim()}” 필터 적용 — 다른 시험 공지{" "}
+                  {hiddenNoticeCount}건 숨김
+                </p>
+              ) : null}
+
+              {visibleRows.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-1">
                     <p className="text-[11px] font-semibold text-[var(--totd-muted)]">
@@ -289,14 +311,14 @@ export function SchedulePdfImport({
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => toggleGroup(rows, true)}
+                        onClick={() => toggleGroup(visibleRows, true)}
                         className="min-h-8 rounded-lg px-2 text-[11px] font-medium text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-wash-2)]"
                       >
                         전체 선택
                       </button>
                       <button
                         type="button"
-                        onClick={() => toggleGroup(rows, false)}
+                        onClick={() => toggleGroup(visibleRows, false)}
                         className="min-h-8 rounded-lg px-2 text-[11px] font-medium text-[var(--totd-muted)] hover:bg-[var(--totd-hover)]"
                       >
                         전체 해제
