@@ -256,7 +256,7 @@ export function AttendanceTab({
     <div className="totd-zoom min-h-0 flex-1 overflow-y-auto px-4 pb-6">
       <div className="mx-auto w-full max-w-[880px] space-y-3 pt-1">
         {/* ── 내 이름 + 입사일 + 근무표 PDF */}
-        <div className="rounded-2xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-3">
+        <div className="rounded-2xl bg-[var(--totd-surface)] p-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[140px] flex-1">
               <span className="block text-[11px] font-semibold text-[var(--totd-muted)]">
@@ -267,7 +267,7 @@ export function AttendanceTab({
                 value={applicantName}
                 onChange={(event) => onApplicantNameChange(event.target.value)}
                 placeholder="양식·근무표에 쓸 이름"
-                className="mt-1 h-9 w-full rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] px-3 text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--totd-muted)] focus-visible:border-[var(--totd-accent)]"
+                className="mt-1 h-9 w-full rounded-xl bg-[var(--totd-gray-100)] px-3 text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--totd-muted)] focus-visible:shadow-[inset_0_0_0_1px_var(--totd-accent)]"
               />
             </label>
             <div className="min-w-[150px] flex-1">
@@ -282,7 +282,7 @@ export function AttendanceTab({
                   <button
                     type="button"
                     onClick={() => onHireDateChange("")}
-                    className="-my-1 inline-flex min-h-6 items-center rounded-md px-1 text-[11px] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]"
+                    className="-my-1 inline-flex min-h-8 items-center rounded-md px-2 text-[11px] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]"
                   >
                     지우기
                   </button>
@@ -294,13 +294,13 @@ export function AttendanceTab({
                 value={hireDate}
                 onChange={(event) => onHireDateChange(event.target.value)}
                 aria-label="입사일 (1년 미만 월차 자동 계산)"
-                className="mt-1 h-9 w-full rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] px-3 text-[13px] font-medium tabular-nums text-[var(--foreground)] outline-none focus-visible:border-[var(--totd-accent)]"
+                className="mt-1 h-9 w-full rounded-xl bg-[var(--totd-gray-100)] px-3 text-[13px] font-medium tabular-nums text-[var(--foreground)] outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--totd-accent)]"
               />
             </div>
             <button
               type="button"
               onClick={onOpenPdfImport}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)]"
+              className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)]"
             >
               <FileUp className="size-4" />
               근무표 PDF 올리기
@@ -316,7 +316,7 @@ export function AttendanceTab({
           <h3 className="px-1 text-[12px] font-semibold text-[var(--totd-muted)]">
             {year}년 {month}월 · 남은 휴무 잔여
           </h3>
-          <div className="mt-1.5 grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
             {balanceCards.map((card) => (
               <div
                 key={card.label}
@@ -356,11 +356,11 @@ export function AttendanceTab({
         </div>
 
         {/* ── 월간 근태 요약 */}
-        <div className="rounded-2xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-3">
+        <div className="rounded-2xl bg-[var(--totd-surface)] p-3">
           <h3 className="text-[12px] font-semibold text-[var(--totd-muted)]">
             이번 달 근무·휴무 요약
           </h3>
-          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-9">
+          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
             {SUMMARY_ITEMS.map((item) => {
               const n = counts.get(item.kind) ?? 0;
               return (
@@ -370,7 +370,7 @@ export function AttendanceTab({
                     "rounded-xl px-2 py-2 text-center",
                     n > 0
                       ? "bg-[var(--totd-hover)]"
-                      : "bg-[var(--totd-surface)] ring-1 ring-[var(--totd-border)]",
+                      : "bg-[var(--totd-gray-50)]",
                   )}
                 >
                   <p
@@ -393,7 +393,7 @@ export function AttendanceTab({
         </div>
 
         {/* ── 이번 달 근무/휴무 기록 (접기/펼치기) */}
-        <div className="rounded-2xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-3">
+        <div className="rounded-2xl bg-[var(--totd-surface)] p-3">
           <button
             type="button"
             onClick={toggleRecords}
@@ -413,7 +413,7 @@ export function AttendanceTab({
           </button>
           {recordsCollapsed ? null : monthEvents.length === 0 ? (
             <p className="mt-2 text-[12px] leading-relaxed text-[var(--totd-muted)]">
-              이번 달 기록이 없어요.
+              없음
             </p>
           ) : (
             <ul id="attendance-records-list" className="mt-2 space-y-1">
@@ -429,7 +429,7 @@ export function AttendanceTab({
                 return (
                   <li
                     key={event.id}
-                    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[var(--totd-hover)] px-2 py-1.5"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-[var(--totd-hover)] px-2 py-2"
                   >
                     <button
                       type="button"
@@ -445,7 +445,7 @@ export function AttendanceTab({
                         {slotText(event)}
                       </span>
                       {event.kind.startsWith("substitute_") && event.sourceDay ? (
-                        <span className="mt-0.5 block text-[11px] font-medium text-[var(--totd-muted)]">
+                        <span className="mt-1 block text-[11px] font-medium text-[var(--totd-muted)]">
                           근무일 {formatFormDate(event.sourceDay)}
                           {sourceEvent
                             ? ` · ${eventKindLabel(sourceEvent.kind, sourceEvent.title)}`
@@ -453,7 +453,7 @@ export function AttendanceTab({
                           ↔ {formatFormDate(event.date)} {EVENT_KIND_LABEL[event.kind]}
                         </span>
                       ) : linkedSub ? (
-                        <span className="mt-0.5 block text-[11px] font-medium text-[var(--totd-muted)]">
+                        <span className="mt-1 block text-[11px] font-medium text-[var(--totd-muted)]">
                           {formatFormDate(linkedSub.date)} {EVENT_KIND_LABEL[linkedSub.kind]}
                           {slotText(linkedSub)} 로 대체 사용
                         </span>
@@ -463,7 +463,7 @@ export function AttendanceTab({
                       <button
                         type="button"
                         onClick={() => void onCopyComment(event)}
-                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-[var(--totd-accent-wash-2)] px-2.5 text-[11px] font-semibold text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-[var(--totd-accent-wash-2)] px-2 text-[11px] font-semibold text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
                       >
                         <Copy className="size-3.5" />
                         양식 복사
@@ -489,7 +489,7 @@ export function AttendanceTab({
       {toast ? (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-xl bg-[var(--foreground)] px-3 py-2 text-[12px] font-semibold text-[var(--background)] shadow-lg"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl bg-[var(--foreground)] px-3 py-2 text-[12px] font-semibold text-[var(--background)] shadow-lg"
         >
           <Check className="size-3.5" />
           {toast}

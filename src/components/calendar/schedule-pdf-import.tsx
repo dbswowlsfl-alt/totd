@@ -186,9 +186,9 @@ export function SchedulePdfImport({
         role="dialog"
         aria-modal="true"
         aria-label="근무표 PDF 올리기"
-        className="relative z-[1] flex max-h-[88vh] w-full max-w-[540px] flex-col overflow-hidden rounded-3xl border border-[var(--totd-border)] bg-[var(--totd-surface)] shadow-[0_20px_54px_rgba(0,0,0,0.28)]"
+        className="relative z-[1] flex max-h-[88vh] w-full max-w-[540px] flex-col overflow-hidden rounded-3xl bg-[var(--totd-surface)] shadow-[0_20px_54px_rgba(0,0,0,0.28)]"
       >
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--totd-border)] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 shadow-[inset_0_-1px_0_var(--totd-gray-100)] px-4 py-3">
           <h2 className="text-[15px] font-semibold text-[var(--foreground)]">
             근무표 PDF 올리기
           </h2>
@@ -213,7 +213,7 @@ export function SchedulePdfImport({
               value={applicantName}
               onChange={(event) => onApplicantNameChange(event.target.value)}
               placeholder="근무표에서 찾을 이름"
-              className="mt-1 h-9 w-full rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] px-3 text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--totd-muted)] focus-visible:border-[var(--totd-accent)]"
+              className="mt-1 h-9 w-full rounded-xl bg-[var(--totd-gray-100)] px-3 text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--totd-muted)] focus-visible:shadow-[inset_0_0_0_1px_var(--totd-accent)]"
             />
           </label>
           <p className="mt-1 text-[11px] leading-relaxed text-[var(--totd-muted)]">
@@ -237,7 +237,7 @@ export function SchedulePdfImport({
               type="button"
               disabled={busy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
+              className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
             >
               {busy ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -254,8 +254,8 @@ export function SchedulePdfImport({
           </div>
 
           {error ? (
-            <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-[var(--totd-danger-soft)] px-3 py-2 text-[12px] font-medium leading-relaxed text-[var(--totd-danger-ink)]">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <p className="mt-2 flex items-start gap-2 rounded-xl bg-[var(--totd-danger-soft)] px-3 py-2 text-[12px] font-medium leading-relaxed text-[var(--totd-danger-ink)]">
+              <TriangleAlert className="mt-1 size-4 shrink-0" />
               {error}
             </p>
           ) : null}
@@ -309,7 +309,7 @@ export function SchedulePdfImport({
                       <p className="px-1 text-[11px] font-semibold text-[var(--totd-muted)]">
                         내 근무·휴무
                       </p>
-                      <ul className="mt-1 space-y-0.5">{shiftRows.map(renderRow)}</ul>
+                      <ul className="mt-1 space-y-1">{shiftRows.map(renderRow)}</ul>
                     </div>
                   ) : null}
 
@@ -318,20 +318,20 @@ export function SchedulePdfImport({
                       <p className="px-1 text-[11px] font-semibold text-[var(--totd-muted)]">
                         공지일 (시험일 · 점수발표일 · 공휴일)
                       </p>
-                      <ul className="mt-1 space-y-0.5">{noticeRows.map(renderRow)}</ul>
+                      <ul className="mt-1 space-y-1">{noticeRows.map(renderRow)}</ul>
                     </div>
                   ) : null}
                 </>
               ) : (
                 <p className="px-1 text-[12px] text-[var(--totd-muted)]">
-                  반영할 항목이 없어요.
+                  없음
                 </p>
               )}
             </div>
           ) : null}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--totd-border)] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 shadow-[inset_0_1px_0_var(--totd-gray-100)] px-4 py-3">
           <button
             type="button"
             disabled={applying}
@@ -344,7 +344,7 @@ export function SchedulePdfImport({
             type="button"
             disabled={!result || checkedRows.length === 0 || applying || busy}
             onClick={() => void onApplyClick()}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
+            className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] font-semibold text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
           >
             {applying ? "반영 중…" : `달력에 반영 (${checkedRows.length}건)`}
           </button>
