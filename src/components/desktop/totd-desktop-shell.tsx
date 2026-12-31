@@ -797,7 +797,7 @@ export function TotdDesktopShell() {
 
                   {tab === "calendar" ? (
                     <div className="flex min-h-0 flex-1 flex-col">
-                      <CalendarPanel setError={setError} />
+                      <CalendarPanel setError={setError} wide />
                     </div>
                   ) : null}
 
