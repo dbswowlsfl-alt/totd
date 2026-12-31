@@ -104,7 +104,7 @@ type Props = {
   desktopLayout?: boolean;
   /** PC 타임라인 열이 지금 왼쪽/오른쪽 어느 쪽에 있는지 (기본 오른쪽) */
   timelineSide?: "left" | "right";
-  /** 헤더의 ⇄ 버튼 또는 길게 눌러 끌기로 좌우 위치 바꾸기 */
+  /** 헤더의 ⇄ 버튼으로 좌우 위치 바꾸기 (클릭하면 반대쪽으로 미끄러져 이동) */
   onSwapSide?: () => void;
 };
 
@@ -144,18 +144,16 @@ function laneBoxStyle(lane: number, laneCount: number): CSSProperties {
   };
 }
 
-/** 병렬 레인 등 좁을 때 한 줄 …, 호버 시 브라우저 툴팁(title)으로 전문 */
+/** 타임라인 블록 제목 — 좁게 줄여도 한 줄 말줄임(…), 호버 시 title 로 전문 확인 */
 function PlanTimelineTitle({
   title,
   meal,
   done,
-  narrow,
   desktopLayout,
 }: {
   title: string;
   meal?: boolean;
   done?: boolean;
-  narrow: boolean;
   desktopLayout?: boolean;
 }) {
   const display = done && !meal ? `– ${title}` : title;
@@ -163,9 +161,10 @@ function PlanTimelineTitle({
     return (
       <span
         className={cn(
-          "min-w-0 flex-1 text-center leading-none text-[#191F28] dark:text-[#E8ECF2]",
+          "min-w-0 flex-1 truncate text-center leading-none whitespace-nowrap text-[#191F28] dark:text-[#E8ECF2]",
           done && "text-[#6B7684] line-through",
         )}
+        title={title}
       >
         {title}
       </span>
@@ -174,16 +173,11 @@ function PlanTimelineTitle({
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 block leading-tight text-[#191F28] dark:text-[#E8ECF2]",
+        "min-w-0 flex-1 block truncate leading-tight whitespace-nowrap text-[#191F28] dark:text-[#E8ECF2]",
         desktopLayout ? "text-[12px]" : "text-[11px] leading-snug",
         done && "text-[#6B7684] line-through",
-        desktopLayout
-          ? "line-clamp-2 break-words whitespace-normal"
-          : narrow
-            ? "truncate"
-            : "line-clamp-2",
       )}
-      title={narrow && !desktopLayout ? title : undefined}
+      title={title}
     >
       {display}
     </span>
@@ -287,114 +281,7 @@ export function TodayPlanBlocksPanel({
   const pendingPasteSlotRef = useRef<PasteSlot | null>(null);
   const pasteAtRef = useRef<(slot: PasteSlot) => boolean>(() => false);
 
-  // ── 타임라인 헤더 길게 누르기(≈350ms) → 좌우 스왑 모드 ──
-  const swapHeaderRef = useRef<HTMLDivElement>(null);
-  const [swapArmed, setSwapArmed] = useState(false);
-  const [swapCrossed, setSwapCrossed] = useState(false);
-  const swapTimerRef = useRef<number | null>(null);
-  const swapArmedRef = useRef(false);
-  const swapCrossedRef = useRef(false);
-  const swapPointerIdRef = useRef<number | null>(null);
-  const swapStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  const clearSwapTimer = useCallback(() => {
-    if (swapTimerRef.current != null) {
-      window.clearTimeout(swapTimerRef.current);
-      swapTimerRef.current = null;
-    }
-  }, []);
-
-  const resetSwap = useCallback(() => {
-    clearSwapTimer();
-    swapArmedRef.current = false;
-    swapCrossedRef.current = false;
-    swapPointerIdRef.current = null;
-    swapStartRef.current = null;
-    setSwapArmed(false);
-    setSwapCrossed(false);
-  }, [clearSwapTimer]);
-
-  useEffect(() => clearSwapTimer, [clearSwapTimer]);
-
-  /** 할 일(main) 영역의 가운데 선을 넘었는지 — 넘어야 놓을 때 반대쪽으로 바뀐다 */
-  const isPastMainMidpoint = useCallback(
-    (clientX: number): boolean => {
-      const main = document.querySelector("main");
-      if (!main) return false;
-      const rect = main.getBoundingClientRect();
-      const mid = rect.left + rect.width / 2;
-      return timelineSide === "right" ? clientX < mid : clientX > mid;
-    },
-    [timelineSide],
-  );
-
-  const onSwapHeaderPointerDown = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
-    if (!onSwapSide || event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest("button, a, input, textarea, select")) return;
-    resetSwap();
-    const header = event.currentTarget;
-    const pointerId = event.pointerId;
-    swapPointerIdRef.current = pointerId;
-    swapStartRef.current = { x: event.clientX, y: event.clientY };
-    // 길게 누르기 전에 손을 떼거나 밖으로 나가도 pointerup 을 놓치지 않게 캡처
-    try {
-      header.setPointerCapture(pointerId);
-    } catch {
-      /* ignore */
-    }
-    swapTimerRef.current = window.setTimeout(() => {
-      swapTimerRef.current = null;
-      swapArmedRef.current = true;
-      setSwapArmed(true);
-    }, 350);
-  };
-
-  const onSwapHeaderPointerMove = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
-    if (swapPointerIdRef.current !== event.pointerId) return;
-    if (!swapArmedRef.current) {
-      const start = swapStartRef.current;
-      if (
-        start &&
-        (Math.abs(event.clientX - start.x) > 10 ||
-          Math.abs(event.clientY - start.y) > 10)
-      ) {
-        // 길게 누르지 않고 움직였으면 그냥 스크롤·선택으로 둔다
-        clearSwapTimer();
-      }
-      return;
-    }
-    const crossed = isPastMainMidpoint(event.clientX);
-    if (crossed !== swapCrossedRef.current) {
-      swapCrossedRef.current = crossed;
-      setSwapCrossed(crossed);
-    }
-  };
-
-  const onSwapHeaderPointerUp = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
-    if (swapPointerIdRef.current !== event.pointerId) return;
-    const header = event.currentTarget;
-    if (header.hasPointerCapture(event.pointerId)) {
-      header.releasePointerCapture(event.pointerId);
-    }
-    const shouldSwap = swapArmedRef.current && swapCrossedRef.current;
-    resetSwap();
-    if (shouldSwap) onSwapSide?.();
-  };
-
-  const onSwapHeaderPointerCancel = (
-    event: ReactPointerEvent<HTMLDivElement>,
-  ) => {
-    if (swapPointerIdRef.current !== event.pointerId) return;
-    resetSwap();
-  };
-
+  // ── 타임라인 헤더 ⇄ 버튼 → 좌우 스왑 (길게 누르기 드래그는 제거, 버튼 클릭만) ──
   const timelineStartHm = eveningMode ? PLAN_EVENING_START : dayTimelineStart;
   const timelineEndHm = eveningMode ? PLAN_EVENING_END : PLAN_TIMELINE_END;
 
@@ -1190,7 +1077,6 @@ export function TodayPlanBlocksPanel({
     const taskRow = taskById.get(p.taskId);
     const done = taskRow?.status === "done";
     const lay = laneLayout.get(p.taskId) ?? { lane: 0, laneCount: 1 };
-    const narrow = lay.laneCount > 1;
     const selected = selectedTaskId === p.taskId && !opts?.preview;
     const cutPending =
       clipboard?.op === "cut" &&
@@ -1238,7 +1124,7 @@ export function TodayPlanBlocksPanel({
           ...(!done && !opts?.preview ? customStyle : undefined),
         }}
       >
-        <div className="flex min-h-0 items-start gap-1">
+        <div className="flex min-h-0 min-w-0 items-start gap-1">
           {!meal ? (
             <GripVertical className="mt-1 size-3 shrink-0 text-[#4E5968]" />
           ) : null}
@@ -1251,7 +1137,6 @@ export function TodayPlanBlocksPanel({
             title={p.title}
             meal={meal}
             done={done}
-            narrow={narrow}
             desktopLayout={desktopLayout}
           />
         </div>
@@ -1278,7 +1163,6 @@ export function TodayPlanBlocksPanel({
         ? resizePreviewDurationMin
         : f.end - f.start;
     const lay = laneLayout.get(f.taskId) ?? { lane: 0, laneCount: 1 };
-    const narrow = lay.laneCount > 1;
     const selected = selectedTaskId === f.taskId;
     const cutPending =
       clipboard?.op === "cut" && clipboard.taskId === f.taskId;
@@ -1315,12 +1199,11 @@ export function TodayPlanBlocksPanel({
           ...(!fixedDone ? customStyle : undefined),
         }}
       >
-        <div className="flex min-h-0 items-start gap-1">
+        <div className="flex min-h-0 min-w-0 items-start gap-1">
           <GripVertical className="mt-1 size-3 shrink-0 text-[#4E5968]" />
           <PlanTimelineTitle
             title={f.title}
             done={fixedDone}
-            narrow={narrow}
             desktopLayout={desktopLayout}
           />
         </div>
@@ -1387,22 +1270,8 @@ export function TodayPlanBlocksPanel({
   return (
     <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white dark:bg-[var(--card)]">
       {desktopLayout ? (
-        /* PC: 실제 근무형태(일근·출근 등)와 시간대·상태를 한 줄 헤더로 — ⇄ 또는 길게 눌러 끌어 좌우 스왑 */
-        <div
-          ref={swapHeaderRef}
-          onPointerDown={onSwapHeaderPointerDown}
-          onPointerMove={onSwapHeaderPointerMove}
-          onPointerUp={onSwapHeaderPointerUp}
-          onPointerCancel={onSwapHeaderPointerCancel}
-          onContextMenu={(e) => {
-            if (swapArmedRef.current) e.preventDefault();
-          }}
-          className={cn(
-            "flex shrink-0 items-center gap-2 px-3 py-2 select-none",
-            onSwapSide && "touch-none",
-            swapArmed && "totd-swap-armed cursor-grabbing",
-          )}
-        >
+        /* PC: 실제 근무형태(일근·출근 등)와 시간대·상태를 한 줄 헤더로 — ⇄ 버튼으로 좌우 스왑 */
+        <div className="flex shrink-0 items-center gap-2 px-3 py-2">
           <h2 className="shrink-0 text-[13px] leading-none font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
             {workScheduleLabel ?? "오늘 근무"}
           </h2>
@@ -1415,24 +1284,16 @@ export function TodayPlanBlocksPanel({
             </span>
           ) : null}
           <span className="min-w-0 flex-1" aria-hidden />
-          {swapArmed ? (
-            <span className="shrink-0 rounded-md bg-[var(--totd-accent-soft)] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[var(--totd-accent-ink)]">
-              {swapCrossed
-                ? timelineSide === "right"
-                  ? "놓으면 왼쪽으로 이동"
-                  : "놓으면 오른쪽으로 이동"
-                : timelineSide === "right"
-                  ? "왼쪽으로 끌어서 놓기"
-                  : "오른쪽으로 끌어서 놓기"}
-            </span>
-          ) : null}
           {onSwapSide ? (
             <button
               type="button"
-              onPointerDown={(e) => e.stopPropagation()}
               onClick={onSwapSide}
               title="좌우 위치 바꾸기"
-              aria-label="좌우 위치 바꾸기"
+              aria-label={
+                timelineSide === "right"
+                  ? "타임라인을 왼쪽으로 옮기기"
+                  : "타임라인을 오른쪽으로 옮기기"
+              }
               className="grid size-8 min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
             >
               <ArrowLeftRight className="size-4" />
@@ -1869,9 +1730,10 @@ export function TodayPlanBlocksPanel({
                   >
                     <span
                       className={cn(
-                        "leading-tight font-semibold text-[#191F28] dark:text-[#E8ECF2]",
+                        "min-w-0 truncate leading-tight font-semibold whitespace-nowrap text-[#191F28] dark:text-[#E8ECF2]",
                         desktopLayout ? "text-[12px]" : "text-[11px]",
                       )}
+                      title={seg.title}
                     >
                       {seg.title}
                     </span>

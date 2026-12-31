@@ -8,13 +8,16 @@ import {
   type ReactNode,
 } from "react";
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
+  ChevronsRight,
+  NotebookPen,
   PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   RefreshCw,
   Settings2,
+  SquareKanban,
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
 import { ExamDayChecklistPanel } from "@/components/exam-day-checklist-panel";
@@ -88,6 +91,17 @@ const DEFAULT_POOL_B = [
 ];
 
 const EXAM_LEFT_COLLAPSED_KEY = "totd-exam-left-collapsed";
+
+/** PC 시험일 좌측 아이콘 레일(64px)의 하위 탭 — 메모장 · 보드 · 런북 */
+const EXAM_RAIL_TABS: {
+  id: "memo" | "board" | "runbook";
+  label: string;
+  icon: typeof NotebookPen;
+}[] = [
+  { id: "memo", label: "메모장", icon: NotebookPen },
+  { id: "board", label: "보드", icon: SquareKanban },
+  { id: "runbook", label: "런북", icon: BookOpen },
+];
 
 /** PC 시험일 좌측 패널 접힘 상태 — 새로고침·탭 이동에도 유지 */
 function initialExamLeftCollapsed(): boolean {
@@ -905,18 +919,55 @@ export function ExamPanel({
       )}
     >
       {desktopLayout && leftCollapsed ? (
-        /* PC: 접힌 좌측 패널 — 왼쪽 위 슬림 재열기 레일(1클릭으로 복원) */
-        <div className="flex w-10 shrink-0 flex-col items-center bg-[var(--totd-gray-50)] py-3">
+        /* PC: 접힌 좌측 패널 — 64px 아이콘 레일 (대메뉴 사이드바와 같은 결)
+           맨 위 » 로 펼치고, 아래 아이콘 버튼으로 메모장·보드·런북을 1클릭 전환 */
+        <div
+          aria-label="시험일 왼쪽 메뉴 (접힘)"
+          className="flex w-[64px] shrink-0 flex-col items-center gap-1 bg-[var(--totd-gray-50)] px-2 py-3 transition-[width] duration-200 ease-out"
+        >
           <button
             type="button"
             onClick={() => setLeftCollapsedPersisted(false)}
             aria-expanded={false}
-            aria-label="시험일 왼쪽 패널 펼치기"
-            title="왼쪽 패널 펼치기"
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]"
+            aria-label="메뉴 펼치기"
+            title="메뉴 펼치기"
+            className="grid size-8 min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
           >
-            <PanelLeftOpen className="size-4" />
+            <ChevronsRight className="size-4" />
           </button>
+          <div
+            role="tablist"
+            aria-label="시험일 하위 메뉴"
+            className="mt-2 flex w-full flex-col items-center gap-1"
+          >
+            {EXAM_RAIL_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = examSubTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setExamSubTab(tab.id)}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  className={cn(
+                    "grid size-10 min-h-10 min-w-10 shrink-0 place-items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--totd-accent)]/40",
+                    active
+                      ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+                      : "text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
+                  )}
+                >
+                  <Icon
+                    className="size-[18px]"
+                    strokeWidth={active ? 2 : 1.75}
+                  />
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : (
       <div

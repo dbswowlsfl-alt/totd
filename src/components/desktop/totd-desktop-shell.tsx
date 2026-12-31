@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -114,12 +114,19 @@ export function TotdDesktopShell() {
     at: number;
   } | null>(null);
   const [auxPanelWidth, setAuxPanelWidth] = useState(readDesktopAuxWidth);
-  /** 타임라인 열 위치 — 기본 오른쪽, ⇄ 버튼·헤더 드래그로 좌우 스왑 (localStorage 저장) */
+  /** 타임라인 열 위치 — 기본 오른쪽, ⇄ 버튼으로 좌우 스왑 (localStorage 저장) */
   const [timelineSide, setTimelineSide] = useState<DesktopTimelineSide>(
     readDesktopTimelineSide,
   );
-  const [swapPulse, setSwapPulse] = useState(false);
-  const swapPulseTimerRef = useRef<number | null>(null);
+  /** 좌우 스왑 슬라이드(FLIP)용 DOM ref — 할 일 영역 · 타임라인 패널 · 리사이저 */
+  const mainRef = useRef<HTMLElement | null>(null);
+  const auxPanelRef = useRef<HTMLElement | null>(null);
+  const resizerRef = useRef<HTMLDivElement | null>(null);
+  /** 스왑 직전 왼쪽 좌표들 — 새 레이아웃이 그려진 뒤 FLIP 슬라이드 시작점으로 사용 */
+  const slideFromRef = useRef<{ main: number; aux: number; resizer: number } | null>(
+    null,
+  );
+  const slideClearTimerRef = useRef<number | null>(null);
   const auxPanelWidthRef = useRef(auxPanelWidth);
   const stickyOpenRef = useRef(stickyOpen);
   const stickyPopoverRef = useRef<HTMLDivElement | null>(null);
@@ -383,23 +390,61 @@ export function TotdDesktopShell() {
   const swapTimelineSide = useCallback(() => {
     const next: DesktopTimelineSide =
       timelineSide === "right" ? "left" : "right";
+    const mainEl = mainRef.current;
+    const auxEl = auxPanelRef.current;
+    const resizerEl = resizerRef.current;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    slideFromRef.current =
+      mainEl && auxEl && resizerEl && !reduceMotion
+        ? {
+            main: mainEl.getBoundingClientRect().left,
+            aux: auxEl.getBoundingClientRect().left,
+            resizer: resizerEl.getBoundingClientRect().left,
+          }
+        : null;
     setTimelineSide(next);
     writeDesktopTimelineSide(next);
-    // 자리를 바꿀 때 짧은 전환 피드백
-    setSwapPulse(true);
-    if (swapPulseTimerRef.current != null) {
-      window.clearTimeout(swapPulseTimerRef.current);
+  }, [timelineSide]);
+
+  /** ⇄ 클릭 직후 — 새 레이아웃을 이전 위치로 되돌려 두고 280ms 슬라이드로 제자리에 안착 (FLIP) */
+  useLayoutEffect(() => {
+    const from = slideFromRef.current;
+    slideFromRef.current = null;
+    if (!from) return;
+    const targets: { el: HTMLElement | null; before: number }[] = [
+      { el: mainRef.current, before: from.main },
+      { el: auxPanelRef.current, before: from.aux },
+      { el: resizerRef.current, before: from.resizer },
+    ];
+    const animated: HTMLElement[] = [];
+    for (const { el, before } of targets) {
+      if (!el) continue;
+      const fromX = before - el.getBoundingClientRect().left;
+      if (Math.abs(fromX) < 0.5) continue;
+      el.classList.remove("totd-timeline-slide");
+      el.style.setProperty("--totd-slide-from", `${fromX}px`);
+      void el.offsetWidth; // 같은 클래스를 다시 붙여도 애니메이션이 재시작되도록
+      el.classList.add("totd-timeline-slide");
+      animated.push(el);
     }
-    swapPulseTimerRef.current = window.setTimeout(
-      () => setSwapPulse(false),
-      260,
-    );
+    if (slideClearTimerRef.current != null) {
+      window.clearTimeout(slideClearTimerRef.current);
+    }
+    slideClearTimerRef.current = window.setTimeout(() => {
+      slideClearTimerRef.current = null;
+      for (const el of animated) {
+        el.classList.remove("totd-timeline-slide");
+        el.style.removeProperty("--totd-slide-from");
+      }
+    }, 320);
   }, [timelineSide]);
 
   useEffect(() => {
     return () => {
-      if (swapPulseTimerRef.current != null) {
-        window.clearTimeout(swapPulseTimerRef.current);
+      if (slideClearTimerRef.current != null) {
+        window.clearTimeout(slideClearTimerRef.current);
       }
     };
   }, []);
@@ -495,17 +540,12 @@ export function TotdDesktopShell() {
               }}
             />
 
-            <div
-              className={cn(
-                "flex min-h-0 min-w-0 flex-1 transition-opacity duration-200 ease-out",
-                swapPulse && "opacity-70",
-              )}
-            >
+            <div className="flex min-h-0 min-w-0 flex-1">
               {tab === "today" && wide && timelineSide === "left" ? (
                 <>
                   <DesktopAuxPanel
                     width={auxPanelWidth}
-                    side="left"
+                    panelRef={auxPanelRef}
                     today={today}
                     workHeaderLabel={workHeaderLabel}
                     upcoming={upcoming}
@@ -516,6 +556,7 @@ export function TotdDesktopShell() {
                     onPlanBlocksHostChange={setPlanBlocksHost}
                   />
                   <DesktopColumnResizer
+                    resizerRef={resizerRef}
                     onResize={(delta) => {
                       // 왼쪽에 있을 땐 오른쪽으로 끌수록 넓어진다 (방향 반전)
                       setAuxPanelWidth((w) => {
@@ -532,11 +573,12 @@ export function TotdDesktopShell() {
               ) : null}
 
               <main
-              className={cn(
-                "flex min-h-0 min-w-0 flex-1 flex-col p-3",
-                tab === "today" && wide && "min-w-[320px]",
-              )}
-            >
+                ref={mainRef}
+                className={cn(
+                  "flex min-h-0 min-w-0 flex-1 flex-col p-3",
+                  tab === "today" && wide && "min-w-[320px]",
+                )}
+              >
               <section
                 aria-label="Totd — Task of the Day"
                 className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white"
@@ -775,6 +817,7 @@ export function TotdDesktopShell() {
             {tab === "today" && wide && timelineSide === "right" ? (
               <>
                 <DesktopColumnResizer
+                  resizerRef={resizerRef}
                   onResize={(delta) => {
                     setAuxPanelWidth((w) => {
                       const next = clampDesktopAuxWidth(w - delta);
@@ -788,7 +831,7 @@ export function TotdDesktopShell() {
                 />
                 <DesktopAuxPanel
                   width={auxPanelWidth}
-                  side="right"
+                  panelRef={auxPanelRef}
                   today={today}
                   workHeaderLabel={workHeaderLabel}
                   upcoming={upcoming}
