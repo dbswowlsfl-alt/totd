@@ -194,7 +194,7 @@ function checkNoSplit(
       return rule(
         "no-split",
         "block",
-        "대체휴무(8H) 잔여가 없어요. 반차 잔여로 8H를 만들 수 없어요",
+        "없음",
       );
     }
     return rule("no-split", "ok", `대체휴무 8H 잔여 ${full}건`);
@@ -206,7 +206,7 @@ function checkNoSplit(
         "block",
         full > 0
           ? "대체휴무(8H)를 대체반차(4H)로 쪼개 쓸 수 없어요"
-          : "대체반차(4H) 잔여가 없어요",
+          : "없음",
       );
     }
     return rule("no-split", "ok", `대체반차 4H 잔여 ${half}건`);
@@ -217,7 +217,7 @@ function checkNoSplit(
       "block",
       full > 0 || half > 0
         ? "상위 대체(8H·4H)를 대체반반차(2H)로 쪼개 쓸 수 없어요"
-        : "대체반반차(2H) 잔여가 없어요",
+        : "없음",
     );
   }
   return rule("no-split", "ok", `대체반반차 2H 잔여 ${quarter}건`);

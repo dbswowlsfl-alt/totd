@@ -307,7 +307,7 @@ export function CalendarSidePanel({
 
           {selectedEvents.length === 0 ? (
             <p className="text-[12px] text-[var(--totd-muted)]">
-              기록 없음
+              없음
             </p>
           ) : (
             <ul className="space-y-1">
@@ -407,8 +407,7 @@ export function CalendarSidePanel({
                 </p>
                 {sources.length === 0 ? (
                   <p className="text-[11px] leading-relaxed text-[var(--totd-muted)]">
-                    연결할 원근무일이 없어요. 주말·공휴일 근무나 금요일 야근을 먼저
-                    찍어 주세요.
+                    없음
                   </p>
                 ) : (
                   <div className="grid gap-1">

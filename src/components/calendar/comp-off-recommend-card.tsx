@@ -39,7 +39,7 @@ export function CompOffRecommendCard({ recommendations, onPick }: Props) {
       </div>
       {recommendations.length === 0 ? (
         <p className="px-1 text-[11px] leading-relaxed text-[var(--totd-muted)]">
-          추천할 평일이 없거나 남은 대체휴무가 없어요.
+          없음
         </p>
       ) : (
         <ul className="space-y-1">

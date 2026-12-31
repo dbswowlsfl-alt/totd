@@ -202,7 +202,7 @@ export function MonthCalendarGrid({
             >
               <span
                 className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors lg:text-[14px]",
+                  "grid size-8 shrink-0 place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors lg:text-[14px]",
                   activeFill || isToday
                     ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
                     : numberMuted

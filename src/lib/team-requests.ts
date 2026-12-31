@@ -7,15 +7,16 @@
 export type RequestDirection = "receive" | "give";
 export const REQUEST_DIRECTION_DEFAULT: RequestDirection = "receive";
 
-/** 방향별 짧은 라벨 — receive: 내가 받아야 함(📤), give: 내가 해줘야 함(📥) */
+/** 방향별 짧은 라벨 — receive: 내가 받아야 함(받), give: 내가 해줘야 함(해) */
 export const REQUEST_DIRECTION_LABEL: Record<RequestDirection, string> = {
   receive: "받아야 함",
   give: "해줘야 함",
 };
 
-export const REQUEST_DIRECTION_EMOJI: Record<RequestDirection, string> = {
-  receive: "📤",
-  give: "📥",
+/** 방향 배지 한 글자 — receive: 받(받아야 함), give: 해(해줘야 함) */
+export const REQUEST_DIRECTION_BADGE: Record<RequestDirection, string> = {
+  receive: "받",
+  give: "해",
 };
 
 export type TeamRequest = {
@@ -262,8 +263,8 @@ export function getRequestDueInfo(
 
 /**
  * 방향에 맞는 정중한 복사용 문구.
- * - receive(📤 받아야 함): 리마인드 — "확인/리마인드 드립니다"
- * - give(📥 해줘야 함): 확인 — "확인 중이며 완료 후 공유드리겠습니다"
+ * - receive(받 받아야 함): 리마인드 — "확인/리마인드 드립니다"
+ * - give(해 해줘야 함): 확인 — "확인 중이며 완료 후 공유드리겠습니다"
  * 팀이 비어 있으면 `[팀] ` 접두를 뺀다.
  */
 export function buildReminderMessage(

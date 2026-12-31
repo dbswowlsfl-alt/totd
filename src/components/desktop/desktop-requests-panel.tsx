@@ -24,7 +24,7 @@ import {
   loadTeamRequests,
   otherRequestDirection,
   removeTeamRequest,
-  REQUEST_DIRECTION_EMOJI,
+  REQUEST_DIRECTION_BADGE,
   REQUEST_DIRECTION_LABEL,
   setTeamRequestDirection,
   setTeamRequestDone,
@@ -50,7 +50,7 @@ const DUE_BADGE_CLASS: Record<RequestDueTone, string> = {
 
 /**
  * 요청 행 톤.
- * - 방향(받아야 함 📤 / 해줘야 함 📥): 왼쪽 3px 인디케이터 바 + 은은한 배경 틴트로 구분
+ * - 방향(받 받아야 함 / 해 해줘야 함): 왼쪽 3px 인디케이터 바 + 은은한 배경 틴트로 구분
  * - 지남/오늘은 배경·링으로만 살짝 더 강조 (방향 바는 유지)
  */
 function requestRowClass(
@@ -95,15 +95,15 @@ function requestRowClass(
 
 function directionButtonClass(direction: RequestDirection): string {
   return direction === "give"
-    ? "bg-[var(--totd-good-soft)] ring-1 ring-[var(--totd-good-border)] hover:bg-[var(--totd-good-soft-2)]"
-    : "bg-[var(--totd-accent-soft)] ring-1 ring-[var(--totd-accent-border)] hover:bg-[var(--totd-accent-wash-2)]";
+    ? "bg-[var(--totd-good-soft)] text-[var(--totd-good-ink)] hover:bg-[var(--totd-good-soft-2)]"
+    : "bg-[var(--totd-accent-wash)] text-[var(--totd-accent)] hover:bg-[var(--totd-accent-wash-2)]";
 }
 
 function directionTitle(
   direction: RequestDirection,
   next: RequestDirection,
 ): string {
-  return `지금 ${REQUEST_DIRECTION_EMOJI[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_EMOJI[next]} ${REQUEST_DIRECTION_LABEL[next]}으로 전환`;
+  return `지금 ${REQUEST_DIRECTION_BADGE[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_BADGE[next]} ${REQUEST_DIRECTION_LABEL[next]}으로 전환`;
 }
 
 function legacyCopy(text: string): boolean {
@@ -223,12 +223,12 @@ function RequestItemRow({
             aria-label={`${request.title} 방향 바꾸기 (지금: ${REQUEST_DIRECTION_LABEL[direction]})`}
             title={directionTitle(direction, nextDirection)}
             className={cn(
-              "ml-auto grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[13px] leading-none transition-colors",
+              "ml-auto grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[12px] font-semibold leading-none transition-colors",
               directionButtonClass(direction),
               done && "opacity-70",
             )}
           >
-            <span aria-hidden="true">{REQUEST_DIRECTION_EMOJI[direction]}</span>
+            <span aria-hidden="true">{REQUEST_DIRECTION_BADGE[direction]}</span>
           </button>
 
           <button
@@ -280,7 +280,7 @@ function RequestItemRow({
 
 /**
  * 오늘 오른쪽 보조 패널의 '요청' 섹션 —
- * 받아야 할 일(📤)과 해줘야 할 일(📥)을 빠르게 적어 두고,
+ * 받아야 할 일(받)과 해줘야 할 일(해)을 빠르게 적어 두고,
  * 방향 색으로 구분해서 체크·문구 복사·방향 전환·삭제하는 체크리스트.
  * 데이터는 localStorage(totd-team-requests-v1)에만 저장한다.
  */
@@ -387,7 +387,7 @@ export function DesktopRequestsPanel() {
 
   return (
     <div className="mx-3 flex min-w-0 flex-col gap-2">
-      {/* 빠른 추가 — 팀/담당자(선택) · 방향(📤/📥 1클릭) · 요청 내용(필수) · 리마인드 날짜(선택) */}
+      {/* 빠른 추가 — 팀/담당자(선택) · 방향(받/해 1클릭) · 요청 내용(필수) · 리마인드 날짜(선택) */}
       <form
         onSubmit={handleSubmit}
         aria-label="요청 추가"
@@ -406,14 +406,14 @@ export function DesktopRequestsPanel() {
             type="button"
             onClick={() => setDirection(nextAddDirection)}
             aria-label={`요청 방향: ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_LABEL[nextAddDirection]}으로 전환`}
-            title={`${REQUEST_DIRECTION_EMOJI[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_EMOJI[nextAddDirection]} ${REQUEST_DIRECTION_LABEL[nextAddDirection]}으로 전환`}
+            title={`${REQUEST_DIRECTION_BADGE[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_BADGE[nextAddDirection]} ${REQUEST_DIRECTION_LABEL[nextAddDirection]}으로 전환`}
             className={cn(
-              "grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[13px] leading-none transition-colors",
+              "grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[12px] font-semibold leading-none transition-colors",
               directionButtonClass(direction),
             )}
           >
             <span aria-hidden="true">
-              {REQUEST_DIRECTION_EMOJI[direction]}
+              {REQUEST_DIRECTION_BADGE[direction]}
             </span>
           </button>
           <input
@@ -450,7 +450,7 @@ export function DesktopRequestsPanel() {
             요청이 아직 없어요
           </p>
           <p className="text-[11px] font-medium break-keep text-[var(--totd-muted)]">
-            위에 내용을 적고 📤 받아야 함 / 📥 해줘야 함을 골라 추가해 보세요.
+            위에 내용을 적고 받 받아야 함 · 해 해줘야 함을 골라 추가해 보세요.
           </p>
         </div>
       ) : (
