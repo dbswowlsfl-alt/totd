@@ -894,7 +894,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 상단 툴바 */}
-      <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
+      <div className="mb-2 flex min-h-[40px] shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
             시험일 런북
@@ -946,7 +946,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
       </div>
 
       {/* 5단계 pills */}
-      <div className="mb-3 flex shrink-0 gap-1.5 overflow-x-auto pb-0.5">
+      <div className="mb-3 flex min-h-[38px] shrink-0 gap-1.5 overflow-x-auto pb-0.5">
         {EXAM_RUNBOOK_PHASES.map((p) => {
           const stats = phaseStats(p.id);
           const active = activePhase === p.id;
