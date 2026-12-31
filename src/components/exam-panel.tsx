@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
 import { ExamDayChecklistPanel } from "@/components/exam-day-checklist-panel";
+import { ExamMemoPadView } from "@/components/exam-memo-pad-view";
+import { ExamPrepDateCalendar } from "@/components/exam-prep-date-calendar";
 import { ExamWeekdayBoard } from "@/components/exam-weekday-board";
 import type { ExamDayChecklistItem } from "@/lib/exam-day-checklist";
 import { ExamFlowTimeline } from "@/components/exam-flow-timeline";
@@ -142,7 +144,8 @@ function OccurrenceArrowNav({
   onChange: (dateKey: string) => void;
 }) {
   const idx = value ? dates.indexOf(value) : -1;
-  const resolved = idx >= 0 ? value! : (dates[0] ?? null);
+  const resolvedIdx = idx >= 0 ? idx : dates.length > 0 ? 0 : -1;
+  const resolved = resolvedIdx >= 0 ? dates[resolvedIdx]! : null;
   const today = todayKeyKst();
   if (dates.length === 0) {
     return (
@@ -155,9 +158,9 @@ function OccurrenceArrowNav({
     <div className="mt-2 flex items-center gap-0.5 overflow-hidden">
       <button
         type="button"
-        disabled={idx <= 0}
+        disabled={resolvedIdx <= 0}
         onClick={() => {
-          if (idx > 0) onChange(dates[idx - 1]!);
+          if (resolvedIdx > 0) onChange(dates[resolvedIdx - 1]!);
         }}
         className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
         aria-label="이전 회차"
@@ -179,9 +182,11 @@ function OccurrenceArrowNav({
       </div>
       <button
         type="button"
-        disabled={idx < 0 || idx >= dates.length - 1}
+        disabled={resolvedIdx < 0 || resolvedIdx >= dates.length - 1}
         onClick={() => {
-          if (idx >= 0 && idx < dates.length - 1) onChange(dates[idx + 1]!);
+          if (resolvedIdx >= 0 && resolvedIdx < dates.length - 1) {
+            onChange(dates[resolvedIdx + 1]!);
+          }
         }}
         className="grid size-6 shrink-0 place-items-center rounded-full text-[#B0B8C1] transition-colors hover:bg-[#F4F5F7] hover:text-[#3182F6] disabled:opacity-40"
         aria-label="다음 회차"
@@ -224,8 +229,8 @@ export function ExamPanel({
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [syncHintTick, setSyncHintTick] = useState(0);
   const [viewDate, setViewDate] = useState(todayKeyKst());
-  const [examSubTab, setExamSubTab] = useState<"board" | "today" | "flow">(
-    desktopLayout ? "board" : "today",
+  const [examSubTab, setExamSubTab] = useState<"board" | "today" | "flow" | "memo">(
+    desktopLayout ? "memo" : "today",
   );
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
@@ -355,8 +360,9 @@ export function ExamPanel({
       if (programId) {
         const dates = overview.occurrences.find((o) => o.programId === programId)
           ?.dates;
-        if (dates && occurrence && !dates.includes(occurrence) && dates[0]) {
-          setOccurrence(dates[0]);
+        if (dates && (occurrence == null || !dates.includes(occurrence))) {
+          const next = pickDefaultExamOccurrence(dates, todayKeyKst());
+          if (next) setOccurrence(next);
         }
       }
       return nextBundle;
@@ -794,6 +800,8 @@ export function ExamPanel({
 
   const showBoardSub =
     desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "board";
+  const showMemoSub =
+    desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "memo";
   const showTodaySub =
     examSubTab === "today" || !FEATURE_EXAM_TAB_V2 || !desktopLayout;
 
@@ -869,7 +877,12 @@ export function ExamPanel({
                 const pid = e.target.value;
                 setProgramId(pid);
                 if (bundle) syncFromBundle(bundle, pid);
-                setOccurrence(occurrenceMap[pid]?.[0] ?? null);
+                setOccurrence(
+                  pickDefaultExamOccurrence(
+                    occurrenceMap[pid] ?? [],
+                    todayKeyKst(),
+                  ),
+                );
                 setSelectedTplId(null);
               }}
               className="max-w-full rounded-xl border-0 bg-[#F2F4F6] px-3 py-1.5 text-center text-[15px] font-extrabold tracking-tight text-[#191F28]"
@@ -913,45 +926,60 @@ export function ExamPanel({
             )}
           >
             {desktopLayout ? (
-              <button
-                type="button"
-                onClick={() => setExamSubTab("board")}
-                className={cn(
-                  "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
-                  examSubTab === "board"
-                    ? "bg-white text-[#191F28] shadow-sm"
-                    : "text-[#8B95A1]",
-                )}
-              >
-                보드
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => setExamSubTab("today")}
-              className={cn(
-                "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
-                examSubTab === "today"
-                  ? "bg-white text-[#191F28] shadow-sm"
-                  : "text-[#8B95A1]",
-              )}
-            >
-              오늘
-            </button>
-            {!desktopLayout ? (
-              <button
-                type="button"
-                onClick={() => setExamSubTab("flow")}
-                className={cn(
-                  "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
-                  examSubTab === "flow"
-                    ? "bg-white text-[#191F28] shadow-sm"
-                    : "text-[#8B95A1]",
-                )}
-              >
-                흐름
-              </button>
-            ) : null}
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExamSubTab("memo")}
+                  className={cn(
+                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    examSubTab === "memo"
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  메모장
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExamSubTab("board")}
+                  className={cn(
+                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    examSubTab === "board"
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  보드
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setExamSubTab("today")}
+                  className={cn(
+                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    examSubTab === "today"
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  오늘
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExamSubTab("flow")}
+                  className={cn(
+                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    examSubTab === "flow"
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  흐름
+                </button>
+              </>
+            )}
           </div>
         ) : null}
 
@@ -960,6 +988,17 @@ export function ExamPanel({
           value={occurrence}
           onChange={setOccurrence}
         />
+
+        {desktopLayout && occurrence && showMemoSub ? (
+          <div className="mt-3">
+            <ExamPrepDateCalendar
+              occurrenceDate={occurrence}
+              viewDate={viewDate}
+              datesWithTasks={datesWithTasks}
+              onPickDate={setViewDate}
+            />
+          </div>
+        ) : null}
 
         {occurrence && !desktopLayout ? (
           <p className="mb-1 text-center text-[12px] font-medium text-[#6B7684]">
@@ -986,7 +1025,9 @@ export function ExamPanel({
           </div>
         ) : null}
 
-        {desktopLayout && occurrence && examSubTab === "today" ? (
+        {desktopLayout &&
+        occurrence &&
+        (examSubTab === "today" || examSubTab === "memo") ? (
           <button
             type="button"
             disabled={busy || !programId}
@@ -1040,6 +1081,16 @@ export function ExamPanel({
             onPickDate={setViewDate}
             onOpenTodayTab={() => setExamSubTab("today")}
           />
+        ) : showMemoSub && occurrence ? (
+          <ExamMemoPadView
+            tasks={tasks}
+            viewDate={viewDate}
+            occurrenceDate={occurrence}
+            chipNameById={chipNameById}
+            busy={busy}
+            onRefresh={refreshTasks}
+            onOpenSettings={() => setScreen("settings")}
+          />
         ) : showBoardSub && occurrence ? (
           <ExamWeekdayBoard
             occurrenceDate={occurrence}
@@ -1047,7 +1098,7 @@ export function ExamPanel({
             tasks={tasks}
             onPickDate={(dateKey) => {
               setViewDate(dateKey);
-              setExamSubTab("today");
+              setExamSubTab(desktopLayout ? "memo" : "today");
             }}
             onOpenExamDayChecklist={() => setChecklistOpen(true)}
           />

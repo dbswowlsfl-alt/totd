@@ -32,16 +32,17 @@ function sortForAgenda(a: Task, b: Task, viewDay: string): number {
   return a.createdAt - b.createdAt;
 }
 
-/** 사이드바·목차용 — plan 블록 우선, 오늘 일시 다음, 없으면 미배치 */
+/**
+ * 사이드바·목차용 시간 라벨 — 오늘 실제 일시(캘린더·일정으로 잡힌 시간)만 표시한다.
+ * 타임블록(plan_blocks) 배치는 스티커 보드 전용이라 여기에 시간을 표시하지 않는다.
+ */
 export function agendaTimeLabel(task: Task, viewDay: string): string {
-  const plan = planBlockTimeLabel(task);
-  if (plan) return plan;
   if (task.scheduledDate === viewDay && task.scheduledTime) {
     return task.scheduledEndTime
       ? `${task.scheduledTime}~${task.scheduledEndTime}`
       : task.scheduledTime;
   }
-  return "미배치";
+  return "";
 }
 
 export function planBlockTimeLabel(task: Task): string | null {

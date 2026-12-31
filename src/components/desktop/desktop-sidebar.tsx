@@ -12,11 +12,8 @@ import {
   Sun,
   SunMedium,
 } from "lucide-react";
-import {
-  minutesUntilShiftEnd,
-  WorkShiftClock,
-} from "@/components/desktop/work-shift-clock";
 import { agendaTimeLabel, pickAgendaTasks } from "@/lib/desktop-agenda";
+import { hmToMinutes } from "@/lib/plan-blocks";
 import { isSchedulableWorkForm, workScheduleSegments } from "@/lib/work-schedule";
 import { desktopShiftProgress } from "@/lib/desktop-work-shift-progress";
 import { isPlanMealTask } from "@/lib/plan-meal";
@@ -173,15 +170,30 @@ export function DesktopSidebar({
     day && isSchedulableWorkForm(day.workForm)
       ? workScheduleSegments(day.workForm, day.date)
       : [];
-  const nowHm = clock ? clock.slice(0, 5) : "00:00";
-  const remainMin =
-    day?.clockInAt && !day.clockOutAt && workSegments.length > 0
-      ? minutesUntilShiftEnd(nowHm, workSegments)
-      : null;
+  const shiftRangeLabel = useMemo(() => {
+    if (workSegments.length === 0) return "";
+    let start = Infinity;
+    let end = -Infinity;
+    let startHm = workSegments[0]!.startHm;
+    let endHm = workSegments[0]!.endHm;
+    for (const seg of workSegments) {
+      const a = hmToMinutes(seg.startHm);
+      const b = hmToMinutes(seg.endHm);
+      if (a < start) {
+        start = a;
+        startHm = seg.startHm;
+      }
+      if (b > end) {
+        end = b;
+        endHm = seg.endHm;
+      }
+    }
+    return `${startHm}–${endHm}`;
+  }, [workSegments]);
   const agendaTasks = viewDay
     ? pickAgendaTasks(day?.tasks ?? [], viewDay, 7)
     : [];
-  const showAgenda = tab === "today" && agendaTasks.length > 0;
+  const showAgendaHeader = tab === "today" && totalCount > 0;
 
   return (
     <aside
@@ -216,65 +228,62 @@ export function DesktopSidebar({
         </p>
         {shiftProgress ? (
           <div className="mt-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-lg leading-none" aria-hidden>
-                {shiftProgress.inMealNow
-                  ? "🍙"
-                  : shiftProgress.statusEmoji}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-[#191F28]">
+            {/* A안 2줄: 상태 | 근무 시간(잘림 없음) → 진행바 + 남은 시간 */}
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="text-base leading-none" aria-hidden>
+                  {shiftProgress.inMealNow
+                    ? "🍙"
+                    : shiftProgress.statusEmoji}
+                </span>
+                <span className="text-[13px] font-semibold whitespace-nowrap text-[#191F28]">
                   {shiftProgress.statusLabel}
-                </p>
-                <p className="truncate text-[11px] font-medium tabular-nums text-[#6B7684]">
-                  {shiftProgress.detail}
-                </p>
-              </div>
-              <span
-                className={cn(
-                  "size-2 shrink-0 rounded-full",
-                  status.dotClass,
-                )}
-                aria-hidden
-              />
-            </div>
-            {shiftProgress.nowPct != null ? (
-              <div
-                className="relative mt-2.5 h-2 overflow-hidden rounded-full bg-[#E5E8EB]"
-                role="progressbar"
-                aria-valuenow={shiftProgress.nowPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-label="오늘 근무 진행"
-              >
-                {shiftProgress.mealStartPct != null &&
-                shiftProgress.mealEndPct != null ? (
-                  <div
-                    className="absolute inset-y-0 bg-[#FFF4D6]"
-                    style={{
-                      left: `${shiftProgress.mealStartPct}%`,
-                      width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
-                    }}
-                    aria-hidden
-                  />
-                ) : null}
-                <div
-                  className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
-                  style={{ width: `${shiftProgress.nowPct}%` }}
+                </span>
+                <span
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    status.dotClass,
+                  )}
+                  aria-hidden
                 />
-                {shiftProgress.mealStartPct != null ? (
-                  <span
-                    className="absolute top-1/2 -translate-y-1/2 text-[10px] leading-none"
-                    style={{
-                      left: `clamp(4px, ${shiftProgress.mealStartPct}%, calc(100% - 14px))`,
-                    }}
-                    aria-hidden
-                  >
-                    🍙
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
+              </span>
+              {shiftRangeLabel ? (
+                <span className="shrink-0 text-[12px] font-semibold whitespace-nowrap text-[#4E5968] tabular-nums">
+                  {shiftRangeLabel}
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1.5 flex items-center gap-2">
+              {shiftProgress.nowPct != null ? (
+                <div
+                  className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#E5E8EB]"
+                  role="progressbar"
+                  aria-valuenow={shiftProgress.nowPct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="오늘 근무 진행"
+                >
+                  {shiftProgress.mealStartPct != null &&
+                  shiftProgress.mealEndPct != null ? (
+                    <div
+                      className="absolute inset-y-0 bg-[#FFF4D6]"
+                      style={{
+                        left: `${shiftProgress.mealStartPct}%`,
+                        width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
+                      }}
+                      aria-hidden
+                    />
+                  ) : null}
+                  <div
+                    className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
+                    style={{ width: `${shiftProgress.nowPct}%` }}
+                  />
+                </div>
+              ) : null}
+              <span className="shrink-0 text-[11px] font-medium whitespace-nowrap text-[#6B7684] tabular-nums">
+                {shiftProgress.detail}
+              </span>
+            </div>
           </div>
         ) : (
           <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2">
@@ -320,15 +329,24 @@ export function DesktopSidebar({
         })}
       </nav>
 
-      {showAgenda ? (
+      {showAgendaHeader ? (
         <div className="hidden min-h-0 flex-1 flex-col px-4 pt-3 md:flex">
-          <p className="px-2 pb-2 text-[12px] font-medium text-[#8B95A1]">
-            오늘 할 일
-          </p>
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <p className="text-[12px] font-medium text-[#8B95A1]">
+              오늘 할 일
+            </p>
+            <span className="text-[11px] font-semibold text-[#8B95A1] tabular-nums">
+              완료 {doneCount}/{totalCount}
+            </span>
+          </div>
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain pb-2">
+            {agendaTasks.length === 0 ? (
+              <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">
+                오늘 할 일을 모두 마쳤어요
+              </li>
+            ) : null}
             {agendaTasks.map((task) => {
               const timeLabel = agendaTimeLabel(task, viewDay);
-              const isUnplaced = timeLabel === "미배치";
               const label = task.labelId
                 ? labelById.get(task.labelId)
                 : undefined;
@@ -355,16 +373,11 @@ export function DesktopSidebar({
                     <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[#191F28] dark:text-[#E8ECF2]">
                       {task.title}
                     </span>
-                    <span
-                      className={cn(
-                        "shrink-0 text-[11px] font-semibold tabular-nums",
-                        isUnplaced
-                          ? "text-[#B0B8C1]"
-                          : "text-[#3182F6]",
-                      )}
-                    >
-                      {timeLabel}
-                    </span>
+                    {timeLabel ? (
+                      <span className="shrink-0 text-[11px] font-semibold text-[#3182F6] tabular-nums">
+                        {timeLabel}
+                      </span>
+                    ) : null}
                   </button>
                 </li>
               );
@@ -377,51 +390,6 @@ export function DesktopSidebar({
 
       {/* 하단: 메모 · 다크 모드 · 모바일 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
-        <div
-          className="flex items-center gap-2.5 rounded-xl bg-white px-2.5 py-2.5 dark:bg-[#1c2029]"
-          aria-label={`근무 상태: ${status.label}`}
-        >
-          {workSegments.length > 0 ? (
-            <WorkShiftClock
-              nowHm={nowHm}
-              segments={workSegments}
-              clockInAt={day?.clockInAt ?? null}
-              clockOutAt={day?.clockOutAt ?? null}
-              className="hidden md:block"
-            />
-          ) : (
-            <span className="grid size-8 shrink-0 place-items-center">
-              <span
-                className={cn("size-2 rounded-full", status.dotClass)}
-                aria-hidden
-              />
-            </span>
-          )}
-          <span className="hidden min-w-0 flex-col md:flex">
-            <span className="text-[13px] font-semibold text-[#191F28] dark:text-[#E8ECF2]">
-              {status.label}
-            </span>
-            {remainMin != null ? (
-              <span className="text-[11px] font-semibold text-[#F4849E] tabular-nums">
-                퇴근까지{" "}
-                {remainMin >= 60
-                  ? `${Math.floor(remainMin / 60)}시간 ${remainMin % 60}분`
-                  : `${remainMin}분`}
-              </span>
-            ) : null}
-            {status.detail ? (
-              <span className="truncate text-[11px] font-medium text-[#8B95A1] tabular-nums">
-                {status.detail}
-              </span>
-            ) : null}
-            {totalCount > 0 ? (
-              <span className="text-[11px] font-medium text-[#B0B8C1] tabular-nums">
-                완료 {doneCount}/{totalCount}
-              </span>
-            ) : null}
-          </span>
-        </div>
-
         {widePane ? (
           <button
             type="button"

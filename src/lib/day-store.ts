@@ -533,7 +533,11 @@ export async function setPlanRunChoice(
   return getDayLog(ownerSub, stage, day);
 }
 
-/** 오늘 식사 블록 생략 — 태스크는 풀에 두고 타임라인에 다시 올리지 않음 */
+/**
+ * 오늘 식사 블록 제거(X) — 자동 생성된 🍙 할 일과 타임라인(plan_board) 배치를
+ * 함께 지워 풀·타임라인 어디에도 다시 보이지 않게 한다.
+ * 다시 보이려면 restorePlanMealForDay(명시적 복원)를 호출해야 한다.
+ */
 export async function skipPlanMealForDay(
   ownerSub: string,
   stage: string,
@@ -546,13 +550,51 @@ export async function skipPlanMealForDay(
      where owner_sub = $1 and stage = $2 and day = $3::date`,
     [ownerSub, stage, day],
   );
-  await sql(
-    `update tasks
-     set plan_start_time = null,
-         plan_lane_index = null
+  const mealRows = await sql<{ id: string }>(
+    `select id::text from tasks
      where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
     [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
   );
+  const mealIds = new Set(mealRows.map((r) => r.id));
+  if (mealIds.size > 0) {
+    await sql(
+      `delete from tasks
+       where owner_sub = $1 and stage = $2 and day = $3::date and title = $4`,
+      [ownerSub, stage, day, PLAN_MEAL_TASK_TITLE],
+    );
+    const board = await loadPlanBoardRow(ownerSub, stage, day);
+    if (board && board.items.some((i) => mealIds.has(i.taskId))) {
+      await savePlanBoardRow(ownerSub, stage, day, {
+        v: 1,
+        items: board.items.filter((i) => !mealIds.has(i.taskId)),
+      });
+    }
+  }
+  return getDayLog(ownerSub, stage, day);
+}
+
+/** 식사 블록 복원 — 🍙를 다시 풀에 준비(타임라인 자동 배치 없음) */
+export async function restorePlanMealForDay(
+  ownerSub: string,
+  stage: string,
+  day: string,
+): Promise<DayLog> {
+  await ensureDay(ownerSub, stage, day);
+  await sql(
+    `update day_logs
+     set plan_meal_skipped = false
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const rows = await sql<{ work_form: string | null }>(
+    `select work_form from day_logs
+     where owner_sub = $1 and stage = $2 and day = $3::date`,
+    [ownerSub, stage, day],
+  );
+  const workForm = (rows[0]?.work_form as WorkForm | null) ?? null;
+  if (isSchedulableWorkForm(workForm)) {
+    await ensurePlanMealBlockTask(ownerSub, stage, day);
+  }
   return getDayLog(ownerSub, stage, day);
 }
 
