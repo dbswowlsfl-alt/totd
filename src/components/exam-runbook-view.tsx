@@ -11,14 +11,13 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronDown,
   Copy,
+  Download,
   Pencil,
   Plus,
   Trash2,
   X,
 } from "lucide-react";
-import { LinkifiedText } from "@/components/exam-memo-pad-view";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   createExamRunbookItemApi,
@@ -47,6 +46,43 @@ const FIELD_CLASS =
 
 const SMALL_BTN =
   "inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40";
+
+/** 표 셀 공통 — 가로 스크롤·그룹 구분이 잘 보이도록 셀별 얇은 선 */
+const CELL =
+  "border-b border-[#EEF1F5] px-2.5 py-2 align-top text-[12px] leading-snug";
+const GROUP_TOP = "border-t-2 border-t-[#D6E4F7]";
+
+const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
+const TRAILING_PUNCT_RE = /[.,;:!?)\]]+$/;
+
+type UrlPart =
+  | { kind: "text"; value: string }
+  | { kind: "url"; value: string; href: string };
+
+/** 한 줄 안에서 URL만 뽑아 링크·복사 버튼을 붙일 수 있게 나눈다 */
+function splitUrlParts(line: string): UrlPart[] {
+  const out: UrlPart[] = [];
+  const re = new RegExp(URL_RE.source, "gi");
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(line))) {
+    if (match.index > last) {
+      out.push({ kind: "text", value: line.slice(last, match.index) });
+    }
+    const raw = match[0];
+    const trailing = raw.match(TRAILING_PUNCT_RE)?.[0] ?? "";
+    const core = trailing ? raw.slice(0, -trailing.length) : raw;
+    out.push({
+      kind: "url",
+      value: core,
+      href: /^www\./i.test(core) ? `https://${core}` : core,
+    });
+    if (trailing) out.push({ kind: "text", value: trailing });
+    last = match.index + raw.length;
+  }
+  if (last < line.length) out.push({ kind: "text", value: line.slice(last) });
+  return out;
+}
 
 async function copyToClipboard(text: string): Promise<void> {
   try {
@@ -122,7 +158,7 @@ function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-2 rounded-xl border border-[#DCEBFF] bg-[#F8FBFF] p-3"
+      className="mb-2 space-y-2 rounded-xl border border-[#DCEBFF] bg-[#F8FBFF] p-3"
     >
       <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
         <label className="text-[11px] font-semibold text-[#8B95A1]">단계</label>
@@ -226,17 +262,23 @@ function ItemForm({
 }
 
 // ---------------------------------------------------------------------------
-// 항목 1행
+// 표 한 행 — 영역·시간·항목·진행·링크(인라인 편집)·비고/복사문구
 // ---------------------------------------------------------------------------
 
-function RunbookItemRow({
+function RunbookTableRow({
   item,
   check,
   editMode,
   busy,
   copied,
+  copiedUrl,
+  areaKey,
+  isAreaStart,
+  isAreaEnd,
+  tinted,
   onToggle,
   onCopy,
+  onCopyUrl,
   onMemo,
   onEdit,
   onDelete,
@@ -244,14 +286,21 @@ function RunbookItemRow({
   onMoveDown,
   canMoveUp,
   canMoveDown,
+  onSaveLinks,
 }: {
   item: ExamRunbookItemDto;
   check: ExamRunbookCheckDto | undefined;
   editMode: boolean;
   busy: boolean;
   copied: boolean;
+  copiedUrl: string | null;
+  areaKey: string;
+  isAreaStart: boolean;
+  isAreaEnd: boolean;
+  tinted: boolean;
   onToggle: () => void;
   onCopy: () => void;
+  onCopyUrl: (url: string) => void;
   onMemo: (memo: string) => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -259,10 +308,18 @@ function RunbookItemRow({
   onMoveDown: () => void;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  onSaveLinks: (
+    item: ExamRunbookItemDto,
+    linksText: string,
+  ) => Promise<boolean>;
 }) {
   const checked = Boolean(check?.checked);
   const [memoOpen, setMemoOpen] = useState(false);
   const [memoDraft, setMemoDraft] = useState(check?.memo ?? "");
+  const [linkEditing, setLinkEditing] = useState(false);
+  const [linkDraft, setLinkDraft] = useState(item.linksText);
+  const [linkSaving, setLinkSaving] = useState(false);
+
   const linkLines = useMemo(
     () =>
       item.linksText
@@ -271,6 +328,10 @@ function RunbookItemRow({
         .filter(Boolean),
     [item.linksText],
   );
+
+  const bodyBg = tinted ? "bg-[#FAFBFD]" : "bg-white";
+  const areaBg = tinted ? "bg-[#EAF1FB]" : "bg-[#F2F6FC]";
+  const topEdge = isAreaStart ? GROUP_TOP : undefined;
 
   function openMemo() {
     setMemoDraft(check?.memo ?? "");
@@ -283,17 +344,134 @@ function RunbookItemRow({
     if (next !== (check?.memo ?? "").trim()) onMemo(next);
   }
 
+  function startLinkEdit() {
+    setLinkDraft(item.linksText);
+    setLinkEditing(true);
+  }
+
+  function cancelLinkEdit() {
+    setLinkDraft(item.linksText);
+    setLinkEditing(false);
+  }
+
+  async function commitLinks() {
+    if (linkSaving) return;
+    const next = linkDraft.trim();
+    if (next === item.linksText.trim()) {
+      setLinkEditing(false);
+      return;
+    }
+    setLinkSaving(true);
+    try {
+      const ok = await onSaveLinks(item, next);
+      if (ok) setLinkEditing(false);
+    } finally {
+      setLinkSaving(false);
+    }
+  }
+
   return (
-    <li
-      className={cn(
-        "rounded-xl border px-2.5 py-2 transition-colors",
-        checked
-          ? "border-transparent bg-[#F9FAFB]"
-          : "border-[#F2F4F6] bg-white",
-      )}
-    >
-      <div className="flex items-start gap-2">
-        <div className="flex h-[24px] shrink-0 items-center">
+    <tr className="align-top">
+      {/* 영역 — 같은 영역이 이어지면 칸을 비우고 배경으로 묶어 보여 준다 */}
+      <td
+        className={cn(
+          CELL,
+          "border-r border-[#EEF1F5]",
+          areaBg,
+          topEdge,
+          isAreaEnd ? "border-b-[#EEF1F5]" : "border-b-0",
+        )}
+      >
+        {isAreaStart ? (
+          <span className="block text-[11px] leading-snug font-bold break-keep text-[#191F28]">
+            {areaKey}
+          </span>
+        ) : null}
+      </td>
+
+      {/* 시간 */}
+      <td
+        className={cn(
+          CELL,
+          bodyBg,
+          "border-r border-[#EEF1F5]",
+          topEdge,
+        )}
+      >
+        {item.timeLabel ? (
+          <span className="inline-block rounded-md bg-[#EDF5FF] px-1.5 py-0.5 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[#3182F6] tabular-nums">
+            {item.timeLabel}
+          </span>
+        ) : null}
+      </td>
+
+      {/* 항목 + 회차 메모 */}
+      <td
+        className={cn(
+          CELL,
+          bodyBg,
+          "border-r border-[#EEF1F5]",
+          topEdge,
+        )}
+      >
+        <p
+          className={cn(
+            "text-[13px] leading-snug font-medium break-words whitespace-pre-wrap text-[#191F28]",
+            checked && "text-[#8B95A1] line-through",
+          )}
+        >
+          {item.title}
+        </p>
+
+        <div className="mt-1">
+          {memoOpen ? (
+            <textarea
+              autoFocus
+              value={memoDraft}
+              onChange={(e) => setMemoDraft(e.target.value)}
+              onBlur={commitMemo}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setMemoDraft(check?.memo ?? "");
+                  setMemoOpen(false);
+                }
+              }}
+              rows={2}
+              maxLength={2000}
+              placeholder="이 회차 메모 (칸을 벗어나면 저장)"
+              className="w-full resize-y rounded-lg border-0 bg-[#F7F8FA] px-2 py-1.5 text-[11.5px] leading-snug text-[#191F28] ring-1 ring-[#E8EBEE] outline-none placeholder:text-[#B0B8C1] focus:bg-white focus:ring-[#3182F6]"
+            />
+          ) : check?.memo ? (
+            <button
+              type="button"
+              onClick={openMemo}
+              className="flex w-full items-start gap-1 text-left text-[11.5px] leading-snug break-words whitespace-pre-wrap text-[#6B7684]"
+            >
+              <span className="shrink-0 font-semibold text-[#8B95A1]">메모</span>
+              <span className="min-w-0 flex-1">{check.memo}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openMemo}
+              className="text-[11px] font-medium text-[#B0B8C1] transition-colors hover:text-[#3182F6]"
+            >
+              + 메모
+            </button>
+          )}
+        </div>
+      </td>
+
+      {/* 진행 체크박스 */}
+      <td
+        className={cn(
+          CELL,
+          bodyBg,
+          "border-r border-[#EEF1F5] text-center",
+          topEdge,
+        )}
+      >
+        <div className="flex justify-center pt-0.5">
           <Checkbox
             checked={checked}
             disabled={busy}
@@ -302,46 +480,157 @@ function RunbookItemRow({
             className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
           />
         </div>
+      </td>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start gap-1.5">
-            {item.timeLabel ? (
-              <span className="mt-0.5 shrink-0 rounded-md bg-[#EDF5FF] px-1.5 py-0.5 text-[11px] leading-none font-semibold whitespace-nowrap text-[#3182F6] tabular-nums">
-                {item.timeLabel}
+      {/* 업무 관련 링크 — 클릭 열기 + URL 복사 + 인라인 편집 */}
+      <td
+        className={cn(
+          CELL,
+          bodyBg,
+          "border-r border-[#EEF1F5]",
+          topEdge,
+        )}
+      >
+        {linkEditing ? (
+          <div
+            onBlur={(e) => {
+              if (e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                return;
+              }
+              void commitLinks();
+            }}
+          >
+            <textarea
+              autoFocus
+              value={linkDraft}
+              onChange={(e) => setLinkDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  void commitLinks();
+                } else if (e.key === "Escape") {
+                  e.stopPropagation();
+                  cancelLinkEdit();
+                }
+              }}
+              rows={3}
+              maxLength={4000}
+              placeholder={"https://example.com\n한 줄에 하나씩"}
+              className="w-full resize-y rounded-lg border border-[#3182F6] bg-white px-2 py-1.5 text-[11.5px] leading-snug break-all text-[#191F28] outline-none placeholder:text-[#B0B8C1]"
+            />
+            <div className="mt-1 flex items-center justify-between gap-1">
+              <span className="text-[10px] font-medium text-[#8B95A1]">
+                Ctrl+Enter · Esc
               </span>
-            ) : null}
-            <p
-              className={cn(
-                "min-w-0 flex-1 text-[14px] leading-snug font-medium break-words whitespace-pre-wrap text-[#191F28]",
-                checked && "text-[#8B95A1] line-through",
-              )}
-            >
-              {item.title}
-            </p>
+              <span className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  onClick={cancelLinkEdit}
+                  className="rounded-md bg-white px-2 py-1 text-[11px] font-semibold text-[#6B7684] ring-1 ring-[#E5E8EB] transition-colors hover:bg-[#F2F4F6]"
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  disabled={linkSaving}
+                  onClick={() => void commitLinks()}
+                  className="rounded-md bg-[#3182F6] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B64DA] disabled:opacity-40"
+                >
+                  {linkSaving ? "저장 중…" : "저장"}
+                </button>
+              </span>
+            </div>
           </div>
+        ) : (
+          <div className="flex items-start gap-1">
+            <div className="min-w-0 flex-1 space-y-0.5">
+              {linkLines.length === 0 ? (
+                <span className="text-[11px] text-[#B0B8C1]">—</span>
+              ) : (
+                linkLines.map((line, i) => (
+                  <p
+                    key={i}
+                    className="text-[11.5px] leading-snug break-words text-[#4E5968]"
+                  >
+                    {splitUrlParts(line).map((part, j) =>
+                      part.kind === "text" ? (
+                        <span key={j}>{part.value}</span>
+                      ) : (
+                        <span
+                          key={j}
+                          className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle"
+                        >
+                          <a
+                            href={part.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title="새 탭에서 열기"
+                            className="min-w-0 text-[11.5px] leading-snug font-medium break-all text-[#3182F6] underline decoration-[#3182F6]/40 underline-offset-2 hover:text-[#1B64DA]"
+                          >
+                            {part.value}
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => onCopyUrl(part.href)}
+                            aria-label="링크 URL 복사"
+                            title={
+                              copiedUrl === part.href ? "복사됨" : "링크 복사"
+                            }
+                            className={cn(
+                              "inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] leading-none font-semibold transition-colors",
+                              copiedUrl === part.href
+                                ? "bg-[#E8F6F0] text-[#1D8560]"
+                                : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB] hover:text-[#3182F6]",
+                            )}
+                          >
+                            {copiedUrl === part.href ? (
+                              <Check className="size-3" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                            {copiedUrl === part.href ? (
+                              <span>복사됨</span>
+                            ) : null}
+                          </button>
+                        </span>
+                      ),
+                    )}
+                  </p>
+                ))
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={startLinkEdit}
+              aria-label="링크 편집"
+              title="링크 편집"
+              className="grid size-6 shrink-0 place-items-center rounded-md text-[#B0B8C1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+            >
+              <Pencil className="size-3" />
+            </button>
+          </div>
+        )}
+      </td>
 
+      {/* 비고 · 복사문구 */}
+      <td
+        className={cn(
+          CELL,
+          bodyBg,
+          editMode && "border-r border-[#EEF1F5]",
+          topEdge,
+        )}
+      >
+        <div className="space-y-1.5">
           {item.note ? (
-            <p className="mt-1.5 rounded-lg bg-[#FFF8F0] px-2 py-1.5 text-[12px] leading-snug font-medium break-words whitespace-pre-wrap text-[#B26A00]">
+            <p className="rounded-lg bg-[#FFF8F0] px-2 py-1 text-[11.5px] leading-snug font-medium break-words whitespace-pre-wrap text-[#B26A00]">
               ⚠ {item.note}
             </p>
           ) : null}
-
-          {linkLines.length > 0 ? (
-            <div className="mt-1 space-y-0.5 pl-0.5">
-              {linkLines.map((line, i) => (
-                <p
-                  key={i}
-                  className="text-[12px] leading-snug break-all text-[#4E5968]"
-                >
-                  <LinkifiedText text={line} />
-                </p>
-              ))}
-            </div>
-          ) : null}
-
           {item.templateCopyText ? (
-            <div className="mt-1.5 flex items-start gap-2 rounded-lg bg-[#F7F8FA] px-2.5 py-2">
-              <p className="min-w-0 flex-1 text-[12px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
+            <div className="flex items-start gap-1.5 rounded-lg bg-[#F7F8FA] px-2 py-1.5">
+              <p className="min-w-0 flex-1 text-[11.5px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
                 {item.templateCopyText}
               </p>
               <button
@@ -364,50 +653,13 @@ function RunbookItemRow({
               </button>
             </div>
           ) : null}
-
-          <div className="mt-1.5">
-            {memoOpen ? (
-              <textarea
-                autoFocus
-                value={memoDraft}
-                onChange={(e) => setMemoDraft(e.target.value)}
-                onBlur={commitMemo}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setMemoDraft(check?.memo ?? "");
-                    setMemoOpen(false);
-                  }
-                }}
-                rows={2}
-                maxLength={2000}
-                placeholder="이 회차 메모 (칸을 벗어나면 저장)"
-                className="w-full resize-y rounded-lg border-0 bg-[#F7F8FA] px-2 py-1.5 text-[12px] leading-snug text-[#191F28] ring-1 ring-[#E8EBEE] outline-none placeholder:text-[#B0B8C1] focus:bg-white focus:ring-[#3182F6]"
-              />
-            ) : check?.memo ? (
-              <button
-                type="button"
-                onClick={openMemo}
-                className="flex w-full items-start gap-1 text-left text-[12px] leading-snug break-words whitespace-pre-wrap text-[#6B7684]"
-              >
-                <span className="shrink-0 font-semibold text-[#8B95A1]">
-                  메모
-                </span>
-                <span className="min-w-0 flex-1">{check.memo}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={openMemo}
-                className="text-[11px] font-medium text-[#B0B8C1] transition-colors hover:text-[#3182F6]"
-              >
-                + 메모
-              </button>
-            )}
-          </div>
         </div>
+      </td>
 
-        {editMode ? (
-          <div className="flex shrink-0 flex-col items-center gap-0.5">
+      {/* 편집 모드일 때만 나타나는 행 조작 버튼 */}
+      {editMode ? (
+        <td className={cn(CELL, bodyBg, "px-1.5", topEdge)}>
+          <div className="grid grid-cols-2 gap-0.5">
             <button
               type="button"
               disabled={!canMoveUp || busy}
@@ -449,9 +701,9 @@ function RunbookItemRow({
               <Trash2 className="size-3.5" />
             </button>
           </div>
-        ) : null}
-      </div>
-    </li>
+        </td>
+      ) : null}
+    </tr>
   );
 }
 
@@ -623,14 +875,13 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [activePhase, setActivePhase] = useState<ExamRunbookPhase>("pre");
-  const [collapsedAreas, setCollapsedAreas] = useState<Set<string>>(
-    () => new Set(),
-  );
   const [editMode, setEditMode] = useState(false);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tsvOpen, setTsvOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -678,6 +929,12 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
     return () => window.clearTimeout(timer);
   }, [copiedId]);
 
+  useEffect(() => {
+    if (!copiedUrl) return;
+    const timer = window.setTimeout(() => setCopiedUrl(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copiedUrl]);
+
   const itemsByPhase = useMemo(() => {
     const map = new Map<ExamRunbookPhase, ExamRunbookItemDto[]>();
     for (const p of EXAM_RUNBOOK_PHASES) map.set(p.id, []);
@@ -700,23 +957,42 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
     [itemsByPhase, checkMap],
   );
 
-  const areaGroups = useMemo(() => {
-    const list = itemsByPhase.get(activePhase) ?? [];
-    const map = new Map<string, ExamRunbookItemDto[]>();
-    for (const item of list) {
-      const key = item.area.trim() || "공통";
-      const group = map.get(key);
-      if (group) group.push(item);
-      else map.set(key, [item]);
-    }
-    return Array.from(map.entries()).map(([area, groupItems]) => ({
-      area,
-      items: groupItems,
-      done: groupItems.filter((it) => checkMap.get(it.id)?.checked).length,
-    }));
-  }, [itemsByPhase, activePhase, checkMap]);
-
   const activeList = itemsByPhase.get(activePhase) ?? [];
+
+  /** 표 행 — 연속으로 같은 영역인 행을 한 묶음으로 표시(다음 묶음은 틴트 교차) */
+  const tableRows = useMemo(() => {
+    const list = itemsByPhase.get(activePhase) ?? [];
+    const rows: {
+      item: ExamRunbookItemDto;
+      areaKey: string;
+      isAreaStart: boolean;
+      isAreaEnd: boolean;
+      tinted: boolean;
+      pos: number;
+    }[] = [];
+    let groupIndex = -1;
+    let prevArea: string | null = null;
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i]!;
+      const areaKey = item.area.trim() || "공통";
+      const isAreaStart = areaKey !== prevArea;
+      if (isAreaStart) {
+        groupIndex += 1;
+        prevArea = areaKey;
+      }
+      const next = list[i + 1];
+      const isAreaEnd = !next || (next.area.trim() || "공통") !== areaKey;
+      rows.push({
+        item,
+        areaKey,
+        isAreaStart,
+        isAreaEnd,
+        tinted: groupIndex % 2 === 1,
+        pos: i,
+      });
+    }
+    return rows;
+  }, [itemsByPhase, activePhase]);
 
   async function withBusy(fn: () => Promise<void>) {
     setBusy(true);
@@ -803,6 +1079,26 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
     });
   }
 
+  /** 표 안에서 링크만 바로 저장 — update_item PATCH API 그대로 사용 */
+  async function saveItemLinks(
+    item: ExamRunbookItemDto,
+    linksText: string,
+  ): Promise<boolean> {
+    try {
+      const saved = await updateExamRunbookItemApi({
+        id: item.id,
+        ...toFields(item),
+        linksText,
+      });
+      setItems((prev) => prev.map((it) => (it.id === item.id ? saved : it)));
+      setToast("링크를 저장했어요");
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "링크 저장 실패");
+      return false;
+    }
+  }
+
   async function deleteItem(item: ExamRunbookItemDto) {
     const firstLine = item.title.split("\n")[0] ?? item.title;
     if (
@@ -874,13 +1170,50 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
     }
   }
 
-  function toggleArea(key: string) {
-    setCollapsedAreas((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  async function copyUrl(url: string) {
+    try {
+      await copyToClipboard(url);
+      setCopiedUrl(url);
+    } catch {
+      setError("링크를 클립보드에 복사하지 못했어요.");
+    }
+  }
+
+  async function exportExcel() {
+    if (exporting) return;
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/exam/runbook/export?programId=${encodeURIComponent(programId)}&occurrenceDate=${encodeURIComponent(occurrenceDate)}`,
+      );
+      if (!res.ok) {
+        let message = "엑셀 내보내기에 실패했어요.";
+        try {
+          const data = (await res.json()) as { error?: string };
+          if (data.error === "login_required") {
+            message = "다시 로그인한 뒤 엑셀을 내보내 주세요.";
+          }
+        } catch {
+          /* ignore */
+        }
+        throw new Error(message);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `exam-runbook-${occurrenceDate}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast("엑셀 파일을 내려받았어요");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "엑셀 내보내기 실패");
+    } finally {
+      setExporting(false);
+    }
   }
 
   if (loading) {
@@ -890,6 +1223,8 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
       </div>
     );
   }
+
+  const columnCount = editMode ? 7 : 6;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -905,6 +1240,18 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            disabled={exporting}
+            onClick={() => void exportExcel()}
+            className={cn(
+              SMALL_BTN,
+              "bg-white text-[#1D8560] ring-1 ring-[#BFE3D3] hover:bg-[#F0FAF5]",
+            )}
+          >
+            <Download className="size-3.5" />
+            {exporting ? "내보내는 중…" : "엑셀 내보내기"}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -990,7 +1337,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
       ) : null}
 
       {/* 본문 */}
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5 pb-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-1">
         {adding ? (
           <ItemForm
             key="add"
@@ -1042,7 +1389,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
           </div>
         ) : null}
 
-        {items.length > 0 && areaGroups.length === 0 && !adding ? (
+        {items.length > 0 && activeList.length === 0 && !adding ? (
           <div className="rounded-2xl bg-[#F9FAFB] px-4 py-6 text-center">
             <p className="text-[13px] font-semibold text-[#191F28]">
               {EXAM_RUNBOOK_PHASE_LABEL[activePhase]} 단계에는 아직 항목이
@@ -1075,88 +1422,109 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
           </div>
         ) : null}
 
-        {areaGroups.map((group) => {
-          const groupKey = `${activePhase}:${group.area}`;
-          const isCollapsed = collapsedAreas.has(groupKey);
-          return (
-            <section
-              key={groupKey}
-              className="rounded-2xl border border-[#F2F4F6] bg-white"
-            >
-              <button
-                type="button"
-                onClick={() => toggleArea(groupKey)}
-                aria-expanded={!isCollapsed}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <ChevronDown
+        {tableRows.length > 0 ? (
+          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-[#E5E8EB] bg-white">
+            <table className="w-full min-w-[780px] table-fixed border-separate border-spacing-0 text-[12px]">
+              <colgroup>
+                <col style={{ width: 88 }} />
+                <col style={{ width: 84 }} />
+                <col />
+                <col style={{ width: 48 }} />
+                <col style={{ width: 180 }} />
+                <col style={{ width: 190 }} />
+                {editMode ? <col style={{ width: 56 }} /> : null}
+              </colgroup>
+              <thead className="sticky top-0 z-10">
+                <tr>
+                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
+                    영역
+                  </th>
+                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
+                    시간
+                  </th>
+                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
+                    항목
+                  </th>
+                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-1.5 py-2 text-center text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
+                    진행
+                  </th>
+                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
+                    업무 관련 링크
+                  </th>
+                  <th
                     className={cn(
-                      "size-3.5 shrink-0 text-[#8B95A1] transition-transform",
-                      isCollapsed && "-rotate-90",
+                      "sticky top-0 border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]",
+                      editMode && "border-r",
                     )}
-                  />
-                  <span className="truncate text-[13px] font-bold text-[#191F28]">
-                    {group.area}
-                  </span>
-                  <span className="shrink-0 rounded-md bg-[#F2F4F6] px-1.5 py-0.5 text-[10px] leading-none font-semibold text-[#8B95A1] tabular-nums">
-                    {group.items.length}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[11px] font-semibold text-[#8B95A1] tabular-nums">
-                  완료 {group.done}/{group.items.length}
-                </span>
-              </button>
-
-              {!isCollapsed ? (
-                <ul className="space-y-1.5 px-2.5 pb-2.5">
-                  {group.items.map((item) => {
-                    if (editingId === item.id) {
-                      return (
-                        <li key={item.id}>
+                  >
+                    비고 · 복사문구
+                  </th>
+                  {editMode ? (
+                    <th
+                      className="sticky top-0 border-b border-[#E5E8EB] bg-[#F7F8FA] px-1.5 py-2 text-center text-[11px] font-bold whitespace-nowrap text-[#4E5968]"
+                      aria-label="편집"
+                    />
+                  ) : null}
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => {
+                  if (editingId === row.item.id) {
+                    return (
+                      <tr key={row.item.id}>
+                        <td
+                          colSpan={columnCount}
+                          className="border-b border-[#EEF1F5] bg-[#F8FBFF] p-2.5"
+                        >
                           <ItemForm
-                            key={item.id}
-                            initial={toFields(item)}
-                            defaultPhase={item.phase}
+                            key={row.item.id}
+                            initial={toFields(row.item)}
+                            defaultPhase={row.item.phase}
                             submitLabel="저장"
                             busy={busy}
-                            onSubmit={(value) => updateItem(item.id, value)}
+                            onSubmit={(value) => updateItem(row.item.id, value)}
                             onCancel={() => setEditingId(null)}
                           />
-                        </li>
-                      );
-                    }
-                    const pos = activeList.findIndex(
-                      (it) => it.id === item.id,
+                        </td>
+                      </tr>
                     );
-                    return (
-                      <RunbookItemRow
-                        key={item.id}
-                        item={item}
-                        check={checkMap.get(item.id)}
-                        editMode={editMode}
-                        busy={busy}
-                        copied={copiedId === item.id}
-                        onToggle={() => void toggleCheck(item)}
-                        onCopy={() => void copyTemplate(item)}
-                        onMemo={(memo) => void saveMemo(item.id, memo)}
-                        onEdit={() => {
-                          setAdding(false);
-                          setEditingId(item.id);
-                        }}
-                        onDelete={() => void deleteItem(item)}
-                        onMoveUp={() => void moveItem(item, -1)}
-                        onMoveDown={() => void moveItem(item, 1)}
-                        canMoveUp={pos > 0}
-                        canMoveDown={pos >= 0 && pos < activeList.length - 1}
-                      />
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </section>
-          );
-        })}
+                  }
+                  return (
+                    <RunbookTableRow
+                      key={row.item.id}
+                      item={row.item}
+                      check={checkMap.get(row.item.id)}
+                      editMode={editMode}
+                      busy={busy}
+                      copied={copiedId === row.item.id}
+                      copiedUrl={copiedUrl}
+                      areaKey={row.areaKey}
+                      isAreaStart={row.isAreaStart}
+                      isAreaEnd={row.isAreaEnd}
+                      tinted={row.tinted}
+                      onToggle={() => void toggleCheck(row.item)}
+                      onCopy={() => void copyTemplate(row.item)}
+                      onCopyUrl={(url) => void copyUrl(url)}
+                      onMemo={(memo) => void saveMemo(row.item.id, memo)}
+                      onEdit={() => {
+                        setAdding(false);
+                        setEditingId(row.item.id);
+                      }}
+                      onDelete={() => void deleteItem(row.item)}
+                      onMoveUp={() => void moveItem(row.item, -1)}
+                      onMoveDown={() => void moveItem(row.item, 1)}
+                      canMoveUp={row.pos > 0}
+                      canMoveDown={
+                        row.pos >= 0 && row.pos < activeList.length - 1
+                      }
+                      onSaveLinks={saveItemLinks}
+                    />
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </div>
 
       {tsvOpen ? (

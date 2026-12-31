@@ -28,18 +28,13 @@ import {
   planLaneFromClientX,
   planLaneUpdatesOnDrop,
   type PlanDropLanePick,
-  planTimelineAxisLabels,
   resolvePlanDropStartMinutes,
   toLaneBars,
   type PlanDropBar,
   type PlanFixedSpan,
   type PlanPlacement,
 } from "@/lib/plan-blocks";
-import {
-  planBoardOnTimelineIds,
-  planTimelineHalfHourMarkMinutes,
-  type PlanBoard,
-} from "@/lib/plan-board";
+import { planBoardOnTimelineIds, type PlanBoard } from "@/lib/plan-board";
 import { isPlanMealTask } from "@/lib/plan-meal";
 import type {
   WorkPlanLayoutHints,
@@ -96,6 +91,8 @@ type Props = {
   /** 캘린더·출근 근무형에 따른 고정 근무 구간 (편집 불가) */
   workSchedule?: WorkScheduleSegment[];
   workScheduleLabel?: string;
+  /** PC 헤더 부가 정보 — 근무 시간대·상태 (예: "08:30–17:30 · 근무 중") */
+  workHeaderMeta?: string;
   planLayoutHints?: WorkPlanLayoutHints;
   /** PC /desktop 우측 열 — 지금 선·지금 스크롤 */
   desktopLayout?: boolean;
@@ -156,7 +153,7 @@ function PlanTimelineTitle({
     return (
       <span
         className={cn(
-          "min-w-0 flex-1 text-center leading-none",
+          "min-w-0 flex-1 text-center leading-none text-[#191F28] dark:text-[#E8ECF2]",
           done && "text-[#6B7684] line-through",
         )}
       >
@@ -167,7 +164,7 @@ function PlanTimelineTitle({
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 block leading-tight",
+        "min-w-0 flex-1 block leading-tight text-[#191F28] dark:text-[#E8ECF2]",
         desktopLayout ? "text-[12px]" : "text-[11px] leading-snug",
         done && "text-[#6B7684] line-through",
         desktopLayout
@@ -200,6 +197,7 @@ export function TodayPlanBlocksPanel({
   onResetPlanLayout,
   workSchedule = [],
   workScheduleLabel,
+  workHeaderMeta,
   planLayoutHints,
   desktopLayout = false,
 }: Props) {
@@ -305,11 +303,20 @@ export function TodayPlanBlocksPanel({
   const slotCount = (dayEnd - dayStart) / PLAN_SLOT_MINUTES;
   const padPx = TIMELINE_PAD_SLOTS * pxPerSlot;
   const laneHeight = padPx + slotCount * pxPerSlot;
-  const ticks = planTimelineAxisLabels(timelineStartHm, timelineEndHm);
-  const halfHourMarks = useMemo(
-    () => planTimelineHalfHourMarkMinutes(timelineStartHm, timelineEndHm),
-    [timelineEndHm, timelineStartHm],
-  );
+  /** 30분마다 균등한 시간축 눈금·라벨 — 정각은 "09:00", 반시는 ":30" (처음·끝은 전체 시각) */
+  const axisMarks = useMemo(() => {
+    const out: { min: number; label: string; major: boolean }[] = [];
+    for (let m = dayStart; m <= dayEnd; m += PLAN_SLOT_MINUTES) {
+      const major = m % 60 === 0;
+      const full = major || m === dayStart || m === dayEnd;
+      out.push({
+        min: m,
+        label: full ? minutesToHm(m) : ":30",
+        major,
+      });
+    }
+    return out;
+  }, [dayStart, dayEnd]);
 
   const workScheduleInWindow = useMemo(() => {
     const winStart = hmToMinutes(timelineStartHm);
@@ -1031,7 +1038,8 @@ export function TodayPlanBlocksPanel({
       if (label?.color) {
         const soft = softLabelBlockStyle(label.color);
         return {
-          ...soft,
+          backgroundColor: soft.backgroundColor,
+          borderColor: soft.borderColor,
           borderStyle: auto ? "dashed" : "solid",
         } as CSSProperties;
       }
@@ -1096,14 +1104,14 @@ export function TodayPlanBlocksPanel({
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
-            "border-[#F5D9A8] bg-[#FFF8ED] text-[#5C4030] text-[14px] leading-none",
+            "border-[#F5D9A8] bg-[#FFF8ED] text-[#191F28] text-[14px] leading-none dark:text-[#E8ECF2]",
           !opts?.preview &&
             !done &&
             !customStyle &&
             !meal &&
             (auto
-              ? "border-dashed border-[#C5DCFF]/80 bg-[#F5F9FF] text-[#1B3A66]"
-              : "border-[#C5DCFF] bg-[#EDF5FF] text-[#1B3A66]"),
+              ? "border-dashed border-[#C5DCFF]/80 bg-[#F5F9FF] text-[#191F28] dark:text-[#E8ECF2]"
+              : "border-[#C5DCFF] bg-[#EDF5FF] text-[#191F28] dark:text-[#E8ECF2]"),
         )}
         style={{
           top: topForHm(p.startHm),
@@ -1185,7 +1193,7 @@ export function TodayPlanBlocksPanel({
           selected && "z-20 ring-2 ring-[#6E44FF] ring-offset-1",
           cutPending && "border-dashed opacity-45",
           fixedDone && "border-[#E5E8EB] bg-[#F2F4F6] text-[#6B7684]",
-          !fixedDone && !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
+          !fixedDone && !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#191F28] dark:text-[#E8ECF2]",
         )}
         style={{
           top: topForMinutes(f.start),
@@ -1271,23 +1279,18 @@ export function TodayPlanBlocksPanel({
   return (
     <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white ring-1 ring-[#E5E8EB] dark:bg-[#171a21] dark:ring-white/[0.08]">
       {desktopLayout ? (
-        /* PC: '오늘 타임블록' + 오늘 근무(근무형)를 한 줄 헤더로 통합 — 세로 공간 절약 */
+        /* PC: 실제 근무형태(일근·출근 등)와 시간대·상태를 한 줄 헤더로 */
         <div className="flex shrink-0 items-center gap-1.5 border-b border-[#F2F4F6] px-3 py-2 dark:border-white/[0.08]">
-          <h2 className="shrink-0 text-[13px] leading-none font-semibold break-keep text-[#4E5968] dark:text-[#9AA4B2]">
-            오늘 타임블록
+          <h2 className="shrink-0 text-[13px] leading-none font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
+            {workScheduleLabel ?? "오늘 근무"}
           </h2>
-          {workScheduleLabel ? (
-            <>
-              <span
-                className="shrink-0 text-[11px] leading-none font-medium text-[#B0B8C1]"
-                aria-hidden
-              >
-                ·
-              </span>
-              <span className="min-w-0 truncate text-[11px] leading-none font-semibold text-[#3182F6]">
-                {workScheduleLabel}
-              </span>
-            </>
+          {workHeaderMeta ? (
+            <span
+              className="min-w-0 truncate text-[11px] leading-none font-medium text-[#4E5968] tabular-nums dark:text-[#B0B8C1]"
+              title={workHeaderMeta}
+            >
+              {workHeaderMeta}
+            </span>
           ) : null}
         </div>
       ) : workScheduleLabel ? (
@@ -1365,9 +1368,7 @@ export function TodayPlanBlocksPanel({
                     {poolTasks.length}
                   </span>
                 </button>
-                <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#B0B8C1]">
-                  칩 클릭 → 타임라인 칸 클릭으로 배치 · 끌어다 놓아도 돼요
-                </span>
+                <span className="min-w-0 flex-1" aria-hidden />
                 {mealSkipped && onRestoreMeal ? (
                   <button
                     type="button"
@@ -1604,7 +1605,7 @@ export function TodayPlanBlocksPanel({
                 <span className="text-[11px] font-bold text-[#4E5968]">
                   18시 이후
                 </span>
-                <span className="text-[10px] font-medium text-[#8B95A1]">
+                <span className="text-[10px] font-medium text-[#4E5968] dark:text-[#B0B8C1]">
                   ← 낮 타임라인
                 </span>
               </button>
@@ -1613,6 +1614,7 @@ export function TodayPlanBlocksPanel({
               ref={timelineScrollRef}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
             >
+              <div className="pb-2.5">
               <div
                 className="grid grid-cols-[38px_1fr]"
                 style={{ height: laneHeight }}
@@ -1642,25 +1644,28 @@ export function TodayPlanBlocksPanel({
                 className="relative border-r border-[#F2F4F6]"
                 style={{ height: laneHeight }}
               >
-                {halfHourMarks.map((min) => (
-                  <div
-                    key={`half-${min}`}
-                    className="pointer-events-none absolute right-0 h-px w-2.5 bg-[#D1D6DB] dark:bg-white/20"
-                    style={{ top: topForMinutes(min) }}
-                    aria-hidden
-                  />
-                ))}
-                {ticks.map((t) => (
-                  <span
-                    key={t}
-                    className={cn(
-                      "absolute right-0.5 font-semibold tabular-nums text-[#8B95A1]",
-                      desktopLayout ? "text-[11px]" : "text-[9px]",
-                    )}
-                    style={{ top: topForHm(t) }}
-                  >
-                    {t}
-                  </span>
+                {axisMarks.map(({ min, label, major }) => (
+                  <div key={min} aria-hidden>
+                    <div
+                      className={cn(
+                        "pointer-events-none absolute right-0 h-px",
+                        major
+                          ? "w-1.5 bg-[#98A2AE] dark:bg-white/30"
+                          : "w-1 bg-[#C5CCD4] dark:bg-white/20",
+                      )}
+                      style={{ top: topForMinutes(min) }}
+                    />
+                    <span
+                      className={cn(
+                        "pointer-events-none absolute right-2 -translate-y-1/2 leading-none tabular-nums text-[#191F28] dark:text-[#E8ECF2]",
+                        major ? "font-semibold" : "font-medium",
+                        desktopLayout ? "text-[11px]" : "text-[9px]",
+                      )}
+                      style={{ top: topForMinutes(min) }}
+                    >
+                      {label}
+                    </span>
+                  </div>
                 ))}
               </div>
               <div
@@ -1720,7 +1725,7 @@ export function TodayPlanBlocksPanel({
                   >
                     <span
                       className={cn(
-                        "leading-tight font-bold text-[#3D4A5C]",
+                        "leading-tight font-bold text-[#191F28] dark:text-[#E8ECF2]",
                         desktopLayout ? "text-[11px]" : "text-[10px]",
                       )}
                     >
@@ -1728,7 +1733,7 @@ export function TodayPlanBlocksPanel({
                     </span>
                     <span
                       className={cn(
-                        "font-semibold tabular-nums text-[#6B7684]",
+                        "font-semibold tabular-nums text-[#191F28] dark:text-[#E8ECF2]",
                         desktopLayout ? "text-[11px]" : "text-[9px]",
                       )}
                     >
@@ -1804,6 +1809,7 @@ export function TodayPlanBlocksPanel({
                     😑
                   </button>
                 ) : null}
+              </div>
               </div>
             </div>
             </div>

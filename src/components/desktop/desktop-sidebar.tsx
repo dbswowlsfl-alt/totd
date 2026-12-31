@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -30,6 +30,29 @@ import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export type DesktopTab = "today" | "exam" | "calendar" | "settings";
+
+const MOOD_EMOJI_KEY = "totd-work-mood-emoji";
+const DEFAULT_MOOD_EMOJI = "💼";
+const MOOD_OPTIONS = [
+  "💼",
+  "🥶",
+  "🥵",
+  "🤓",
+  "🤬",
+  "🥸",
+  "🧐",
+  "🤨",
+  "🤯",
+  "💩",
+];
+
+/** 상태별 고정 이모지 — 뺑이치는중일 때만 사용자가 고른 기분 이모지를 쓴다 */
+function fixedStatusEmoji(label: string): string | null {
+  if (label === "밥먹짜..") return "🍙";
+  if (label === "출근 전") return "⏳";
+  if (label === "퇴근 완료") return "🏁";
+  return null;
+}
 
 const NAV_ITEMS: {
   id: DesktopTab;
@@ -102,6 +125,51 @@ export function DesktopSidebar({
   const [taskLabels, setTaskLabels] = useState<
     { id: string; name: string; color: string }[]
   >([]);
+  // 저장된 기분 이모지 복원 — /desktop 셸은 마운트 후에만 사이드바를 그리므로 안전
+  const [moodEmoji, setMoodEmoji] = useState<string>(() => {
+    if (typeof window === "undefined") return DEFAULT_MOOD_EMOJI;
+    try {
+      const saved = localStorage.getItem(MOOD_EMOJI_KEY);
+      if (saved && MOOD_OPTIONS.includes(saved)) return saved;
+    } catch {
+      /* ignore */
+    }
+    return DEFAULT_MOOD_EMOJI;
+  });
+  const [moodOpen, setMoodOpen] = useState(false);
+  const moodRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moodOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!moodRef.current?.contains(event.target as Node)) setMoodOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoodOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moodOpen]);
+
+  const pickMoodEmoji = (emoji: string) => {
+    setMoodEmoji(emoji);
+    setMoodOpen(false);
+    try {
+      localStorage.setItem(MOOD_EMOJI_KEY, emoji);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const pickRandomMoodEmoji = () => {
+    const pool = MOOD_OPTIONS.filter((emoji) => emoji !== moodEmoji);
+    const next = pool[Math.floor(Math.random() * pool.length)] ?? DEFAULT_MOOD_EMOJI;
+    pickMoodEmoji(next);
+  }; 
 
   useEffect(() => {
     // 시계는 HH:MM(초 없음) — 같은 분 동안엔 상태가 그대로라 리렌더도 없다
@@ -197,6 +265,7 @@ export function DesktopSidebar({
   const showAgendaHeader = tab === "today" && totalCount > 0;
   // 2줄: 상태 문구(알약·이모지 없이 그냥 까만 글씨), 3줄: 근무 범위 · 남은 시간
   const statusText = shiftProgress ? shiftProgress.statusLabel : status.label;
+  const statusEmoji = fixedStatusEmoji(statusText) ?? moodEmoji;
   const metaText = shiftProgress
     ? [shiftRangeLabel, shiftProgress.detail].filter(Boolean).join(" · ")
     : status.detail;
@@ -230,11 +299,61 @@ export function DesktopSidebar({
         <p className="text-left text-[12px] leading-none font-medium break-keep text-[#8B95A1] tabular-nums">
           {dateLabel || "\u00A0"}
         </p>
-        {/* 2줄: 시계(HH:MM) + 상태 문구(그냥 글씨) */}
-        <div className="mt-2 flex items-baseline gap-2">
+        {/* 2줄: 시계(HH:MM) + 기분 이모지 + 상태 문구(그냥 글씨) */}
+        <div className="mt-2 flex items-center gap-2">
           <span className="shrink-0 text-[24px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
             {clockHm}
           </span>
+          <div ref={moodRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setMoodOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={moodOpen}
+              aria-label="근무 기분 이모지 바꾸기"
+              title="기분 이모지 고르기"
+              className={cn(
+                "grid size-6 place-items-center rounded-md text-[14px] leading-none transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.08]",
+                moodOpen && "bg-[#EFF2F6] dark:bg-white/[0.08]",
+              )}
+            >
+              <span aria-hidden>{statusEmoji}</span>
+            </button>
+            {moodOpen ? (
+              <div
+                role="menu"
+                aria-label="기분 이모지 고르기"
+                className="absolute top-full left-0 z-50 mt-1 w-[178px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] ring-1 ring-[#E5E8EB] dark:bg-[#1c2029] dark:ring-white/10"
+              >
+                <div className="grid grid-cols-5 gap-1">
+                  {MOOD_OPTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={moodEmoji === emoji}
+                      aria-label={`기분 ${emoji}`}
+                      onClick={() => pickMoodEmoji(emoji)}
+                      className={cn(
+                        "grid size-7 place-items-center rounded-lg text-[15px] leading-none transition-colors hover:bg-[#F2F4F6] dark:hover:bg-white/10",
+                        moodEmoji === emoji &&
+                          "bg-[#EBF4FF] ring-1 ring-[#3182F6] dark:bg-white/10",
+                      )}
+                    >
+                      <span aria-hidden>{emoji}</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={pickRandomMoodEmoji}
+                  className="mt-1.5 w-full rounded-lg bg-[#F2F4F6] py-1.5 text-[11px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB] dark:bg-white/10 dark:text-[#E8ECF2]"
+                >
+                  랜덤
+                </button>
+              </div>
+            ) : null}
+          </div>
           <span className="min-w-0 truncate text-[13px] leading-none font-medium whitespace-nowrap text-[#191F28]">
             {statusText}
           </span>

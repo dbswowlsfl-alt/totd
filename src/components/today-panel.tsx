@@ -1872,6 +1872,25 @@ export function TodayPanel({
   }
 
   // 근무 · 반차 → 할 일 페이지 (미래·과거는 출근 전 미리보기)
+  const planShiftRange = (() => {
+    if (planWorkSchedule.length === 0) return "";
+    let startHm = planWorkSchedule[0]!.startHm;
+    let endHm = planWorkSchedule[0]!.endHm;
+    for (const seg of planWorkSchedule) {
+      if (seg.startHm < startHm) startHm = seg.startHm;
+      if (seg.endHm > endHm) endHm = seg.endHm;
+    }
+    return `${startHm}–${endHm}`;
+  })();
+  const planShiftStatus = day.clockOutAt
+    ? "퇴근 완료"
+    : day.clockInAt
+      ? "근무 중"
+      : "출근 전";
+  const planWorkHeaderMeta = planDisplayWorkForm
+    ? [planShiftRange, planShiftStatus].filter(Boolean).join(" · ")
+    : undefined;
+
   const planBlocksPanel = (
     <TodayPlanBlocksPanel
       tasks={day.tasks}
@@ -1885,6 +1904,7 @@ export function TodayPanel({
           ? workFormScheduleLabel(planDisplayWorkForm)
           : undefined
       }
+      workHeaderMeta={planWorkHeaderMeta}
       planLayoutHints={planLayoutHints ?? undefined}
       onPlanChange={applyPlanSchedule}
       onScheduleChange={applyScheduledFromPlan}
@@ -1968,19 +1988,26 @@ export function TodayPanel({
               </div>
             </div>
           ) : (
-            <CheerCard
-              dense={desktopSplit}
-              refreshKey={cheerKey}
-              rightSlot={desktopSplit ? undefined : stickyNoteSlot}
-              note={isPartialLeave(day.workForm) ? "반차 출근" : null}
-              meta={`${
-                day.workForm === "other" && day.workNote
-                  ? `기타 · ${day.workNote}`
-                  : (WORK_FORM_LABEL[day.workForm] ?? "일근")
-              }${
-                day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
-              } · ${formatKstDateTime(day.clockInAt)}`}
-            />
+            <div className={cn(desktopSplit && "flex items-start gap-3")}>
+              <CheerCard
+                dense={desktopSplit}
+                refreshKey={cheerKey}
+                className={desktopSplit ? "min-w-0 flex-1" : undefined}
+                rightSlot={desktopSplit ? undefined : stickyNoteSlot}
+                note={isPartialLeave(day.workForm) ? "반차 출근" : null}
+                meta={`${
+                  day.workForm === "other" && day.workNote
+                    ? `기타 · ${day.workNote}`
+                    : (WORK_FORM_LABEL[day.workForm] ?? "일근")
+                }${
+                  day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
+                } · ${formatKstDateTime(day.clockInAt)}`}
+              />
+              {/* PC: 응원카드 옆 빈 공간에 스티커 메모 (사진 크기는 그대로) */}
+              {desktopSplit && stickyNoteSlot ? (
+                <div className="min-w-0 flex-1">{stickyNoteSlot}</div>
+              ) : null}
+            </div>
           )
         ) : null}
       </div>

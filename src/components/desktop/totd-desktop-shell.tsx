@@ -12,10 +12,8 @@ import { CalendarPanel } from "@/components/calendar-panel";
 import { DdayBanner } from "@/components/dday-banner";
 import { DesktopAuxPanel } from "@/components/desktop/desktop-aux-panel";
 import { DesktopColumnResizer } from "@/components/desktop/desktop-column-resizer";
-import {
-  DesktopSidebar,
-  type DesktopTab,
-} from "@/components/desktop/desktop-sidebar";
+import { DesktopSidebar, type DesktopTab } from "@/components/desktop/desktop-sidebar";
+import { DesktopStickyNote } from "@/components/desktop/desktop-sticky-note";
 import { ExamPanel } from "@/components/exam-panel";
 import {
   hasCompletedOnboarding,
@@ -28,7 +26,12 @@ import {
   WorkReminders,
 } from "@/components/work-reminders";
 import { fetchDay, fetchUpcomingDueTasks, postDay } from "@/lib/client-api";
-import { isFullDayLeave, nextDateKey, previousDateKey } from "@/lib/schedule";
+import {
+  isFullDayLeave,
+  nextDateKey,
+  previousDateKey,
+  WORK_FORM_LABEL,
+} from "@/lib/schedule";
 import {
   getTheme,
   SETTINGS_EVENT,
@@ -348,6 +351,21 @@ export function TotdDesktopShell() {
       ? "오늘은 휴무예요"
       : "출근하면 오늘 타임블록이 여기에 표시돼요";
 
+  // 가운데 오늘 패널의 응원카드 옆에 놓이는 스티커 메모 (우측 보조 열에서 옮김)
+  const stickyNoteElement = stickyOpen ? (
+    <DesktopStickyNote
+      value={stickyText}
+      onValueChange={handleStickyTextChange}
+      onClose={() => setStickyOpenPersisted(false)}
+      onPromoteToTask={handlePromoteSticky}
+      focusSignal={stickyFocusSignal}
+      compact
+    />
+  ) : null;
+  const workHeaderLabel = day?.workForm
+    ? (WORK_FORM_LABEL[day.workForm] ?? "기타")
+    : "오늘 근무";
+
   return (
     <AuthGate framed={false}>
       {!mounted ? (
@@ -571,6 +589,7 @@ export function TotdDesktopShell() {
                             setError={setError}
                             miniCalOpenRequest={miniCalOpenRequest}
                             desktopSplit={wide}
+                            stickyNoteSlot={stickyNoteElement}
                             planBlocksHost={planBlocksHost}
                             scrollToTaskRequest={scrollToTaskRequest}
                           />
@@ -631,12 +650,7 @@ export function TotdDesktopShell() {
                 <DesktopAuxPanel
                   width={auxPanelWidth}
                   today={today}
-                  stickyOpen={stickyOpen}
-                  stickyText={stickyText}
-                  stickyFocusSignal={stickyFocusSignal}
-                  onStickyClose={() => setStickyOpenPersisted(false)}
-                  onStickyTextChange={handleStickyTextChange}
-                  onPromoteToTask={handlePromoteSticky}
+                  workHeaderLabel={workHeaderLabel}
                   upcoming={upcoming}
                   onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
                   onGoToDate={handleGoToDate}
