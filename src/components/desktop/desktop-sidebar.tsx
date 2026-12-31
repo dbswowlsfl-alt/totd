@@ -205,9 +205,11 @@ export function DesktopSidebar({
   }, [taskLabels]);
 
   const status = resolveWorkStatus(day);
-  // '12월 31일 (목)' — 연도는 생략하고 한 줄에 담백하게
+  // '12월 31일 목' — 연도·괄호 없이 한 줄에 담백하게
   const dateLabel = today
-    ? formatKoreanDate(today).replace(/^\d{4}년\s*/, "")
+    ? formatKoreanDate(today)
+        .replace(/^\d{4}년\s*/, "")
+        .replace(/[()]/g, "")
     : "";
   const clockHm = clock ?? formatNowKstHms().slice(0, 5);
   const hasMealInPool = (day?.tasks ?? []).some(
@@ -263,12 +265,10 @@ export function DesktopSidebar({
     ? pickAgendaTasks(day?.tasks ?? [], viewDay, 7)
     : [];
   const showAgendaHeader = tab === "today" && totalCount > 0;
-  // 2줄: 상태 문구(알약·이모지 없이 그냥 까만 글씨), 3줄: 근무 범위 · 남은 시간
+  // 3줄: 상태 문구 + 근무 시간대, 4줄: 진행바 + 남은 시간
   const statusText = shiftProgress ? shiftProgress.statusLabel : status.label;
   const statusEmoji = fixedStatusEmoji(statusText) ?? moodEmoji;
-  const metaText = shiftProgress
-    ? [shiftRangeLabel, shiftProgress.detail].filter(Boolean).join(" · ")
-    : status.detail;
+  const statusTail = shiftProgress ? shiftRangeLabel : status.detail;
 
   return (
     <aside
@@ -293,15 +293,15 @@ export function DesktopSidebar({
         </div>
       </div>
 
-      {/* 현재 날짜 · 시계 · 근무 진행 — 흰 박스·알약·이모지 없이 사이드바 배경 위에 담백하게 */}
+      {/* 현재 날짜 · 시계 · 근무 진행 — Apple HIG 타이포그래피만, 박스·테두리·링 없이 */}
       <div className="hidden shrink-0 px-6 pb-5 md:block">
         {/* 1줄: 날짜 */}
-        <p className="text-left text-[12px] leading-none font-medium break-keep text-[#8B95A1] tabular-nums">
+        <p className="text-left text-[12px] leading-none font-medium break-keep text-[#6E6E73] tabular-nums dark:text-[#A3AEB9]">
           {dateLabel || "\u00A0"}
         </p>
-        {/* 2줄: 시계(HH:MM) + 기분 이모지 + 상태 문구(그냥 글씨) */}
+        {/* 2줄: 시계(HH:MM) + 기분 이모지 */}
         <div className="mt-2 flex items-center gap-2">
-          <span className="shrink-0 text-[24px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
+          <span className="shrink-0 text-[28px] leading-none font-semibold tracking-[-0.02em] text-[#1D1D1F] tabular-nums dark:text-[#F2F4F6]">
             {clockHm}
           </span>
           <div ref={moodRef} className="relative shrink-0">
@@ -313,7 +313,7 @@ export function DesktopSidebar({
               aria-label="근무 기분 이모지 바꾸기"
               title="기분 이모지 고르기"
               className={cn(
-                "grid size-6 place-items-center rounded-md text-[14px] leading-none transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.08]",
+                "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.08]",
                 moodOpen && "bg-[#EFF2F6] dark:bg-white/[0.08]",
               )}
             >
@@ -323,7 +323,7 @@ export function DesktopSidebar({
               <div
                 role="menu"
                 aria-label="기분 이모지 고르기"
-                className="absolute top-full left-0 z-50 mt-1 w-[178px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] ring-1 ring-[#E5E8EB] dark:bg-[#1c2029] dark:ring-white/10"
+                className="absolute top-full left-0 z-50 mt-2 w-[200px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] dark:bg-[#1c2029] dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
               >
                 <div className="grid grid-cols-5 gap-1">
                   {MOOD_OPTIONS.map((emoji) => (
@@ -335,9 +335,8 @@ export function DesktopSidebar({
                       aria-label={`기분 ${emoji}`}
                       onClick={() => pickMoodEmoji(emoji)}
                       className={cn(
-                        "grid size-7 place-items-center rounded-lg text-[15px] leading-none transition-colors hover:bg-[#F2F4F6] dark:hover:bg-white/10",
-                        moodEmoji === emoji &&
-                          "bg-[#EBF4FF] ring-1 ring-[#3182F6] dark:bg-white/10",
+                        "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[#F2F4F6] dark:hover:bg-white/10",
+                        moodEmoji === emoji && "bg-[#EBF4FF] dark:bg-white/10",
                       )}
                     >
                       <span aria-hidden>{emoji}</span>
@@ -347,48 +346,63 @@ export function DesktopSidebar({
                 <button
                   type="button"
                   onClick={pickRandomMoodEmoji}
-                  className="mt-1.5 w-full rounded-lg bg-[#F2F4F6] py-1.5 text-[11px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB] dark:bg-white/10 dark:text-[#E8ECF2]"
+                  className="mt-2 w-full rounded-lg bg-[#F2F4F6] py-2 text-[12px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB] dark:bg-white/10 dark:text-[#E8ECF2]"
                 >
                   랜덤
                 </button>
               </div>
             ) : null}
           </div>
-          <span className="min-w-0 truncate text-[13px] leading-none font-medium whitespace-nowrap text-[#191F28]">
+        </div>
+        {/* 3줄: 상태 문구 + 근무 시간대 — 한 줄, 줄바꿈 없음 */}
+        <div className="mt-2 flex items-center gap-2 text-[12px] leading-none">
+          <span className="min-w-0 truncate font-medium whitespace-nowrap text-[#1D1D1F] dark:text-[#F2F4F6]">
             {statusText}
           </span>
-        </div>
-        {/* 3줄: 근무 범위 · 남은 시간 — 한 줄, 줄바꿈 없음 */}
-        {metaText ? (
-          <p className="mt-2 text-[11px] leading-none font-medium whitespace-nowrap text-[#6B7684] tabular-nums">
-            {metaText}
-          </p>
-        ) : null}
-        {/* 4줄: h-[2px] 초슬림 진행바 + 점심 영역 */}
-        {shiftProgress && shiftProgress.nowPct != null ? (
-          <div
-            className="relative mt-2 h-[2px] w-full overflow-hidden rounded-full bg-[#E5E8EB]"
-            role="progressbar"
-            aria-valuenow={shiftProgress.nowPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="오늘 근무 진행"
-          >
-            {shiftProgress.mealStartPct != null &&
-            shiftProgress.mealEndPct != null ? (
-              <div
-                className="absolute inset-y-0 bg-[#FFE1A6]"
-                style={{
-                  left: `${shiftProgress.mealStartPct}%`,
-                  width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
-                }}
+          {statusTail ? (
+            <>
+              <span
                 aria-hidden
+                className="size-1 shrink-0 rounded-full bg-[#C7C7CC] dark:bg-[#8E8E93]"
               />
-            ) : null}
+              <span className="min-w-0 truncate font-medium whitespace-nowrap text-[#6E6E73] tabular-nums dark:text-[#A3AEB9]">
+                {statusTail}
+              </span>
+            </>
+          ) : null}
+        </div>
+        {/* 4줄: h-[3px] 헤어라인 진행바 + 남은 시간 */}
+        {shiftProgress && shiftProgress.nowPct != null ? (
+          <div className="mt-2 flex items-center gap-2">
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6] transition-[width] duration-500"
-              style={{ width: `${shiftProgress.nowPct}%` }}
-            />
+              className="relative h-[3px] min-w-0 flex-1 overflow-hidden rounded-full bg-[#E5E5EA] dark:bg-white/10"
+              role="progressbar"
+              aria-valuenow={shiftProgress.nowPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="오늘 근무 진행"
+            >
+              {shiftProgress.mealStartPct != null &&
+              shiftProgress.mealEndPct != null ? (
+                <div
+                  className="absolute inset-y-0 bg-[#FFD8A8] dark:bg-[#8A6A3A]"
+                  style={{
+                    left: `${shiftProgress.mealStartPct}%`,
+                    width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
+                  }}
+                  aria-hidden
+                />
+              ) : null}
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6] transition-[width] duration-500"
+                style={{ width: `${shiftProgress.nowPct}%` }}
+              />
+            </div>
+            {shiftProgress.detail ? (
+              <span className="shrink-0 text-[11px] leading-none font-medium whitespace-nowrap text-[#6E6E73] tabular-nums dark:text-[#A3AEB9]">
+                {shiftProgress.detail}
+              </span>
+            ) : null}
           </div>
         ) : null}
       </div>
