@@ -4,18 +4,47 @@
  * 저장값·가져온 JSON 이 손상돼도 화면이 깨지지 않도록 읽을 때마다 형식을 검증한다.
  */
 
+export type RequestDirection = "receive" | "give";
+export const REQUEST_DIRECTION_DEFAULT: RequestDirection = "receive";
+
+/** 방향별 짧은 라벨 — receive: 내가 받아야 함(📤), give: 내가 해줘야 함(📥) */
+export const REQUEST_DIRECTION_LABEL: Record<RequestDirection, string> = {
+  receive: "받아야 함",
+  give: "해줘야 함",
+};
+
+export const REQUEST_DIRECTION_EMOJI: Record<RequestDirection, string> = {
+  receive: "📤",
+  give: "📥",
+};
+
 export type TeamRequest = {
   id: string;
   /** 팀/담당자 (선택 · 짧은 라벨) */
   team: string;
   /** 요청 내용 (필수) */
   title: string;
+  /** 방향 — 예전 저장값(방향 없음)은 receive(받아야 함)로 본다 */
+  direction?: RequestDirection;
   /** 리마인드 날짜 YYYY-MM-DD (선택) */
   dueDate: string | null;
   done: boolean;
   createdAt: string;
   doneAt: string | null;
 };
+
+/** 저장값에 방향이 없어도 안전하게 방향을 돌려준다 (기본 receive) */
+export function getRequestDirection(
+  req: Pick<TeamRequest, "direction">,
+): RequestDirection {
+  return req.direction === "give" ? "give" : REQUEST_DIRECTION_DEFAULT;
+}
+
+export function otherRequestDirection(
+  direction: RequestDirection,
+): RequestDirection {
+  return direction === "give" ? "receive" : "give";
+}
 
 export const TEAM_REQUESTS_STORAGE_KEY = "totd-team-requests-v1";
 export const TEAM_REQUESTS_EVENT = "totd-team-requests-changed";
@@ -56,6 +85,7 @@ export function sanitizeTeamRequest(raw: unknown): TeamRequest | null {
     id: clampText(raw.id, 64) || newRequestId(),
     team: clampText(raw.team, TEAM_REQUEST_TEAM_MAX),
     title,
+    direction: raw.direction === "give" ? "give" : REQUEST_DIRECTION_DEFAULT,
     dueDate: normalizeDueDate(raw.dueDate),
     done,
     createdAt:
@@ -142,6 +172,7 @@ export function saveTeamRequests(list: TeamRequest[]): TeamRequest[] {
 export function addTeamRequest(input: {
   team: string;
   title: string;
+  direction?: RequestDirection;
   dueDate?: string | null;
 }): TeamRequest[] {
   const title = clampText(input.title, TEAM_REQUEST_TITLE_MAX);
@@ -150,12 +181,28 @@ export function addTeamRequest(input: {
     id: newRequestId(),
     team: clampText(input.team, TEAM_REQUEST_TEAM_MAX),
     title,
+    direction:
+      input.direction === "give" ? "give" : REQUEST_DIRECTION_DEFAULT,
     dueDate: normalizeDueDate(input.dueDate ?? null),
     done: false,
     createdAt: new Date().toISOString(),
     doneAt: null,
   };
   return saveTeamRequests([next, ...loadTeamRequests()]);
+}
+
+/** 기존 요청의 방향만 바꾼다 (받아야 함 ↔ 해줘야 함) */
+export function setTeamRequestDirection(
+  id: string,
+  direction: RequestDirection,
+): TeamRequest[] {
+  return saveTeamRequests(
+    loadTeamRequests().map((req) =>
+      req.id === id
+        ? { ...req, direction: direction === "give" ? "give" : "receive" }
+        : req,
+    ),
+  );
 }
 
 export function setTeamRequestDone(
@@ -213,13 +260,21 @@ export function getRequestDueInfo(
   return { label: `D-${diff}`, tone: diff <= 3 ? "soon" : "later", diff };
 }
 
-/** 정중한 리마인드 메시지 (복사용) */
+/**
+ * 방향에 맞는 정중한 복사용 문구.
+ * - receive(📤 받아야 함): 리마인드 — "확인/리마인드 드립니다"
+ * - give(📥 해줘야 함): 확인 — "확인 중이며 완료 후 공유드리겠습니다"
+ * 팀이 비어 있으면 `[팀] ` 접두를 뺀다.
+ */
 export function buildReminderMessage(
-  req: Pick<TeamRequest, "team" | "title">,
+  req: Pick<TeamRequest, "team" | "title" | "direction">,
 ): string {
   const team = req.team.trim();
   const title = req.title.trim();
   const head = team ? `[${team}] ` : "";
+  if (getRequestDirection(req) === "give") {
+    return `안녕하세요! ${head}${title} 건 확인 중이며 완료 후 공유드리겠습니다 :)`;
+  }
   return `안녕하세요! ${head}${title} 건 확인/리마인드 드립니다 :)`;
 }
 
