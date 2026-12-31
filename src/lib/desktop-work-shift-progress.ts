@@ -108,7 +108,7 @@ export function desktopShiftProgress(input: {
 
   if (inMealNow && hasMealInPool) {
     return {
-      statusLabel: "식사",
+      statusLabel: "밥먹짜..",
       statusEmoji: "🍙",
       detail: leftText,
       nowPct,
@@ -119,7 +119,7 @@ export function desktopShiftProgress(input: {
   }
 
   return {
-    statusLabel: "근무 중",
+    statusLabel: "뺑이치는중",
     statusEmoji: "💼",
     detail: leftText,
     nowPct,

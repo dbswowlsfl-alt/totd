@@ -145,12 +145,8 @@ function DayCell({
     >
       <span>{Number(day.dateKey.slice(8, 10))}</span>
       <span className="absolute bottom-0.5 flex h-1 items-center gap-0.5" aria-hidden>
-        {isToday && !active ? (
+        {active ? null : isToday || hasTasks ? (
           <span className="size-1 rounded-full bg-[#3182F6]" />
-        ) : hasTasks && !active ? (
-          <span className="size-1 rounded-full bg-[#3182F6]" />
-        ) : active ? (
-          <span className="text-[8px] font-bold">●</span>
         ) : isExam ? (
           <span className="text-[7px] font-bold text-[#F59E0B]">시험</span>
         ) : null}

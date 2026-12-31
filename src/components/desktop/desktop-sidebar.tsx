@@ -48,7 +48,7 @@ type WorkStatus = {
   detail: string;
 };
 
-/** 출근 전 / 근무 중 / 퇴근 완료 / 휴무 — 보던 날짜의 DayLog 기준 */
+/** 출근 전 / 뺑이치는중 / 퇴근 완료 / 휴무 — 보던 날짜의 DayLog 기준 */
 function resolveWorkStatus(day: DayLog | null): WorkStatus {
   if (!day) {
     return { label: "불러오는 중", dotClass: "bg-[#B0B8C1]", detail: "" };
@@ -69,7 +69,7 @@ function resolveWorkStatus(day: DayLog | null): WorkStatus {
   }
   if (day.clockInAt) {
     return {
-      label: "근무 중",
+      label: "뺑이치는중",
       dotClass: "bg-[#3182F6]",
       detail: `${inText} · ${formLabel}`,
     };
@@ -107,7 +107,8 @@ export function DesktopSidebar({
   >([]);
 
   useEffect(() => {
-    const tick = () => setClock(formatNowKstHms());
+    // 시계는 HH:MM(초 없음) — 같은 분 동안엔 상태가 그대로라 리렌더도 없다
+    const tick = () => setClock(formatNowKstHms().slice(0, 5));
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
@@ -140,7 +141,7 @@ export function DesktopSidebar({
 
   const status = resolveWorkStatus(day);
   const dateLabel = today ? formatKoreanDate(today) : "";
-  const clockHm = clock?.slice(0, 5) ?? formatNowKstHms().slice(0, 5);
+  const clockHm = clock ?? formatNowKstHms().slice(0, 5);
   const hasMealInPool = (day?.tasks ?? []).some(
     (t) => isPlanMealTask(t) && t.status !== "done",
   );
@@ -218,81 +219,90 @@ export function DesktopSidebar({
         </div>
       </div>
 
-      {/* 현재 날짜 · 시계 · 근무 진행 */}
+      {/* 현재 날짜 · 시계 · 근무 진행 — 화이트 카드 하나로 통일 */}
       <div className="hidden shrink-0 px-6 pb-4 md:block">
-        <p className="text-[12px] font-medium break-keep text-[#8B95A1] tabular-nums">
-          {dateLabel || "\u00A0"}
-        </p>
-        <p className="mt-1 text-[22px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
-          {clock ?? "--:--:--"}
-        </p>
-        {shiftProgress ? (
-          <div className="mt-3 rounded-xl bg-[#F7F8FA] px-3 py-2.5">
-            {/* A안 2줄: 상태 | 근무 시간(잘림 없음) → 진행바 + 남은 시간 */}
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="text-base leading-none" aria-hidden>
-                  {shiftProgress.inMealNow
-                    ? "🍙"
-                    : shiftProgress.statusEmoji}
+        <div className="rounded-xl bg-white p-3 ring-1 ring-black/[0.04]">
+          {/* 1줄: 날짜 */}
+          <p className="text-left text-[12px] leading-none font-medium break-keep text-[#8B95A1] tabular-nums">
+            {dateLabel || "\u00A0"}
+          </p>
+          {/* 2줄: 시계(HH:MM) + 상태 뱃지 */}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[24px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
+              {clockHm}
+            </span>
+            {shiftProgress ? (
+              <span
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[12px] leading-none font-semibold whitespace-nowrap",
+                  shiftProgress.inMealNow
+                    ? "bg-[#FFF8F0] text-[#B26A00]"
+                    : shiftProgress.statusLabel === "뺑이치는중"
+                      ? "bg-[#EBF4FF] text-[#3182F6]"
+                      : "bg-[#F2F4F6] text-[#4E5968]",
+                )}
+              >
+                <span aria-hidden>
+                  {shiftProgress.inMealNow ? "🍙" : shiftProgress.statusEmoji}
                 </span>
-                <span className="text-[13px] font-semibold whitespace-nowrap text-[#191F28]">
-                  {shiftProgress.statusLabel}
-                </span>
+                {shiftProgress.statusLabel}
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#F2F4F6] px-2 py-1 text-[12px] leading-none font-semibold whitespace-nowrap text-[#4E5968]">
                 <span
                   className={cn(
-                    "size-2 shrink-0 rounded-full",
+                    "size-1.5 shrink-0 rounded-full",
                     status.dotClass,
                   )}
                   aria-hidden
                 />
+                {status.label}
               </span>
-              {shiftRangeLabel ? (
-                <span className="shrink-0 text-[12px] font-semibold whitespace-nowrap text-[#4E5968] tabular-nums">
-                  {shiftRangeLabel}
-                </span>
-              ) : null}
-            </div>
-            <div className="mt-1.5 flex items-center gap-2">
-              {shiftProgress.nowPct != null ? (
-                <div
-                  className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#E5E8EB]"
-                  role="progressbar"
-                  aria-valuenow={shiftProgress.nowPct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="오늘 근무 진행"
-                >
-                  {shiftProgress.mealStartPct != null &&
-                  shiftProgress.mealEndPct != null ? (
-                    <div
-                      className="absolute inset-y-0 bg-[#FFF4D6]"
-                      style={{
-                        left: `${shiftProgress.mealStartPct}%`,
-                        width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
-                      }}
-                      aria-hidden
-                    />
-                  ) : null}
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
-                    style={{ width: `${shiftProgress.nowPct}%` }}
-                  />
-                </div>
-              ) : null}
-              <span className="shrink-0 text-[11px] font-medium whitespace-nowrap text-[#6B7684] tabular-nums">
+            )}
+          </div>
+          {/* 3줄: 근무 시간 | 남은 시간 (둘 다 11px 같은 회색) */}
+          {shiftProgress ? (
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-medium text-[#6B7684] tabular-nums">
+              <span className="truncate whitespace-nowrap">
+                {shiftRangeLabel || "\u00A0"}
+              </span>
+              <span className="shrink-0 whitespace-nowrap">
                 {shiftProgress.detail}
               </span>
             </div>
-          </div>
-        ) : (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2">
-            <span className={cn("size-2 rounded-full", status.dotClass)} />
-            <span className="text-[12px] font-medium text-[#4E5968]">
-              {status.label}
-            </span>
-          </div>
-        )}
+          ) : status.detail ? (
+            <p className="mt-2 text-[11px] font-medium whitespace-nowrap text-[#6B7684] tabular-nums">
+              {status.detail}
+            </p>
+          ) : null}
+          {/* 4줄: 슬림 진행바 + 점심 영역(🍙) */}
+          {shiftProgress && shiftProgress.nowPct != null ? (
+            <div
+              className="relative mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5E8EB]"
+              role="progressbar"
+              aria-valuenow={shiftProgress.nowPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="오늘 근무 진행"
+            >
+              {shiftProgress.mealStartPct != null &&
+              shiftProgress.mealEndPct != null ? (
+                <div
+                  className="absolute inset-y-0 bg-[#FFF4D6]"
+                  style={{
+                    left: `${shiftProgress.mealStartPct}%`,
+                    width: `${Math.max(4, shiftProgress.mealEndPct - shiftProgress.mealStartPct)}%`,
+                  }}
+                  aria-hidden
+                />
+              ) : null}
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6]/85 transition-[width] duration-500"
+                style={{ width: `${shiftProgress.nowPct}%` }}
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {/* 핵심 메뉴 */}

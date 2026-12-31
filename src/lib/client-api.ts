@@ -14,6 +14,7 @@ import type {
   PhotosResponse,
   PlacesResponse,
 } from "@/lib/ledger-types";
+import type { ExamRunbookPhase } from "@/lib/exam-runbook";
 
 async function parse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -353,6 +354,161 @@ export async function patchExamTaskStatusApi(
       }),
     }),
   );
+}
+
+// ---------------------------------------------------------------------------
+// 시험일 5단계 런북
+// ---------------------------------------------------------------------------
+
+export type ExamRunbookItemDto = {
+  id: string;
+  programId: string;
+  phase: ExamRunbookPhase;
+  area: string;
+  timeLabel: string;
+  title: string;
+  linksText: string;
+  templateCopyText: string;
+  note: string;
+  sortOrder: number;
+};
+
+export type ExamRunbookCheckDto = {
+  itemId: string;
+  occurrenceDate: string;
+  checked: boolean;
+  memo: string;
+  checkedAt: string | null;
+};
+
+export type ExamRunbookFieldsDto = {
+  phase: ExamRunbookPhase;
+  area: string;
+  timeLabel: string;
+  title: string;
+  linksText: string;
+  templateCopyText: string;
+  note: string;
+};
+
+export async function fetchExamRunbook(
+  programId: string,
+  occurrenceDate: string,
+): Promise<{ items: ExamRunbookItemDto[]; checks: ExamRunbookCheckDto[] }> {
+  return parse(
+    await fetch(
+      `/api/exam/runbook?programId=${encodeURIComponent(programId)}&occurrenceDate=${encodeURIComponent(occurrenceDate)}`,
+    ),
+  );
+}
+
+export async function createExamRunbookItemApi(
+  payload: ExamRunbookFieldsDto & { programId: string },
+): Promise<ExamRunbookItemDto> {
+  const data = await parse<{ item: ExamRunbookItemDto }>(
+    await fetch("/api/exam/runbook", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  );
+  return data.item;
+}
+
+export async function updateExamRunbookItemApi(
+  payload: ExamRunbookFieldsDto & { id: string },
+): Promise<ExamRunbookItemDto> {
+  const data = await parse<{ item: ExamRunbookItemDto }>(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "update_item", ...payload }),
+    }),
+  );
+  return data.item;
+}
+
+export async function deleteExamRunbookItemApi(id: string): Promise<void> {
+  await parse(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "delete_item", id }),
+    }),
+  );
+}
+
+export async function reorderExamRunbookItemsApi(
+  programId: string,
+  phase: ExamRunbookPhase,
+  ids: string[],
+): Promise<void> {
+  await parse(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "reorder_items", programId, phase, ids }),
+    }),
+  );
+}
+
+export async function importExamRunbookTsvApi(
+  programId: string,
+  tsv: string,
+  defaultPhase?: ExamRunbookPhase,
+): Promise<{ imported: number; skipped: number }> {
+  return parse(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "import_tsv",
+        programId,
+        tsv,
+        defaultPhase,
+      }),
+    }),
+  );
+}
+
+export async function setExamRunbookCheckApi(
+  itemId: string,
+  occurrenceDate: string,
+  checked: boolean,
+): Promise<ExamRunbookCheckDto> {
+  const data = await parse<{ check: ExamRunbookCheckDto }>(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "set_check",
+        itemId,
+        occurrenceDate,
+        checked,
+      }),
+    }),
+  );
+  return data.check;
+}
+
+export async function saveExamRunbookMemoApi(
+  itemId: string,
+  occurrenceDate: string,
+  memo: string,
+): Promise<ExamRunbookCheckDto> {
+  const data = await parse<{ check: ExamRunbookCheckDto }>(
+    await fetch("/api/exam/runbook", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "save_memo",
+        itemId,
+        occurrenceDate,
+        memo,
+      }),
+    }),
+  );
+  return data.check;
 }
 
 export async function saveTaskLabels(
