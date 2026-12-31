@@ -18,6 +18,7 @@ import { ExamDailyTaskList } from "@/components/exam-daily-task-list";
 import { ExamDayChecklistPanel } from "@/components/exam-day-checklist-panel";
 import { ExamMemoPadView } from "@/components/exam-memo-pad-view";
 import { ExamPrepDateCalendar } from "@/components/exam-prep-date-calendar";
+import { ExamRunbookView } from "@/components/exam-runbook-view";
 import { ExamWeekdayBoard } from "@/components/exam-weekday-board";
 import type { ExamDayChecklistItem } from "@/lib/exam-day-checklist";
 import { ExamFlowTimeline } from "@/components/exam-flow-timeline";
@@ -229,9 +230,9 @@ export function ExamPanel({
   const [assignToast, setAssignToast] = useState<string | null>(null);
   const [syncHintTick, setSyncHintTick] = useState(0);
   const [viewDate, setViewDate] = useState(todayKeyKst());
-  const [examSubTab, setExamSubTab] = useState<"board" | "today" | "flow" | "memo">(
-    desktopLayout ? "memo" : "today",
-  );
+  const [examSubTab, setExamSubTab] = useState<
+    "board" | "today" | "flow" | "memo" | "runbook"
+  >(desktopLayout ? "memo" : "today");
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropHoverDate, setDropHoverDate] = useState<string | null>(null);
@@ -802,6 +803,8 @@ export function ExamPanel({
     desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "board";
   const showMemoSub =
     desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "memo";
+  const showRunbookSub =
+    desktopLayout && FEATURE_EXAM_TAB_V2 && examSubTab === "runbook";
   const showTodaySub =
     examSubTab === "today" || !FEATURE_EXAM_TAB_V2 || !desktopLayout;
 
@@ -951,6 +954,18 @@ export function ExamPanel({
                 >
                   보드
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setExamSubTab("runbook")}
+                  className={cn(
+                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    examSubTab === "runbook"
+                      ? "bg-white text-[#191F28] shadow-sm"
+                      : "text-[#8B95A1]",
+                  )}
+                >
+                  런북
+                </button>
               </>
             ) : (
               <>
@@ -1080,6 +1095,13 @@ export function ExamPanel({
             viewDate={viewDate}
             onPickDate={setViewDate}
             onOpenTodayTab={() => setExamSubTab("today")}
+          />
+        ) : showRunbookSub && programId && occurrence ? (
+          <ExamRunbookView
+            key={`${programId}:${occurrence}`}
+            programId={programId}
+            occurrenceDate={occurrence}
+            setError={setError}
           />
         ) : showMemoSub && occurrence ? (
           <ExamMemoPadView
