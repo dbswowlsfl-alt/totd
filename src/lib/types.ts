@@ -202,6 +202,16 @@ export type CalendarEvent = {
 
 export type BusyLevel = "empty" | "light" | "normal" | "busy";
 
+/** 출퇴근 실제 기록 (GET /api/day/logs?month=YYYY-MM) */
+export type DayClockLog = {
+  /** YYYY-MM-DD */
+  date: string;
+  workForm: WorkForm;
+  /** ISO 8601 (없으면 null) */
+  clockInAt: string | null;
+  clockOutAt: string | null;
+};
+
 export const EVENT_KIND_LABEL: Record<CalendarEventKind, string> = {
   work_day: "일근",
   work_night: "야근",

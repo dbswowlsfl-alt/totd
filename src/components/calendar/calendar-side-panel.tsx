@@ -75,7 +75,7 @@ const WORK_CHIP_KINDS = new Set<CalendarEventKind>(
 );
 
 const SEVERITY_TEXT: Record<Exclude<CompOffRuleSeverity, "ok">, string> = {
-  warn: "text-[var(--totd-warm-ink)]",
+  warn: "text-[var(--totd-danger-ink)]",
   block: "text-[var(--totd-danger-ink)]",
 };
 
@@ -113,6 +113,8 @@ type Props = {
     date: string;
     kind: CalendarEventKind;
   }) => Promise<boolean>;
+  /** 대휴(8H)·대반(4H)·대반반(2H) 칩을 고른 동안에만 달력에 추천 점을 보여준다 */
+  onCompOffPickChange?: (picked: boolean) => void;
 };
 
 function requestKindFor(form: LeaveFormChoice): LeaveRequestKind {
@@ -177,6 +179,7 @@ export function CalendarSidePanel({
   onWeekView,
   onRegisterLeave,
   onToggleWorkShift,
+  onCompOffPickChange,
 }: Props) {
   const [leaveForm, setLeaveForm] = useState<LeaveFormChoice>("annual");
   const [leaveSlot, setLeaveSlot] = useState<LeaveSlot | null>(null);
@@ -187,13 +190,16 @@ export function CalendarSidePanel({
   const toastTimer = useRef<number | null>(null);
   const [prevSelected, setPrevSelected] = useState<string | null>(selected);
 
-  // 날짜가 바뀌면 선택 상태를 초기화하고, 추천일이면 그 풀(8H·4H·2H)로 맞춘다
+  // 날짜가 바뀌면 선택 상태를 초기화한다. 대휴 칩을 이미 고른 상태에서 추천일로
+  // 이동하면 그 추천 풀(8H·4H·2H)로 맞추고, 칩을 고르지 않았으면 건드리지 않는다.
   if (prevSelected !== selected) {
     setPrevSelected(selected);
     setLeaveSlot(null);
     setSourceDay("");
     const rec = recommendations.find((r) => r.date === selected);
-    if (rec) setLeaveForm(formForPool(rec.pool));
+    if (rec && leaveForm.startsWith("sub_")) {
+      setLeaveForm(formForPool(rec.pool));
+    }
   }
 
   useEffect(() => {
@@ -205,6 +211,14 @@ export function CalendarSidePanel({
   const requestKind = requestKindFor(leaveForm);
   const isSubstitute = leaveForm.startsWith("sub_");
   const slotNeeded = needsLeaveSlot(leaveForm as WorkForm);
+
+  useEffect(() => {
+    onCompOffPickChange?.(isSubstitute);
+  }, [isSubstitute, onCompOffPickChange]);
+
+  useEffect(() => {
+    return () => onCompOffPickChange?.(false);
+  }, [onCompOffPickChange]);
 
   const checks = useMemo(() => {
     if (!selected) return [];
@@ -573,7 +587,7 @@ export function CalendarSidePanel({
                   <li
                     key={check.id}
                     className={cn(
-                      "px-0.5 text-[11px] font-medium leading-snug",
+                      "rounded-lg bg-[var(--totd-danger-soft)] px-1.5 py-1 text-[12px] font-medium leading-snug",
                       SEVERITY_TEXT[check.severity],
                     )}
                   >

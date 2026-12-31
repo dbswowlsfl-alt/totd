@@ -1,6 +1,7 @@
 import { isExamDayNightShift } from "@/lib/exam-day-policy";
 import { syntheticExamCalendarEvents } from "@/lib/exam-store";
 import { listEvents } from "@/lib/event-store";
+import { isKoreanHoliday } from "@/lib/korean-holidays";
 import { nextDateKey } from "@/lib/schedule";
 import type { CalendarEvent, CalendarEventKind } from "@/lib/types";
 import { isFullDayLeaveEventKind } from "@/lib/types";
@@ -51,6 +52,7 @@ function syntheticExamNightOuts(events: CalendarEvent[]): CalendarEvent[] {
   const extra: CalendarEvent[] = [];
   for (const date of examDates) {
     const next = nextDateKey(date);
+    if (isKoreanHoliday(next)) continue;
     if (leaveDays.has(next)) continue;
     if (hasNightOut.has(next)) continue;
     extra.push({

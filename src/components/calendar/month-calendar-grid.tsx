@@ -19,7 +19,7 @@ export const KIND_TONE: Record<CalendarEventKind, string> = {
   work_day: "bg-[var(--totd-good-soft)] text-[var(--totd-good-ink)]",
   work_night: "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]",
   work_night_out: "bg-[var(--totd-warm-soft)] text-[var(--totd-warm-ink)]",
-  work_exam: "bg-[var(--totd-warm-soft-2)] text-[var(--totd-warm-ink)]",
+  work_exam: "bg-[var(--totd-danger-soft)] text-[var(--totd-danger-ink)]",
   holiday: "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
   annual_leave: "bg-[var(--totd-warm-soft)] text-[var(--totd-warm-ink)]",
   substitute_holiday: "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]",
@@ -99,6 +99,8 @@ type Props = {
   allEventsByDate: Map<string, CalendarEvent[]>;
   /** 월·금 추천 대체휴무일 */
   recommendedSet: Set<string>;
+  /** 대휴 칩을 고른 동안에만 추천 점·옅은 배경을 보여준다 */
+  showRecommended: boolean;
   /** 대체휴무 날짜 고르기 모드에서 추천하는 날 */
   suggestedSet: Set<string>;
   pickMode: boolean;
@@ -122,6 +124,7 @@ export function MonthCalendarGrid({
   byDate,
   allEventsByDate,
   recommendedSet,
+  showRecommended,
   suggestedSet,
   pickMode,
   bulkMode,
@@ -166,7 +169,8 @@ export function MonthCalendarGrid({
           const isSelected = date === selected;
           const inMonth = Number(date.slice(5, 7)) === monthIndex + 1;
           const isBulkPick = bulkMode && bulkSelected.includes(date);
-          const isRecommended = !pickMode && recommendedSet.has(date) && inMonth;
+          const isRecommended =
+            showRecommended && !pickMode && recommendedSet.has(date) && inMonth;
           const isSuggested = pickMode && suggestedSet.has(date);
           const blocked = pickMode && (index % 7 === 0 || index % 7 === 6);
           const hasAny =
@@ -286,7 +290,7 @@ export function MonthCalendarGrid({
           );
         })}
       </div>
-      {recommendedSet.size > 0 && !pickMode ? (
+      {showRecommended && recommendedSet.size > 0 && !pickMode ? (
         <p className="mt-2 flex items-center gap-2 px-1 text-[11px] font-medium text-[var(--totd-muted)]">
           <span className="size-1 rounded-full bg-[var(--totd-good-ink)]" />
           월·금 대체휴무 추천

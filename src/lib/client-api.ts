@@ -2,6 +2,7 @@ import type {
   CalendarDay,
   CalendarEvent,
   CalendarEventKind,
+  DayClockLog,
   DayLog,
   SalarySettings,
   Task,
@@ -689,6 +690,14 @@ export async function fetchCalendar(
     ),
   );
   return data.days;
+}
+
+/** 월별 실제 출퇴근 기록 (YYYY-MM) */
+export async function fetchDayLogs(month: string): Promise<DayClockLog[]> {
+  const data = await parse<{ month: string; logs: DayClockLog[] }>(
+    await fetch(`/api/day/logs?month=${encodeURIComponent(month)}`),
+  );
+  return data.logs;
 }
 
 export async function fetchTips(): Promise<Tip[]> {

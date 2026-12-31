@@ -2,6 +2,7 @@ import {
   countsAsNightShiftForm,
   isExamDayNightShift,
 } from "@/lib/exam-day-policy";
+import { isKoreanHoliday } from "@/lib/korean-holidays";
 import type { CalendarEvent, CalendarEventKind, WorkForm } from "@/lib/types";
 
 export const WORK_FORM_OPTIONS: {
@@ -202,19 +203,46 @@ export function sundayNightFollowUp(
   };
 }
 
-/** 시험일(야근) 또는 일요일 야근 → 다음날 야출 캘린더 등록 */
+/** 시험일(야근) 또는 일요일 야근 → 다음날 야출 캘린더 등록. 다음 날이 공휴일이면 건너뛴다. */
 export function calendarNightOutFollowUp(
   dateKey: string,
   kind: CalendarEventKind,
 ): { date: string; kind: "work_night_out"; title: string } | null {
+  const next = nextDateKey(dateKey);
+  if (isKoreanHoliday(next)) return null;
   if (kind === "work_exam" && isExamDayNightShift()) {
     return {
-      date: nextDateKey(dateKey),
+      date: next,
       kind: "work_night_out",
       title: "야출",
     };
   }
   return sundayNightFollowUp(dateKey, kind);
+}
+
+/**
+ * 캘린더에 찍힌 근무 칩의 기준 근무 시간 (실제 출퇴근 기록이 없을 때 보여주는 기준선).
+ * 일요일(주말) 시험일은 17:00–25:00 고정.
+ */
+export function shiftBaselineLabel(
+  kind: CalendarEventKind,
+  dateKey: string,
+): string {
+  const weekend = isWeekendKst(dateKey);
+  switch (kind) {
+    case "work_day":
+      return weekend ? "09:00–17:00" : "08:30–17:30";
+    case "work_night":
+      return weekend ? "17:00–25:00" : "18:00–25:00";
+    case "work_night_out": {
+      const afterSunday = weekdayKst(previousDateKey(dateKey)) === 0;
+      return weekend || afterSunday ? "12:00–17:30" : "13:30–17:30";
+    }
+    case "work_exam":
+      return weekend ? "17:00–25:00" : "18:00–25:00";
+    default:
+      return "";
+  }
 }
 
 export type WorkChoice = {
@@ -271,7 +299,7 @@ export function workChoicesForDay(
         { id: "other", label: "기타" },
       ],
       locked: false,
-      note: "주말·공휴일 재택 · 일근 09–17(8H) / 야근 17–25(8H) → 대체휴무 1건 · 기타(외근·이슈)",
+      note: "주말·공휴일 재택 · 일근 09–17(8H) / 야근·시험일 17–25(8H) → 대체휴무 1건 · 기타(외근·이슈)",
       defaultForm: "day_remote",
     };
   }
@@ -383,7 +411,7 @@ export function formatScheduleHint(form: WorkForm, dateKey?: string): string {
   }
   if (form === "exam_day") {
     if (isExamDayNightShift()) {
-      if (weekend) return "주말 시험일 야근 17:00–25:00 재택 · 8H → 대체휴무 1건";
+      if (weekend) return "주말 시험일 야근 17:00–25:00 재택 · 8H → 대체휴무 1건 · 다음날(월) 야출은 공휴일이면 제외";
       if (dateKey && isFridayKst(dateKey)) {
         return "시험일 야근 09–15 회사 / 15–18 이동·식사 / 18–25 재택 · 금요일 대체반차 1건";
       }
