@@ -5,11 +5,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
 import {
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   Check,
   ChevronDown,
@@ -385,10 +387,10 @@ function RunbookTableRow({
         </div>
       </td>
 
-      {/* 시간 */}
-      <td className={cn(CELL, bodyBg)}>
+      {/* 시간 — 08:30·14:00·D-7 같은 시간 표시가 잘리거나 줄바꿈되지 않게 한 줄 고정 */}
+      <td className={cn(CELL, bodyBg, "px-2 whitespace-nowrap")}>
         {item.timeLabel ? (
-          <span className="inline-block rounded-md bg-[var(--totd-soft)] px-2 py-1 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[var(--totd-accent)] tabular-nums">
+          <span className="inline-flex shrink-0 items-center rounded-md bg-[var(--totd-soft)] px-2 py-1 text-[11px] leading-tight font-semibold whitespace-nowrap text-[var(--totd-accent)] tabular-nums">
             {item.timeLabel}
           </span>
         ) : null}
@@ -844,6 +846,18 @@ export function ExamRunbookView({
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     () => new Set(),
   );
+  /** 런북 목록 스크롤 컨테이너 — 다음 단계로 넘어갈 때 맨 위로 */
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const scrollToTopRef = useRef(false);
+
+  /** 단계 선택 — 영역 필터·추가/편집 상태를 초기화하고 그 단계로 이동 */
+  const selectPhase = useCallback((phase: ExamRunbookPhase) => {
+    setActivePhase(phase);
+    setAreaFilter("all");
+    setAdding(false);
+    setEditingId(null);
+  }, []);
 
   const reload = useCallback(async () => {
     const data = await fetchExamRunbook(programId, occurrenceDate);
@@ -919,6 +933,29 @@ export function ExamRunbookView({
   );
 
   const activeList = itemsByPhase.get(activePhase) ?? [];
+
+  const activePhaseIndex = EXAM_RUNBOOK_PHASES.findIndex(
+    (p) => p.id === activePhase,
+  );
+  const nextPhase = EXAM_RUNBOOK_PHASES[activePhaseIndex + 1] ?? null;
+
+  /** 다음 단계 → — 단계를 바꾸고 런북 목록 맨 위로 부드럽게 스크롤 */
+  const goToNextPhase = useCallback(() => {
+    const idx = EXAM_RUNBOOK_PHASES.findIndex((p) => p.id === activePhase);
+    const next = EXAM_RUNBOOK_PHASES[idx + 1];
+    if (!next) return;
+    scrollToTopRef.current = true;
+    selectPhase(next.id);
+  }, [activePhase, selectPhase]);
+
+  useEffect(() => {
+    if (!scrollToTopRef.current) return;
+    scrollToTopRef.current = false;
+    const list = listScrollRef.current;
+    if (list) list.scrollTop = 0;
+    // 좁은 화면·바깥 스크롤 영역도 런북 목록 맨 위로
+    rootRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [activePhase]);
 
   /** 전체 단계 합산 진행률 — 상위 1줄 요약 헤더로 전달 */
   const progress = useMemo(() => {
@@ -1242,7 +1279,7 @@ export function ExamRunbookView({
   const columnCount = editMode ? 6 : 5;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
       {/* 상단 툴바 */}
       <div className="mb-3 flex min-h-[40px] shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -1307,44 +1344,70 @@ export function ExamRunbookView({
         </div>
       </div>
 
-      {/* 5단계 pills */}
-      <div className="mb-3 flex min-h-[38px] shrink-0 gap-2 overflow-x-auto pb-1">
-        {EXAM_RUNBOOK_PHASES.map((p) => {
+      {/* 5단계 진행 트랙 — 1. 시험일 전 (X/Y) → 2. 시험일 당일 (X/Y) → … → 5. 점수발표일 (X/Y) */}
+      <nav
+        aria-label="런북 단계"
+        className="mb-3 flex min-h-9 shrink-0 items-center gap-1 overflow-x-auto pb-1"
+      >
+        {EXAM_RUNBOOK_PHASES.map((p, index) => {
           const stats = phaseStats(p.id);
           const active = activePhase === p.id;
+          const allDone = stats.total > 0 && stats.done === stats.total;
           return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => {
-                setActivePhase(p.id);
-                setAreaFilter("all");
-                setAdding(false);
-                setEditingId(null);
-              }}
-              aria-pressed={active}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors",
-                active
-                  ? "bg-[var(--totd-accent)] text-white"
-                  : "bg-[var(--totd-gray-100)] text-[#6B7684] hover:bg-[var(--totd-border)]",
-              )}
-            >
-              <span>{p.label}</span>
-              <span
+            <Fragment key={p.id}>
+              {index > 0 ? (
+                <ChevronRight
+                  aria-hidden
+                  className={cn(
+                    "size-3.5 shrink-0",
+                    active
+                      ? "text-[var(--totd-accent)]"
+                      : "text-[var(--totd-muted)]/50",
+                  )}
+                />
+              ) : null}
+              <button
+                type="button"
+                onClick={() => selectPhase(p.id)}
+                aria-pressed={active}
+                aria-current={active ? "step" : undefined}
                 className={cn(
-                  "rounded-md px-2 py-1 text-[11px] leading-none font-semibold tabular-nums",
+                  "inline-flex min-h-8 shrink-0 items-center gap-2 rounded-xl px-3 py-1 text-[12px] leading-none font-semibold whitespace-nowrap transition-colors",
                   active
-                    ? "bg-white text-[var(--totd-accent)]"
-                    : "bg-white text-[#6B7684]",
+                    ? "bg-[var(--totd-accent)] text-[var(--totd-on-accent)]"
+                    : allDone
+                      ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
+                      : "bg-[var(--totd-hover)] text-[var(--totd-muted)] hover:text-[var(--foreground)]",
                 )}
               >
-                완료 {stats.done}/{stats.total}
-              </span>
-            </button>
+                <span className="text-[11px] leading-none font-semibold tabular-nums opacity-80">
+                  {index + 1}.
+                </span>
+                <span>{p.label}</span>
+                <span
+                  className={cn(
+                    "text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums",
+                    active
+                      ? "text-[var(--totd-on-accent)]"
+                      : allDone
+                        ? "text-[var(--totd-accent)]"
+                        : "text-[var(--totd-muted)]",
+                  )}
+                >
+                  ({stats.done}/{stats.total})
+                </span>
+                {allDone && !active ? (
+                  <Check
+                    aria-hidden
+                    className="size-3.5 shrink-0 text-[var(--totd-accent)]"
+                    strokeWidth={2.5}
+                  />
+                ) : null}
+              </button>
+            </Fragment>
           );
         })}
-      </div>
+      </nav>
 
       {/* 영역 필터 칩 — 전체(영역별 섹션 묶음) 또는 한 영역만 골라 보기 */}
       {areaChips.length > 1 ? (
@@ -1500,14 +1563,17 @@ export function ExamRunbookView({
         ) : null}
 
         {visibleGroups.length > 0 ? (
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl bg-white">
+          <div
+            ref={listScrollRef}
+            className="min-h-0 flex-1 overflow-auto rounded-xl bg-white"
+          >
             <table
               className="w-full min-w-[720px] table-fixed text-[12px]"
               style={{ borderCollapse: "separate", borderSpacing: 0 }}
             >
               <colgroup>
                 <col style={{ width: 48 }} />
-                <col style={{ width: 84 }} />
+                <col style={{ width: 96 }} />
                 <col />
                 <col style={{ width: 180 }} />
                 <col style={{ width: 190 }} />
@@ -1516,7 +1582,9 @@ export function ExamRunbookView({
               <thead>
                 <tr>
                   <th className={cn(HEAD_CELL, "text-center")}>진행</th>
-                  <th className={HEAD_CELL}>시간</th>
+                  <th className={cn(HEAD_CELL, "min-w-[88px] whitespace-nowrap")}>
+                    시간
+                  </th>
                   <th className={HEAD_CELL}>항목</th>
                   <th className={HEAD_CELL}>업무 관련 링크</th>
                   <th className={editMode ? HEAD_CELL : HEAD_CELL_LAST}>
@@ -1626,6 +1694,21 @@ export function ExamRunbookView({
           </div>
         ) : null}
       </div>
+
+      {/* 다음 단계 → — 지금 단계 목록 아래에서 바로 다음 단계로 이동 */}
+      {nextPhase && items.length > 0 ? (
+        <div className="mt-2 flex shrink-0 items-center justify-end">
+          <button
+            type="button"
+            onClick={goToNextPhase}
+            title={`${EXAM_RUNBOOK_PHASE_LABEL[nextPhase.id]} 단계로 이동`}
+            className="inline-flex min-h-8 items-center gap-2 rounded-lg bg-[var(--totd-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--totd-on-accent)] transition-colors hover:bg-[var(--totd-blue-press)]"
+          >
+            다음 단계
+            <ArrowRight aria-hidden className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
 
       {tsvOpen ? (
         <TsvImportDialog

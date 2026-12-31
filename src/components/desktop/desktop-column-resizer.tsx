@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, type Ref } from "react";
 
 type Props = {
   onResize: (deltaPx: number) => void;
   onResizeEnd?: () => void;
+  /** 좌우 스왑 슬라이드 애니메이션을 위해 셸이 잡는 리사이저 DOM ref */
+  resizerRef?: Ref<HTMLDivElement>;
 };
 
 /** 할 일 영역과 타임블록 열 사이 드래그 핸들 */
-export function DesktopColumnResizer({ onResize, onResizeEnd }: Props) {
+export function DesktopColumnResizer({ onResize, onResizeEnd, resizerRef }: Props) {
   const dragging = useRef(false);
   const lastX = useRef(0);
 
@@ -55,6 +57,7 @@ export function DesktopColumnResizer({ onResize, onResizeEnd }: Props) {
 
   return (
     <div
+      ref={resizerRef}
       role="separator"
       aria-orientation="vertical"
       aria-label="할 일과 타임블록 너비 조절"

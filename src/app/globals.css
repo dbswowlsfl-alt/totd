@@ -789,49 +789,24 @@
   animation: totd-zoom 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* 타임라인 헤더를 길게 눌러 좌우 스왑 대기 중일 때 — 아이폰 홈처럼 살짝 들썩이는 피드백 */
-@keyframes totd-swap-wiggle {
-  0%,
-  100% {
-    transform: rotate(-0.8deg) scale(1.02);
-  }
-  50% {
-    transform: rotate(0.8deg) scale(1.02);
-  }
-}
-.totd-swap-armed {
-  animation: totd-swap-wiggle 0.36s ease-in-out infinite;
-  border-radius: 12px;
-  background: var(--totd-accent-soft);
-  box-shadow: 0 4px 14px rgba(25, 31, 40, 0.12);
-}
-
-/* 타임라인 열이 좌우로 자리를 바꿀 때의 짧은 미끄러짐 */
-@keyframes totd-side-in-left {
+/* 타임라인 좌우 스왑(⇄ 클릭) — 양쪽 열이 반대쪽 자리로 280ms 미끄러져 이동한다.
+   셸이 스왑 직전 좌표 차이를 --totd-slide-from 에 넣고 .totd-timeline-slide 를 붙인다 (FLIP). */
+@keyframes totd-timeline-slide {
   from {
-    opacity: 0.35;
-    transform: translateX(-16px);
+    transform: translateX(var(--totd-slide-from, 0px));
   }
   to {
-    opacity: 1;
     transform: translateX(0);
   }
 }
-@keyframes totd-side-in-right {
-  from {
-    opacity: 0.35;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.totd-timeline-slide {
+  animation: totd-timeline-slide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform;
 }
-.totd-side-in-left {
-  animation: totd-side-in-left 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.totd-side-in-right {
-  animation: totd-side-in-right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+@media (prefers-reduced-motion: reduce) {
+  .totd-timeline-slide {
+    animation: none;
+  }
 }
 
 @keyframes totd-fade-in {
