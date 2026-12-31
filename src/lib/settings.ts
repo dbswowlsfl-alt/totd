@@ -1,6 +1,8 @@
-export type ThemeMode = "light" | "dark";
+import { setThemeMode, type ThemeMode } from "@/lib/theme";
 
-const THEME_KEY = "totd-theme";
+export type { ThemeMode } from "@/lib/theme";
+export { applyTheme, getTheme } from "@/lib/theme";
+
 const WORK_REMINDERS_KEY = "totd-work-reminders";
 const ALWAYS_ON_TOP_KEY = "totd-always-on-top";
 const MINIMIZE_TO_TRAY_KEY = "totd-minimize-to-tray";
@@ -11,20 +13,9 @@ export function emitSettingsChange(): void {
   window.dispatchEvent(new Event(SETTINGS_EVENT));
 }
 
-export function getTheme(): ThemeMode {
-  if (typeof window === "undefined") return "light";
-  return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light";
-}
-
 export function setTheme(mode: ThemeMode): void {
-  localStorage.setItem(THEME_KEY, mode);
-  applyTheme(mode);
+  setThemeMode(mode);
   emitSettingsChange();
-}
-
-export function applyTheme(mode: ThemeMode = getTheme()): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("dark", mode === "dark");
 }
 
 export function isWorkRemindersEnabled(): boolean {

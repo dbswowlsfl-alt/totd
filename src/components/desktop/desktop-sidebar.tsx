@@ -20,6 +20,7 @@ import { isPlanMealTask } from "@/lib/plan-meal";
 import { fetchTaskLabels } from "@/lib/client-api";
 import { isFullDayLeave, WORK_FORM_LABEL } from "@/lib/schedule";
 import { TASK_LABELS_UPDATED_EVENT } from "@/lib/task-label-colors";
+import { ThemePicker } from "@/components/theme-picker";
 import type { ThemeMode } from "@/lib/settings";
 import {
   formatKstClock,
@@ -500,7 +501,7 @@ export function DesktopSidebar({
         <div className="min-h-0 flex-1" />
       )}
 
-      {/* 하단: 메모 · 다크 모드 · 모바일 */}
+      {/* 하단: 메모 · 다크 모드 · 테마 색상 · 모바일 */}
       <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
         {widePane ? (
           <button
@@ -542,6 +543,11 @@ export function DesktopSidebar({
             {theme === "dark" ? "라이트 모드" : "다크 모드"}
           </span>
         </button>
+
+        {/* 테마 색상 5종 — 다크 모드 토글 바로 아래, 넓은 사이드바에서만 노출 */}
+        <div className="hidden min-h-8 items-center justify-center px-0 md:flex md:justify-start">
+          <ThemePicker className="justify-start" />
+        </div>
 
         <Link
           href="/?view=mobile"
