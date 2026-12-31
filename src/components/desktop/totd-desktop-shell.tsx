@@ -122,6 +122,7 @@ export function TotdDesktopShell() {
   const swapPulseTimerRef = useRef<number | null>(null);
   const auxPanelWidthRef = useRef(auxPanelWidth);
   const stickyOpenRef = useRef(stickyOpen);
+  const stickyPopoverRef = useRef<HTMLDivElement | null>(null);
 
   const activeDate = viewDate ?? today;
 
@@ -259,6 +260,46 @@ export function TotdDesktopShell() {
     stickyOpenRef.current = stickyOpen;
   }, [stickyOpen]);
 
+  // 플로팅 메모: 바깥 클릭으로 닫기 (토글 버튼 클릭은 버튼이 직접 토글)
+  useEffect(() => {
+    if (!stickyOpen) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Element | null;
+      if (!target || typeof target.closest !== "function") return;
+      if (stickyPopoverRef.current?.contains(target)) return;
+      if (target.closest("[data-sticky-toggle]")) return;
+      setStickyOpenPersisted(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [stickyOpen, setStickyOpenPersisted]);
+
+  // Esc: 플로팅 메모 닫기 (다이얼로그·메모 밖 입력 필드는 건드리지 않음)
+  useEffect(() => {
+    if (!stickyOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"]',
+        )
+      )
+        return;
+      const target = event.target as Element | null;
+      const editable =
+        target && typeof target.closest === "function"
+          ? target.closest(
+              "input, textarea, select, [contenteditable='true'], [contenteditable='']",
+            )
+          : null;
+      if (editable && !stickyPopoverRef.current?.contains(editable)) return;
+      setStickyOpenPersisted(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [stickyOpen, setStickyOpenPersisted]);
+
   function handleDayChange(next: DayLog) {
     setDay(next);
   }
@@ -385,38 +426,45 @@ export function TotdDesktopShell() {
       ? "오늘은 휴무예요"
       : "출근하면 오늘 타임블록이 여기에 표시돼요";
 
-  // 가운데 오늘 패널의 응원카드 옆에 놓이는 스티커 메모 (우측 보조 열에서 옮김)
-  const stickyNoteElement = stickyOpen ? (
-    <DesktopStickyNote
-      value={stickyText}
-      onValueChange={handleStickyTextChange}
-      onClose={() => setStickyOpenPersisted(false)}
-      onPromoteToTask={handlePromoteSticky}
-      focusSignal={stickyFocusSignal}
-      compact
-    />
-  ) : null;
   const workHeaderLabel = day?.workForm
     ? (WORK_FORM_LABEL[day.workForm] ?? "기타")
     : "오늘 근무";
 
   // 상단 헤더 메모 열기/닫기 토글 — 새로고침 버튼 바로 옆, 테마 accent/soft 와 연동
-  const stickyToggleButton = (
-    <button
-      type="button"
-      onClick={toggleSticky}
-      aria-pressed={stickyOpen}
-      aria-label={stickyOpen ? "메모 닫기" : "메모 열기"}
-      title={stickyOpen ? "메모 닫기 (Alt+M)" : "메모 열기 (Alt+M)"}
-      className={cn(
-        "grid size-10 min-h-8 min-w-8 place-items-center rounded-xl transition-colors",
-        stickyOpen
-          ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent-border)]"
-          : "text-[#8B95A1] hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]",
-      )}
-    >
-      <StickyNote className="size-4" />
-    </button>
+  // 메모는 토글 버튼 바로 아래에 뜨는 플로팅 팝오버로 렌더해 본문 레이아웃을 밀지 않는다.
+  const stickyToggleCluster = (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={toggleSticky}
+        data-sticky-toggle
+        aria-pressed={stickyOpen}
+        aria-label={stickyOpen ? "메모 닫기" : "메모 열기"}
+        title={stickyOpen ? "메모 닫기 (Alt+M)" : "메모 열기 (Alt+M)"}
+        className={cn(
+          "grid size-10 min-h-8 min-w-8 place-items-center rounded-xl transition-colors",
+          stickyOpen
+            ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent-border)]"
+            : "text-[#8B95A1] hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]",
+        )}
+      >
+        <StickyNote className="size-4" />
+      </button>
+      {stickyOpen ? (
+        <div
+          ref={stickyPopoverRef}
+          className="absolute top-full right-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-32px)] rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.16)] animate-in fade-in-0 slide-in-from-top-1 duration-150 ease-out dark:shadow-[0_16px_44px_rgba(0,0,0,0.55)]"
+        >
+          <DesktopStickyNote
+            value={stickyText}
+            onValueChange={handleStickyTextChange}
+            onClose={() => setStickyOpenPersisted(false)}
+            onPromoteToTask={handlePromoteSticky}
+            focusSignal={stickyFocusSignal}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 
   return (
@@ -561,7 +609,7 @@ export function TotdDesktopShell() {
                           className={cn("size-4", busy && "animate-spin")}
                         />
                       </button>
-                      {stickyToggleButton}
+                      {stickyToggleCluster}
                   </div>
                 ) : (
                 <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pb-3 pt-5">
@@ -638,7 +686,7 @@ export function TotdDesktopShell() {
                           className={cn("size-4", busy && "animate-spin")}
                         />
                       </button>
-                      {stickyToggleButton}
+                      {stickyToggleCluster}
                     </div>
                   ) : null}
                 </header>
@@ -679,7 +727,6 @@ export function TotdDesktopShell() {
                             setError={setError}
                             miniCalOpenRequest={miniCalOpenRequest}
                             desktopSplit={wide}
-                            stickyNoteSlot={stickyNoteElement}
                             planBlocksHost={planBlocksHost}
                             scrollToTaskRequest={scrollToTaskRequest}
                             timelineSide={timelineSide}

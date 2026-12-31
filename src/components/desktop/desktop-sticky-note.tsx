@@ -7,6 +7,7 @@ import {
   Eraser,
   Minus,
   RotateCcw,
+  StickyNote,
   X,
 } from "lucide-react";
 import { parseMemoLineForTask } from "@/lib/sticky-time";
@@ -252,30 +253,34 @@ export function DesktopStickyNote({
         compact ? "p-2.5" : "p-3",
       )}
     >
-      <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between gap-2 bg-[var(--totd-soft)]">
+      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[var(--totd-soft)]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
+          <StickyNote
+            className="size-4 shrink-0 text-[var(--totd-accent)]"
+            aria-hidden
+          />
           {saveState === "saving" ? (
-            <span className="truncate text-[11px] leading-none font-medium text-[var(--totd-accent-ink)]/75">
+            <span className="truncate text-[11px] font-medium text-[var(--totd-accent-ink)]/75">
               저장 중…
             </span>
           ) : saveState === "saved" ? (
-            <span className="truncate text-[11px] leading-none font-medium text-[var(--totd-accent-ink)]/75">
+            <span className="truncate text-[11px] font-medium text-[var(--totd-accent-ink)]/75">
               저장됨
             </span>
           ) : promotedNotice ? (
-            <span className="truncate text-[11px] leading-none font-semibold text-[var(--totd-accent-ink)]">
+            <span className="truncate text-[11px] font-semibold text-[var(--totd-accent-ink)]">
               {promotedNotice}
             </span>
           ) : null}
         </div>
 
-        <div className="flex shrink-0 flex-nowrap items-center justify-end gap-1">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
           {undoText !== null ? (
             <button
               type="button"
               onClick={handleUndo}
               title="방금 지운 내용 되돌리기"
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-[var(--card)] px-2 py-1 text-[11px] font-semibold text-[var(--totd-accent-ink)] ring-1 ring-[var(--totd-accent-border)] transition-colors hover:bg-[var(--totd-accent-soft)]"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[var(--card)] px-2.5 text-[12px] font-semibold text-[var(--totd-accent-ink)] ring-1 ring-[var(--totd-accent-border)] transition-colors hover:bg-[var(--totd-accent-soft)]"
             >
               <RotateCcw className="size-3.5" />
               <span>되돌리기</span>
@@ -287,7 +292,7 @@ export function DesktopStickyNote({
               onClick={handleClearAll}
               aria-label="메모 전체 비우기"
               title="전체 비우기"
-              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[var(--totd-accent-ink)]/85 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-[var(--totd-accent-ink)]/85 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
             >
               <Eraser className="size-3.5" />
               <span>비우기</span>
@@ -298,7 +303,7 @@ export function DesktopStickyNote({
             onClick={handleClose}
             aria-label="메모 닫기"
             title="닫기 (Esc)"
-            className="grid size-8 min-h-8 min-w-8 place-items-center rounded-lg text-[var(--totd-accent-ink)]/80 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
+            className="grid size-10 place-items-center rounded-lg text-[var(--totd-accent-ink)]/80 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
           >
             <X className="size-4" />
           </button>
@@ -335,9 +340,9 @@ export function DesktopStickyNote({
         placeholder={"팀장님 1:30 자리로\n자유롭게 적어 두세요"}
         aria-label="자유 메모 입력"
         className={cn(
-          "mt-2 block w-full resize-y overflow-y-auto border-0 bg-transparent p-0 text-[13px] leading-[1.55] font-medium text-[var(--foreground)] placeholder:font-normal placeholder:text-[var(--totd-muted)] focus-visible:outline-none",
+          "mt-2 block w-full resize-y overflow-y-auto rounded-xl bg-[var(--card)]/75 px-3 py-2 text-[13px] leading-[1.55] font-medium text-[var(--foreground)] placeholder:font-normal placeholder:text-[var(--totd-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--totd-accent)]/40",
           compact
-            ? "h-[88px] min-h-[72px] max-h-[52vh]"
+            ? "h-[112px] min-h-[88px] max-h-[52vh]"
             : "h-[200px] min-h-[180px] max-h-[60vh]",
         )}
       />
