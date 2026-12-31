@@ -25,6 +25,7 @@ import { AdminPanel } from "@/components/admin-panel";
 import { AutoTaskLabelSettings } from "@/components/auto-task-label-settings";
 import { BackupSettingsSection } from "@/components/backup-settings-section";
 import { SettingsQuickTasks } from "@/components/settings-quick-tasks";
+import { ThemePicker } from "@/components/theme-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHEERS } from "@/lib/cheers";
@@ -574,6 +575,10 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             <Moon className="size-4" />
             나이트
           </button>
+        </div>
+        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+          <span className="text-[12px] font-medium text-[#8B95A1]">테마 색상</span>
+          <ThemePicker />
         </div>
         <Link
           href="/desktop"

@@ -48,99 +48,187 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
-  /* Toss-leaning: slightly cooler gray, softer blue wash */
-  --background: #f4f5f7;
-  --foreground: #191f28;
-  --card: #ffffff;
-  --card-foreground: #191f28;
-  --popover: #ffffff;
-  --popover-foreground: #191f28;
-  --primary: #3182f6;
-  --primary-foreground: #ffffff;
-  --secondary: #f4f5f7;
-  --secondary-foreground: #191f28;
-  --muted: #f4f5f7;
-  --muted-foreground: #8b95a1;
-  --accent: #ebf4ff;
-  --accent-foreground: #1b64da;
-  --destructive: #f04452;
-  --border: #e5e8eb;
-  --input: #e5e8eb;
-  --ring: #3182f6;
-  --chart-1: #3182f6;
-  --chart-2: #03b26c;
-  --chart-3: #8b95a1;
-  --chart-4: #1b64da;
-  --chart-5: #191f28;
-  --radius: 0.75rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #191f28;
-  --sidebar-primary: #3182f6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f4f5f7;
-  --sidebar-accent-foreground: #191f28;
-  --sidebar-border: #e5e8eb;
-  --sidebar-ring: #3182f6;
+/* ─────────────────────────────────────────────────────────────
+   테마 토큰: 5색 팔레트 × 라이트/다크 = 10종
+   html.dark 클래스 + html[data-palette] 속성으로 전환한다.
+   (theme-picker / theme.ts / layout.tsx 인라인 스크립트가 설정)
+   팔레트별 소스 토큰만 바꾸면 아래 파생 토큰·레거시 별칭이 함께 따라온다.
+   ───────────────────────────────────────────────────────────── */
 
-  --totd-blue: #3182f6;
-  --totd-blue-press: #1b64da;
-  --totd-blue-soft: #ebf4ff;
-  --totd-blue-wash: #f5f9ff;
-  --totd-ink: #191f28;
-  --totd-gray-700: #4e5968;
-  --totd-gray-500: #8b95a1;
-  --totd-gray-400: #b0b8c1;
-  --totd-gray-200: #e5e8eb;
-  --totd-gray-100: #f4f5f7;
-  --totd-gray-50: #f7f8fa;
+:root {
+  /* 기본(default) · 라이트 */
+  --background: #F7F8FA;
+  --foreground: #191F28;
+  --card: #FFFFFF;
+  --totd-soft: #EBF3FF;
+  --totd-muted: #6B7684;
+  --totd-accent: #3182F6;
+  --totd-border: #E5E8EB;
+  --totd-hover: color-mix(in srgb, var(--foreground) 4.5%, var(--background));
+  --totd-track: color-mix(in srgb, var(--foreground) 12%, var(--background));
+  --totd-on-accent: #FFFFFF;
+
+  /* 파생 토큰 */
+  --totd-surface: var(--card);
+  --totd-accent-soft: color-mix(in srgb, var(--totd-accent) 12%, var(--totd-surface));
+  --totd-accent-strong: color-mix(in srgb, var(--totd-accent) 70%, var(--foreground));
+  --totd-accent-light: color-mix(in srgb, var(--totd-accent) 68%, #FFFFFF);
+
+  /* 레거시 별칭 — shadcn 변수 */
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: var(--totd-accent);
+  --primary-foreground: var(--totd-on-accent);
+  --secondary: var(--totd-hover);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--totd-hover);
+  --muted-foreground: var(--totd-muted);
+  --accent: var(--totd-soft);
+  --accent-foreground: var(--totd-accent-strong);
+  --destructive: #F04452;
+  --border: var(--totd-border);
+  --input: var(--totd-border);
+  --ring: var(--totd-accent);
+  --chart-1: var(--totd-accent);
+  --chart-2: #03B26C;
+  --chart-3: var(--totd-muted);
+  --chart-4: var(--totd-accent-strong);
+  --chart-5: var(--foreground);
+  --radius: 0.75rem;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--totd-accent);
+  --sidebar-primary-foreground: var(--totd-on-accent);
+  --sidebar-accent: var(--totd-hover);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--totd-border);
+  --sidebar-ring: var(--totd-accent);
+
+  /* 레거시 별칭 — totd-* */
+  --totd-blue: var(--totd-accent);
+  --totd-blue-press: color-mix(in srgb, var(--totd-accent) 82%, #000000);
+  --totd-blue-soft: var(--totd-soft);
+  --totd-blue-wash: color-mix(in srgb, var(--totd-accent) 8%, var(--background));
+  --totd-ink: var(--foreground);
+  --totd-gray-700: color-mix(in srgb, var(--foreground) 80%, var(--background));
+  --totd-gray-500: var(--totd-muted);
+  --totd-gray-400: color-mix(in srgb, var(--totd-muted) 55%, var(--background));
+  --totd-gray-200: var(--totd-border);
+  --totd-gray-100: var(--totd-hover);
+  --totd-gray-50: var(--background);
   --totd-shadow-sm: 0 1px 2px rgba(25, 31, 40, 0.04);
   --totd-shadow-btn: 0 1px 2px rgba(25, 31, 40, 0.05);
   --totd-shadow-panel: 0 0 0 1px rgba(25, 31, 40, 0.06);
 }
 
-.dark {
-  --background: #0f1115;
-  --foreground: #f2f4f6;
-  --card: #171a21;
-  --card-foreground: #f2f4f6;
-  --popover: #171a21;
-  --popover-foreground: #f2f4f6;
-  --primary: #4b8fff;
-  --primary-foreground: #ffffff;
-  --secondary: #1c212b;
-  --secondary-foreground: #f2f4f6;
-  --muted: #1c212b;
-  --muted-foreground: #8b95a1;
-  --accent: #1a2740;
-  --accent-foreground: #8eb6ff;
-  --destructive: #f04452;
-  --border: #2a303c;
-  --input: #2a303c;
-  --ring: #4b8fff;
-  --sidebar: #171a21;
-  --sidebar-foreground: #f2f4f6;
-  --sidebar-primary: #4b8fff;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1c212b;
-  --sidebar-accent-foreground: #f2f4f6;
-  --sidebar-border: #2a303c;
-  --sidebar-ring: #4b8fff;
+/* ── Light 팔레트 (기본은 :root) ── */
+[data-palette="pink"] {
+  --background: #FFF8FA;
+  --foreground: #2A1B21;
+  --card: #FFFFFF;
+  --totd-soft: #FDEBF2;
+  --totd-muted: #8A6D79;
+  --totd-accent: #E85D90;
+  --totd-border: #F4DCE5;
+}
 
-  --totd-blue: #4b8fff;
-  --totd-blue-press: #3182f6;
-  --totd-blue-soft: #1a2740;
-  --totd-blue-wash: #141c2c;
-  --totd-ink: #f2f4f6;
-  --totd-gray-700: #c9cdd2;
-  --totd-gray-500: #8b95a1;
-  --totd-gray-400: #6b7684;
-  --totd-gray-200: #2a303c;
-  --totd-gray-100: #1c212b;
-  --totd-gray-50: #151820;
+[data-palette="orange"] {
+  --background: #FFF9F3;
+  --foreground: #2B2017;
+  --card: #FFFFFF;
+  --totd-soft: #FDEEE0;
+  --totd-muted: #8A7362;
+  --totd-accent: #EA7A2E;
+  --totd-border: #F3DFCE;
+}
+
+[data-palette="matcha"] {
+  --background: #F7FBF7;
+  --foreground: #233025;
+  --card: #FFFFFF;
+  --totd-soft: #ECF5ED;
+  --totd-muted: #6D8070;
+  --totd-accent: #7FA886;
+  --totd-border: #E1ECE2;
+}
+
+[data-palette="paper"] {
+  --background: #F7F4EC;
+  --foreground: #2B2620;
+  --card: #FCFBF7;
+  --totd-soft: #ECE6D8;
+  --totd-muted: #756C5F;
+  --totd-accent: #4A4338;
+  --totd-border: #E2DAC9;
+}
+
+/* ── Dark 팔레트 (기본은 .dark) ── */
+.dark {
+  /* 기본(default) · 다크 */
+  --background: #111113;
+  --foreground: #F5F5F7;
+  --card: #19191C;
+  --totd-soft: #19263B;
+  --totd-muted: #9A9AA2;
+  --totd-accent: #3B82F6;
+  --totd-hover: #242429;
+  --totd-track: #2C2C32;
+  --totd-border: var(--totd-track);
+  --totd-on-accent: #FFFFFF;
+
+  --totd-gray-50: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --totd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --totd-shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.35);
   --totd-shadow-panel: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.dark[data-palette="pink"] {
+  --background: #141013;
+  --foreground: #FAF0F4;
+  --card: #1D171B;
+  --totd-soft: #341B29;
+  --totd-muted: #B09CA8;
+  --totd-accent: #F472B6;
+  --totd-hover: #282026;
+  --totd-track: #30262D;
+  --totd-on-accent: #200F18;
+}
+
+.dark[data-palette="orange"] {
+  --background: #14110E;
+  --foreground: #FAF5F0;
+  --card: #1E1914;
+  --totd-soft: #352214;
+  --totd-muted: #B3A396;
+  --totd-accent: #FB923C;
+  --totd-hover: #2A221B;
+  --totd-track: #322921;
+  --totd-on-accent: #1F1308;
+}
+
+.dark[data-palette="matcha"] {
+  --background: #131814;
+  --foreground: #F0F5F1;
+  --card: #1B231C;
+  --totd-soft: #243227;
+  --totd-muted: #9AB09E;
+  --totd-accent: #9FC4A5;
+  --totd-hover: #243227;
+  --totd-track: #2A362C;
+  --totd-on-accent: #0F1711;
+}
+
+.dark[data-palette="paper"] {
+  --background: #171410;
+  --foreground: #F2ECE1;
+  --card: #211D17;
+  --totd-soft: #302A21;
+  --totd-muted: #A89E8E;
+  --totd-accent: #C8B89E;
+  --totd-hover: #2B261E;
+  --totd-track: #363026;
+  --totd-on-accent: #171410;
 }
 
 @layer base {
@@ -201,10 +289,40 @@
       transform 120ms ease;
   }
   button.bg-\[\#191F28\]:hover {
-    background-color: #333d4b !important;
+    background-color: color-mix(in srgb, var(--foreground) 85%, var(--card)) !important;
   }
   button.bg-\[\#191F28\]:active {
     transform: scale(0.985);
+  }
+
+  /* Accent remap — #3182F6 하드코딩 유틸리티를 팔레트 accent로.
+     기본(default)에서는 accent가 #3182F6과 같아 화면이 그대로다. */
+  .bg-\[\#3182F6\] {
+    background-color: var(--totd-accent) !important;
+  }
+  .text-\[\#3182F6\] {
+    color: var(--totd-accent) !important;
+  }
+  .border-\[\#3182F6\] {
+    border-color: var(--totd-accent) !important;
+  }
+  .ring-\[\#3182F6\] {
+    --tw-ring-color: var(--totd-accent) !important;
+  }
+  .outline-\[\#3182F6\] {
+    outline-color: var(--totd-accent) !important;
+  }
+  .bg-\[\#1B64DA\] {
+    background-color: var(--totd-blue-press) !important;
+  }
+  .hover\:bg-\[\#1B64DA\]:hover {
+    background-color: var(--totd-blue-press) !important;
+  }
+  .text-\[\#1B64DA\] {
+    color: var(--totd-blue-press) !important;
+  }
+  .hover\:text-\[\#1B64DA\]:hover {
+    color: var(--totd-blue-press) !important;
   }
 
   /* Soft surfaces — less flat “AI card” */
@@ -226,7 +344,9 @@
   .bg-\[\#F7F8FA\] {
     background-color: var(--totd-gray-50) !important;
   }
-  .bg-\[\#EBF4FF\] {
+  .bg-\[\#EBF4FF\],
+  .bg-\[\#EBF3FF\],
+  .bg-\[\#E8F1FF\] {
     background-color: var(--totd-blue-soft) !important;
   }
   .bg-\[\#EDF5FF\],
@@ -251,11 +371,12 @@
   .bg-\[\#FFF5F5\] {
     background-color: color-mix(in srgb, #f04452 10%, var(--totd-gray-50)) !important;
   }
+  /* 보라(#6E44FF) 워시 제거 — 팔레트 accent 소프트 워시로 통일 */
   .bg-\[\#F3EEFF\] {
-    background-color: color-mix(in srgb, #6e44ff 14%, var(--totd-gray-50)) !important;
+    background-color: var(--totd-accent-soft) !important;
   }
   .bg-\[\#F8F5FF\] {
-    background-color: color-mix(in srgb, #6e44ff 8%, var(--totd-gray-50)) !important;
+    background-color: color-mix(in srgb, var(--totd-accent) 7%, var(--background)) !important;
   }
 
   /* 오늘 탭 진행 중/마감·핀 카드 — 라이트용 연파란 워시가 나이트에서 흰 카드로 남는 문제 방지 */
@@ -264,8 +385,8 @@
   .dark .bg-\[\#FAFBFD\] {
     background-color: color-mix(
       in srgb,
-      #4b8fff 14%,
-      var(--totd-gray-50)
+      var(--totd-accent) 12%,
+      var(--totd-surface)
     ) !important;
   }
   .dark .bg-white,
@@ -299,7 +420,7 @@
   .dark .border-\[\#D1D6DB\] {
     border-color: color-mix(
       in srgb,
-      #4b8fff 22%,
+      var(--totd-accent) 22%,
       var(--totd-gray-200)
     ) !important;
   }
@@ -323,8 +444,8 @@
   .dark .hover\:bg-\[\#EBF4FF\]:hover {
     background-color: color-mix(
       in srgb,
-      #4b8fff 14%,
-      var(--totd-gray-50)
+      var(--totd-accent) 14%,
+      var(--totd-surface)
     ) !important;
   }
   .dark .bg-\[\#F3F4F6\],
@@ -334,9 +455,106 @@
   .dark .bg-\[\#E2EEFF\] {
     background-color: color-mix(
       in srgb,
-      #4b8fff 18%,
-      var(--totd-gray-50)
+      var(--totd-accent) 18%,
+      var(--totd-surface)
     ) !important;
+  }
+
+  /* Dark 하드코딩 파란색·남색 리터럴 → 팔레트 accent·표면 토큰 */
+  .dark .dark\:bg-\[\#4B8FFF\] {
+    background-color: var(--totd-accent) !important;
+  }
+  .dark .dark\:bg-\[\#1C212B\],
+  .dark .dark\:hover\:bg-\[\#1C212B\]:hover {
+    background-color: var(--totd-hover) !important;
+  }
+  .dark .dark\:bg-\[\#171A21\],
+  .dark .dark\:bg-\[\#171a21\],
+  .dark .dark\:bg-\[\#151820\] {
+    background-color: var(--card) !important;
+  }
+  .dark .dark\:bg-\[\#1A2740\],
+  .dark .dark\:hover\:bg-\[\#1A2740\]:hover {
+    background-color: var(--totd-soft) !important;
+  }
+  .dark .dark\:text-\[\#60A5FA\],
+  .dark .dark\:hover\:text-\[\#60A5FA\]:hover,
+  .dark .dark\:group-hover\:text-\[\#60A5FA\]:is(:where(.group):hover *),
+  .dark .dark\:text-\[\#7BB0FF\],
+  .dark .dark\:text-\[\#7BB4FF\],
+  .dark .dark\:text-\[\#93BCFF\] {
+    color: var(--totd-accent-light) !important;
+  }
+  .dark .dark\:text-\[\#F2F4F6\],
+  .dark .dark\:text-\[\#E8ECF2\] {
+    color: var(--foreground) !important;
+  }
+  .dark .dark\:text-\[\#C9CDD2\] {
+    color: var(--totd-gray-700) !important;
+  }
+  .dark .dark\:text-\[\#A3AEB9\],
+  .dark .dark\:text-\[\#8B95A1\] {
+    color: var(--totd-muted) !important;
+  }
+  .dark .dark\:border-\[\#232936\] {
+    border-color: var(--totd-border) !important;
+  }
+
+  /* ── 기본이 아닌 라이트 팔레트: 하드코딩된 밝은 회색 유틸리티를 팔레트 토큰으로 부드럽게 치환.
+     :root:not(.dark)로 한정해 기본+라이트 화면은 기존과 동일하게 둔다. ── */
+  :root:not(.dark):is([data-palette="pink"], [data-palette="orange"], [data-palette="matcha"], [data-palette="paper"]) {
+    .bg-white {
+      background-color: var(--card) !important;
+    }
+    .text-\[\#191F28\],
+    .text-\[\#1D1D1F\] {
+      color: var(--foreground) !important;
+    }
+    .text-\[\#333D4B\],
+    .text-\[\#4E5968\] {
+      color: var(--totd-gray-700) !important;
+    }
+    .text-\[\#6B7684\],
+    .text-\[\#6E6E73\],
+    .text-\[\#8B95A1\] {
+      color: var(--totd-muted) !important;
+    }
+    .text-\[\#B0B8C1\],
+    .text-\[\#C4CAD2\],
+    .text-\[\#9AA3AE\],
+    .text-\[\#C7C7CC\] {
+      color: var(--totd-gray-400) !important;
+    }
+    .bg-\[\#EFF2F6\],
+    .bg-\[\#F3F4F6\],
+    .bg-\[\#EAEDF1\],
+    .bg-\[\#E8ECF0\] {
+      background-color: var(--totd-hover) !important;
+    }
+    .hover\:bg-\[\#EFF2F6\]:hover,
+    .hover\:bg-\[\#F3F4F6\]:hover,
+    .hover\:bg-\[\#F2F4F6\]:hover,
+    .hover\:bg-\[\#F4F5F7\]:hover,
+    .hover\:bg-\[\#EAEDF1\]:hover,
+    .hover\:bg-\[\#E8ECF0\]:hover {
+      background-color: var(--totd-hover) !important;
+    }
+    .hover\:bg-\[\#E5E8EB\]:hover {
+      background-color: var(--totd-border) !important;
+    }
+    .bg-\[\#E5E8EB\],
+    .bg-\[\#D1D6DB\] {
+      background-color: var(--totd-border) !important;
+    }
+    .border-\[\#E5E8EB\],
+    .border-\[\#F2F4F6\],
+    .border-\[\#E3EEFE\],
+    .border-\[\#DCEBFF\] {
+      border-color: var(--totd-border) !important;
+    }
+    .ring-\[\#E5E8EB\] {
+      --tw-ring-color: var(--totd-border) !important;
+    }
   }
   .dark .shadow-\[0_8px_28px_rgba\(25\,31\,40\,0\.08\)\,0_1px_2px_rgba\(25\,31\,40\,0\.04\)\] {
     box-shadow: var(--totd-shadow-panel) !important;

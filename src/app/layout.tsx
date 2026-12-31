@@ -50,7 +50,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{if(localStorage.getItem('totd-theme')==='dark')document.documentElement.classList.add('dark');if(new URLSearchParams(location.search).get('desktop')==='1')document.documentElement.classList.add('totd-desktop')}catch(e){}",
+              "try{var d=document.documentElement;if(localStorage.getItem('totd-theme')==='dark')d.classList.add('dark');var p=localStorage.getItem('totd-palette');d.dataset.palette=(p==='pink'||p==='orange'||p==='matcha'||p==='paper')?p:'default';if(new URLSearchParams(location.search).get('desktop')==='1')d.classList.add('totd-desktop')}catch(e){}",
           }}
         />
       </head>
