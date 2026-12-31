@@ -15,6 +15,8 @@ type HostRef = (el: HTMLDivElement | null) => void;
 type Props = {
   /** 타임블록 열 너비(px) — 드래그로 조절 */
   width: number;
+  /** 할 일 영역의 왼쪽/오른쪽 중 어느 쪽에 놓였는지 (기본 오른쪽) */
+  side?: "left" | "right";
   today: string | null;
   /** 오늘의 실제 근무형태 라벨 (예: 일근·출근 · 시험일). 없으면 "오늘 근무" */
   workHeaderLabel?: string;
@@ -61,6 +63,7 @@ function dueLabel(task: Task, today: string): string | null {
  */
 export function DesktopAuxPanel({
   width,
+  side = "right",
   today,
   workHeaderLabel,
   upcoming,
@@ -78,7 +81,10 @@ export function DesktopAuxPanel({
     <aside
       aria-label="보조 패널"
       style={{ width }}
-      className="flex shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3 pl-0"
+      className={cn(
+        "flex shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3",
+        side === "left" ? "totd-side-in-left pr-0" : "totd-side-in-right pl-0",
+      )}
     >
       {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 */}
       <section

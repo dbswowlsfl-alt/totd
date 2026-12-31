@@ -4,8 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
+  ChevronsLeft,
+  ChevronsRight,
   GraduationCap,
   Moon,
+  Palette,
   Settings,
   Smartphone,
   StickyNote,
@@ -33,6 +36,8 @@ import { cn } from "@/lib/utils";
 export type DesktopTab = "today" | "exam" | "calendar" | "settings";
 
 const MOOD_EMOJI_KEY = "totd-work-mood-emoji";
+/** 좌측 대메뉴를 아이콘 레일(~64px)로 접어 두었는지 — PC 저장값 */
+const SIDEBAR_COLLAPSED_KEY = "totd-desktop-sidebar-collapsed";
 const DEFAULT_MOOD_EMOJI = "💼";
 const MOOD_OPTIONS = [
   "💼",
@@ -139,6 +144,48 @@ export function DesktopSidebar({
   });
   const [moodOpen, setMoodOpen] = useState(false);
   const moodRef = useRef<HTMLDivElement | null>(null);
+  // 좌측 메뉴 접기 — /desktop 셸은 마운트 후에만 사이드바를 그리므로 초기값을 바로 읽어도 안전
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      if (next) setThemeMenuOpen(false);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!themeMenuRef.current?.contains(event.target as Node)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setThemeMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [themeMenuOpen]);
 
   useEffect(() => {
     if (!moodOpen) return;
@@ -274,17 +321,30 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="totd PC 메뉴"
-      className="flex w-[72px] shrink-0 flex-col bg-[var(--totd-gray-50)] md:w-[240px]"
+      className={cn(
+        "flex w-[72px] shrink-0 flex-col bg-[var(--totd-gray-50)] transition-[width] duration-200 ease-out",
+        collapsed ? "md:w-[64px]" : "md:w-[240px]",
+      )}
     >
-      {/* 워드마크 */}
-      <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:px-6">
+      {/* 워드마크 + 메뉴 접기/펼치기 */}
+      <div
+        className={cn(
+          "flex h-16 shrink-0 items-center gap-2",
+          collapsed ? "px-4 md:justify-center md:px-2" : "px-4 md:px-6",
+        )}
+      >
         <span
           aria-hidden
           className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[var(--totd-accent)] text-[15px] leading-none font-semibold text-white md:hidden"
         >
           t
         </span>
-        <div className="hidden items-center gap-2 md:flex">
+        <div
+          className={cn(
+            "hidden min-w-0 flex-1 items-center gap-2 md:flex",
+            collapsed && "md:hidden",
+          )}
+        >
           <span className="text-[20px] leading-none font-semibold tracking-tight text-[#191F28]">
             totd
           </span>
@@ -292,10 +352,28 @@ export function DesktopSidebar({
             PC
           </span>
         </div>
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "메뉴 펼치기" : "메뉴 접기"}
+          title={collapsed ? "메뉴 펼치기" : "메뉴 접기"}
+          className="hidden size-8 min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)] md:grid"
+        >
+          {collapsed ? (
+            <ChevronsRight className="size-4" />
+          ) : (
+            <ChevronsLeft className="size-4" />
+          )}
+        </button>
       </div>
 
       {/* 현재 날짜 · 시계 · 근무 진행 — Apple HIG 타이포그래피만, 박스·테두리·링 없이 */}
-      <div className="hidden shrink-0 px-6 pb-5 md:block">
+      <div
+        className={
+          collapsed ? "hidden" : "hidden shrink-0 px-6 pb-5 md:block"
+        }
+      >
         {/* 1줄: 날짜 */}
         <p className="text-left text-[12px] leading-none font-medium break-keep text-[#6E6E73] tabular-nums dark:text-[#A3AEB9]">
           {dateLabel || "\u00A0"}
@@ -409,7 +487,13 @@ export function DesktopSidebar({
       </div>
 
       {/* 핵심 메뉴 */}
-      <nav aria-label="주요 메뉴" className="flex shrink-0 flex-col gap-1 px-4">
+      <nav
+        aria-label="주요 메뉴"
+        className={cn(
+          "flex shrink-0 flex-col gap-1",
+          collapsed ? "px-4 md:px-2" : "px-4",
+        )}
+      >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = tab === item.id;
@@ -422,6 +506,7 @@ export function DesktopSidebar({
               title={item.label}
               className={cn(
                 "flex min-h-[40px] w-full items-center justify-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D1D6DB] md:justify-start",
+                collapsed && "md:justify-center md:px-0",
                 active
                   ? "bg-[var(--totd-gray-100)] font-medium text-[#191F28]"
                   : "font-medium text-[#6B7684] hover:bg-[var(--totd-gray-100)]",
@@ -436,13 +521,15 @@ export function DesktopSidebar({
                   strokeWidth={1.75}
                 />
               </span>
-              <span className="hidden min-w-0 md:inline">{item.label}</span>
+              <span className={cn("hidden min-w-0", !collapsed && "md:inline")}>
+                {item.label}
+              </span>
             </button>
           );
         })}
       </nav>
 
-      {showAgendaHeader ? (
+      {showAgendaHeader && !collapsed ? (
         <div className="hidden min-h-0 flex-1 flex-col px-4 pt-3 md:flex">
           <div className="flex items-center justify-between gap-2 px-2 pb-2">
             <p className="text-[12px] font-medium text-[#8B95A1]">
@@ -502,7 +589,12 @@ export function DesktopSidebar({
       )}
 
       {/* 하단: 메모 · 다크 모드 · 테마 색상 · 모바일 */}
-      <div className="flex shrink-0 flex-col gap-2 px-4 pb-4">
+      <div
+        className={cn(
+          "flex shrink-0 flex-col gap-2 pb-4",
+          collapsed ? "px-4 md:px-2" : "px-4",
+        )}
+      >
         {widePane ? (
           <button
             type="button"
@@ -511,6 +603,7 @@ export function DesktopSidebar({
             title={stickyOpen ? "메모 숨기기" : "메모 보기"}
             className={cn(
               "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start",
+              collapsed && "md:justify-center md:px-0",
               stickyOpen
                 ? "font-semibold text-[#191F28]"
                 : "font-medium text-[#8B95A1]",
@@ -519,7 +612,12 @@ export function DesktopSidebar({
             <span className="grid size-8 shrink-0 place-items-center">
               <StickyNote className="size-4" />
             </span>
-            <span className="hidden min-w-0 flex-1 text-left leading-snug break-keep md:inline">
+            <span
+              className={cn(
+                "hidden min-w-0 flex-1 text-left leading-snug break-keep",
+                !collapsed && "md:inline",
+              )}
+            >
               {stickyOpen ? "메모 숨기기" : "메모 보기"}
             </span>
           </button>
@@ -530,7 +628,10 @@ export function DesktopSidebar({
           onClick={onToggleTheme}
           aria-pressed={theme === "dark"}
           title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
-          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start"
+          className={cn(
+            "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start",
+            collapsed && "md:justify-center md:px-0",
+          )}
         >
           <span className="grid size-8 shrink-0 place-items-center">
             {theme === "dark" ? (
@@ -539,25 +640,60 @@ export function DesktopSidebar({
               <Moon className="size-4" />
             )}
           </span>
-          <span className="hidden md:inline">
+          <span className={cn("hidden", !collapsed && "md:inline")}>
             {theme === "dark" ? "라이트 모드" : "다크 모드"}
           </span>
         </button>
 
-        {/* 테마 색상 5종 — 다크 모드 토글 바로 아래, 넓은 사이드바에서만 노출 */}
-        <div className="hidden min-h-8 items-center justify-center px-0 md:flex md:justify-start">
-          <ThemePicker className="justify-start" />
-        </div>
+        {/* 테마 색상 5종 — 펼치면 바로, 접으면 팔레트 버튼으로 작게 펼쳐 고른다 */}
+        {collapsed ? (
+          <div ref={themeMenuRef} className="relative hidden md:block">
+            <button
+              type="button"
+              onClick={() => setThemeMenuOpen((v) => !v)}
+              aria-haspopup="menu"
+              aria-expanded={themeMenuOpen}
+              aria-label="테마 색상"
+              title="테마 색상"
+              className={cn(
+                "flex min-h-[40px] w-full items-center justify-center rounded-xl px-0 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)]",
+                themeMenuOpen && "bg-[var(--totd-gray-100)]",
+              )}
+            >
+              <span className="grid size-8 shrink-0 place-items-center">
+                <Palette className="size-4" />
+              </span>
+            </button>
+            {themeMenuOpen ? (
+              <div
+                role="menu"
+                aria-label="테마 색상"
+                className="absolute bottom-0 left-full z-50 ml-2 w-[184px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] dark:bg-[var(--card)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+              >
+                <ThemePicker className="justify-start" />
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="hidden min-h-8 items-center justify-center px-0 md:flex md:justify-start">
+            <ThemePicker className="justify-start" />
+          </div>
+        )}
 
         <Link
           href="/?view=mobile"
           title="모바일 뷰로 열기"
-          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start"
+          className={cn(
+            "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start",
+            collapsed && "md:justify-center md:px-0",
+          )}
         >
           <span className="grid size-8 shrink-0 place-items-center">
             <Smartphone className="size-4" />
           </span>
-          <span className="hidden md:inline">모바일 뷰로 열기</span>
+          <span className={cn("hidden", !collapsed && "md:inline")}>
+            모바일 뷰로 열기
+          </span>
         </Link>
       </div>
     </aside>

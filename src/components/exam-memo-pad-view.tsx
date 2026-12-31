@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { patchTask, saveExamTaskMemoPad } from "@/lib/client-api";
 import { daysBeforeExam } from "@/lib/exam-prep-dates";
@@ -150,6 +151,12 @@ function MemoPadCard({
     return () => window.clearTimeout(id);
   }, [saveLabel]);
 
+  /** 편집기를 닫는다 — 저장하지 않은 내용이 있으면 먼저 저장한 뒤 닫는다 */
+  const closeEditor = useCallback(async () => {
+    if (dirtyRef.current) await flushSave();
+    setOpen(false);
+  }, [flushSave]);
+
   /** 빈 메모에 템플릿을 넣고 기존 자동 저장 흐름을 그대로 태운다 */
   const insertTemplate = useCallback(() => {
     draftRef.current = MEMO_TEMPLATE;
@@ -263,8 +270,28 @@ function MemoPadCard({
 
       {open ? (
         <div className="mt-2 pl-8">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--totd-muted)]">
+              메모
+            </span>
+            <button
+              type="button"
+              onClick={() => void closeEditor()}
+              aria-label="메모 닫기"
+              title="닫기 (Esc)"
+              className="grid size-8 min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
           <textarea
             value={draft}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void closeEditor();
+              }
+            }}
             onChange={(e) => {
               const next = e.target.value;
               draftRef.current = next;
