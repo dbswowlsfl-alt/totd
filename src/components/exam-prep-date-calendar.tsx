@@ -44,10 +44,10 @@ export function ExamPrepDateCalendar({
       <p className="mb-2 text-[12px] font-semibold text-[#3182F6]">
         {formatExamPrepWindowSlashed(occurrenceDate)}
       </p>
-      <p className="mb-2 text-[12px] text-[#8B95A1]">
+      <p className="mb-2 text-[12px] text-[#6B7684]">
         시험일 {formatKoreanDateShort(occurrenceDate)}
       </p>
-      <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-medium text-[#8B95A1]">
+      <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-medium text-[#6B7684]">
         {WEEKDAYS.map((w, idx) => (
           <span
             key={w}
@@ -57,7 +57,7 @@ export function ExamPrepDateCalendar({
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-0.5">
+      <div className="grid grid-cols-7 gap-1">
         {cells.map((day, index) => (
           <DayCell
             key={day?.dateKey ?? `blank-${index}`}
@@ -102,7 +102,7 @@ function DayCell({
   onDropOnDate?: (dateKey: string) => void;
 }) {
   if (!day) {
-    return <div className="h-9" />;
+    return <div className="h-10" />;
   }
 
   const isToday = day.dateKey === today;
@@ -132,23 +132,27 @@ function DayCell({
           : undefined
       }
       className={cn(
-        "relative flex h-9 flex-col items-center justify-center rounded-lg text-[12px] font-semibold tabular-nums transition-colors",
+        "relative flex h-10 flex-col items-center justify-center rounded-lg text-[12px] font-semibold tabular-nums transition-colors",
         active
           ? "bg-[#3182F6] text-white"
           : isExam
             ? "bg-[#FFF8ED] text-[#191F28] hover:bg-[#FFF1D6]"
-            : "text-[#191F28] hover:bg-[#F7F8FA]",
+            : "text-[#191F28] hover:bg-[#F2F4F6]",
         isSun && !active && "text-[#F04452]",
         isSat && !active && "text-[#3182F6]",
-        dropHot && "ring-2 ring-[#3182F6] ring-offset-1",
+        dropHot && "outline-2 outline-solid outline-[#3182F6] outline-offset-1",
       )}
     >
-      <span>{Number(day.dateKey.slice(8, 10))}</span>
-      <span className="absolute bottom-0.5 flex h-1 items-center gap-0.5" aria-hidden>
+      <span className={cn(isExam && !active && "-translate-y-1")}>
+        {Number(day.dateKey.slice(8, 10))}
+      </span>
+      <span className="absolute bottom-1 flex h-3 items-center gap-1" aria-hidden>
         {active ? null : isToday || hasTasks ? (
           <span className="size-1 rounded-full bg-[#3182F6]" />
         ) : isExam ? (
-          <span className="text-[7px] font-bold text-[#F59E0B]">시험</span>
+          <span className="text-[11px] leading-none font-semibold text-[#B26A00]">
+            시험
+          </span>
         ) : null}
       </span>
     </button>

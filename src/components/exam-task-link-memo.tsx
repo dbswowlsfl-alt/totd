@@ -14,7 +14,6 @@ import {
   MessageSquare,
   X,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { patchExamTaskMemo, updateTaskDetails } from "@/lib/client-api";
 import { formatKstDateTime } from "@/lib/time";
 import type { Task } from "@/lib/types";
@@ -183,15 +182,15 @@ export function ExamTaskLinkMemoToolbarIcons() {
           setLinkEdit(true);
         }}
         className={cn(
-          "grid size-[22px] place-items-center rounded-[5px]",
+          "grid size-[28px] place-items-center rounded-lg",
           linkText || linkEdit
             ? "text-[#0F766E] hover:bg-[#ECFDF5]"
-            : "text-[#B0B8C1] hover:bg-white hover:text-[#4E5968]",
+            : "text-[#6B7684] hover:bg-white hover:text-[#4E5968]",
         )}
         title={linkText ? "링크/복붙 수정" : "링크/복붙 추가"}
         aria-label="링크/복붙"
       >
-        <Link2 className="size-3" />
+        <Link2 className="size-4" />
       </button>
       <button
         type="button"
@@ -209,15 +208,15 @@ export function ExamTaskLinkMemoToolbarIcons() {
           startMemoEdit();
         }}
         className={cn(
-          "grid size-[22px] place-items-center rounded-[5px]",
+          "grid size-[28px] place-items-center rounded-lg",
           currentMemo || memoEditing || memoExpanded
             ? "text-[#6E44FF] hover:bg-[#F3EEFF]"
-            : "text-[#B0B8C1] hover:bg-white hover:text-[#4E5968]",
+            : "text-[#6B7684] hover:bg-white hover:text-[#4E5968]",
         )}
         title={currentMemo ? "메모" : "메모 추가"}
         aria-label="메모"
       >
-        <MessageSquare className="size-3" />
+        <MessageSquare className="size-4" />
       </button>
     </>
   );
@@ -253,8 +252,8 @@ export function ExamTaskLinkMemoPanels() {
   return (
     <>
       {linkEdit ? (
-        <div className="mt-1 flex w-full items-center gap-0.5">
-          <Input
+        <div className="mt-2 flex w-full items-center gap-1">
+          <input
             autoFocus
             value={linkDraft}
             onChange={(e) => setLinkDraft(e.target.value)}
@@ -269,93 +268,93 @@ export function ExamTaskLinkMemoPanels() {
             }}
             maxLength={2000}
             placeholder="링크·텍스트 붙여넣기 · Enter 저장"
-            className="h-7 min-w-0 flex-1 rounded-md border-0 bg-[#F2F4F6] px-2 text-[11px] shadow-none"
+            className="h-8 min-w-0 flex-1 rounded-lg bg-[#F2F4F6] px-2 text-[12px] text-[#191F28] outline-none placeholder:text-[#6B7684] focus:bg-white focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
           />
           <button
             type="button"
             disabled={disabled}
             onClick={() => void saveLink()}
-            className="grid size-6 place-items-center rounded-md text-[#3182F6]"
+            className="grid size-8 place-items-center rounded-lg text-[#3182F6] hover:bg-[#EDF5FF]"
             aria-label="저장"
           >
-            <Check className="size-3.5" />
+            <Check className="size-4" />
           </button>
           <button
             type="button"
             onClick={() => setLinkEdit(false)}
-            className="grid size-6 place-items-center rounded-md text-[#8B95A1]"
+            className="grid size-8 place-items-center rounded-lg text-[#6B7684] hover:bg-[#F2F4F6]"
             aria-label="취소"
           >
-            <X className="size-3.5" />
+            <X className="size-4" />
           </button>
         </div>
       ) : linkText ? (
-        <div className="mt-1 flex w-full items-start gap-1">
-          <p className="min-w-0 flex-1 break-all text-[11px] leading-snug text-[#4E5968]">
+        <div className="mt-2 flex w-full items-start gap-1">
+          <p className="min-w-0 flex-1 break-all text-[12px] leading-snug text-[#4E5968]">
             {linkText}
           </p>
           <button
             type="button"
             onClick={() => void copyLink()}
-            className="grid size-6 shrink-0 place-items-center rounded-md text-[#8B95A1] hover:bg-[#F2F4F6]"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-[#6B7684] hover:bg-[#F2F4F6]"
             aria-label="복사"
           >
             {copiedLink ? (
-              <Check className="size-3 text-[#1D8560]" />
+              <Check className="size-4 text-[#1D8560]" />
             ) : (
-              <Copy className="size-3" />
+              <Copy className="size-4" />
             )}
           </button>
         </div>
       ) : null}
 
       {showMemoBox ? (
-        <div className="mt-1 w-full rounded-lg bg-[#FAFBFC] ring-1 ring-[#F2F4F6]">
+        <div className="mt-2 w-full rounded-lg bg-[#F7F8FA]">
           <button
             type="button"
             disabled={disabled}
             onClick={() => setMemoExpanded((v) => !v)}
-            className="flex w-full items-center gap-2 px-2 py-1.5 text-left"
+            className="flex min-h-8 w-full items-center gap-2 px-2 py-2 text-left"
           >
-            <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-[#4E5968]">
+            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#4E5968]">
               {currentMemo || "메모 없음"}
             </span>
             {memoLog.length > 1 ? (
-              <span className="text-[10px] font-bold text-[#8B95A1]">
+              <span className="text-[11px] font-semibold text-[#6B7684]">
                 {memoLog.length}건
               </span>
             ) : null}
             <ChevronDown
               className={cn(
-                "size-3.5 shrink-0 text-[#8B95A1] transition-transform",
+                "size-4 shrink-0 text-[#6B7684] transition-transform",
                 memoExpanded && "rotate-180",
               )}
             />
           </button>
 
           {memoExpanded ? (
-            <div className="border-t border-[#F2F4F6] px-2 py-2">
+            <div className="px-2 pb-2">
               {memoLog.length > 0 ? (
-                <ul className="mb-2 max-h-32 space-y-1.5 overflow-y-auto">
+                <ul className="mb-2 max-h-32 space-y-2 overflow-y-auto">
                   {memoLog.map((entry, i) => (
                     <li
                       key={`${task.id}-memo-${entry.at}-${i}`}
                       className={cn(
-                        "rounded-md px-2 py-1 text-[11px] leading-snug break-words",
+                        "rounded-lg px-2 py-2 text-[12px] leading-snug break-words",
                         i === memoLog.length - 1
                           ? "bg-[#F3EEFF] text-[#4E5968]"
-                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                          : "bg-[#F2F4F6] text-[#6B7684]",
                       )}
                     >
                       <p className="whitespace-pre-wrap">{entry.body}</p>
-                      <p className="mt-0.5 text-[9px] font-medium text-[#B0B8C1]">
+                      <p className="mt-1 text-[11px] font-medium text-[#6B7684]">
                         {formatKstDateTime(new Date(entry.at).toISOString())}
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mb-2 text-[11px] text-[#B0B8C1]">
+                <p className="mb-2 text-[12px] text-[#6B7684]">
                   저장한 메모가 여기 쌓입니다.
                 </p>
               )}
@@ -369,17 +368,17 @@ export function ExamTaskLinkMemoPanels() {
                     maxLength={2000}
                     rows={2}
                     placeholder="메모 입력 · 저장 시 히스토리에 추가"
-                    className="min-h-[52px] min-w-0 flex-1 resize-y rounded-lg border-0 bg-white px-2 py-1.5 text-[11px] ring-1 ring-[#E8E8ED]"
+                    className="min-h-[52px] min-w-0 flex-1 resize-y rounded-lg bg-white px-2 py-2 text-[12px] text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
                   />
-                  <div className="flex shrink-0 flex-col gap-0.5">
+                  <div className="flex shrink-0 flex-col gap-1">
                     <button
                       type="button"
                       disabled={disabled}
                       onClick={() => void saveMemo()}
-                      className="grid size-7 place-items-center rounded-lg bg-[#6E44FF] text-white"
+                      className="grid size-8 place-items-center rounded-lg bg-[#6E44FF] text-white"
                       aria-label="메모 저장"
                     >
-                      <Check className="size-3.5" />
+                      <Check className="size-4" />
                     </button>
                     <button
                       type="button"
@@ -387,10 +386,10 @@ export function ExamTaskLinkMemoPanels() {
                         setMemoEditing(false);
                         setMemoDraft("");
                       }}
-                      className="grid size-7 place-items-center rounded-lg text-[#8B95A1]"
+                      className="grid size-8 place-items-center rounded-lg text-[#6B7684]"
                       aria-label="취소"
                     >
-                      <X className="size-3.5" />
+                      <X className="size-4" />
                     </button>
                   </div>
                 </div>
@@ -399,7 +398,7 @@ export function ExamTaskLinkMemoPanels() {
                   type="button"
                   disabled={disabled}
                   onClick={startMemoEdit}
-                  className="w-full rounded-lg py-1.5 text-[11px] font-bold text-[#6E44FF] hover:bg-[#F3EEFF]"
+                  className="min-h-8 w-full rounded-lg py-2 text-[12px] font-semibold text-[#6E44FF] hover:bg-[#F3EEFF]"
                 >
                   메모 추가/수정
                 </button>

@@ -22,6 +22,9 @@ const STATUS_LABEL: Record<TaskStatus, string> = {
   done: "완료",
 };
 
+/** 빈 메모에 한 번에 넣는 진행 메모 뼈대 */
+const MEMO_TEMPLATE = "- 링크: \n- 확인사항: \n- 다음 할 일: ";
+
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
 const TRAILING_PUNCT_RE = /[.,;:!?)\]]+$/;
 
@@ -147,6 +150,16 @@ function MemoPadCard({
     return () => window.clearTimeout(id);
   }, [saveLabel]);
 
+  /** 빈 메모에 템플릿을 넣고 기존 자동 저장 흐름을 그대로 태운다 */
+  const insertTemplate = useCallback(() => {
+    draftRef.current = MEMO_TEMPLATE;
+    dirtyRef.current = true;
+    setDraft(MEMO_TEMPLATE);
+    setDirty(true);
+    setSaveLabel("입력 중…");
+    scheduleSave();
+  }, [scheduleSave]);
+
   const checked = task.status === "done";
   const lastChipId = task.examStatusLog?.[task.examStatusLog.length - 1]?.chipId;
   const chipName = lastChipId ? chipNameById.get(lastChipId) : undefined;
@@ -157,16 +170,16 @@ function MemoPadCard({
   return (
     <li
       className={cn(
-        "rounded-xl border px-2.5 py-2 transition-colors",
+        "rounded-xl px-3 py-2 transition-colors",
         task.status === "doing"
-          ? "border-[#E3EEFE] bg-[#F8FBFF]"
+          ? "bg-[#EDF5FF]"
           : task.status === "done"
-            ? "border-transparent bg-[#F9FAFB]"
-            : "border-[#F2F4F6] bg-white",
+            ? "bg-[#F2F4F6]"
+            : "bg-[#F7F8FA]",
       )}
     >
       <div className="flex items-start gap-2">
-        <div className="flex h-[24px] shrink-0 items-center">
+        <div className="flex h-8 shrink-0 items-center">
           <Checkbox
             checked={checked}
             disabled={busy}
@@ -177,7 +190,7 @@ function MemoPadCard({
                 dateForKey,
               ).then(onRefresh)
             }
-            className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+            className="rounded-[5px] bg-white"
           />
         </div>
         <button
@@ -189,7 +202,7 @@ function MemoPadCard({
           <p
             className={cn(
               "text-[14px] leading-snug font-medium text-[#191F28]",
-              checked && "text-[#8B95A1] line-through",
+              checked && "text-[#6B7684] line-through",
             )}
           >
             {task.title}
@@ -200,12 +213,12 @@ function MemoPadCard({
             </p>
           ) : null}
           {!open && !hasMemo ? (
-            <p className="mt-0.5 text-[11px] font-medium text-[#B0B8C1]">
+            <p className="mt-1 text-[11px] font-medium text-[#6B7684]">
               클릭해서 메모·링크 적기
             </p>
           ) : null}
         </button>
-        <div className="inline-flex shrink-0 items-center rounded-[6px] bg-[#F2F4F6] p-px">
+        <div className="inline-flex shrink-0 items-center rounded-lg bg-[#F2F4F6] p-1">
           {STATUS_CYCLE.map((status) => {
             const active = task.status === status;
             return (
@@ -218,14 +231,14 @@ function MemoPadCard({
                   void patchTask(task.id, status, dateForKey).then(onRefresh);
                 }}
                 className={cn(
-                  "inline-flex h-[22px] min-w-[30px] items-center justify-center rounded-[4px] px-1 text-[10px] leading-none font-semibold",
+                  "inline-flex h-8 min-w-9 items-center justify-center rounded-md px-2 text-[11px] leading-none font-semibold",
                   active
                     ? status === "done"
                       ? "bg-[#E8F6F0] text-[#1D8560]"
                       : status === "doing"
                         ? "bg-[#E9F2FF] text-[#2A6FE0]"
                         : "bg-white text-[#333D4B] shadow-sm"
-                    : "text-[#9AA3AE]",
+                    : "text-[#6B7684]",
                 )}
               >
                 {STATUS_LABEL[status]}
@@ -236,20 +249,20 @@ function MemoPadCard({
       </div>
 
       {chipName ? (
-        <p className="mt-1 pl-[24px] text-[11px] font-semibold text-[#6E44FF]">
+        <p className="mt-1 pl-8 text-[11px] font-semibold text-[#6E44FF]">
           {chipName}
         </p>
       ) : null}
 
       {linkMemo ? (
-        <p className="mt-1 pl-[24px] text-[11px] leading-snug break-all text-[#4E5968]">
-          <span className="mr-1 font-semibold text-[#8B95A1]">링크</span>
+        <p className="mt-1 pl-8 text-[11px] leading-snug break-all text-[#4E5968]">
+          <span className="mr-1 font-semibold text-[#6B7684]">링크</span>
           <LinkifiedText text={linkMemo} />
         </p>
       ) : null}
 
       {open ? (
-        <div className="mt-2 pl-[24px]">
+        <div className="mt-2 pl-8">
           <textarea
             value={draft}
             onChange={(e) => {
@@ -267,21 +280,30 @@ function MemoPadCard({
             rows={3}
             maxLength={2000}
             placeholder="진행 메모·링크를 자유롭게 적어 주세요 (자동 저장)"
-            className="min-h-[76px] w-full resize-y rounded-lg border-0 bg-[#F7F8FA] px-2.5 py-2 text-[12px] leading-relaxed text-[#191F28] ring-1 ring-[#E8EBEE] outline-none placeholder:text-[#B0B8C1] focus:bg-white focus:ring-[#3182F6]"
+            className="min-h-[76px] w-full resize-y rounded-lg bg-white px-3 py-2 text-[12px] leading-relaxed text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
           />
           <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-[10px] font-medium text-[#B0B8C1]">
+            <span className="text-[11px] font-medium text-[#6B7684]">
               {saveLabel ?? "바뀐 내용은 잠시 후 자동 저장돼요"}
             </span>
             {hasMemo ? (
-              <span className="text-[10px] font-medium text-[#B0B8C1]">
+              <span className="text-[11px] font-medium text-[#6B7684]">
                 링크는 저장 후 클릭해서 열 수 있어요
               </span>
             ) : null}
           </div>
+          {!hasMemo ? (
+            <button
+              type="button"
+              onClick={insertTemplate}
+              className="mt-2 inline-flex min-h-8 items-center rounded-lg bg-[#F2F4F6] px-3 py-2 text-[12px] font-medium text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
+            >
+              템플릿 넣기
+            </button>
+          ) : null}
           {hasMemo ? (
-            <div className="mt-1.5 rounded-lg bg-[#FAFBFC] px-2.5 py-2 ring-1 ring-[#F2F4F6]">
-              <p className="text-[11px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
+            <div className="mt-2 rounded-lg bg-white px-3 py-2">
+              <p className="text-[12px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
                 <LinkifiedText text={previewText} />
               </p>
             </div>
@@ -309,16 +331,16 @@ function dayHeading(day: string, occurrenceDate: string | null): ReactNode {
   const label =
     diff === 0 ? "D-Day" : diff > 0 ? `D-${diff}` : `D+${-diff}`;
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex items-center gap-2">
       <span>{base}</span>
       <span
         className={cn(
-          "rounded-md px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+          "rounded-md px-2 py-1 text-[11px] font-semibold tabular-nums",
           diff === 0
             ? "bg-[#F04452] text-white"
             : diff > 0
               ? "bg-[#EDF5FF] text-[#3182F6]"
-              : "bg-[#F2F4F6] text-[#8B95A1]",
+              : "bg-[#F2F4F6] text-[#6B7684]",
         )}
       >
         {label}
@@ -364,11 +386,11 @@ export function ExamMemoPadView({
 
   if (tasks.length === 0) {
     return (
-      <div className="rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
+      <div className="rounded-2xl bg-[#F7F8FA] px-4 py-8 text-center">
         <p className="text-[14px] font-semibold text-[#191F28]">
           이 회차에 등록된 시험 할 일이 없어요
         </p>
-        <p className="mt-1 text-[12px] text-[#8B95A1]">
+        <p className="mt-1 text-[12px] text-[#6B7684]">
           {onOpenSettings ? (
             <>
               <button
@@ -400,18 +422,18 @@ export function ExamMemoPadView({
             }}
             className={cn(
               "rounded-2xl px-1 py-1 transition-colors",
-              isSelected && "bg-[#F5F9FF] ring-1 ring-[#DCEBFF]",
+              isSelected && "bg-[#F5F9FF] outline-1 outline-solid outline-[#DCEBFF]",
             )}
           >
-            <div className="mb-1.5 flex items-center justify-between gap-2 px-2">
-              <p className="text-[12px] font-bold text-[#4E5968]">
+            <div className="mb-2 flex items-center justify-between gap-2 px-2">
+              <p className="text-[12px] font-semibold text-[#4E5968]">
                 {dayHeading(day, occurrenceDate)}
               </p>
-              <span className="text-[11px] font-semibold text-[#B0B8C1] tabular-nums">
+              <span className="text-[11px] font-semibold text-[#6B7684] tabular-nums">
                 {dayTasks.length}개
               </span>
             </div>
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {dayTasks.map((task) => (
                 <MemoPadCard
                   key={task.id}
