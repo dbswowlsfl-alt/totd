@@ -56,7 +56,7 @@ export function ExamFlowTimeline({
               "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold",
               filterTitle === "all"
                 ? "bg-[#191F28] text-white"
-                : "bg-[#F2F4F6] text-[#6B7684]",
+                : "bg-[var(--totd-gray-100)] text-[#6B7684]",
             )}
           >
             전체
@@ -69,8 +69,8 @@ export function ExamFlowTimeline({
               className={cn(
                 "max-w-[140px] shrink-0 truncate rounded-lg px-2.5 py-1 text-[11px] font-bold",
                 filterTitle === title
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-[#F2F4F6] text-[#4E5968]",
+                  ? "bg-[var(--totd-accent)] text-white"
+                  : "bg-[var(--totd-gray-100)] text-[#4E5968]",
               )}
               title={title}
             >
@@ -99,8 +99,8 @@ export function ExamFlowTimeline({
                 className={cn(
                   "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
                   active
-                    ? "border-[#C5DCFF] bg-[#F8FBFF]"
-                    : "border-[#F2F4F6] bg-white hover:bg-[#F9FAFB]",
+                    ? "border-[var(--totd-accent-border-strong)] bg-[var(--totd-accent-wash)]"
+                    : "border-[var(--totd-border)] bg-white hover:bg-[var(--totd-gray-50)]",
                 )}
               >
                 <div className="w-[52px] shrink-0">
@@ -110,7 +110,7 @@ export function ExamFlowTimeline({
                   <p
                     className={cn(
                       "text-[10px] font-semibold",
-                      isExam ? "text-[#D97706]" : "text-[#8B95A1]",
+                      isExam ? "text-[var(--totd-warm-ink)]" : "text-[#8B95A1]",
                     )}
                   >
                     {formatDaysBeforeLabel(d.daysBefore)}
@@ -118,7 +118,7 @@ export function ExamFlowTimeline({
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex items-center gap-2">
-                    <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-[#F2F4F6]">
+                    <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-[var(--totd-gray-100)]">
                       {total === 0 ? null : (
                         <>
                           <span
@@ -126,7 +126,7 @@ export function ExamFlowTimeline({
                             style={{ width: `${(done / total) * 100}%` }}
                           />
                           <span
-                            className="bg-[#3182F6]"
+                            className="bg-[var(--totd-accent)]"
                             style={{ width: `${(doing / total) * 100}%` }}
                           />
                           <span

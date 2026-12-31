@@ -20,7 +20,7 @@ export function PlanRunPrompt({ open, busy, onBegin, onDecline }: Props) {
       aria-modal="true"
       aria-labelledby="plan-run-title"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-[#1c2029]">
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-[var(--card)]">
         <p
           id="plan-run-title"
           className="text-[17px] font-extrabold leading-snug text-[#191F28] dark:text-[#E8ECF2]"
@@ -37,7 +37,7 @@ export function PlanRunPrompt({ open, busy, onBegin, onDecline }: Props) {
             disabled={busy}
             onClick={onBegin}
             className={cn(
-              "min-h-[48px] rounded-xl bg-[#3182F6] text-[15px] font-bold text-white",
+              "min-h-[48px] rounded-xl bg-[var(--totd-accent)] text-[15px] font-bold text-white",
               busy && "opacity-60",
             )}
           >
@@ -47,7 +47,7 @@ export function PlanRunPrompt({ open, busy, onBegin, onDecline }: Props) {
             type="button"
             disabled={busy}
             onClick={onDecline}
-            className="min-h-[44px] rounded-xl text-[14px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] dark:hover:bg-white/10"
+            className="min-h-[44px] rounded-xl text-[14px] font-semibold text-[#8B95A1] hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/10"
           >
             나중에 · 오늘은 리스트만
           </button>

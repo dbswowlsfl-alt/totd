@@ -39,7 +39,7 @@ export function ConflictAlertDialog({ message, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[#FFF4E5] text-[#D97706]">
+          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--totd-warm-soft-2)] text-[var(--totd-warm-ink)]">
             <AlertTriangle className="size-4" />
           </span>
           <div className="min-w-0 flex-1">

@@ -1036,11 +1036,7 @@ export function TodayPlanBlocksPanel({
       const task = taskById.get(taskId);
       const label = task?.labelId ? labelById.get(task.labelId) : undefined;
       if (label?.color) {
-        const soft = softLabelBlockStyle(label.color);
-        return {
-          backgroundColor: soft.backgroundColor,
-          color: soft.color,
-        } as CSSProperties;
+        return softLabelBlockStyle(label.color) as CSSProperties;
       }
       return undefined;
     },
@@ -1096,20 +1092,21 @@ export function TodayPlanBlocksPanel({
           "group absolute flex flex-col overflow-hidden rounded-md font-semibold",
           "px-2 py-1",
           desktopLayout ? "text-[12px]" : "text-[11px]",
-          selected && "z-20 outline-2 outline-solid outline-[#3182F6]",
+          selected && "z-20 outline-2 outline-solid outline-[var(--totd-accent)]",
           cutPending && "outline-1 outline-dashed outline-[#8B95A1]",
-          done && !opts?.preview && "bg-[#F2F4F6] text-[#6B7684]",
+          done && !opts?.preview && "bg-[var(--totd-gray-100)] text-[#6B7684]",
+          customStyle && !done && !opts?.preview && "plan-label-block",
           opts?.preview &&
-            "pointer-events-none bg-[#3182F6]/12 shadow-sm outline-2 outline-dashed outline-[#3182F6]",
+            "pointer-events-none bg-[var(--totd-accent)]/12 shadow-sm outline-2 outline-dashed outline-[var(--totd-accent)]",
           meal &&
-            "bg-[#FFF8ED] text-[14px] leading-none text-[#191F28] dark:text-[#E8ECF2]",
+            "bg-[var(--totd-warm-soft)] text-[14px] leading-none text-[#191F28] dark:text-[#E8ECF2]",
           !opts?.preview &&
             !done &&
             !customStyle &&
             !meal &&
             (auto
-              ? "bg-[#F5F9FF] text-[#191F28] outline-1 outline-dashed outline-[#C5DCFF] dark:text-[#E8ECF2]"
-              : "bg-[#E8F2FF] text-[#191F28] dark:text-[#E8ECF2]"),
+              ? "bg-[var(--totd-accent-wash-2)] text-[#191F28] outline-1 outline-dashed outline-[var(--totd-accent-border-strong)] dark:text-[#E8ECF2]"
+              : "bg-[var(--totd-soft)] text-[#191F28] dark:text-[#E8ECF2]"),
         )}
         style={{
           top: topForHm(p.startHm),
@@ -1118,9 +1115,7 @@ export function TodayPlanBlocksPanel({
             heightForBlocks(blocks),
           ),
           ...laneBoxStyle(lay.lane, lay.laneCount),
-          ...(done && !opts?.preview
-            ? { backgroundColor: "#F2F4F6", color: "#6B7684" }
-            : customStyle),
+          ...(!done && !opts?.preview ? customStyle : undefined),
         }}
       >
         <div className="flex min-h-0 items-start gap-1">
@@ -1144,7 +1139,7 @@ export function TodayPlanBlocksPanel({
           <div
             role="separator"
             aria-label="길이 조절"
-            className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize bg-[#3182F6]/0 transition-colors group-hover:bg-[#3182F6]/15"
+            className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize bg-[var(--totd-accent)]/0 transition-colors group-hover:bg-[var(--totd-accent)]/15"
             onPointerDown={(e) => onPlanResizePointerDown(p.taskId, p.blocks, e)}
             onPointerMove={onResizePointerMove}
             onPointerUp={finishResize}
@@ -1184,10 +1179,11 @@ export function TodayPlanBlocksPanel({
           "group absolute flex flex-col overflow-hidden rounded-md font-semibold",
           "px-2 py-1",
           desktopLayout ? "text-[12px]" : "text-[11px]",
-          selected && "z-20 outline-2 outline-solid outline-[#6E44FF] outline-offset-1",
+          selected && "z-20 outline-2 outline-solid outline-[var(--totd-accent)] outline-offset-1",
           cutPending && "outline-1 outline-dashed outline-[#8B95A1]",
-          fixedDone && "bg-[#F2F4F6] text-[#6B7684]",
-          !fixedDone && !customStyle && "bg-[#F3EEFF] text-[#191F28] dark:text-[#E8ECF2]",
+          fixedDone && "bg-[var(--totd-gray-100)] text-[#6B7684]",
+          !fixedDone && !customStyle && "bg-[var(--totd-accent-soft)] text-[#191F28] dark:text-[#E8ECF2]",
+          customStyle && !fixedDone && "plan-label-block",
         )}
         style={{
           top: topForMinutes(f.start),
@@ -1196,9 +1192,7 @@ export function TodayPlanBlocksPanel({
             heightForMinutes(durationMin),
           ),
           ...laneBoxStyle(lay.lane, lay.laneCount),
-          ...(fixedDone
-            ? { backgroundColor: "#F2F4F6", color: "#6B7684" }
-            : customStyle),
+          ...(!fixedDone ? customStyle : undefined),
         }}
       >
         <div className="flex min-h-0 items-start gap-1">
@@ -1214,7 +1208,7 @@ export function TodayPlanBlocksPanel({
           <div
             role="separator"
             aria-label="일정 길이 조절"
-            className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize bg-[#6E44FF]/0 transition-colors group-hover:bg-[#6E44FF]/12"
+            className="absolute right-0 bottom-0 left-0 h-2 cursor-ns-resize bg-[var(--totd-accent)]/0 transition-colors group-hover:bg-[var(--totd-accent)]/12"
             onPointerDown={(e) =>
               onFixedResizePointerDown(f.taskId, f.start, f.end - f.start, e)
             }
@@ -1271,7 +1265,7 @@ export function TodayPlanBlocksPanel({
   }, [canEdit, onResetPlanLayout]);
 
   return (
-    <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white dark:bg-[#171a21]">
+    <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white dark:bg-[var(--card)]">
       {desktopLayout ? (
         /* PC: 실제 근무형태(일근·출근 등)와 시간대·상태를 한 줄 헤더로 */
         <div className="flex shrink-0 items-center gap-2 px-3 py-2">
@@ -1288,8 +1282,8 @@ export function TodayPlanBlocksPanel({
           ) : null}
         </div>
       ) : workScheduleLabel ? (
-        <div className="shrink-0 bg-[#F7F8FA] px-3 py-2 dark:bg-[#1c2029]">
-          <p className="text-[12px] leading-none font-semibold text-[#3182F6]">오늘 근무</p>
+        <div className="shrink-0 bg-[var(--totd-gray-50)] px-3 py-2 dark:bg-[var(--card)]">
+          <p className="text-[12px] leading-none font-semibold text-[var(--totd-accent)]">오늘 근무</p>
           <p className="mt-1 text-[13px] leading-tight font-semibold text-[#191F28] dark:text-[#E8ECF2]">
             {workScheduleLabel}
           </p>
@@ -1301,7 +1295,7 @@ export function TodayPlanBlocksPanel({
             <button
               type="button"
               onClick={() => void onRestoreMeal()}
-              className="min-h-[32px] rounded-md px-3 text-[12px] font-semibold text-[#B07A2A] hover:bg-[#FFF8ED]"
+              className="min-h-[32px] rounded-md px-3 text-[12px] font-semibold text-[var(--totd-warm-ink)] hover:bg-[var(--totd-warm-soft)]"
               title="오늘 식사(🍙) 블록을 다시 풀에 넣기"
             >
               🍙 식사 다시 넣기
@@ -1311,7 +1305,7 @@ export function TodayPlanBlocksPanel({
             <button
               type="button"
               onClick={requestResetPlanLayout}
-              className="min-h-[32px] rounded-md px-3 text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+              className="min-h-[32px] rounded-md px-3 text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] dark:hover:bg-white/10"
             >
               재배치
             </button>
@@ -1340,7 +1334,7 @@ export function TodayPlanBlocksPanel({
         >
           {desktopLayout ? (
             <div
-              className="shrink-0 bg-[#F7F8FA] px-2 py-2 dark:bg-[#14161c]"
+              className="shrink-0 bg-[var(--totd-gray-50)] px-2 py-2 dark:bg-[var(--background)]"
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
@@ -1349,7 +1343,7 @@ export function TodayPlanBlocksPanel({
                   type="button"
                   onClick={() => setPoolBarOpen((v) => !v)}
                   aria-expanded={poolBarOpen}
-                  className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold text-[#4E5968] hover:bg-[#EFF2F6]"
+                  className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)]"
                 >
                   <ChevronDown
                     className={cn(
@@ -1358,7 +1352,7 @@ export function TodayPlanBlocksPanel({
                     )}
                   />
                   대기 할 일
-                  <span className="rounded bg-[#E8F1FF] px-1 text-[11px] font-semibold text-[#3182F6] tabular-nums">
+                  <span className="rounded bg-[var(--totd-soft)] px-1 text-[11px] font-semibold text-[var(--totd-accent)] tabular-nums">
                     {poolTasks.length}
                   </span>
                 </button>
@@ -1367,7 +1361,7 @@ export function TodayPlanBlocksPanel({
                   <button
                     type="button"
                     onClick={() => void onRestoreMeal()}
-                    className="shrink-0 rounded-md px-2 py-1 text-[12px] leading-none font-semibold text-[#B07A2A] transition-colors hover:bg-[#FFF8ED]"
+                    className="shrink-0 rounded-md px-2 py-1 text-[12px] leading-none font-semibold text-[var(--totd-warm-ink)] transition-colors hover:bg-[var(--totd-warm-soft)]"
                     title="오늘 식사(🍙) 블록을 다시 풀에 넣기"
                   >
                     🍙 식사 다시 넣기
@@ -1377,7 +1371,7 @@ export function TodayPlanBlocksPanel({
                   <button
                     type="button"
                     onClick={requestResetPlanLayout}
-                    className="shrink-0 rounded-md px-2 py-1 text-[12px] leading-none font-semibold text-[#4E5968] transition-colors hover:bg-[#EFF2F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+                    className="shrink-0 rounded-md px-2 py-1 text-[12px] leading-none font-semibold text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] dark:hover:bg-white/10"
                     title="고정 일정(캘린더)과 식사(🍙)만 남기고 실행 블록 되돌리기"
                   >
                     재배치
@@ -1419,11 +1413,11 @@ export function TodayPlanBlocksPanel({
                                 : `${task.title} — 클릭 후 타임라인에 배치`
                             }
                             className={cn(
-                              "flex min-h-[28px] max-w-[240px] items-center gap-1 rounded-lg bg-white px-2 py-1 text-left text-[12px] font-medium text-[#191F28] active:scale-[0.99] dark:bg-[#1c2029]",
-                              meal && "bg-[#FFF8ED] px-3 text-[15px]",
-                              !canEdit && "bg-[#F7F8FA] text-[#4E5968]",
+                              "flex min-h-[28px] max-w-[240px] items-center gap-1 rounded-lg bg-white px-2 py-1 text-left text-[12px] font-medium text-[#191F28] active:scale-[0.99] dark:bg-[var(--card)]",
+                              meal && "bg-[var(--totd-warm-soft)] px-3 text-[15px]",
+                              !canEdit && "bg-[var(--totd-gray-50)] text-[#4E5968]",
                               armed &&
-                                "bg-[#EDF5FF] outline-2 outline-solid outline-[#3182F6]",
+                                "bg-[var(--totd-soft)] outline-2 outline-solid outline-[var(--totd-accent)]",
                             )}
                           >
                             {meal ? (
@@ -1442,7 +1436,7 @@ export function TodayPlanBlocksPanel({
                               </span>
                             ) : null}
                             {!meal && task.planBlocks && task.planBlocks > 0 ? (
-                              <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[11px] font-semibold text-[#3182F6] tabular-nums">
+                              <span className="shrink-0 rounded bg-[var(--totd-soft)] px-1 text-[11px] font-semibold text-[var(--totd-accent)] tabular-nums">
                                 {task.planBlocks}
                               </span>
                             ) : null}
@@ -1469,13 +1463,13 @@ export function TodayPlanBlocksPanel({
             </div>
           ) : poolCollapsed ? (
             <div
-              className="flex min-h-0 flex-col items-center bg-[#F7F8FA] py-2 dark:bg-[#14161c]"
+              className="flex min-h-0 flex-col items-center bg-[var(--totd-gray-50)] py-2 dark:bg-[var(--background)]"
               aria-label="대기 할 일 접힘"
               {...poolDropHandlers}
             >
               <button
                 type="button"
-                className="flex flex-1 flex-col items-center justify-center gap-1 text-[#8B95A1] hover:text-[#3182F6]"
+                className="flex flex-1 flex-col items-center justify-center gap-1 text-[#8B95A1] hover:text-[var(--totd-accent)]"
                 aria-label="할 일 목록 펼치기"
                 onClick={() => setPoolPeekOpen(true)}
               >
@@ -1487,7 +1481,7 @@ export function TodayPlanBlocksPanel({
             </div>
           ) : (
             <div
-              className="flex min-h-0 min-w-0 flex-col bg-[#F7F8FA] dark:bg-[#14161c]"
+              className="flex min-h-0 min-w-0 flex-col bg-[var(--totd-gray-50)] dark:bg-[var(--background)]"
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
@@ -1521,15 +1515,15 @@ export function TodayPlanBlocksPanel({
                         }}
                         aria-pressed={armed}
                         className={cn(
-                          "flex min-w-0 flex-1 gap-1 rounded-lg bg-white px-2 py-2 text-left text-[12px] font-medium text-[#191F28] active:scale-[0.99] dark:bg-[#1c2029]",
+                          "flex min-w-0 flex-1 gap-1 rounded-lg bg-white px-2 py-2 text-left text-[12px] font-medium text-[#191F28] active:scale-[0.99] dark:bg-[var(--card)]",
                           desktopLayout
                             ? "items-start"
                             : "items-center",
                           meal &&
-                            "justify-center bg-[#FFF8ED] py-2 text-[18px]",
-                          !canEdit && "bg-[#F7F8FA] text-[#4E5968]",
+                            "justify-center bg-[var(--totd-warm-soft)] py-2 text-[18px]",
+                          !canEdit && "bg-[var(--totd-gray-50)] text-[#4E5968]",
                           onTimeline && "text-[#4E5968]",
-                          armed && "bg-[#EDF5FF] outline-2 outline-solid outline-[#3182F6]",
+                          armed && "bg-[var(--totd-soft)] outline-2 outline-solid outline-[var(--totd-accent)]",
                         )}
                         aria-label={meal ? "식사 블록" : undefined}
                       >
@@ -1556,7 +1550,7 @@ export function TodayPlanBlocksPanel({
                           </span>
                         ) : null}
                         {!meal && task.planBlocks && task.planBlocks > 0 ? (
-                          <span className="shrink-0 rounded bg-[#E8F1FF] px-2 py-1 text-[11px] font-semibold tabular-nums text-[#3182F6]">
+                          <span className="shrink-0 rounded bg-[var(--totd-soft)] px-2 py-1 text-[11px] font-semibold tabular-nums text-[var(--totd-accent)]">
                             {task.planBlocks}
                           </span>
                         ) : null}
@@ -1589,7 +1583,7 @@ export function TodayPlanBlocksPanel({
             {eveningMode ? (
               <button
                 type="button"
-                className="flex w-full shrink-0 touch-manipulation items-center gap-2 bg-[#FFF9E8] px-3 py-2 text-left active:bg-[#FFF3D6]"
+                className="flex w-full shrink-0 touch-manipulation items-center gap-2 bg-[var(--totd-warm-soft)] px-3 py-2 text-left active:bg-[var(--totd-warm-soft-2)]"
                 onClick={leaveEveningTimeline}
               >
                 <span className="text-[18px] leading-none" aria-hidden>
@@ -1694,7 +1688,7 @@ export function TodayPlanBlocksPanel({
                   }
                   setSelectedTaskId(null);
                 }}
-                className="relative min-w-0 bg-[repeating-linear-gradient(to_bottom,transparent,transparent_calc(var(--slot)-1px),#F2F4F6_var(--slot))]"
+                className="plan-timeline-grid relative min-w-0"
                 style={
                   {
                     height: laneHeight,
@@ -1706,7 +1700,7 @@ export function TodayPlanBlocksPanel({
                 {workScheduleInWindow.map((seg) => (
                   <div
                     key={seg.id}
-                    className="pointer-events-none absolute inset-x-1 z-0 flex flex-col justify-center rounded-md bg-[#E9EEF5] px-2 py-1"
+                    className="pointer-events-none absolute inset-x-1 z-0 flex flex-col justify-center rounded-md bg-[var(--totd-soft)] px-2 py-1"
                     style={{
                       top: topForMinutes(seg.start),
                       height: Math.max(
@@ -1742,7 +1736,7 @@ export function TodayPlanBlocksPanel({
                   .map((p) => renderBlock(p))}
                 {visiblePasteSlot ? (
                   <div
-                    className="pointer-events-none absolute z-40 rounded-md bg-[#3182F6]/20 shadow-sm outline-2 outline-dashed outline-[#3182F6]"
+                    className="pointer-events-none absolute z-40 rounded-md bg-[var(--totd-accent)]/20 shadow-sm outline-2 outline-dashed outline-[var(--totd-accent)]"
                     style={{
                       top: topForHm(visiblePasteSlot.startHm),
                       height: heightForBlocks(pasteMarkerBlocks),
@@ -1752,17 +1746,17 @@ export function TodayPlanBlocksPanel({
                   />
                 ) : null}
                 {activeArmedId && !pasteMode ? (
-                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
+                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[var(--totd-accent)]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
                     타임라인 칸을 클릭해 배치 · Esc 취소
                   </div>
                 ) : null}
                 {pasteMode && clipboard && !visiblePasteSlot ? (
-                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
+                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[var(--totd-accent)]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
                     붙일 칸을 탭하세요 · Ctrl+V (⌘V)로 붙여넣기
                   </div>
                 ) : null}
                 {pasteMode && clipboard && visiblePasteSlot ? (
-                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
+                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[var(--totd-accent)]/90 px-2 py-1 text-center text-[12px] font-semibold text-white shadow">
                     Ctrl+V (⌘V)로 붙여넣기
                   </div>
                 ) : null}

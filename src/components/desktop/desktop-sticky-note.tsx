@@ -249,26 +249,26 @@ export function DesktopStickyNote({
       role="region"
       aria-label="메모"
       className={cn(
-        "flex w-full flex-col rounded-2xl bg-[#FFFBEB] shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#322A1A] dark:ring-[#6B5528]",
+        "flex w-full shrink-0 flex-col rounded-2xl bg-[var(--totd-soft)] shadow-[var(--totd-shadow-sm)] ring-1 ring-[var(--totd-accent-border)]",
         compact ? "p-2.5" : "p-3",
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="sticky top-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[var(--totd-soft)]">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <StickyNote
-            className="size-4 shrink-0 text-[#D97706] dark:text-[#FBBF24]"
+            className="size-4 shrink-0 text-[var(--totd-accent)]"
             aria-hidden
           />
           {saveState === "saving" ? (
-            <span className="truncate text-[11px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
+            <span className="truncate text-[11px] font-medium text-[var(--totd-accent-ink)]/75">
               저장 중…
             </span>
           ) : saveState === "saved" ? (
-            <span className="truncate text-[11px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
+            <span className="truncate text-[11px] font-medium text-[var(--totd-accent-ink)]/75">
               저장됨
             </span>
           ) : promotedNotice ? (
-            <span className="truncate text-[11px] font-semibold text-[#6E44FF] dark:text-[#A78BFA]">
+            <span className="truncate text-[11px] font-semibold text-[var(--totd-accent-ink)]">
               {promotedNotice}
             </span>
           ) : null}
@@ -280,7 +280,7 @@ export function DesktopStickyNote({
               type="button"
               onClick={handleUndo}
               title="방금 지운 내용 되돌리기"
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[#FEF3C7] px-2.5 text-[12px] font-semibold text-[#92400E] transition-colors hover:bg-[#FDE68A] dark:bg-[#3F341B] dark:text-[#FDE68A] dark:hover:bg-[#4A3D20]"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-[var(--card)] px-2.5 text-[12px] font-semibold text-[var(--totd-accent-ink)] ring-1 ring-[var(--totd-accent-border)] transition-colors hover:bg-[var(--totd-accent-soft)]"
             >
               <RotateCcw className="size-3.5" />
               <span>되돌리기</span>
@@ -292,7 +292,7 @@ export function DesktopStickyNote({
               onClick={handleClearAll}
               aria-label="메모 전체 비우기"
               title="전체 비우기"
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-[#B45309]/80 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold text-[var(--totd-accent-ink)]/85 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
             >
               <Eraser className="size-3.5" />
               <span>비우기</span>
@@ -303,7 +303,7 @@ export function DesktopStickyNote({
             onClick={handleClose}
             aria-label="메모 닫기"
             title="닫기 (Esc)"
-            className="grid size-10 place-items-center rounded-lg text-[#B45309]/75 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E] dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]"
+            className="grid size-10 place-items-center rounded-lg text-[var(--totd-accent-ink)]/80 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
           >
             <X className="size-4" />
           </button>
@@ -340,27 +340,27 @@ export function DesktopStickyNote({
         placeholder={"팀장님 1:30 자리로\n자유롭게 적어 두세요"}
         aria-label="자유 메모 입력"
         className={cn(
-          "mt-2 block w-full resize-y overflow-y-auto rounded-xl bg-white/70 px-3 py-2 text-[13px] leading-[1.55] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/40 dark:bg-white/[0.05] dark:text-[#FEF3C7] dark:placeholder:text-[#FDE68A]/50",
+          "mt-2 block w-full resize-y overflow-y-auto rounded-xl bg-[var(--card)]/75 px-3 py-2 text-[13px] leading-[1.55] font-medium text-[var(--foreground)] placeholder:font-normal placeholder:text-[var(--totd-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--totd-accent)]/40",
           compact
-            ? "h-[112px] min-h-[88px] max-h-[60vh]"
+            ? "h-[112px] min-h-[88px] max-h-[52vh]"
             : "h-[200px] min-h-[180px] max-h-[60vh]",
         )}
       />
 
       {parsedTarget ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
           {onPromoteToTask ? (
             <button
               type="button"
               disabled={promoting}
               onClick={() => void handlePromote()}
               title={`"${parsedTarget.title}"을(를) 오늘 할 일로 등록`}
-              className="inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-semibold text-[#191F28] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[#FDE68A] transition-colors hover:bg-[#FFF8DE] disabled:opacity-50 dark:bg-[#3A321F] dark:text-[#FEF3C7] dark:ring-[#5A4B24] dark:hover:bg-[#463C24]"
+              className="inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-xl bg-[var(--card)] px-3 text-[12px] font-semibold text-[var(--foreground)] shadow-[var(--totd-shadow-sm)] ring-1 ring-[var(--totd-accent-border)] transition-colors hover:bg-[var(--totd-accent-soft)] disabled:opacity-50"
             >
-              <ArrowUpRight className="size-4 shrink-0 text-[#3182F6]" />
+              <ArrowUpRight className="size-4 shrink-0 text-[var(--totd-accent)]" />
               <span className="shrink-0">할 일로 보내기</span>
               {targetTimeChip ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#F3EEFF] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#6E44FF]">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--totd-accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--totd-accent-ink)]">
                   <Clock className="size-3" />
                   {targetTimeChip}
                 </span>
@@ -375,10 +375,7 @@ export function DesktopStickyNote({
               type="button"
               onClick={() => removeLineAt(targetLineIndex)}
               title="현재 커서가 있는 줄만 삭제"
-              className={cn(
-                "inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-[12px] font-semibold text-[#B45309]/80 transition-colors hover:bg-[#FEF3C7] hover:text-[#92400E]",
-                "dark:text-[#FCD34D]/75 dark:hover:bg-[#3F341B]",
-              )}
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-[12px] font-semibold text-[var(--totd-accent-ink)]/85 transition-colors hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)]"
             >
               <Minus className="size-3.5" />
               줄 삭제

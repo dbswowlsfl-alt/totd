@@ -41,7 +41,7 @@ export function ExamPrepDateCalendar({
 
   return (
     <div className="min-w-0">
-      <p className="mb-2 text-[12px] font-semibold text-[#3182F6]">
+      <p className="mb-2 text-[12px] font-semibold text-[var(--totd-accent)]">
         {formatExamPrepWindowSlashed(occurrenceDate)}
       </p>
       <p className="mb-2 text-[12px] text-[#6B7684]">
@@ -51,7 +51,7 @@ export function ExamPrepDateCalendar({
         {WEEKDAYS.map((w, idx) => (
           <span
             key={w}
-            className={cn(idx === 5 && "text-[#3182F6]", idx === 6 && "text-[#F04452]")}
+            className={cn(idx === 5 && "text-[var(--totd-accent)]", idx === 6 && "text-[#F04452]")}
           >
             {w}
           </span>
@@ -134,13 +134,13 @@ function DayCell({
       className={cn(
         "relative flex h-10 flex-col items-center justify-center rounded-lg text-[12px] font-semibold tabular-nums transition-colors",
         active
-          ? "bg-[#3182F6] text-white"
+          ? "bg-[var(--totd-accent)] text-white"
           : isExam
-            ? "bg-[#FFF8ED] text-[#191F28] hover:bg-[#FFF1D6]"
-            : "text-[#191F28] hover:bg-[#F2F4F6]",
+            ? "bg-[var(--totd-warm-soft)] text-[#191F28] hover:bg-[var(--totd-warm-soft-2)]"
+            : "text-[#191F28] hover:bg-[var(--totd-gray-100)]",
         isSun && !active && "text-[#F04452]",
-        isSat && !active && "text-[#3182F6]",
-        dropHot && "outline-2 outline-solid outline-[#3182F6] outline-offset-1",
+        isSat && !active && "text-[var(--totd-accent)]",
+        dropHot && "outline-2 outline-solid outline-[var(--totd-accent)] outline-offset-1",
       )}
     >
       <span className={cn(isExam && !active && "-translate-y-1")}>
@@ -148,9 +148,9 @@ function DayCell({
       </span>
       <span className="absolute bottom-1 flex h-3 items-center gap-1" aria-hidden>
         {active ? null : isToday || hasTasks ? (
-          <span className="size-1 rounded-full bg-[#3182F6]" />
+          <span className="size-1 rounded-full bg-[var(--totd-accent)]" />
         ) : isExam ? (
-          <span className="text-[11px] leading-none font-semibold text-[#B26A00]">
+          <span className="text-[11px] leading-none font-semibold text-[var(--totd-warm-ink)]">
             시험
           </span>
         ) : null}

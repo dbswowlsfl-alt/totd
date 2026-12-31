@@ -66,6 +66,6 @@ export function useTaskListRankKeyboard(options: {
 
 export function taskListRankFocusClass(active: boolean): string {
   return cn(
-    active && "ring-2 ring-[#3182F6]/30 ring-offset-1",
+    active && "ring-2 ring-[var(--totd-accent)]/30 ring-offset-1",
   );
 }

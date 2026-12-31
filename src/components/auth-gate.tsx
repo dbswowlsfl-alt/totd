@@ -121,10 +121,10 @@ export function AuthGate({ children, framed }: Props) {
       <div
         className={cn(
           "flex min-h-full flex-1 items-center justify-center",
-          framed ? "bg-white" : "bg-[#F4F5F7]",
+          framed ? "bg-white" : "bg-[var(--totd-gray-100)]",
         )}
       >
-        <Loader2 className="size-6 animate-spin text-[#3182F6]" />
+        <Loader2 className="size-6 animate-spin text-[var(--totd-accent)]" />
       </div>
     );
   }
@@ -140,7 +140,7 @@ export function AuthGate({ children, framed }: Props) {
     <div
       className={cn(
         "flex min-h-full flex-1 items-center justify-center",
-        framed ? "bg-white p-6" : "bg-[#F4F5F7] px-4 py-8",
+        framed ? "bg-white p-6" : "bg-[var(--totd-gray-100)] px-4 py-8",
       )}
     >
       <div className="w-full max-w-[360px] rounded-[28px] bg-white px-6 py-8 shadow-[0_8px_28px_rgba(25,31,40,0.08)] ring-1 ring-black/[0.03]">
@@ -156,7 +156,7 @@ export function AuthGate({ children, framed }: Props) {
         </p>
 
         {canRegister && mode !== "recover" ? (
-          <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+          <div className="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1">
             <button
               type="button"
               onClick={() => {
@@ -198,7 +198,7 @@ export function AuthGate({ children, framed }: Props) {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="이름 (선택)"
-              className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+              className="h-11 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
               autoComplete="nickname"
             />
           ) : null}
@@ -206,7 +206,7 @@ export function AuthGate({ children, framed }: Props) {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder="아이디"
-            className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            className="h-11 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
             autoComplete="username"
             required
           />
@@ -216,7 +216,7 @@ export function AuthGate({ children, framed }: Props) {
               value={recoveryCode}
               onChange={(e) => setRecoveryCode(e.target.value)}
               placeholder="복구 코드 (Secrets에 넣은 값)"
-              className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+              className="h-11 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
               autoComplete="off"
               required
             />
@@ -232,7 +232,7 @@ export function AuthGate({ children, framed }: Props) {
                   ? "새 비밀번호 (8자 이상)"
                   : "비밀번호"
             }
-            className="h-11 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+            className="h-11 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
             autoComplete={
               mode === "login" ? "current-password" : "new-password"
             }
@@ -242,12 +242,12 @@ export function AuthGate({ children, framed }: Props) {
             <p className="text-[12px] text-[#F04452]">{error}</p>
           ) : null}
           {info ? (
-            <p className="text-[12px] text-[#3182F6]">{info}</p>
+            <p className="text-[12px] text-[var(--totd-accent)]">{info}</p>
           ) : null}
           <Button
             type="submit"
             disabled={busy}
-            className="h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
+            className="h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />

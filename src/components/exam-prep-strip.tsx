@@ -59,8 +59,8 @@ export function ExamPrepStrip({
             title={d.dateKey}
             className={cn(
               "flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md py-1 transition-colors",
-              active && "bg-[#EDF5FF]",
-              dropHot && "ring-2 ring-[#3182F6] ring-offset-1",
+              active && "bg-[var(--totd-soft)]",
+              dropHot && "ring-2 ring-[var(--totd-accent)] ring-offset-1",
             )}
           >
             <span
@@ -71,11 +71,11 @@ export function ExamPrepStrip({
                   : isAfterExam
                     ? hasTasks
                       ? "bg-[#A855F7]"
-                      : "bg-[#EDE9FE]"
+                      : "bg-[var(--totd-accent-soft)]"
                     : hasTasks
-                      ? "bg-[#3182F6]"
-                      : "bg-[#E5E8EB]",
-                active && "ring-2 ring-[#3182F6]/40 ring-offset-1",
+                      ? "bg-[var(--totd-accent)]"
+                      : "bg-[var(--totd-border)]",
+                active && "ring-2 ring-[var(--totd-accent)]/40 ring-offset-1",
               )}
             />
             <span className="text-[9px] font-semibold tabular-nums text-[#B0B8C1]">

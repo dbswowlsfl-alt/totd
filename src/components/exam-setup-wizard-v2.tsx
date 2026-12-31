@@ -99,7 +99,7 @@ export function ExamSetupWizardV2(props: Props) {
       <p className="px-0.5 text-[12px] font-bold text-[#8B95A1]">
         업무 · 단계 · 요일
       </p>
-      <div className="flex gap-1 rounded-xl bg-[#F2F4F6] p-1">
+      <div className="flex gap-1 rounded-xl bg-[var(--totd-gray-100)] p-1">
         <button
           type="button"
           onClick={() => onPhase("tasks")}
@@ -130,7 +130,7 @@ export function ExamSetupWizardV2(props: Props) {
 
       {phase === "tasks" ? (
         <>
-          <div className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-[var(--totd-border)]">
             <textarea
               value={pasteLine}
               onChange={(e) => onPasteLineChange(e.target.value)}
@@ -144,13 +144,13 @@ export function ExamSetupWizardV2(props: Props) {
               }}
               rows={3}
               placeholder="업무명 입력 후 Enter · 여러 줄 붙여넣기"
-              className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[14px] outline-none ring-1 ring-[#F2F4F6]"
+              className="w-full resize-none rounded-xl border-0 bg-[var(--totd-gray-50)] p-3 text-[14px] outline-none ring-1 ring-[var(--totd-border)]"
             />
             <ul className="mt-2 space-y-1.5">
               {templates.map((t) => (
                 <li
                   key={t.id}
-                  className="flex items-center gap-2 rounded-xl bg-[#F9FAFB] px-3 py-2"
+                  className="flex items-center gap-2 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2"
                 >
                   <span className="line-clamp-2 flex-1 text-[14px] font-semibold">
                     {t.title}
@@ -186,7 +186,7 @@ export function ExamSetupWizardV2(props: Props) {
             onCopyStepsFrom={onCopyStepsFrom}
           />
 
-          <div className="sticky top-0 z-[1] rounded-2xl bg-white/95 py-2 ring-1 ring-[#F2F4F6] backdrop-blur-sm">
+          <div className="sticky top-0 z-[1] rounded-2xl bg-white/95 py-2 ring-1 ring-[var(--totd-border)] backdrop-blur-sm">
             <p className="mb-2 px-3 text-[12px] font-bold text-[#8B95A1]">
               {selectedTpl ? (
                 <>
@@ -197,7 +197,7 @@ export function ExamSetupWizardV2(props: Props) {
                 "업무를 선택해 주세요"
               )}
             </p>
-            <div className="mx-3 flex gap-1 rounded-lg bg-[#F2F4F6] p-0.5">
+            <div className="mx-3 flex gap-1 rounded-lg bg-[var(--totd-gray-100)] p-0.5">
               {(["steps", "schedule"] as const).map((seg) => (
                 <button
                   key={seg}
@@ -219,12 +219,12 @@ export function ExamSetupWizardV2(props: Props) {
           </div>
 
           {assignToast ? (
-            <p className="rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[13px] font-semibold text-[#3182F6]">
+            <p className="rounded-xl bg-[var(--totd-soft)] px-3 py-2 text-center text-[13px] font-semibold text-[var(--totd-accent)]">
               {assignToast}
             </p>
           ) : null}
 
-          <div className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-[var(--totd-border)]">
             {!selectedTpl ? (
               <p className="py-6 text-center text-[14px] text-[#B0B8C1]">
                 위 목록에서 업무를 선택해 주세요.
@@ -239,7 +239,7 @@ export function ExamSetupWizardV2(props: Props) {
                   <button
                     type="button"
                     onClick={() => setShowStepChips((v) => !v)}
-                    className="mb-2 flex w-full items-center justify-between text-[13px] font-bold text-[#3182F6]"
+                    className="mb-2 flex w-full items-center justify-between text-[13px] font-bold text-[var(--totd-accent)]"
                   >
                     단계 추가
                     <ChevronDown
@@ -256,7 +256,7 @@ export function ExamSetupWizardV2(props: Props) {
                           key={c.id}
                           type="button"
                           onClick={() => onAppendStep(selectedTpl.id, c.id)}
-                          className="min-h-[36px] rounded-xl bg-[#EDF5FF] px-2 py-1.5 text-[12px] font-bold text-[#3182F6]"
+                          className="min-h-[36px] rounded-xl bg-[var(--totd-soft)] px-2 py-1.5 text-[12px] font-bold text-[var(--totd-accent)]"
                         >
                           + {c.name}
                         </button>
@@ -267,7 +267,7 @@ export function ExamSetupWizardV2(props: Props) {
                     {selectedTpl.stepChipIds.map((cid, i) => (
                       <li
                         key={`${cid}-${i}`}
-                        className="flex items-center gap-2 rounded-lg bg-[#F9FAFB] px-2 py-2"
+                        className="flex items-center gap-2 rounded-lg bg-[var(--totd-gray-50)] px-2 py-2"
                       >
                         <span className="w-5 text-[12px] font-bold text-[#8B95A1]">
                           {i + 1}

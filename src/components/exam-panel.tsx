@@ -177,7 +177,7 @@ function OccurrenceArrowNav({
         onClick={() => {
           if (resolvedIdx > 0) onChange(dates[resolvedIdx - 1]!);
         }}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[#E5E8EB] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[var(--totd-border)] hover:text-[var(--totd-accent)] disabled:cursor-default disabled:hover:bg-transparent"
         aria-label="이전 회차"
       >
         <ChevronLeft className="size-4" />
@@ -190,7 +190,7 @@ function OccurrenceArrowNav({
           </span>
         </p>
         {resolved ? (
-          <p className="text-[11px] font-semibold text-[#3182F6] tabular-nums">
+          <p className="text-[11px] font-semibold text-[var(--totd-accent)] tabular-nums">
             {dDayLabel(resolved, today)}
           </p>
         ) : null}
@@ -203,7 +203,7 @@ function OccurrenceArrowNav({
             onChange(dates[resolvedIdx + 1]!);
           }
         }}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[#E5E8EB] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[var(--totd-border)] hover:text-[var(--totd-accent)] disabled:cursor-default disabled:hover:bg-transparent"
         aria-label="다음 회차"
       >
         <ChevronRight className="size-4" />
@@ -648,7 +648,7 @@ export function ExamPanel({
                 onChange={setOccurrence}
               />
               {occurrence ? (
-                <p className="mb-2 text-center text-[11px] font-semibold text-[#3182F6]">
+                <p className="mb-2 text-center text-[11px] font-semibold text-[var(--totd-accent)]">
                   요일 배정 기간 {formatExamPrepWindowSlashed(occurrence)}
                 </p>
               ) : null}
@@ -657,7 +657,7 @@ export function ExamPanel({
                   type="button"
                   disabled={busy || !occurrence}
                   onClick={() => void handleSync()}
-                  className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#F2F4F6] py-3 text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:cursor-default"
+                  className="flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--totd-gray-100)] py-3 text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[var(--totd-soft)] hover:text-[var(--totd-accent)] disabled:cursor-default"
                 >
                   <RefreshCw
                     className={cn("size-4", busy && "animate-spin")}
@@ -863,7 +863,7 @@ export function ExamPanel({
       <button
         type="button"
         onClick={() => setViewDate((d) => shiftDateKey(d, -1))}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[#E5E8EB] hover:text-[#3182F6]"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[var(--totd-border)] hover:text-[var(--totd-accent)]"
         aria-label="이전 날"
       >
         <ChevronLeft className="size-4" />
@@ -871,14 +871,14 @@ export function ExamPanel({
       <button
         type="button"
         onClick={() => setViewDate(today)}
-        className="app-no-drag min-w-0 truncate rounded-md px-2 py-1 text-left text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6]"
+        className="app-no-drag min-w-0 truncate rounded-md px-2 py-1 text-left text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-soft)] hover:text-[var(--totd-accent)]"
       >
         {formatKoreanDateShort(viewDate)}
       </button>
       <button
         type="button"
         onClick={() => setViewDate((d) => shiftDateKey(d, 1))}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[#E5E8EB] hover:text-[#3182F6]"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-[#6B7684] transition-colors hover:bg-[var(--totd-border)] hover:text-[var(--totd-accent)]"
         aria-label="다음 날"
       >
         <ChevronRight className="size-4" />
@@ -886,7 +886,7 @@ export function ExamPanel({
       {viewDate !== today ? (
         <button
           type="button"
-          className="inline-flex min-h-8 shrink-0 items-center rounded-full bg-[#EDF5FF] px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-[#3182F6]"
+          className="inline-flex min-h-8 shrink-0 items-center rounded-full bg-[var(--totd-soft)] px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-[var(--totd-accent)]"
           onClick={() => setViewDate(today)}
         >
           오늘로
@@ -906,14 +906,14 @@ export function ExamPanel({
     >
       {desktopLayout && leftCollapsed ? (
         /* PC: 접힌 좌측 패널 — 왼쪽 위 슬림 재열기 레일(1클릭으로 복원) */
-        <div className="flex w-10 shrink-0 flex-col items-center bg-[#F7F8FA] py-3">
+        <div className="flex w-10 shrink-0 flex-col items-center bg-[var(--totd-gray-50)] py-3">
           <button
             type="button"
             onClick={() => setLeftCollapsedPersisted(false)}
             aria-expanded={false}
             aria-label="시험일 왼쪽 패널 펼치기"
             title="왼쪽 패널 펼치기"
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]"
           >
             <PanelLeftOpen className="size-4" />
           </button>
@@ -922,7 +922,7 @@ export function ExamPanel({
       <div
         className={cn(
           desktopLayout
-            ? "flex w-[min(300px,30vw)] min-w-[260px] shrink-0 flex-col gap-3 overflow-y-auto bg-[#F7F8FA] px-4 py-3"
+            ? "flex w-[min(300px,30vw)] min-w-[260px] shrink-0 flex-col gap-3 overflow-y-auto bg-[var(--totd-gray-50)] px-4 py-3"
             : "shrink-0 px-3 pt-1 pb-2",
         )}
       >
@@ -948,7 +948,7 @@ export function ExamPanel({
                 );
                 setSelectedTplId(null);
               }}
-              className="min-w-0 max-w-full rounded-xl bg-[#E5E8EB] px-3 py-2 text-center text-[15px] font-semibold tracking-tight text-[#191F28]"
+              className="min-w-0 max-w-full rounded-xl bg-[var(--totd-border)] px-3 py-2 text-center text-[15px] font-semibold tracking-tight text-[#191F28]"
             >
               {bundle.programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -974,7 +974,7 @@ export function ExamPanel({
                 aria-expanded={true}
                 aria-label="시험일 왼쪽 패널 접기"
                 title="왼쪽 패널 접기"
-                className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]"
               >
                 <PanelLeftClose className="size-4" />
               </button>
@@ -982,7 +982,7 @@ export function ExamPanel({
             <button
               type="button"
               onClick={() => setScreen("settings")}
-              className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+              className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]"
               aria-label="시험 설정"
               title="시험 설정"
             >
@@ -1003,7 +1003,7 @@ export function ExamPanel({
         {FEATURE_EXAM_TAB_V2 ? (
           <div
             className={cn(
-              "mb-2 flex min-h-[34px] shrink-0 gap-1 rounded-xl bg-[#E5E8EB] p-1",
+              "mb-2 flex min-h-[34px] shrink-0 gap-1 rounded-xl bg-[var(--totd-border)] p-1",
               desktopLayout ? "w-full" : "mx-auto max-w-[220px]",
             )}
           >
@@ -1126,7 +1126,7 @@ export function ExamPanel({
             type="button"
             disabled={busy || !programId}
             onClick={() => void handleSync()}
-            className="flex min-h-8 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-white py-2 text-[12px] font-medium text-[#4E5968] transition-colors hover:bg-[#EDF5FF] hover:text-[#3182F6] disabled:cursor-default"
+            className="flex min-h-8 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-white py-2 text-[12px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-soft)] hover:text-[var(--totd-accent)] disabled:cursor-default"
           >
             <RefreshCw className={cn("size-4", busy && "animate-spin")} />
             이 회차 할 일 가져오기
@@ -1137,7 +1137,7 @@ export function ExamPanel({
           <>
             {dateNavRow}
             {moveToast ? (
-              <p className="mt-2 rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+              <p className="mt-2 rounded-xl bg-[var(--totd-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[var(--totd-accent)]">
                 {moveToast}
               </p>
             ) : null}
@@ -1184,7 +1184,7 @@ export function ExamPanel({
           <div className="mb-3 shrink-0 space-y-2">
             {dateNavRow}
             {moveToast ? (
-              <p className="rounded-lg bg-[#F2F4F6] px-3 py-2 text-center text-[12px] font-medium text-[#4E5968]">
+              <p className="rounded-lg bg-[var(--totd-gray-100)] px-3 py-2 text-center text-[12px] font-medium text-[#4E5968]">
                 {moveToast}
               </p>
             ) : null}

@@ -111,13 +111,13 @@ export function NextDayNoticeModal({
   );
 
   const shiftColor = useMemo(() => {
-    if (!rendered) return "#3182F6";
+    if (!rendered) return "var(--totd-accent)";
     return shiftColorForNotice(rendered, shiftColors);
   }, [rendered, shiftColors]);
 
   if (!rendered || !copy) return null;
 
-  const clockInColor = "#3182F6";
+  const clockInColor = "var(--totd-accent)";
   const clockOutColor = "#F25C9B";
 
   return (
@@ -142,7 +142,7 @@ export function NextDayNoticeModal({
         className={cn(
           "relative z-[1] w-full max-w-[340px] rounded-[20px] bg-white px-6 py-7 text-center shadow-[0_12px_40px_rgba(0,0,0,0.12)]",
           "transition-all duration-200 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)]",
-          "dark:bg-[#1B1F26] dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+          "dark:bg-[var(--card)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
           visible ? "scale-100 opacity-100" : "scale-[0.97] opacity-0",
         )}
       >

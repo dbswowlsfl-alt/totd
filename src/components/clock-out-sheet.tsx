@@ -136,7 +136,7 @@ export function ClockOutSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => setStep("pick_date")}
-                className="flex w-full items-center gap-3 rounded-2xl bg-[#3182F6] px-4 py-3.5 text-left text-white transition-colors hover:bg-[#1B64DA] active:scale-[0.99] disabled:opacity-40"
+                className="flex w-full items-center gap-3 rounded-2xl bg-[var(--totd-accent)] px-4 py-3.5 text-left text-white transition-colors hover:bg-[var(--totd-blue-press)] active:scale-[0.99] disabled:opacity-40"
               >
                 <CalendarArrowUp className="size-5 shrink-0" />
                 <div className="min-w-0 flex-1">
@@ -167,7 +167,7 @@ export function ClockOutSheet({
                 type="button"
                 disabled={busy}
                 onClick={() => onClockOut({ rollover: false })}
-                className="flex w-full items-center gap-3 rounded-2xl bg-[#F7F8FA] px-4 py-3 text-left text-[#4E5968] transition-colors hover:bg-[#EFF2F6] active:scale-[0.99] disabled:opacity-40"
+                className="flex w-full items-center gap-3 rounded-2xl bg-[var(--totd-gray-50)] px-4 py-3 text-left text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] active:scale-[0.99] disabled:opacity-40"
               >
                 <LogOut className="size-4 shrink-0 text-[#8B95A1]" />
                 <span className="text-[13px] font-semibold">
@@ -214,13 +214,13 @@ export function ClockOutSheet({
               onClick={() =>
                 onClockOut({ rollover: true, rolloverTo: tomorrow })
               }
-              className="h-11 w-full rounded-2xl bg-[#3182F6] text-[14px] font-bold text-white hover:bg-[#1B64DA]"
+              className="h-11 w-full rounded-2xl bg-[var(--totd-accent)] text-[14px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
             >
               내일로 ({shortMd(tomorrow)} {weekdayLabel(tomorrow)}) 바로 넘기기
             </Button>
 
             {/* 작은 날짜 선택 미니 캘린더 */}
-            <div className="rounded-2xl bg-[#F7F8FA] p-3">
+            <div className="rounded-2xl bg-[var(--totd-gray-50)] p-3">
               <div className="mb-2 flex items-center justify-between">
                 <button
                   type="button"
@@ -250,7 +250,7 @@ export function ClockOutSheet({
                     className={cn(
                       "py-0.5",
                       idx === 0 && "text-[#F04452] dark:text-[#FF6B78]",
-                      idx === 6 && "text-[#3182F6] dark:text-[#60A5FA]",
+                      idx === 6 && "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]",
                     )}
                   >
                     {w}
@@ -278,7 +278,7 @@ export function ClockOutSheet({
                       className={cn(
                         "flex h-7 items-center justify-center rounded-lg text-[11px] font-semibold tabular-nums transition-colors",
                         isSelected
-                          ? "bg-[#3182F6] font-bold text-white"
+                          ? "bg-[var(--totd-accent)] font-bold text-white"
                           : disabled
                             ? isToday
                               ? cn(
@@ -286,21 +286,21 @@ export function ClockOutSheet({
                                   isSun
                                     ? "text-[#F04452]/50 dark:text-[#FF6B78]/50"
                                     : isSat
-                                      ? "text-[#3182F6]/50 dark:text-[#60A5FA]/50"
+                                      ? "text-[var(--totd-accent)]/50 dark:text-[var(--totd-accent-light)]/50"
                                       : "text-[#B0B8C1]",
                                 )
                               : isSun
                                 ? "text-[#F04452]/35 dark:text-[#FF6B78]/35"
                                 : isSat
-                                  ? "text-[#3182F6]/35 dark:text-[#60A5FA]/35"
+                                  ? "text-[var(--totd-accent)]/35 dark:text-[var(--totd-accent-light)]/35"
                                   : "text-[#D1D6DB]"
                             : cn(
-                                "bg-white hover:bg-[#EBF4FF]",
+                                "bg-white hover:bg-[var(--totd-soft)]",
                                 isSun
                                   ? "text-[#F04452] dark:text-[#FF6B78]"
                                   : isSat
-                                    ? "text-[#3182F6] dark:text-[#60A5FA]"
-                                    : "text-[#191F28] hover:text-[#3182F6]",
+                                    ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
+                                    : "text-[#191F28] hover:text-[var(--totd-accent)]",
                               ),
                       )}
                     >

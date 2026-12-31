@@ -285,7 +285,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
           className="flex w-full items-center justify-between py-1 text-left"
         >
           <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
-            <CalendarRange className="size-3.5 text-[#6E44FF]" />
+            <CalendarRange className="size-3.5 text-[var(--totd-accent-ink)]" />
             채널관리 주간 등록
           </h2>
           <ChevronDown
@@ -297,13 +297,13 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
         </button>
 
         {weekOpen ? (
-          <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
+          <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[var(--card)]">
             <p className="text-[12px] leading-relaxed text-[#6B7684]">
               주간 스케줄이 나오면 날짜별로 다른{" "}
-              <strong className="font-bold text-[#6E44FF]">채널관리</strong>{" "}
+              <strong className="font-bold text-[var(--totd-accent-ink)]">채널관리</strong>{" "}
               시간대를 한 번에 미리 입력해 둘 수 있어요. 시간을 적으면 해당
               날짜가 자동 선택되고,{" "}
-              <strong className="font-bold text-[#6E44FF]">피드백</strong>도
+              <strong className="font-bold text-[var(--totd-accent-ink)]">피드백</strong>도
               같이 들어가요. 옵카는 출근한 근무일에 자동으로 붙어요.
             </p>
 
@@ -313,7 +313,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   type="button"
                   onClick={() => shiftWeek(weekOffset - 1)}
                   aria-label="이전 주"
-                  className="grid size-7 place-items-center rounded-lg bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]"
+                  className="grid size-7 place-items-center rounded-lg bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]"
                 >
                   <ChevronLeft className="size-3.5" />
                 </button>
@@ -323,8 +323,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   className={cn(
                     "h-7 rounded-lg px-2.5 text-[11px] font-bold",
                     weekOffset === 0
-                      ? "bg-[#6E44FF] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      ? "bg-[var(--totd-accent)] text-white"
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   이번 주
@@ -335,8 +335,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   className={cn(
                     "h-7 rounded-lg px-2.5 text-[11px] font-bold",
                     weekOffset === 1
-                      ? "bg-[#6E44FF] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      ? "bg-[var(--totd-accent)] text-white"
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   다음 주
@@ -345,7 +345,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   type="button"
                   onClick={() => shiftWeek(weekOffset + 1)}
                   aria-label="다음 주 이동"
-                  className="grid size-7 place-items-center rounded-lg bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]"
+                  className="grid size-7 place-items-center rounded-lg bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]"
                 >
                   <ChevronRight className="size-3.5" />
                 </button>
@@ -355,7 +355,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                   type="button"
                   onClick={copyFirstTimeToChecked}
                   title="선택된 첫 번째 날짜의 시간을 나머지 선택된 날짜에 복사"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#F3EEFF] px-2 text-[11px] font-bold text-[#6E44FF] hover:bg-[#EAE0FF]"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg bg-[var(--totd-accent-soft)] px-2 text-[11px] font-bold text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
                 >
                   <Copy className="size-3" />
                   시간 복사
@@ -368,7 +368,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                     "h-7 rounded-lg px-2 text-[11px] font-bold",
                     includeWeekend
                       ? "bg-[#191F28] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   주말
@@ -400,8 +400,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                       isRegistered
                         ? "bg-[#E8F6F0] ring-1 ring-[#1D8560]/25 dark:bg-[#1A2B24]"
                         : draft.checked
-                          ? "bg-[#F8F5FF] ring-1 ring-[#6E44FF]/35 dark:bg-[#2B273A]"
-                          : "bg-[#F7F8FA] dark:bg-[#262C36]",
+                          ? "bg-[var(--totd-accent-soft)] ring-1 ring-[var(--totd-accent)]/35 dark:bg-[var(--totd-soft)]"
+                          : "bg-[var(--totd-gray-50)] dark:bg-[var(--totd-hover)]",
                     )}
                   >
                     <button
@@ -423,7 +423,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                           isRegistered
                             ? "border-[#1D8560] bg-[#1D8560] text-white"
                             : draft.checked
-                              ? "border-[#6E44FF] bg-[#6E44FF] text-white"
+                              ? "border-[var(--totd-accent)] bg-[var(--totd-accent)] text-white"
                               : "border-[#C9D1DA] bg-white dark:border-[#4E5968] dark:bg-transparent",
                         )}
                       >
@@ -438,7 +438,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                         className={cn(
                           "text-[11px] font-bold",
                           d.dow === "토"
-                            ? "text-[#3182F6]"
+                            ? "text-[var(--totd-accent)]"
                             : d.dow === "일"
                               ? "text-[#E5484D]"
                               : "text-[#6B7684]",
@@ -447,7 +447,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                         ({d.dow})
                       </span>
                       {isTodayRow ? (
-                        <span className="rounded bg-[#6E44FF]/15 px-1 text-[9px] font-extrabold text-[#6E44FF]">
+                        <span className="rounded bg-[var(--totd-accent)]/15 px-1 text-[9px] font-extrabold text-[var(--totd-accent-ink)]">
                           오늘
                         </span>
                       ) : null}
@@ -476,7 +476,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                         }}
                         aria-label={`${d.md} 채널관리 시작 시각`}
                       />
-                      <span className="text-[10px] font-bold text-[#9B8AFB]">
+                      <span className="text-[10px] font-bold text-[var(--totd-accent-ink)]">
                         ~
                       </span>
                       <HalfHourTimeInput
@@ -501,7 +501,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
               type="button"
               disabled={busy || selectedWeekRows.length === 0}
               onClick={() => void submitWeekBatch()}
-              className="h-10 w-full rounded-xl bg-[#6E44FF] text-[13px] font-bold text-white hover:bg-[#5B32E6]"
+              className="h-10 w-full rounded-xl bg-[var(--totd-accent)] text-[13px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
             >
               {selectedWeekRows.length > 0
                 ? `${CHANNEL_TITLE} ${selectedWeekRows.length}일치 등록`
@@ -509,7 +509,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
             </Button>
 
             {weekSavedNotice ? (
-              <p className="rounded-xl bg-[#F3EEFF] px-3 py-2 text-[12px] font-semibold text-[#6E44FF]">
+              <p className="rounded-xl bg-[var(--totd-accent-soft)] px-3 py-2 text-[12px] font-semibold text-[var(--totd-accent-ink)]">
                 {weekSavedNotice}
               </p>
             ) : null}
@@ -525,9 +525,9 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
           className="flex w-full items-center justify-between py-1 text-left"
         >
           <h2 className="flex items-center gap-1.5 text-[13px] font-bold tracking-wide text-[#8B95A1]">
-            <Repeat className="size-3.5 text-[#3182F6]" />
+            <Repeat className="size-3.5 text-[var(--totd-accent)]" />
             정기 할 일 (반복)
-            <span className="rounded-full bg-[#F2F4F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7684]">
+            <span className="rounded-full bg-[var(--totd-gray-100)] px-1.5 py-0.5 text-[10px] font-semibold text-[#6B7684]">
               {recurringTasks.length}
             </span>
           </h2>
@@ -540,7 +540,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
         </button>
 
         {recurringOpen ? (
-          <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[#1E232B]">
+          <div className="mt-2 space-y-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:bg-[var(--card)]">
             <p className="text-[12px] leading-relaxed text-[#6B7684]">
               매일·평일·매주·매월 정해진 날마다 자동으로 오늘 할 일에 올라가요.
               시작 시각이나 시간 범위(예: 10:00~11:00)를 넣어 두면 알림과 진행
@@ -549,7 +549,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
 
             <form
               onSubmit={(event) => void handleAddRecurring(event)}
-              className="space-y-2 rounded-xl bg-[#F7F8FA] p-3 dark:bg-[#262C36]"
+              className="space-y-2 rounded-xl bg-[var(--totd-gray-50)] p-3 dark:bg-[var(--totd-hover)]"
             >
               <Input
                 value={recTitle}
@@ -576,8 +576,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                     className={cn(
                       "h-7 flex-1 rounded-lg text-[11px] font-bold transition-colors",
                       recCadence === opt.id
-                        ? "bg-[#3182F6] text-white"
-                        : "bg-white text-[#4E5968] hover:bg-[#EDF5FF]",
+                        ? "bg-[var(--totd-accent)] text-white"
+                        : "bg-white text-[#4E5968] hover:bg-[var(--totd-soft)]",
                     )}
                   >
                     {opt.label}
@@ -599,8 +599,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                         className={cn(
                           "h-7 rounded-lg text-[11px] font-bold transition-colors",
                           active
-                            ? "bg-[#3182F6] text-white"
-                            : "bg-white text-[#6B7684] hover:bg-[#EDF5FF]",
+                            ? "bg-[var(--totd-accent)] text-white"
+                            : "bg-white text-[#6B7684] hover:bg-[var(--totd-soft)]",
                         )}
                       >
                         {name}
@@ -649,7 +649,7 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                     (recCadence === "weekly" && recWeekdays.length === 0) ||
                     (recCadence === "monthly" && recMonthDays.length === 0)
                   }
-                  className="ml-auto h-8 rounded-lg bg-[#3182F6] px-3 text-[12px] font-bold text-white hover:bg-[#1B64DA]"
+                  className="ml-auto h-8 rounded-lg bg-[var(--totd-accent)] px-3 text-[12px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
                 >
                   <Plus className="size-3.5" />
                   추가
@@ -674,8 +674,8 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                       className={cn(
                         "flex items-center justify-between gap-2 rounded-xl px-3 py-2",
                         rule.enabled
-                          ? "bg-[#F7F8FA] dark:bg-[#262C36]"
-                          : "bg-[#F7F8FA]/60 opacity-60 dark:bg-[#262C36]/60",
+                          ? "bg-[var(--totd-gray-50)] dark:bg-[var(--totd-hover)]"
+                          : "bg-[var(--totd-gray-50)]/60 opacity-60 dark:bg-[var(--totd-hover)]/60",
                       )}
                     >
                       <button
@@ -694,14 +694,14 @@ export function SettingsQuickTasks({ day, onDayChange, setError }: Props) {
                           className={cn(
                             "rounded-full px-2 py-0.5 text-[10px] font-bold",
                             rule.enabled
-                              ? "bg-[#EDF5FF] text-[#3182F6]"
-                              : "bg-[#E5E8EB] text-[#6B7684]",
+                              ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+                              : "bg-[var(--totd-border)] text-[#6B7684]",
                           )}
                         >
                           {formatCadenceLabel(rule)}
                         </span>
                         {timeText ? (
-                          <span className="rounded-full bg-[#F3EEFF] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                          <span className="rounded-full bg-[var(--totd-accent-soft)] px-2 py-0.5 text-[10px] font-bold tabular-nums text-[var(--totd-accent-ink)]">
                             {timeText}
                           </span>
                         ) : null}
@@ -767,8 +767,8 @@ function MonthDayGrid({
               className={cn(
                 "h-7 rounded-lg text-[10px] font-bold tabular-nums transition-colors",
                 active
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-white text-[#6B7684] hover:bg-[#EDF5FF]",
+                  ? "bg-[var(--totd-accent)] text-white"
+                  : "bg-white text-[#6B7684] hover:bg-[var(--totd-soft)]",
               )}
             >
               {day}

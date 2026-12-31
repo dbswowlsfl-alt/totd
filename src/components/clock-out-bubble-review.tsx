@@ -147,7 +147,7 @@ export function ClockOutBubbleReview({ open, items, onComplete }: Props) {
                 onClick={() => popBubble(bubble.id)}
                 className={cn(
                   "totd-ball-pop absolute max-w-[min(46vw,168px)] rounded-[22px] px-3.5 py-2.5 text-left shadow-[0_10px_28px_rgba(49,130,246,0.22)]",
-                  "bg-gradient-to-br from-[#E8F3FF] via-white to-[#F5FAFF] ring-1 ring-[#D4E7FF]",
+                  "bg-gradient-to-br from-[var(--totd-soft)] via-white to-[#F5FAFF] ring-1 ring-[var(--totd-accent-border-strong)]",
                   "text-[13px] leading-snug font-bold text-[#191F28] transition-transform active:scale-95",
                   bursting ? "totd-bubble-burst" : "totd-float hover:scale-[1.03]",
                   !bursting && "totd-ball-pop",
@@ -169,7 +169,7 @@ export function ClockOutBubbleReview({ open, items, onComplete }: Props) {
             type="button"
             disabled={remaining.length === 0}
             onClick={popAll}
-            className="h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-35"
+            className="h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-35"
           >
             <Sparkles className="mr-1.5 size-4 stroke-[2.25]" />
             한번에 터트리기

@@ -113,7 +113,7 @@ export function CheerCard({
           dense ? "pb-2 pr-2" : "pb-3 pr-3",
         )}
       >
-        <div className="overflow-hidden rounded-2xl bg-[#EBF4FF] dark:bg-[#1A2740]">
+        <div className="overflow-hidden rounded-2xl bg-[var(--totd-soft)] dark:bg-[var(--totd-soft)]">
           <div className="relative aspect-square">
             {cheer?.src ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -138,7 +138,7 @@ export function CheerCard({
         <button
           type="button"
           onClick={reshuffle}
-          className="absolute right-0 bottom-0 z-10 grid size-8 min-h-[32px] min-w-[32px] place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[#3182F6] dark:bg-[#252B36] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[#4B8FFF]"
+          className="absolute right-0 bottom-0 z-10 grid size-8 min-h-[32px] min-w-[32px] place-items-center rounded-full bg-white text-[#8B95A1] shadow-[0_2px_8px_rgba(25,31,40,0.12)] ring-1 ring-black/[0.06] transition-colors hover:text-[var(--totd-accent)] dark:bg-[var(--totd-hover)] dark:text-[#A3AEB9] dark:ring-white/[0.08] dark:hover:text-[var(--totd-accent-light)]"
           aria-label="다른 사진"
           title="다른 사진 보기"
         >
@@ -153,7 +153,7 @@ export function CheerCard({
             {note ? (
               <p
                 className={cn(
-                  "font-semibold text-[#3182F6] dark:text-[#7BB4FF]",
+                  "font-semibold text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]",
                   dense
                     ? "mb-0 text-[11px] leading-tight"
                     : "mb-0.5 text-[11px]",

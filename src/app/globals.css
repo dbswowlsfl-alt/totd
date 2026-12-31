@@ -73,6 +73,16 @@
   --totd-accent-soft: color-mix(in srgb, var(--totd-accent) 12%, var(--totd-surface));
   --totd-accent-strong: color-mix(in srgb, var(--totd-accent) 70%, var(--foreground));
   --totd-accent-light: color-mix(in srgb, var(--totd-accent) 68%, #FFFFFF);
+  /* 강조색 계열 파생 표면·잉크 — 라이트/다크 모두에서 읽히도록 .dark 에서 따로 덮는다 */
+  --totd-accent-ink: color-mix(in srgb, var(--totd-accent) 56%, var(--foreground));
+  --totd-accent-wash: color-mix(in srgb, var(--totd-accent) 5%, var(--card));
+  --totd-accent-wash-2: color-mix(in srgb, var(--totd-accent) 9%, var(--card));
+  --totd-accent-border: color-mix(in srgb, var(--totd-accent) 20%, var(--card));
+  --totd-accent-border-strong: color-mix(in srgb, var(--totd-accent) 36%, var(--card));
+  /* 식사(🍙)·따뜻한 강조 — 테마와 무관하게 따뜻한 톤 유지, 다크에서는 어두운 톤으로 */
+  --totd-warm-soft: #FFF8ED;
+  --totd-warm-soft-2: #FFF1D6;
+  --totd-warm-ink: #96631E;
 
   /* 레거시 별칭 — shadcn 변수 */
   --card-foreground: var(--foreground);
@@ -176,6 +186,17 @@
   --totd-track: #2C2C32;
   --totd-border: var(--totd-track);
   --totd-on-accent: #FFFFFF;
+
+  /* 다크에서는 강조 잉크·눌림 색이 더 밝아야 읽힌다 */
+  --totd-accent-ink: color-mix(in srgb, var(--totd-accent) 70%, #FFFFFF);
+  --totd-blue-press: color-mix(in srgb, var(--totd-accent) 78%, #FFFFFF);
+  --totd-accent-wash: color-mix(in srgb, var(--totd-accent) 8%, var(--card));
+  --totd-accent-wash-2: color-mix(in srgb, var(--totd-accent) 12%, var(--card));
+  --totd-accent-border: color-mix(in srgb, var(--totd-accent) 28%, var(--card));
+  --totd-accent-border-strong: color-mix(in srgb, var(--totd-accent) 45%, var(--card));
+  --totd-warm-soft: color-mix(in srgb, #FF9F43 18%, var(--card));
+  --totd-warm-soft-2: color-mix(in srgb, #FF9F43 26%, var(--card));
+  --totd-warm-ink: color-mix(in srgb, #FFB35C 82%, #FFFFFF);
 
   --totd-gray-50: color-mix(in srgb, var(--foreground) 3%, var(--background));
   --totd-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -555,9 +576,192 @@
     .ring-\[\#E5E8EB\] {
       --tw-ring-color: var(--totd-border) !important;
     }
+    /* 기본이 아닌 라이트 팔레트는 accent 가 밝아(특히 말차·주황) 글자로 쓰일 때 묻힌다 →
+       글자·아이콘용 accent 를 깊은 accent-ink 로. */
+    .text-\[var\(--totd-accent\)\],
+    .text-\[var\(--totd-blue-press\)\] {
+      color: var(--totd-accent-ink) !important;
+    }
+    .hover\:text-\[var\(--totd-accent\)\]:hover,
+    .hover\:text-\[var\(--totd-blue-press\)\]:hover,
+    .group-hover\:text-\[var\(--totd-accent\)\]:is(:where(.group):hover *),
+    .group-hover\:text-\[var\(--totd-blue-press\)\]:is(:where(.group):hover *) {
+      color: var(--totd-accent-ink) !important;
+    }
   }
   .dark .shadow-\[0_8px_28px_rgba\(25\,31\,40\,0\.08\)\,0_1px_2px_rgba\(25\,31\,40\,0\.04\)\] {
     box-shadow: var(--totd-shadow-panel) !important;
+  }
+
+  /* ── Dark: 빠져 있던 중립 텍스트·표면 리맵 ── */
+  .dark .text-\[\#6B7684\],
+  .dark .text-\[\#9AA3AE\],
+  .dark .text-\[\#6E6E73\] {
+    color: var(--totd-muted) !important;
+  }
+  .dark .placeholder\:text-\[\#6B7684\]::placeholder {
+    color: var(--totd-muted) !important;
+  }
+  .dark .disabled\:text-\[\#6B7684\]:disabled {
+    color: var(--totd-muted) !important;
+  }
+  .dark .text-\[\#1D1D1F\],
+  .dark .dark\:text-\[\#D5DCE4\],
+  .dark .dark\:text-\[\#E5E8EB\] {
+    color: var(--foreground) !important;
+  }
+  .dark .text-\[\#D1D6DB\] {
+    color: var(--totd-gray-400) !important;
+  }
+  .dark .dark\:text-\[\#66707E\],
+  .dark .dark\:text-\[\#6E7785\],
+  .dark .dark\:text-\[\#B8C0CC\] {
+    color: var(--totd-muted) !important;
+  }
+  .dark .bg-\[\#E5E8EB\],
+  .dark .hover\:bg-\[\#E5E8EB\]:hover,
+  .dark .bg-\[\#D1D6DB\],
+  .dark .hover\:bg-\[\#D1D6DB\]:hover {
+    background-color: var(--totd-border) !important;
+  }
+  .dark .border-\[\#E5E8EB\],
+  .dark .border-\[\#E5E8EB\]\/70,
+  .dark .border-\[\#EEF0F3\],
+  .dark .border-\[\#F0F2F5\],
+  .dark .border-\[\#F2F4F6\] {
+    border-color: var(--totd-border) !important;
+  }
+  .dark .ring-\[\#F2F4F6\],
+  .dark .ring-\[\#E5E8EB\] {
+    --tw-ring-color: var(--totd-border) !important;
+  }
+
+  /* ── Dark: 의미색 파스텔 버블을 어두운 톤 서피스로 + 허용 대비 텍스트 ──
+     라이트 전용 파스텔 배경이 다크에서 밝게 남아 흰 글씨가 묻히는 문제를 막는다. */
+  .dark .bg-\[\#FEF3C7\],
+  .dark .bg-\[\#FFF1E0\] {
+    background-color: var(--totd-warm-soft) !important;
+  }
+  .dark .bg-\[\#FFF4E5\],
+  .dark .bg-\[\#FFF7E6\],
+  .dark .bg-\[\#FFF8F0\],
+  .dark .bg-\[\#FFF0E8\],
+  .dark .hover\:bg-\[\#FFF1D6\]:hover,
+  .dark .hover\:bg-\[\#FFF8ED\]:hover,
+  .dark .hover\:bg-\[\#FEF3C7\]:hover {
+    background-color: var(--totd-warm-soft-2) !important;
+  }
+  .dark .text-\[\#B45309\],
+  .dark .text-\[\#B07A2A\],
+  .dark .text-\[\#B26A00\],
+  .dark .text-\[\#8B5A00\],
+  .dark .text-\[\#92400E\],
+  .dark .text-\[\#D97706\] {
+    color: var(--totd-warm-ink) !important;
+  }
+  .dark .bg-\[\#E6F7F1\],
+  .dark .bg-\[\#E8F6F0\],
+  .dark .bg-\[\#E8F8F0\],
+  .dark .bg-\[\#F0FAF5\],
+  .dark .bg-\[\#ECFDF5\],
+  .dark .bg-\[\#ECF9F3\],
+  .dark .bg-\[\#E6F7F0\] {
+    background-color: color-mix(in srgb, #10B981 18%, var(--card)) !important;
+  }
+  .dark .text-\[\#0B9B6B\],
+  .dark .text-\[\#1D8560\],
+  .dark .text-\[\#1D7E5B\],
+  .dark .text-\[\#027A48\],
+  .dark .text-\[\#039855\],
+  .dark .text-\[\#03B26C\] {
+    color: color-mix(in srgb, #34D399 82%, #FFFFFF) !important;
+  }
+  .dark .bg-\[\#FFE4EF\] {
+    background-color: color-mix(in srgb, #E84B8A 20%, var(--card)) !important;
+  }
+  .dark .text-\[\#E84B8A\] {
+    color: color-mix(in srgb, #F472B6 78%, #FFFFFF) !important;
+  }
+  .dark .bg-\[\#E4F6FB\] {
+    background-color: color-mix(in srgb, #0B8FB8 20%, var(--card)) !important;
+  }
+  .dark .hover\:bg-\[\#D3F0F8\]:hover {
+    background-color: color-mix(in srgb, #0B8FB8 28%, var(--card)) !important;
+  }
+  .dark .text-\[\#0B8FB8\] {
+    color: color-mix(in srgb, #38BDF8 80%, #FFFFFF) !important;
+  }
+  .dark .bg-\[\#EEF0F3\],
+  .dark .bg-\[\#F0EBE3\] {
+    background-color: var(--totd-hover) !important;
+  }
+  .dark .text-\[\#78716C\] {
+    color: var(--totd-muted) !important;
+  }
+  .dark .bg-\[\#FFF1F1\],
+  .dark .bg-\[\#FFF5F5\],
+  .dark .bg-\[\#FFF0F1\],
+  .dark .bg-\[\#FFEEEE\],
+  .dark .bg-\[\#FFE4E8\],
+  .dark .bg-\[\#FEE2E2\],
+  .dark .hover\:bg-\[\#FFF1F1\]:hover {
+    background-color: color-mix(in srgb, #F04452 16%, var(--card)) !important;
+  }
+  .dark .text-\[\#D90429\],
+  .dark .text-\[\#C80022\] {
+    color: #FF6B78 !important;
+  }
+  .dark .border-\[\#FFD4D8\] {
+    border-color: color-mix(in srgb, #F04452 35%, var(--card)) !important;
+  }
+
+  /* ── 타임라인 라벨 블록: 라벨 색(--label-color) 하나로 라이트/다크 표면을 파생 ──
+     다크에서는 26% 틴트의 진한 서피스가 되어 밝은 글씨가 또렷하게 읽힌다. */
+  .plan-label-block {
+    background-color: color-mix(in srgb, var(--label-color, #3182F6) 20%, #FFFFFF);
+  }
+  .dark .plan-label-block {
+    background-color: color-mix(in srgb, var(--label-color, #3182F6) 26%, var(--card));
+  }
+
+  /* ── 타임라인 눈금선: 테마 보더에서 파생 ── */
+  .plan-timeline-grid {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent,
+      transparent calc(var(--slot, 20px) - 1px),
+      color-mix(in srgb, var(--totd-border) 65%, transparent) var(--slot, 20px)
+    );
+  }
+
+  /* ── 오늘 할 일 카드: 어떤 테마에서도 얇고 공기감 있는 테두리 ── */
+  .today-task-card {
+    border-color: color-mix(in srgb, var(--totd-border) 55%, transparent);
+    background-color: var(--card);
+  }
+  .today-task-card:hover {
+    border-color: color-mix(in srgb, var(--totd-accent) 22%, transparent);
+    background-color: color-mix(in srgb, var(--totd-accent) 3%, var(--card));
+  }
+  .today-task-card--doing,
+  .today-task-card--doing:hover {
+    border-color: color-mix(in srgb, var(--totd-accent) 24%, transparent);
+    background-color: var(--totd-accent-wash);
+  }
+  .today-task-card--overdue,
+  .today-task-card--overdue:hover {
+    border-color: color-mix(in srgb, var(--totd-accent) 28%, transparent);
+    background-color: var(--totd-accent-wash-2);
+  }
+  .today-task-card--pinned,
+  .today-task-card--pinned:hover {
+    border-color: color-mix(in srgb, var(--totd-accent) 20%, transparent);
+    background-color: var(--totd-accent-wash);
+  }
+  .today-task-card--done,
+  .today-task-card--done:hover {
+    border-color: transparent;
+    background-color: var(--totd-gray-50);
   }
 }
 

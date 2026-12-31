@@ -76,7 +76,7 @@ export function DesktopColumnResizer({ onResize, onResizeEnd }: Props) {
       }}
       className="group hidden w-2 shrink-0 cursor-col-resize items-center justify-center lg:flex"
     >
-      <span className="h-12 w-[3px] rounded-full bg-[#E5E8EB] transition-colors group-hover:bg-[#3182F6]/50 group-active:bg-[#3182F6]" />
+      <span className="h-12 w-[3px] rounded-full bg-[var(--totd-border)] transition-colors group-hover:bg-[var(--totd-accent)]/50 group-active:bg-[var(--totd-accent)]" />
     </div>
   );
 }

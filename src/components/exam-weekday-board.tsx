@@ -36,16 +36,16 @@ export function ExamWeekdayBoard({
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem] gap-px overflow-hidden rounded-xl bg-[#E5E8EB] text-[12px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem] gap-px overflow-hidden rounded-xl bg-[var(--totd-border)] text-[12px]">
         {COLS.map((label) => (
           <div
             key={label}
-            className="bg-[#F7F8FA] px-2 py-2 text-center text-[12px] font-semibold text-[#6B7684]"
+            className="bg-[var(--totd-gray-50)] px-2 py-2 text-center text-[12px] font-semibold text-[#6B7684]"
           >
             {label}
           </div>
         ))}
-        <div className="bg-[#F2F4F6] px-1 py-2 text-center text-[11px] font-medium text-[#6B7684]">
+        <div className="bg-[var(--totd-gray-100)] px-1 py-2 text-center text-[11px] font-medium text-[#6B7684]">
           시험일
         </div>
 
@@ -61,9 +61,9 @@ export function ExamWeekdayBoard({
                   disabled={!dateKey}
                   onClick={() => dateKey && onPickDate(dateKey)}
                   className={cn(
-                    "flex min-h-[88px] flex-col items-stretch bg-white p-2 text-left transition-colors disabled:cursor-default disabled:bg-[#F2F4F6]",
-                    active && "bg-[#FAFBFC] outline-2 outline-solid -outline-offset-2 outline-[#3182F6]",
-                    cell.isScoreRelease && "bg-[#FFF8ED]",
+                    "flex min-h-[88px] flex-col items-stretch bg-white p-2 text-left transition-colors disabled:cursor-default disabled:bg-[var(--totd-gray-100)]",
+                    active && "bg-[var(--totd-card)] outline-2 outline-solid -outline-offset-2 outline-[var(--totd-accent)]",
+                    cell.isScoreRelease && "bg-[var(--totd-warm-soft)]",
                   )}
                 >
                   <div className="mb-1 flex items-baseline justify-between gap-1">
@@ -119,7 +119,7 @@ export function ExamWeekdayBoard({
             type="button"
             onClick={onOpenExamDayChecklist}
             className={cn(
-              "flex min-h-[88px] flex-col items-center justify-center bg-[#F7F8FA] p-2 text-center text-[11px] font-medium text-[#6B7684] transition-colors hover:bg-[#EFF2F6]",
+              "flex min-h-[88px] flex-col items-center justify-center bg-[var(--totd-gray-50)] p-2 text-center text-[11px] font-medium text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)]",
               row.weekIndex === 2 && "font-semibold text-[#191F28]",
             )}
           >

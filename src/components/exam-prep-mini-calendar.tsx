@@ -49,13 +49,13 @@ export function ExamPrepMiniCalendar({
         className="w-full max-w-[340px] overflow-hidden rounded-[22px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.2)] ring-1 ring-black/[0.06]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-[#F2F4F6] px-4 py-3">
+        <div className="flex items-start justify-between gap-2 border-b border-[var(--totd-border)] px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-bold text-[#191F28]">날짜 배정</p>
             <p className="mt-0.5 line-clamp-2 text-[13px] font-semibold text-[#4E5968]">
               {taskTitle}
             </p>
-            <p className="mt-1 text-[12px] font-bold text-[#3182F6]">
+            <p className="mt-1 text-[12px] font-bold text-[var(--totd-accent)]">
               {formatExamPrepWindowSlashed(occurrenceDate)}
             </p>
             <p className="text-[11px] font-medium text-[#8B95A1]">
@@ -65,7 +65,7 @@ export function ExamPrepMiniCalendar({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F2F4F6]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
             aria-label="닫기"
           >
             <X className="size-5" />
@@ -78,7 +78,7 @@ export function ExamPrepMiniCalendar({
               <span
                 key={w}
                 className={cn(
-                  idx === 5 && "text-[#3182F6]",
+                  idx === 5 && "text-[var(--totd-accent)]",
                   idx === 6 && "text-[#F04452]",
                 )}
               >
@@ -146,23 +146,23 @@ function PrepCell({
       className={cn(
         "relative flex h-[44px] flex-col items-center justify-center rounded-xl transition-colors active:scale-95 sm:h-[46px]",
         selected
-          ? "bg-[#3182F6]"
+          ? "bg-[var(--totd-accent)]"
           : isExam
-            ? "bg-[#FFF8ED] hover:bg-[#FFF1D6]"
-            : "hover:bg-[#F7F8FA]",
+            ? "bg-[var(--totd-warm-soft)] hover:bg-[var(--totd-warm-soft-2)]"
+            : "hover:bg-[var(--totd-gray-50)]",
       )}
     >
       <span
         className={cn(
           "grid size-[24px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums sm:size-[26px] sm:text-[12.5px]",
           selected
-            ? "bg-white text-[#3182F6]"
+            ? "bg-white text-[var(--totd-accent)]"
             : isToday
-              ? "bg-[#E8F3FF] text-[#1B64DA]"
+              ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
               : isSun
                 ? "text-[#F04452]"
                 : isSat
-                  ? "text-[#3182F6]"
+                  ? "text-[var(--totd-accent)]"
                   : "text-[#191F28]",
         )}
       >
@@ -175,7 +175,7 @@ function PrepCell({
         {selected ? (
           <span className="text-[9px] font-bold text-white">✓</span>
         ) : hasOthers ? (
-          <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
+          <span className="size-[3.5px] rounded-full bg-[var(--totd-accent)]" />
         ) : isExam ? (
           <span className="text-[8px] font-bold text-[#F59E0B]">시험</span>
         ) : null}

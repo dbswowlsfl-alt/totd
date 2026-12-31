@@ -257,7 +257,7 @@ function TodayWorkViewPills({
 }) {
   return (
     <div
-      className="inline-flex shrink-0 rounded-full bg-[#ECEEF2] p-0.5 text-[10px] font-bold leading-none dark:bg-white/[0.08]"
+      className="inline-flex shrink-0 rounded-full bg-[var(--totd-gray-100)] p-0.5 text-[10px] font-bold leading-none dark:bg-white/[0.08]"
       role="tablist"
       aria-label="오늘 보기"
     >
@@ -269,7 +269,7 @@ function TodayWorkViewPills({
         className={cn(
           "rounded-full px-2 py-1 transition-colors",
           view === "list"
-            ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB] dark:bg-[#252b36] dark:text-[#e8ecf2] dark:ring-white/10"
+            ? "bg-white text-[#191F28] ring-1 ring-[var(--totd-border)] dark:bg-[var(--totd-hover)] dark:text-[#e8ecf2] dark:ring-white/10"
             : "text-[#8B95A1]",
         )}
       >
@@ -283,7 +283,7 @@ function TodayWorkViewPills({
         className={cn(
           "rounded-full px-2 py-1 transition-colors",
           view === "plan"
-            ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB] dark:bg-[#252b36] dark:text-[#e8ecf2] dark:ring-white/10"
+            ? "bg-white text-[#191F28] ring-1 ring-[var(--totd-border)] dark:bg-[var(--totd-hover)] dark:text-[#e8ecf2] dark:ring-white/10"
             : "text-[#8B95A1]",
         )}
       >
@@ -1567,7 +1567,7 @@ export function TodayPanel({
           <p className="text-[28px] font-extrabold tracking-tight text-[#191F28]">
             totd
           </p>
-          <p className="mt-1 text-[12px] font-medium tracking-wide text-[#3182F6]">
+          <p className="mt-1 text-[12px] font-medium tracking-wide text-[var(--totd-accent)]">
             Task of the Day
           </p>
           <p className="mt-3 text-[14px] text-[#8B95A1]">
@@ -1575,7 +1575,7 @@ export function TodayPanel({
           </p>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+        <div className="mt-6 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1">
           {(
             [
               { id: "work", label: "근무" },
@@ -1593,7 +1593,7 @@ export function TodayPanel({
               className={cn(
                 "rounded-xl py-2.5 text-[13px] font-bold transition-colors",
                 mode === tab.id
-                  ? "bg-white text-[#191F28] ring-1 ring-[#E5E8EB]"
+                  ? "bg-white text-[#191F28] ring-1 ring-[var(--totd-border)]"
                   : "text-[#8B95A1]",
               )}
             >
@@ -1618,8 +1618,8 @@ export function TodayPanel({
                   className={cn(
                     "h-12 rounded-2xl text-[15px] font-bold transition-colors",
                     workForm === opt.id
-                      ? "bg-white text-[#3182F6] ring-1 ring-[#3182F6]"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      ? "bg-white text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]"
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   {opt.label}
@@ -1672,7 +1672,7 @@ export function TodayPanel({
                         (opt.id === "half" && workForm === "half") ||
                         (opt.id === "quarter" && workForm === "quarter")
                         ? "bg-[#191F28] text-white"
-                        : "bg-[#F2F4F6] text-[#4E5968]",
+                        : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                     )}
                   >
                     {opt.label}
@@ -1693,7 +1693,7 @@ export function TodayPanel({
               <button
                 type="button"
                 onClick={resetLeavePicker}
-                className="text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                className="text-[12px] font-medium text-[#8B95A1] hover:text-[var(--totd-accent)]"
               >
                 ← 다른 휴무 고르기
               </button>
@@ -1717,7 +1717,7 @@ export function TodayPanel({
                       "rounded-full px-3.5 py-2 text-[13px] font-semibold transition-all",
                       workForm === opt.id
                         ? "bg-[#191F28] text-white"
-                        : "bg-[#F2F4F6] text-[#4E5968]",
+                        : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                     )}
                   >
                     {opt.label}
@@ -1749,7 +1749,7 @@ export function TodayPanel({
                     resetLeavePicker();
                   }
                 }}
-                className="text-[12px] font-medium text-[#8B95A1] hover:text-[#3182F6]"
+                className="text-[12px] font-medium text-[#8B95A1] hover:text-[var(--totd-accent)]"
               >
                 ← 뒤로
               </button>
@@ -1768,8 +1768,8 @@ export function TodayPanel({
                     className={cn(
                       "h-14 rounded-2xl text-[16px] font-bold transition-all duration-200",
                       leaveSlot === slot
-                        ? "scale-[1.02] bg-[#3182F6] text-white shadow-sm"
-                        : "bg-[#F2F4F6] text-[#4E5968]",
+                        ? "scale-[1.02] bg-[var(--totd-accent)] text-white shadow-sm"
+                        : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                     )}
                   >
                     {SLOT_LABEL[slot]}
@@ -1788,7 +1788,7 @@ export function TodayPanel({
             (mode === "leave" && !canClockInLeave) ||
             (mode === "leave" && leaveStep === "sub" && workForm !== "sub_full")
           }
-          className="mt-8 h-12 w-full rounded-2xl bg-[#3182F6] text-[16px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-40"
+          className="mt-8 h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[16px] font-bold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
           onClick={() =>
             run(() =>
               postDay({
@@ -1848,7 +1848,7 @@ export function TodayPanel({
         <div className="mt-8 flex w-full max-w-[280px] flex-col gap-2">
           <Button
             type="button"
-            className="h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
+            className="h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
             onClick={() => onGoToDate(nextDateKey(day.date))}
           >
             다음 날로 가기
@@ -1860,7 +1860,7 @@ export function TodayPanel({
                 setPeekDate(day.date);
                 setDueSheetOpen(true);
               }}
-              className="text-[13px] font-semibold text-[#3182F6]"
+              className="text-[13px] font-semibold text-[var(--totd-accent)]"
             >
               미니달력에서 할 일 보기
             </button>
@@ -1948,27 +1948,31 @@ export function TodayPanel({
         ) : null}
         {!isPlanBlocksView ? (
           isPlanningDay ? (
-            <div className="rounded-[22px] bg-[#F2F8FF] px-4 py-3 ring-1 ring-[#3182F6]/15">
+            <div className="rounded-[22px] bg-[var(--totd-accent-wash-2)] px-4 py-3 ring-1 ring-[var(--totd-accent)]/15">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[12px] font-bold tracking-wide text-[#3182F6]">
+                  <p className="text-[12px] font-bold tracking-wide text-[var(--totd-accent)]">
                     {day.date > todayKeyKst() ? "미리 보기" : "지난 날"}
                   </p>
                   <p className="mt-1 text-[15px] font-extrabold tracking-tight text-[#191F28]">
                     {formatKoreanDate(day.date)}
                   </p>
-                  <p className="mt-1 text-[12px] leading-5 text-[#5B7DA8]">
+                  <p className="mt-1 text-[12px] leading-5 text-[var(--totd-accent-ink)]">
                     출근 전에도 할 일을 적고 수정할 수 있어요. 날짜는 위쪽
                     화살표나 미니달력으로 옮기세요.
                   </p>
                 </div>
-                {stickyNoteSlot}
+                {stickyNoteSlot ? (
+                  <div className="flex max-h-[calc(100dvh-220px)] w-[min(420px,55%)] min-w-0 shrink-0 flex-col items-start self-start overflow-y-auto overscroll-contain [overflow-anchor:none]">
+                    {stickyNoteSlot}
+                  </div>
+                ) : null}
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onGoToDate(todayKeyKst())}
-                  className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#3182F6] shadow-sm"
+                  className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--totd-accent)] shadow-sm"
                 >
                   오늘로
                 </button>
@@ -1979,7 +1983,7 @@ export function TodayPanel({
                       setPeekDate(day.date);
                       setDueSheetOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[#5B7DA8] hover:bg-white/70 hover:text-[#3182F6]"
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-[var(--totd-accent-ink)] hover:bg-white/70 hover:text-[var(--totd-accent)]"
                   >
                     <CalendarDays className="size-3" />
                     미니달력
@@ -2003,9 +2007,11 @@ export function TodayPanel({
                   day.leaveSlot ? ` · ${SLOT_LABEL[day.leaveSlot]}` : ""
                 } · ${formatKstDateTime(day.clockInAt)}`}
               />
-              {/* PC: 응원카드 옆 빈 공간에 스티커 메모 (사진 크기는 그대로) */}
+              {/* PC: 응원카드 옆 빈 공간에 스티커 메모 (사진 크기는 그대로·상단 정렬·내부 스크롤) */}
               {desktopSplit && stickyNoteSlot ? (
-                <div className="min-w-0 flex-1">{stickyNoteSlot}</div>
+                <div className="flex max-h-[calc(100dvh-220px)] min-w-0 flex-1 flex-col items-start self-start overflow-y-auto overscroll-contain [overflow-anchor:none] pr-0.5">
+                  {stickyNoteSlot}
+                </div>
               ) : null}
             </div>
           )
@@ -2034,10 +2040,10 @@ export function TodayPanel({
                     ? "min-h-[32px] text-[11px]"
                     : "h-6 text-[11px]",
                   done
-                    ? "border-[#3182F6] bg-[#3182F6] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[#3182F6] dark:bg-[#3182F6] dark:text-white"
+                    ? "border-[var(--totd-accent)] bg-[var(--totd-accent)] text-white shadow-[0_1px_4px_rgba(49,130,246,0.28)] dark:border-[var(--totd-accent)] dark:bg-[var(--totd-accent)] dark:text-white"
                     : item.phase === "clock_in"
-                      ? "border-[#D4E7FF] bg-[#EDF5FF] text-[#3182F6] hover:bg-[#E1EEFF] dark:border-[#2B4160] dark:bg-[#1E2C40] dark:text-[#7BB4FF]"
-                      : "border-[#DCE7F5] bg-[#F3F7FC] text-[#5B7DA8] hover:bg-[#E8F1FC] hover:text-[#3182F6] dark:border-[#303E52] dark:bg-[#222B38] dark:text-[#98B4D4]",
+                      ? "border-[var(--totd-accent-border-strong)] bg-[var(--totd-soft)] text-[var(--totd-accent)] hover:bg-[var(--totd-soft)] dark:border-[var(--totd-accent-border)] dark:bg-[var(--totd-soft)] dark:text-[var(--totd-accent-light)]"
+                      : "border-[var(--totd-accent-border)] bg-[var(--totd-accent-wash)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-wash)] hover:text-[var(--totd-accent)] dark:border-[var(--totd-accent-border)] dark:bg-[var(--totd-hover)] dark:text-[var(--totd-accent-light)]",
                 )}
               >
                 {done ? (
@@ -2047,8 +2053,8 @@ export function TodayPanel({
                     className={cn(
                       "size-1.5 shrink-0 rounded-full",
                       item.phase === "clock_in"
-                        ? "bg-[#3182F6]/70"
-                        : "bg-[#8CB8F7]",
+                        ? "bg-[var(--totd-accent)]/70"
+                        : "bg-[var(--totd-accent-light)]",
                     )}
                   />
                 )}
@@ -2122,24 +2128,24 @@ export function TodayPanel({
           }}
         >
           {shortcutMatch ? (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EBF4FF] px-3 py-1.5 text-[12px]">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-[var(--totd-soft)] px-3 py-1.5 text-[12px]">
               <button
                 type="button"
                 onClick={applyShortcutSuggestion}
                 className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
               >
-                <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#3182F6]">
+                <span className="shrink-0 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-[var(--totd-accent)]">
                   단축어
                 </span>
                 <span className="truncate font-semibold text-[#191F28]">
                   {shortcutMatch.shortcut.replacement}
                 </span>
                 {shortcutMatch.shortcut.defaultTime ? (
-                  <span className="shrink-0 text-[10px] font-bold tabular-nums text-[#6E44FF]">
+                  <span className="shrink-0 text-[10px] font-bold tabular-nums text-[var(--totd-accent-ink)]">
                     {shortcutMatch.shortcut.defaultTime}
                   </span>
                 ) : null}
-                <span className="ml-auto shrink-0 text-[10px] font-semibold text-[#3182F6]">
+                <span className="ml-auto shrink-0 text-[10px] font-semibold text-[var(--totd-accent)]">
                   Enter
                 </span>
               </button>
@@ -2167,7 +2173,7 @@ export function TodayPanel({
                   "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                   selectedLabelId == null
                     ? "bg-[#191F28] text-white"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                 )}
               >
                 없음
@@ -2185,7 +2191,7 @@ export function TodayPanel({
                     "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                     selectedLabelId === label.id
                       ? "text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                   style={
                     selectedLabelId === label.id
@@ -2229,8 +2235,8 @@ export function TodayPanel({
                   className={cn(
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showScheduledPicker
-                      ? "bg-white text-[#6E44FF] ring-1 ring-[#6E44FF]"
-                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                      ? "bg-white text-[var(--totd-accent-ink)] ring-1 ring-[var(--totd-accent)]"
+                      : "bg-[var(--totd-gray-100)] text-[#8B95A1] hover:bg-[var(--totd-border)] hover:text-[#4E5968]",
                   )}
                 >
                   <Clock className="size-4" />
@@ -2253,8 +2259,8 @@ export function TodayPanel({
                   className={cn(
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showDuePicker
-                      ? "bg-white text-[#3182F6] ring-1 ring-[#3182F6]"
-                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                      ? "bg-white text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]"
+                      : "bg-[var(--totd-gray-100)] text-[#8B95A1] hover:bg-[var(--totd-border)] hover:text-[#4E5968]",
                   )}
                 >
                   <Flag className="size-4" />
@@ -2276,7 +2282,7 @@ export function TodayPanel({
                     "grid size-9 place-items-center rounded-xl transition-colors",
                     showLinkMemo
                       ? "bg-white text-[#0F766E] ring-1 ring-[#0F766E]"
-                      : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                      : "bg-[var(--totd-gray-100)] text-[#8B95A1] hover:bg-[var(--totd-border)] hover:text-[#4E5968]",
                   )}
                 >
                   <Link2 className="size-4" />
@@ -2290,7 +2296,7 @@ export function TodayPanel({
                     }}
                     aria-label="미니 달력 열기"
                     title="미니 달력"
-                    className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6] text-[#8B95A1] transition-colors hover:bg-[#E5E8EB] hover:text-[#4E5968]"
+                    className="grid size-9 place-items-center rounded-xl bg-[var(--totd-gray-100)] text-[#8B95A1] transition-colors hover:bg-[var(--totd-border)] hover:text-[#4E5968]"
                   >
                     <CalendarDays className="size-4" />
                   </button>
@@ -2314,7 +2320,7 @@ export function TodayPanel({
                   "grid size-9 shrink-0 place-items-center rounded-xl transition-colors",
                   showLinkMemo
                     ? "bg-white text-[#0F766E] ring-1 ring-[#0F766E]"
-                    : "bg-[#F2F4F6] text-[#8B95A1] hover:bg-[#E5E8EB] hover:text-[#4E5968]",
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1] hover:bg-[var(--totd-border)] hover:text-[#4E5968]",
                 )}
               >
                 <Link2 className="size-4" />
@@ -2342,13 +2348,13 @@ export function TodayPanel({
                   ? "업무·회의·교육 입력"
                   : "할 일을 입력하세요"
               }
-              className="h-10 min-w-0 flex-1 rounded-xl border-0 bg-[#F2F4F6] px-3 text-[14px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+              className="h-10 min-w-0 flex-1 rounded-xl border-0 bg-[var(--totd-gray-100)] px-3 text-[14px] text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[var(--totd-accent)]/30"
             />
             <Button
               type="submit"
               size="icon-lg"
               disabled={busy}
-              className="size-10 shrink-0 rounded-xl bg-[#3182F6] text-white hover:bg-[#1B64DA]"
+              className="size-10 shrink-0 rounded-xl bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]"
               aria-label="할 일 추가"
             >
               <Plus className="size-5" />
@@ -2356,8 +2362,8 @@ export function TodayPanel({
           </div>
 
           {FEATURE_TASK_WORK_DESK && showScheduledPicker ? (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F8F5FF] px-2.5 py-1.5">
-              <span className="shrink-0 text-[11px] font-bold text-[#6E44FF]">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--totd-accent-soft)] px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-bold text-[var(--totd-accent-ink)]">
                 일시
               </span>
               <Input
@@ -2371,7 +2377,7 @@ export function TodayPanel({
                     setScheduledEndTime("");
                   }
                 }}
-                className="h-8 w-[8.25rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                className="h-8 w-[8.25rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[var(--totd-accent)]/30"
                 aria-label="일정 일자"
               />
               <div className="flex items-center gap-1">
@@ -2384,17 +2390,17 @@ export function TodayPanel({
                     if (!next) setScheduledEndTime("");
                   }}
                   step={60}
-                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30"
+                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[var(--totd-accent)]/30"
                   aria-label="일정 시작 시각"
                 />
-                <span className="text-[11px] font-bold text-[#9B8AFB]">~</span>
+                <span className="text-[11px] font-bold text-[var(--totd-accent-ink)]">~</span>
                 <Input
                   type="time"
                   value={scheduledEndTime}
                   disabled={!scheduledTime}
                   onChange={(event) => setScheduledEndTime(event.target.value)}
                   step={60}
-                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#6E44FF]/30 disabled:opacity-45"
+                  className="h-8 w-[6.4rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[var(--totd-accent)]/30 disabled:opacity-45"
                   aria-label="일정 종료 시각 (선택)"
                   title="종료 시각 (선택)"
                 />
@@ -2416,8 +2422,8 @@ export function TodayPanel({
           ) : null}
 
           {FEATURE_TASK_WORK_DESK && showDuePicker ? (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[#F2F8FF] px-2.5 py-1.5">
-              <span className="shrink-0 text-[11px] font-bold text-[#1B64DA]">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--totd-accent-wash-2)] px-2.5 py-1.5">
+              <span className="shrink-0 text-[11px] font-bold text-[var(--totd-blue-press)]">
                 마감
               </span>
               <Input
@@ -2428,7 +2434,7 @@ export function TodayPanel({
                   setDueDate(next);
                   if (!next) setDueTime("");
                 }}
-                className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                className="h-8 w-[8.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[var(--totd-accent)]/30"
                 aria-label="마감일"
               />
               <Input
@@ -2436,7 +2442,7 @@ export function TodayPanel({
                 value={dueTime}
                 onChange={(event) => setDueTime(event.target.value)}
                 step={60}
-                className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[#3182F6]/30"
+                className="h-8 w-[6.75rem] rounded-lg border-0 bg-white px-2 text-[12px] tabular-nums text-[#191F28] shadow-none focus-visible:ring-[var(--totd-accent)]/30"
                 aria-label="마감 시각"
               />
               <button
@@ -2482,7 +2488,7 @@ export function TodayPanel({
       ) : null}
 
       {!isPlanBlocksView && scheduledNotice ? (
-        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-xl bg-[#F5F2FF] px-3 py-2 text-[12px] text-[#5B35D5] dark:bg-[#2A2246] dark:text-[#C5B3FF]">
+        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-xl bg-[var(--totd-accent-soft)] px-3 py-2 text-[12px] text-[var(--totd-accent-ink)] dark:bg-[var(--totd-soft)] dark:text-[var(--totd-accent-light)]">
           <span className="min-w-0 truncate">
             <strong className="font-semibold tabular-nums">
               {scheduledNotice.label}
@@ -2497,7 +2503,7 @@ export function TodayPanel({
                 setDueSheetOpen(true);
                 setScheduledNotice(null);
               }}
-              className="shrink-0 font-semibold text-[#6E44FF] underline underline-offset-2 dark:text-[#C5B3FF]"
+              className="shrink-0 font-semibold text-[var(--totd-accent-ink)] underline underline-offset-2 dark:text-[var(--totd-accent-light)]"
             >
               보기
             </button>
@@ -2521,7 +2527,7 @@ export function TodayPanel({
                 desktopSplit ? "min-h-[32px]" : "h-7",
                 examListFilter === "all"
                   ? "bg-[#191F28] text-white"
-                  : "bg-[#F2F4F6] text-[#6B7684]",
+                  : "bg-[var(--totd-gray-100)] text-[#6B7684]",
               )}
             >
               전체
@@ -2533,8 +2539,8 @@ export function TodayPanel({
                 "rounded-lg px-2.5 text-[11px] font-bold",
                 desktopSplit ? "min-h-[32px]" : "h-7",
                 examListFilter === "exam"
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-[#F2F4F6] text-[#6B7684]",
+                  ? "bg-[var(--totd-accent)] text-white"
+                  : "bg-[var(--totd-gray-100)] text-[#6B7684]",
               )}
             >
               시험만
@@ -2544,7 +2550,7 @@ export function TodayPanel({
         {isPlanBlocksView ? (
           planBlocksPanel
         ) : sortedTasks.length === 0 ? (
-          <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
+          <div className="mx-2 rounded-2xl bg-[var(--totd-gray-50)] px-4 py-8 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
               {examListFilter === "exam"
                 ? "오늘 보이는 시험 업무가 없어요"
@@ -2570,9 +2576,9 @@ export function TodayPanel({
                     className={cn(
                       "mb-1 flex items-center gap-1 px-2 text-[11px] font-bold tracking-wide",
                       section.id === "overdue"
-                        ? "text-[#1B64DA]"
+                        ? "text-[var(--totd-blue-press)]"
                         : section.id === "pinned"
-                          ? "text-[#3182F6]"
+                          ? "text-[var(--totd-accent)]"
                           : "text-[#8B95A1]",
                     )}
                   >
@@ -2618,7 +2624,7 @@ export function TodayPanel({
                         <li
                           key={task.id}
                           className={cn(
-                            "rounded-2xl bg-[#F2F8FF] p-3 ring-1 ring-[#3182F6]/30",
+                            "rounded-2xl bg-[var(--totd-accent-wash-2)] p-3 ring-1 ring-[var(--totd-accent)]/30",
                             desktopSplit && "col-span-2",
                           )}
                         >
@@ -2727,7 +2733,7 @@ export function TodayPanel({
                                 className={cn(
                                   "ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
                                   editPinned
-                                    ? "bg-[#3182F6] text-white"
+                                    ? "bg-[var(--totd-accent)] text-white"
                                     : "bg-white text-[#8B95A1]",
                                 )}
                               >
@@ -2787,7 +2793,7 @@ export function TodayPanel({
                             ) : null}
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="w-7 text-[11px] font-bold text-[#6E44FF]">
+                              <span className="w-7 text-[11px] font-bold text-[var(--totd-accent-ink)]">
                                 일시
                               </span>
                               <Input
@@ -2815,7 +2821,7 @@ export function TodayPanel({
                                   className="h-8 w-[6.1rem] rounded-lg border-0 bg-white px-2 text-[11px] tabular-nums shadow-none"
                                   aria-label="일정 시작 시각 수정"
                                 />
-                                <span className="text-[11px] font-bold text-[#9B8AFB]">
+                                <span className="text-[11px] font-bold text-[var(--totd-accent-ink)]">
                                   ~
                                 </span>
                                 <Input
@@ -2847,7 +2853,7 @@ export function TodayPanel({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="w-7 text-[11px] font-bold text-[#1B64DA]">
+                              <span className="w-7 text-[11px] font-bold text-[var(--totd-blue-press)]">
                                 마감
                               </span>
                               <Input
@@ -2901,7 +2907,7 @@ export function TodayPanel({
                                     onClick={() =>
                                       applyQuickShiftInEdit(quick.date)
                                     }
-                                    className="rounded-lg bg-white px-2 py-1 text-[10px] font-semibold text-[#4E5968] hover:bg-[#E8F3FF] hover:text-[#1B64DA]"
+                                    className="rounded-lg bg-white px-2 py-1 text-[10px] font-semibold text-[#4E5968] hover:bg-[var(--totd-soft)] hover:text-[var(--totd-blue-press)]"
                                   >
                                     {quick.label}
                                   </button>
@@ -2921,7 +2927,7 @@ export function TodayPanel({
                                   type="submit"
                                   size="sm"
                                   disabled={busy}
-                                  className="h-8 rounded-lg bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                                  className="h-8 rounded-lg bg-[var(--totd-accent)] px-3 text-[11px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
                                 >
                                   저장
                                 </Button>
@@ -2986,23 +2992,23 @@ export function TodayPanel({
                             task.status === "done" &&
                             "opacity-75",
                           task.status === "doing"
-                            ? "border-[#E3EEFE] bg-[#F8FBFF]"
+                            ? "today-task-card today-task-card--doing"
                             : task.status === "done"
-                              ? "border-transparent bg-[#F9FAFB]"
+                              ? "today-task-card today-task-card--done"
                               : isOverdue
-                                ? "border-[#E3EEFE] bg-[#F7FAFF]"
+                                ? "today-task-card today-task-card--overdue"
                                 : task.pinned
-                                  ? "border-[#DCEBFF] bg-[#F7FAFF]"
-                                  : "border-[#F2F4F6] bg-white hover:border-[#E5E8EB] hover:bg-[#FAFBFD]",
+                                  ? "today-task-card today-task-card--pinned"
+                                  : "today-task-card",
                           dragId === task.id && "opacity-60",
                           isDropTarget &&
-                            "ring-2 ring-[#3182F6]/35 ring-offset-1 ring-offset-transparent",
+                            "ring-2 ring-[var(--totd-accent)]/35 ring-offset-1 ring-offset-transparent",
                           FEATURE_TASK_LIST_RANK &&
                             taskListRankFocusClass(
                               rankFocusTaskId === task.id,
                             ),
                           agendaFlashTaskId === task.id &&
-                            "ring-2 ring-[#3182F6]/50 ring-offset-2 ring-offset-white",
+                            "ring-2 ring-[var(--totd-accent)]/50 ring-offset-2 ring-offset-white",
                         )}
                       >
                         {canDrag ? (
@@ -3040,7 +3046,7 @@ export function TodayPanel({
                               ),
                             )
                           }
-                          className="mt-[2px] size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                          className="mt-[2px] size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[var(--totd-accent)] data-checked:bg-[var(--totd-accent)]"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-2">
@@ -3092,8 +3098,8 @@ export function TodayPanel({
                                       ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                     inProgressNow
-                                      ? "bg-[#6E44FF] text-white shadow-[0_2px_8px_rgba(110,68,255,0.32)]"
-                                      : "bg-[#F3EEFF] text-[#6E44FF]",
+                                      ? "bg-[var(--totd-accent)] text-white shadow-[0_2px_8px_rgba(110,68,255,0.32)]"
+                                      : "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]",
                                   )}
                                   title={
                                     inProgressNow ? "지금 진행 중인 일정" : undefined
@@ -3118,8 +3124,8 @@ export function TodayPanel({
                                       ? "min-h-[26px] text-[11px]"
                                       : "h-[20px] text-[10px]",
                                     isOverdue
-                                      ? "bg-[#3182F6]/[0.11] font-semibold text-[#3B7CE0] dark:bg-[#4B8FFF]/18 dark:text-[#93BCFF]"
-                                      : "bg-[#3182F6]/[0.06] font-medium text-[#5A8AD6] dark:bg-[#4B8FFF]/10 dark:text-[#82ADEE]",
+                                      ? "bg-[var(--totd-accent)]/[0.11] font-semibold text-[var(--totd-accent-ink)] dark:bg-[var(--totd-accent)]/18 dark:text-[var(--totd-accent-light)]"
+                                      : "bg-[var(--totd-accent)]/[0.06] font-medium text-[var(--totd-accent-ink)] dark:bg-[var(--totd-accent)]/10 dark:text-[var(--totd-accent-light)]",
                                   )}
                                 >
                                   {dueLabel}
@@ -3143,8 +3149,8 @@ export function TodayPanel({
                                         ? "size-8 min-h-[32px] min-w-[32px] hover:bg-transparent"
                                         : "size-5 hover:bg-transparent",
                                       task.pinned
-                                        ? "text-[#3182F6]"
-                                        : "text-[#B0B8C1] hover:text-[#3182F6]",
+                                        ? "text-[var(--totd-accent)]"
+                                        : "text-[#B0B8C1] hover:text-[var(--totd-accent)]",
                                     )}
                                     disabled={isOptimistic || busy}
                                     onClick={() =>
@@ -3171,8 +3177,8 @@ export function TodayPanel({
                                     size="icon-xs"
                                     className={cn(
                                       desktopSplit
-                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]"
-                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#3182F6]",
+                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[var(--totd-accent)]"
+                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[var(--totd-accent)]",
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
@@ -3189,8 +3195,8 @@ export function TodayPanel({
                                     size="icon-xs"
                                     className={cn(
                                       desktopSplit
-                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]"
-                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[#1B64DA]",
+                                        ? "size-8 min-h-[32px] min-w-[32px] text-[#B0B8C1] hover:bg-transparent hover:text-[var(--totd-blue-press)]"
+                                        : "size-5 text-[#B0B8C1] hover:bg-transparent hover:text-[var(--totd-blue-press)]",
                                       task.pinned &&
                                         "hidden group-hover:inline-flex",
                                     )}
@@ -3216,7 +3222,7 @@ export function TodayPanel({
                             )}
                           >
                             <div className="flex min-w-0 items-center gap-1">
-                              <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[#F2F4F6] p-[2px] dark:bg-white/[0.06]">
+                              <div className="inline-flex items-center gap-[2px] rounded-[7px] bg-[var(--totd-gray-100)] p-[2px] dark:bg-white/[0.06]">
                                 {STATUS_CYCLE.map((status) => {
                                   const active = task.status === status;
                                   return (
@@ -3232,7 +3238,7 @@ export function TodayPanel({
                                         )
                                       }
                                       className={cn(
-                                        "inline-flex items-center justify-center rounded-[5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3182F6]/35",
+                                        "inline-flex items-center justify-center rounded-[5px] leading-none font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--totd-accent)]/35",
                                         desktopSplit
                                           ? "min-h-[26px] px-2 text-[11px]"
                                           : "h-[20px] px-2 text-[10.5px]",
@@ -3240,8 +3246,8 @@ export function TodayPanel({
                                           ? status === "done"
                                             ? "bg-[#E8F6F0] text-[#1D8560] ring-1 ring-[#1D8560]/12 dark:bg-[#1D8560]/22 dark:text-[#6FD4AE] dark:ring-[#6FD4AE]/20"
                                             : status === "doing"
-                                              ? "bg-[#E9F2FF] text-[#2A6FE0] ring-1 ring-[#3182F6]/14 dark:bg-[#3182F6]/22 dark:text-[#8BB8FF] dark:ring-[#4B8FFF]/25"
-                                              : "bg-white text-[#333D4B] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.04] dark:bg-[#252B36] dark:text-[#E8ECF2] dark:ring-white/[0.06]"
+                                              ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] ring-1 ring-[var(--totd-accent)]/14 dark:bg-[var(--totd-accent)]/22 dark:text-[var(--totd-accent-light)] dark:ring-[var(--totd-accent)]/25"
+                                              : "bg-white text-[#333D4B] shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.04] dark:bg-[var(--totd-hover)] dark:text-[#E8ECF2] dark:ring-white/[0.06]"
                                           : "text-[#9AA3AE] hover:text-[#55606E] dark:text-[#A3AEB9] dark:hover:text-[#E8ECF2]",
                                       )}
                                     >
@@ -3336,9 +3342,9 @@ export function TodayPanel({
                                 className={cn(
                                   "inline-flex h-[22px] items-center justify-center rounded-[5px] px-2 text-[10.5px] leading-none font-semibold transition-colors",
                                   task.priority === "urgent"
-                                    ? "bg-[#3182F6]/[0.14] text-[#2463CC] dark:bg-[#4B8FFF]/24 dark:text-[#98C1FF]"
+                                    ? "bg-[var(--totd-accent)]/[0.14] text-[var(--totd-accent-ink)] dark:bg-[var(--totd-accent)]/24 dark:text-[var(--totd-accent-light)]"
                                     : task.priority === "high"
-                                      ? "bg-[#3182F6]/[0.07] text-[#4E82D6] dark:bg-[#4B8FFF]/12 dark:text-[#84AFF0]"
+                                      ? "bg-[var(--totd-accent)]/[0.07] text-[var(--totd-accent-ink)] dark:bg-[var(--totd-accent)]/12 dark:text-[var(--totd-accent-light)]"
                                       : "text-[#A3ACB7] hover:bg-black/[0.04] hover:text-[#4E5968] dark:text-[#A3AEB9] dark:hover:bg-white/[0.08] dark:hover:text-[#E8ECF2]",
                                 )}
                                 title="클릭해서 중요도 변경 (일반 → 중요 → 긴급)"
@@ -3369,7 +3375,7 @@ export function TodayPanel({
                                 maxLength={2000}
                                 placeholder="링크/메모 붙여넣기 · Enter 저장"
                                 aria-label={`${task.title} 링크/메모`}
-                                className="h-6 min-w-0 flex-1 rounded-md border-0 bg-[#F2F4F6] px-1.5 text-[11px] shadow-none dark:bg-white/[0.06] dark:text-[#E8ECF2]"
+                                className="h-6 min-w-0 flex-1 rounded-md border-0 bg-[var(--totd-gray-100)] px-1.5 text-[11px] shadow-none dark:bg-white/[0.06] dark:text-[#E8ECF2]"
                               />
                               <button
                                 type="button"
@@ -3403,7 +3409,7 @@ export function TodayPanel({
         )}
 
         {!isPlanBlocksView && FEATURE_TASK_WORK_DESK && !desktopSplit ? (
-          <div className="mx-2 mt-3 space-y-1.5 border-t border-[#F2F4F6] pt-3 pb-1">
+          <div className="mx-2 mt-3 space-y-1.5 border-t border-[var(--totd-border)] pt-3 pb-1">
             <div className="flex items-center justify-between px-1">
               <p className="text-[11px] font-bold tracking-wide text-[#8B95A1]">
                 다가오는 일시 · 마감
@@ -3415,14 +3421,14 @@ export function TodayPanel({
                     setPeekDate(day.date);
                     setDueSheetOpen(true);
                   }}
-                  className="text-[11px] font-bold text-[#3182F6]"
+                  className="text-[11px] font-bold text-[var(--totd-accent)]"
                 >
                   미니달력 열기
                 </button>
               ) : null}
             </div>
             {upcomingBlocks.length === 0 ? (
-              <p className="rounded-lg bg-[#F9FAFB] px-2.5 py-2 text-[11.5px] text-[#B0B8C1]">
+              <p className="rounded-lg bg-[var(--totd-gray-50)] px-2.5 py-2 text-[11.5px] text-[#B0B8C1]">
                 예정된 일시나 마감 업무가 없어요
               </p>
             ) : (
@@ -3451,22 +3457,22 @@ export function TodayPanel({
                       setDueSheetOpen(true);
                     }}
                     className={cn(
-                      "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[#F2F4F6]",
+                      "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--totd-gray-100)]",
                       overdue
-                        ? "bg-[#F2F8FF]"
+                        ? "bg-[var(--totd-accent-wash-2)]"
                         : showSchedPrimary
-                          ? "bg-[#F8F5FF]"
-                          : "bg-[#F9FAFB]",
+                          ? "bg-[var(--totd-accent-soft)]"
+                          : "bg-[var(--totd-gray-50)]",
                     )}
                   >
                     <span
                       className={cn(
                         "shrink-0 text-[11px] font-bold tabular-nums",
                         overdue
-                          ? "text-[#1B64DA]"
+                          ? "text-[var(--totd-blue-press)]"
                           : showSchedPrimary
-                            ? "text-[#6E44FF]"
-                            : "text-[#3182F6]",
+                            ? "text-[var(--totd-accent-ink)]"
+                            : "text-[var(--totd-accent)]",
                       )}
                     >
                       {showSchedPrimary
@@ -3485,7 +3491,7 @@ export function TodayPanel({
       </div>
 
       {!isPlanBlocksView ? (
-      <div className="mt-auto space-y-3 border-t border-[#F2F4F6] px-5 py-4">
+      <div className="mt-auto space-y-3 border-t border-[var(--totd-border)] px-5 py-4">
         {isPlanningDay ? (
           <p className="text-center text-[12px] text-[#8B95A1]">
             미리보기 모드 · 위 화살표로 날짜를 옮길 수 있어요

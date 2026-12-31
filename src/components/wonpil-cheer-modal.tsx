@@ -55,7 +55,7 @@ export function WonpilCheerModal({ open, doneCount, busy, onConfirm }: Props) {
         role="dialog"
         aria-modal="true"
         className={cn(
-          "relative z-[1] w-full max-w-[380px] rounded-[24px] bg-white p-5 shadow-[0_20px_56px_rgba(0,0,0,0.16)] transition-all duration-200 dark:bg-[#1B1F26]",
+          "relative z-[1] w-full max-w-[380px] rounded-[24px] bg-white p-5 shadow-[0_20px_56px_rgba(0,0,0,0.16)] transition-all duration-200 dark:bg-[var(--card)]",
           visible ? "scale-100 opacity-100" : "scale-[0.96] opacity-0",
         )}
       >

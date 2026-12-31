@@ -42,20 +42,20 @@ import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const FIELD_CLASS =
-  "w-full rounded-lg bg-white px-3 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]";
+  "w-full rounded-lg bg-white px-3 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[var(--totd-accent)]";
 
 const SMALL_BTN =
-  "inline-flex min-h-8 items-center gap-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition-colors disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]";
+  "inline-flex min-h-8 items-center gap-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition-colors disabled:cursor-default disabled:bg-[var(--totd-border)] disabled:text-[#6B7684]";
 
 /** 표 셀 공통 — border/ring 없이 inset box-shadow 1px 헤어라인으로 칸을 구분 */
 const CELL =
-  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_-1px_0_0_#E5E8EB,inset_0_-1px_0_#E5E8EB]";
+  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_-1px_0_0_var(--totd-border),inset_0_-1px_0_var(--totd-border)]";
 const CELL_LAST =
-  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_0_-1px_0_#E5E8EB]";
+  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_0_-1px_0_var(--totd-border)]";
 const HEAD_CELL =
-  "sticky top-0 z-10 bg-[#F2F4F6] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_-1px_0_0_#E5E8EB,inset_0_-1px_0_#E5E8EB]";
+  "sticky top-0 z-10 bg-[var(--totd-gray-100)] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_-1px_0_0_var(--totd-border),inset_0_-1px_0_var(--totd-border)]";
 const HEAD_CELL_LAST =
-  "sticky top-0 z-10 bg-[#F2F4F6] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_0_-1px_0_#E5E8EB]";
+  "sticky top-0 z-10 bg-[var(--totd-gray-100)] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_0_-1px_0_var(--totd-border)]";
 
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
 const TRAILING_PUNCT_RE = /[.,;:!?)\]]+$/;
@@ -163,7 +163,7 @@ function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mb-3 space-y-3 rounded-xl bg-[#F7F8FA] p-4"
+      className="mb-3 space-y-3 rounded-xl bg-[var(--totd-gray-50)] p-4"
     >
       <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-2">
         <label className="text-[11px] font-semibold text-[#6B7684]">단계</label>
@@ -250,14 +250,14 @@ function ItemForm({
         <button
           type="button"
           onClick={onCancel}
-          className={cn(SMALL_BTN, "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]")}
+          className={cn(SMALL_BTN, "bg-[var(--totd-border)] text-[#4E5968] hover:bg-[#D1D6DB]")}
         >
           취소
         </button>
         <button
           type="submit"
           disabled={!canSubmit}
-          className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
+          className={cn(SMALL_BTN, "bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]")}
         >
           {busy ? "저장 중…" : submitLabel}
         </button>
@@ -332,8 +332,8 @@ function RunbookTableRow({
     [item.linksText],
   );
 
-  const bodyBg = tinted ? "bg-[#F7F8FA]" : "bg-white";
-  const areaBg = tinted ? "bg-[#E3EBF7]" : "bg-[#EDF2FA]";
+  const bodyBg = tinted ? "bg-[var(--totd-gray-50)]" : "bg-white";
+  const areaBg = tinted ? "bg-[var(--totd-accent-soft)]" : "bg-[var(--totd-soft)]";
 
   function openMemo() {
     setMemoDraft(check?.memo ?? "");
@@ -386,7 +386,7 @@ function RunbookTableRow({
       {/* 시간 */}
       <td className={cn(CELL, bodyBg)}>
         {item.timeLabel ? (
-          <span className="inline-block rounded-md bg-[#EDF5FF] px-2 py-1 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[#3182F6] tabular-nums">
+          <span className="inline-block rounded-md bg-[var(--totd-soft)] px-2 py-1 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[var(--totd-accent)] tabular-nums">
             {item.timeLabel}
           </span>
         ) : null}
@@ -419,7 +419,7 @@ function RunbookTableRow({
               rows={2}
               maxLength={2000}
               placeholder="이 회차 메모 (칸을 벗어나면 저장)"
-              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
+              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[var(--totd-accent)]"
             />
           ) : check?.memo ? (
             <button
@@ -434,7 +434,7 @@ function RunbookTableRow({
             <button
               type="button"
               onClick={openMemo}
-              className="inline-flex min-h-8 items-center text-[12px] font-medium text-[#6B7684] transition-colors hover:text-[#3182F6]"
+              className="inline-flex min-h-8 items-center text-[12px] font-medium text-[#6B7684] transition-colors hover:text-[var(--totd-accent)]"
             >
               + 메모
             </button>
@@ -482,7 +482,7 @@ function RunbookTableRow({
               rows={3}
               maxLength={4000}
               placeholder={"https://example.com\n한 줄에 하나씩"}
-              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug break-all text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
+              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug break-all text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[var(--totd-accent)]"
             />
             <div className="mt-1 flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium text-[#6B7684]">
@@ -492,7 +492,7 @@ function RunbookTableRow({
                 <button
                   type="button"
                   onClick={cancelLinkEdit}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#F2F4F6] px-2 py-1 text-[11px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[var(--totd-gray-100)] px-2 py-1 text-[11px] font-semibold text-[#4E5968] transition-colors hover:bg-[var(--totd-border)]"
                 >
                   취소
                 </button>
@@ -500,7 +500,7 @@ function RunbookTableRow({
                   type="button"
                   disabled={linkSaving}
                   onClick={() => void commitLinks()}
-                  className="inline-flex min-h-8 items-center rounded-lg bg-[#3182F6] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B64DA] disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[var(--totd-accent)] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[var(--totd-blue-press)] disabled:cursor-default disabled:bg-[var(--totd-border)] disabled:text-[#6B7684]"
                 >
                   {linkSaving ? "저장 중…" : "저장"}
                 </button>
@@ -532,7 +532,7 @@ function RunbookTableRow({
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title="새 탭에서 열기"
-                            className="min-w-0 text-[12px] leading-snug font-medium break-all text-[#3182F6] underline decoration-[#3182F6]/40 underline-offset-2 hover:text-[#1B64DA]"
+                            className="min-w-0 text-[12px] leading-snug font-medium break-all text-[var(--totd-accent)] underline decoration-[var(--totd-accent)]/40 underline-offset-2 hover:text-[var(--totd-blue-press)]"
                           >
                             {part.value}
                           </a>
@@ -547,7 +547,7 @@ function RunbookTableRow({
                               "inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] leading-none font-semibold transition-colors",
                               copiedUrl === part.href
                                 ? "bg-[#E8F6F0] text-[#1D8560]"
-                                : "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB] hover:text-[#3182F6]",
+                                : "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)] hover:text-[var(--totd-accent)]",
                             )}
                           >
                             {copiedUrl === part.href ? (
@@ -571,7 +571,7 @@ function RunbookTableRow({
               onClick={startLinkEdit}
               aria-label="링크 편집"
               title="링크 편집"
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]"
             >
               <Pencil className="size-4" />
             </button>
@@ -583,12 +583,12 @@ function RunbookTableRow({
       <td className={cn(editMode ? CELL : CELL_LAST, bodyBg)}>
         <div className="space-y-2">
           {item.note ? (
-            <p className="rounded-lg bg-[#FFF8F0] px-2 py-1 text-[12px] leading-snug font-medium break-words whitespace-pre-wrap text-[#B26A00]">
+            <p className="rounded-lg bg-[var(--totd-warm-soft)] px-2 py-1 text-[12px] leading-snug font-medium break-words whitespace-pre-wrap text-[var(--totd-warm-ink)]">
               ⚠ {item.note}
             </p>
           ) : null}
           {item.templateCopyText ? (
-            <div className="flex items-start gap-2 rounded-lg bg-[#F2F4F6] px-2 py-2">
+            <div className="flex items-start gap-2 rounded-lg bg-[var(--totd-gray-100)] px-2 py-2">
               <p className="min-w-0 flex-1 text-[12px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
                 {item.templateCopyText}
               </p>
@@ -600,7 +600,7 @@ function RunbookTableRow({
                   "inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
                   copied
                     ? "bg-[#E8F6F0] text-[#1D8560]"
-                    : "bg-white text-[#3182F6] hover:bg-[#EBF4FF]",
+                    : "bg-white text-[var(--totd-accent)] hover:bg-[var(--totd-soft)]",
                 )}
               >
                 {copied ? (
@@ -625,7 +625,7 @@ function RunbookTableRow({
               onClick={onMoveUp}
               aria-label="위로"
               title="위로"
-              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:cursor-default disabled:hover:bg-transparent"
             >
               <ArrowUp className="size-4" />
             </button>
@@ -635,7 +635,7 @@ function RunbookTableRow({
               onClick={onMoveDown}
               aria-label="아래로"
               title="아래로"
-              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:cursor-default disabled:hover:bg-transparent"
             >
               <ArrowDown className="size-4" />
             </button>
@@ -645,7 +645,7 @@ function RunbookTableRow({
               onClick={onEdit}
               aria-label="수정"
               title="수정"
-              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:cursor-default disabled:hover:bg-transparent"
             >
               <Pencil className="size-4" />
             </button>
@@ -699,7 +699,7 @@ function TsvImportDialog({
         className="flex max-h-[min(90vh,680px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 bg-[#F7F8FA] px-4 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 bg-[var(--totd-gray-50)] px-4 py-4">
           <div className="min-w-0">
             <h2 className="text-[16px] font-semibold text-[#191F28]">
               시트 붙여넣기(TSV)
@@ -712,7 +712,7 @@ function TsvImportDialog({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] hover:bg-[#E5E8EB]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] hover:bg-[var(--totd-border)]"
             aria-label="닫기"
           >
             <X className="size-4" />
@@ -770,20 +770,20 @@ function TsvImportDialog({
           />
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#3182F6] tabular-nums">
+            <span className="text-[12px] font-semibold text-[var(--totd-accent)] tabular-nums">
               인식된 항목 {parsed.rows.length}개
               {parsed.skipped > 0 ? ` · 건너뜀 ${parsed.skipped}개` : ""}
             </span>
           </div>
 
           {preview.length > 0 ? (
-            <ul className="mt-2 space-y-2 rounded-xl bg-[#F7F8FA] px-3 py-3">
+            <ul className="mt-2 space-y-2 rounded-xl bg-[var(--totd-gray-50)] px-3 py-3">
               {preview.map((row, i) => (
                 <li
                   key={i}
                   className="flex items-start gap-2 text-[12px] leading-snug text-[#4E5968]"
                 >
-                  <span className="shrink-0 rounded-md bg-[#EDF5FF] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[#3182F6]">
+                  <span className="shrink-0 rounded-md bg-[var(--totd-soft)] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[var(--totd-accent)]">
                     {EXAM_RUNBOOK_PHASE_LABEL[row.phase]}
                   </span>
                   <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
@@ -803,7 +803,7 @@ function TsvImportDialog({
             type="button"
             disabled={busy || parsed.rows.length === 0}
             onClick={() => void onImport(text, phase)}
-            className="mt-3 w-full rounded-xl bg-[#3182F6] py-3 text-[13px] font-semibold text-white disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]"
+            className="mt-3 w-full rounded-xl bg-[var(--totd-accent)] py-3 text-[13px] font-semibold text-white disabled:cursor-default disabled:bg-[var(--totd-border)] disabled:text-[#6B7684]"
           >
             {busy
               ? "가져오는 중…"
@@ -1241,7 +1241,7 @@ export function ExamRunbookView({
               SMALL_BTN,
               editMode
                 ? "bg-[#191F28] text-white"
-                : "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]",
+                : "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]",
             )}
           >
             {editMode ? "편집 완료" : "편집"}
@@ -1252,7 +1252,7 @@ export function ExamRunbookView({
               setEditingId(null);
               setAdding(true);
             }}
-            className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
+            className={cn(SMALL_BTN, "bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]")}
           >
             <Plus className="size-4" />
             항목 추가
@@ -1262,7 +1262,7 @@ export function ExamRunbookView({
             onClick={() => setTsvOpen(true)}
             className={cn(
               SMALL_BTN,
-              "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]",
+              "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]",
             )}
           >
             시트 붙여넣기(TSV)
@@ -1288,8 +1288,8 @@ export function ExamRunbookView({
               className={cn(
                 "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors",
                 active
-                  ? "bg-[#3182F6] text-white"
-                  : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                  ? "bg-[var(--totd-accent)] text-white"
+                  : "bg-[var(--totd-gray-100)] text-[#6B7684] hover:bg-[var(--totd-border)]",
               )}
             >
               <span>{p.label}</span>
@@ -1297,7 +1297,7 @@ export function ExamRunbookView({
                 className={cn(
                   "rounded-md px-2 py-1 text-[11px] leading-none font-semibold tabular-nums",
                   active
-                    ? "bg-white text-[#3182F6]"
+                    ? "bg-white text-[var(--totd-accent)]"
                     : "bg-white text-[#6B7684]",
                 )}
               >
@@ -1309,7 +1309,7 @@ export function ExamRunbookView({
       </div>
 
       {toast ? (
-        <p className="mb-2 shrink-0 rounded-xl bg-[#EDF5FF] px-3 py-2 text-center text-[12px] font-semibold text-[#3182F6]">
+        <p className="mb-2 shrink-0 rounded-xl bg-[var(--totd-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[var(--totd-accent)]">
           {toast}
         </p>
       ) : null}
@@ -1328,7 +1328,7 @@ export function ExamRunbookView({
         ) : null}
 
         {items.length === 0 && !adding ? (
-          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-10 text-center">
+          <div className="rounded-2xl bg-[var(--totd-gray-50)] px-4 py-10 text-center">
             <p className="text-[14px] font-semibold text-[#191F28]">
               런북이 비어 있어요
             </p>
@@ -1348,7 +1348,7 @@ export function ExamRunbookView({
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
+                className={cn(SMALL_BTN, "bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]")}
               >
                 <Plus className="size-4" />
                 항목 추가
@@ -1358,7 +1358,7 @@ export function ExamRunbookView({
                 onClick={() => setTsvOpen(true)}
                 className={cn(
                   SMALL_BTN,
-                  "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]",
+                  "bg-[var(--totd-border)] text-[#4E5968] hover:bg-[#D1D6DB]",
                 )}
               >
                 시트 붙여넣기(TSV)
@@ -1368,7 +1368,7 @@ export function ExamRunbookView({
         ) : null}
 
         {items.length > 0 && activeList.length === 0 && !adding ? (
-          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-6 text-center">
+          <div className="rounded-2xl bg-[var(--totd-gray-50)] px-4 py-6 text-center">
             <p className="text-[13px] font-semibold text-[#191F28]">
               {EXAM_RUNBOOK_PHASE_LABEL[activePhase]} 단계에는 아직 항목이
               없어요
@@ -1381,7 +1381,7 @@ export function ExamRunbookView({
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
+                className={cn(SMALL_BTN, "bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]")}
               >
                 <Plus className="size-4" />
                 항목 추가
@@ -1391,7 +1391,7 @@ export function ExamRunbookView({
                 onClick={() => setTsvOpen(true)}
                 className={cn(
                   SMALL_BTN,
-                  "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]",
+                  "bg-[var(--totd-border)] text-[#4E5968] hover:bg-[#D1D6DB]",
                 )}
               >
                 시트 붙여넣기(TSV)
@@ -1440,7 +1440,7 @@ export function ExamRunbookView({
                       <tr key={row.item.id}>
                         <td
                           colSpan={columnCount}
-                          className="bg-[#F8FBFF] p-4 shadow-[inset_0_-1px_0_#E5E8EB]"
+                          className="bg-[var(--totd-accent-wash)] p-4 shadow-[inset_0_-1px_0_var(--totd-border)]"
                         >
                           <ItemForm
                             key={row.item.id}
