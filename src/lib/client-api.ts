@@ -290,6 +290,24 @@ export async function patchExamTaskMemo(
   );
 }
 
+/** 메모패드 자동저장 — 마지막 메모를 덮어쓴다 */
+export async function saveExamTaskMemoPad(
+  taskId: string,
+  memoBody: string,
+): Promise<void> {
+  await parse(
+    await fetch("/api/exam", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        action: "save_memo",
+        taskId,
+        memoBody,
+      }),
+    }),
+  );
+}
+
 export async function patchExamTaskLogStatus(
   taskId: string,
   statusChipId: string,

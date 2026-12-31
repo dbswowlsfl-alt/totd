@@ -98,10 +98,6 @@ import {
   useTaskListRankKeyboard,
 } from "@/components/task-list-rank";
 import { isPlanMealTask } from "@/lib/plan-meal";
-import {
-  isTaskPlacedOnPlan,
-  planBlockTimeLabel,
-} from "@/lib/desktop-agenda";
 import { PlanRunPrompt } from "@/components/plan-run-prompt";
 import { TodayPlanBlocksPanel } from "@/components/today-plan-blocks-panel";
 import {
@@ -1377,6 +1373,13 @@ export function TodayPanel({
     [canEditTasks, day.date, patchTaskOptimistic, run, syncTaskDetails],
   );
 
+  function restorePlanMeal() {
+    if (!canEditTasks) return;
+    void run(() =>
+      postDay({ action: "restore_plan_meal", date: day.date }),
+    );
+  }
+
   const applyAddToPlanPool = useCallback(
     (taskId: string) => {
       if (!canEditTasks) return;
@@ -1887,6 +1890,8 @@ export function TodayPanel({
       onScheduleChange={applyScheduledFromPlan}
       onUnplace={applyUnplaceFromPlan}
       onDismissFromPool={applyDismissFromPlanPool}
+      mealSkipped={Boolean(day.planMealSkipped)}
+      onRestoreMeal={restorePlanMeal}
       onAddToPool={desktopSplit ? applyAddToPlanPool : undefined}
       onDuplicatePlanBlock={duplicatePlanBlockAt}
       onResetPlanLayout={resetPlanLayout}
@@ -2910,11 +2915,6 @@ export function TodayPanel({
                       sectionForTask(dragSource!, day.date) ===
                         sectionForTask(task, day.date);
 
-                    const planTimeBadge =
-                      desktopSplit && FEATURE_TODAY_PLAN_BLOCKS
-                        ? planBlockTimeLabel(task)
-                        : null;
-
                     return (
                       <li
                         key={task.id}
@@ -3057,38 +3057,7 @@ export function TodayPanel({
                                 desktopSplit ? "min-h-[26px]" : "h-[20px]",
                               )}
                             >
-                              {planTimeBadge ? (
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center rounded-[5px] bg-[#E8F1FF] px-1.5 font-semibold tabular-nums text-[#3182F6]",
-                                    desktopSplit
-                                      ? "min-h-[26px] text-[11px]"
-                                      : "h-[20px] text-[10px]",
-                                  )}
-                                >
-                                  {planTimeBadge}
-                                </span>
-                              ) : desktopSplit &&
-                                FEATURE_TODAY_PLAN_BLOCKS &&
-                                task.status !== "done" &&
-                                !isTaskPlacedOnPlan(task) &&
-                                !scheduledLabel ? (
-                                <span
-                                  className={cn(
-                                    "inline-flex items-center rounded-[5px] bg-[#F2F4F6] px-1.5 font-medium text-[#B0B8C1]",
-                                    desktopSplit
-                                      ? "min-h-[26px] text-[11px]"
-                                      : "h-[20px] text-[10px]",
-                                  )}
-                                >
-                                  미배치
-                                </span>
-                              ) : null}
-                              {scheduledLabel &&
-                              !(
-                                desktopSplit &&
-                                (planTimeBadge || isTaskPlacedOnPlan(task))
-                              ) ? (
+                              {scheduledLabel ? (
                                 <span
                                   className={cn(
                                     "inline-flex items-center gap-1 rounded-md px-1.5 leading-none font-semibold tabular-nums",

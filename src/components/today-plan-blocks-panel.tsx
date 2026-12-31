@@ -10,7 +10,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { ChevronRight, GripVertical, X } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, X } from "lucide-react";
 import {
   DEFAULT_PLAN_DAY_START,
   PLAN_EVENING_END,
@@ -48,13 +48,12 @@ import type {
 import { softLabelBlockStyle } from "@/lib/task-label-colors";
 import type { Task } from "@/lib/types";
 import { compareTasksForList } from "@/lib/task-order";
-import { formatNowKstHms, todayKeyKst } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const TIMELINE_START = DEFAULT_PLAN_DAY_START;
 const MIN_PX_PER_SLOT = 13;
-const DESKTOP_MIN_BLOCK_PX = 16;
-const DESKTOP_MIN_PX_PER_SLOT = 18;
+const DESKTOP_MIN_BLOCK_PX = 32;
+const DESKTOP_MIN_PX_PER_SLOT = 32;
 const TIMELINE_PAD_SLOTS = 0.5;
 
 type LabelInfo = { name: string; color: string };
@@ -80,6 +79,9 @@ type Props = {
   onUnplace: (taskId: string) => void | Promise<void>;
   /** 왼쪽 풀에서 제거(🍙은 할 일 삭제, 그 외 plan_blocks 해제) */
   onDismissFromPool?: (taskId: string) => void | Promise<void>;
+  /** 오늘 식사(🍙) 생략 상태 — 명시적 복원 버튼 표시 */
+  mealSkipped?: boolean;
+  onRestoreMeal?: () => void | Promise<void>;
   /** 가운데 할 일 목록에서 풀로 끌어오기 */
   onAddToPool?: (taskId: string) => void | Promise<void>;
   onDuplicatePlanBlock: (
@@ -155,7 +157,7 @@ function PlanTimelineTitle({
       <span
         className={cn(
           "min-w-0 flex-1 text-center leading-none",
-          done && "opacity-60 line-through",
+          done && "text-[#6B7684] line-through",
         )}
       >
         {title}
@@ -165,8 +167,9 @@ function PlanTimelineTitle({
   return (
     <span
       className={cn(
-        "min-w-0 flex-1 block text-[11px] leading-snug",
-        done && "line-through opacity-70",
+        "min-w-0 flex-1 block leading-tight",
+        desktopLayout ? "text-[12px]" : "text-[11px] leading-snug",
+        done && "text-[#6B7684] line-through",
         desktopLayout
           ? "line-clamp-2 break-words whitespace-normal"
           : narrow
@@ -190,6 +193,8 @@ export function TodayPlanBlocksPanel({
   onScheduleChange,
   onUnplace,
   onDismissFromPool,
+  mealSkipped = false,
+  onRestoreMeal,
   onAddToPool,
   onDuplicatePlanBlock,
   onResetPlanLayout,
@@ -259,6 +264,9 @@ export function TodayPlanBlocksPanel({
     setEveningMode(true);
   }, [planLayoutHints?.eveningTimelineDefault, viewDay, workScheduleLabel]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  /** 풀 칩을 클릭해 선택한 뒤 타임라인 칸을 클릭하면 바로 배치 (Esc 취소) */
+  const [armedTaskId, setArmedTaskId] = useState<string | null>(null);
+  const [poolBarOpen, setPoolBarOpen] = useState(true);
   const [clipboard, setClipboard] = useState<PlanClipboard | null>(null);
   const [pasteSlot, setPasteSlot] = useState<PasteSlot | null>(null);
   /** Ctrl+C/X 후 타임라인 탭으로 붙일 위치 확정 */
@@ -474,33 +482,7 @@ export function TodayPlanBlocksPanel({
     [topForMinutes],
   );
 
-  const [nowHm, setNowHm] = useState(() => formatNowKstHms().slice(0, 5));
-  useEffect(() => {
-    const tick = () => setNowHm(formatNowKstHms().slice(0, 5));
-    tick();
-    const id = window.setInterval(tick, 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const showNowMarker =
-    !desktopLayout &&
-    viewDay === todayKeyKst() &&
-    hmToMinutes(nowHm) >= dayStart &&
-    hmToMinutes(nowHm) <= dayEnd;
-
-  const scrollTimelineToNow = useCallback(() => {
-    if (!showNowMarker) return;
-    const el = timelineScrollRef.current;
-    if (!el) return;
-    const y = topForHm(nowHm);
-    el.scrollTop = Math.max(0, y - el.clientHeight / 3);
-  }, [nowHm, showNowMarker, topForHm]);
-
-  useEffect(() => {
-    if (!desktopLayout || !showNowMarker) return;
-    const id = window.setTimeout(scrollTimelineToNow, 400);
-    return () => window.clearTimeout(id);
-  }, [desktopLayout, showNowMarker, scrollTimelineToNow, viewDay]);
+  // 현재 시각 빨간 줄·라벨은 타임라인에서 그리지 않는다 (겹침·잘림 방지)
 
   const heightForBlocks = useCallback(
     (blocks: number) => blocks * pxPerSlot,
@@ -543,7 +525,8 @@ export function TodayPlanBlocksPanel({
   const applyTaskAtTimelinePoint = useCallback(
     (taskId: string, offsetY: number, clientX: number) => {
       const task = tasks.find((t) => t.id === taskId);
-      if (!task || isPlanMealTask(task)) return false;
+      // 🍙 식사 블록도 드래그·클릭 배치 가능해야 한다
+      if (!task) return false;
 
       const durationMin = durationMinForTask(task);
       const laneFromX = laneIndexFromClientX(clientX);
@@ -852,6 +835,20 @@ export function TodayPlanBlocksPanel({
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [canEdit, selectedTaskId, taskById]);
 
+  // 클릭 배치 선택 — Esc로 취소. 풀에서 사라진 선택은 파생값으로 무시
+  const activeArmedId =
+    armedTaskId && poolTasks.some((t) => t.id === armedTaskId)
+      ? armedTaskId
+      : null;
+  useEffect(() => {
+    if (!activeArmedId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setArmedTaskId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeArmedId]);
+
   const onTimelinePickPasteSlot = useCallback(
     (clientY: number, clientX: number) => {
       if (!clipboardRef.current) return;
@@ -1089,15 +1086,19 @@ export function TodayPlanBlocksPanel({
           setSelectedTaskId(p.taskId);
         }}
         className={cn(
-          "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          "group absolute flex flex-col overflow-hidden rounded-md border font-semibold",
+          desktopLayout ? "px-2 py-1 text-[12px]" : "px-1.5 py-1 text-[11px]",
           selected && "z-20 ring-1 ring-[#3182F6]",
           cutPending && "border-dashed opacity-45",
-          done && !opts?.preview && "opacity-50 saturate-75",
+          done &&
+            !opts?.preview &&
+            "border-[#E5E8EB] bg-[#F2F4F6] text-[#6B7684]",
           opts?.preview &&
             "pointer-events-none border-dashed border-[#3182F6] bg-[#3182F6]/12 opacity-95 shadow-sm",
           meal &&
             "border-[#F5D9A8] bg-[#FFF8ED] text-[#5C4030] text-[14px] leading-none",
           !opts?.preview &&
+            !done &&
             !customStyle &&
             !meal &&
             (auto
@@ -1111,7 +1112,9 @@ export function TodayPlanBlocksPanel({
             heightForBlocks(blocks),
           ),
           ...laneBoxStyle(lay.lane, lay.laneCount),
-          ...customStyle,
+          ...(done && !opts?.preview
+            ? { backgroundColor: "#F2F4F6", borderColor: "#E5E8EB", color: "#6B7684" }
+            : customStyle),
         }}
       >
         <div className="flex min-h-0 items-start gap-0.5">
@@ -1177,17 +1180,23 @@ export function TodayPlanBlocksPanel({
           setSelectedTaskId(f.taskId);
         }}
         className={cn(
-          "group absolute flex flex-col overflow-hidden rounded-md border px-1.5 py-1 text-[11px] font-semibold",
+          "group absolute flex flex-col overflow-hidden rounded-md border font-semibold",
+          desktopLayout ? "px-2 py-1 text-[12px]" : "px-1.5 py-1 text-[11px]",
           selected && "z-20 ring-2 ring-[#6E44FF] ring-offset-1",
           cutPending && "border-dashed opacity-45",
-          fixedDone && "opacity-50 saturate-75",
-          !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
+          fixedDone && "border-[#E5E8EB] bg-[#F2F4F6] text-[#6B7684]",
+          !fixedDone && !customStyle && "border-[#D4C4FF] bg-[#F3EEFF] text-[#5B35D5]",
         )}
         style={{
           top: topForMinutes(f.start),
-          height: Math.max(MIN_PX_PER_SLOT - 2, heightForMinutes(durationMin)),
+          height: Math.max(
+            desktopLayout ? DESKTOP_MIN_BLOCK_PX : MIN_PX_PER_SLOT - 2,
+            heightForMinutes(durationMin),
+          ),
           ...laneBoxStyle(lay.lane, lay.laneCount),
-          ...customStyle,
+          ...(fixedDone
+            ? { backgroundColor: "#F2F4F6", borderColor: "#E5E8EB", color: "#6B7684" }
+            : customStyle),
         }}
       >
         <div className="flex min-h-0 items-start gap-0.5">
@@ -1269,15 +1278,27 @@ export function TodayPlanBlocksPanel({
           </p>
         </div>
       ) : null}
-      {canEdit ? (
+      {canEdit || (mealSkipped && onRestoreMeal) ? (
         <div className="flex shrink-0 items-center justify-end gap-1 border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
-          <button
-            type="button"
-            onClick={requestResetPlanLayout}
-            className="min-h-[32px] rounded-md px-2.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
-          >
-            재배치
-          </button>
+          {mealSkipped && onRestoreMeal ? (
+            <button
+              type="button"
+              onClick={() => void onRestoreMeal()}
+              className="min-h-[32px] rounded-md px-2.5 text-[11px] font-semibold text-[#B07A2A] hover:bg-[#FFF8ED]"
+              title="오늘 식사(🍙) 블록을 다시 풀에 넣기"
+            >
+              🍙 식사 다시 넣기
+            </button>
+          ) : null}
+          {canEdit ? (
+            <button
+              type="button"
+              onClick={requestResetPlanLayout}
+              className="min-h-[32px] rounded-md px-2.5 text-[11px] font-semibold text-[#8B95A1] hover:bg-[#F2F4F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+            >
+              재배치
+            </button>
+          ) : null}
         </div>
       ) : null}
       {empty ? (
@@ -1289,15 +1310,130 @@ export function TodayPlanBlocksPanel({
       ) : (
         <div
           className={cn(
-            "grid min-h-0 flex-1 divide-x divide-[#F2F4F6] transition-[grid-template-columns] duration-200 ease-out",
-            poolCollapsed
-              ? "grid-cols-[28px_minmax(0,1fr)]"
-              : desktopLayout
-                ? "grid-cols-[minmax(7.5rem,40%)_minmax(0,1fr)]"
-                : "grid-cols-[minmax(0,38%)_minmax(0,1fr)]",
+            "min-h-0 flex-1 transition-[grid-template-columns] duration-200 ease-out",
+            desktopLayout
+              ? "flex flex-col"
+              : cn(
+                  "grid divide-x divide-[#F2F4F6]",
+                  poolCollapsed
+                    ? "grid-cols-[28px_minmax(0,1fr)]"
+                    : "grid-cols-[minmax(0,38%)_minmax(0,1fr)]",
+                ),
           )}
         >
-          {poolCollapsed ? (
+          {desktopLayout ? (
+            <div
+              className="shrink-0 border-b border-[#F2F4F6] bg-[#FAFBFC] px-2 py-1.5 dark:border-white/[0.08] dark:bg-[#14161c]"
+              aria-label="대기 할 일"
+              {...poolDropHandlers}
+            >
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPoolBarOpen((v) => !v)}
+                  aria-expanded={poolBarOpen}
+                  className="flex shrink-0 items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-semibold text-[#6B7684] hover:bg-[#EFF2F6]"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 transition-transform",
+                      !poolBarOpen && "-rotate-90",
+                    )}
+                  />
+                  대기 할 일
+                  <span className="rounded bg-[#E8F1FF] px-1 text-[10px] font-bold text-[#3182F6] tabular-nums">
+                    {poolTasks.length}
+                  </span>
+                </button>
+                <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#B0B8C1]">
+                  칩 클릭 → 타임라인 칸 클릭으로 배치 · 끌어다 놓아도 돼요
+                </span>
+              </div>
+              {poolBarOpen ? (
+                <ul className="mt-1 flex flex-wrap items-center gap-1">
+                  {poolTasks.length === 0 ? (
+                    <li className="px-1 py-1 text-[11px] text-[#B0B8C1]">
+                      비어 있어요
+                    </li>
+                  ) : (
+                    poolTasks.map((task) => {
+                      const meal = isPlanMealTask(task);
+                      const label = task.labelId
+                        ? labelById.get(task.labelId)
+                        : undefined;
+                      const armed = activeArmedId === task.id;
+                      return (
+                        <li key={task.id} className="flex items-center">
+                          <button
+                            type="button"
+                            {...dragMimeHandlers(task.id)}
+                            disabled={!canEdit}
+                            onClick={() => {
+                              if (!canEdit) return;
+                              if (activeArmedId === task.id) {
+                                setArmedTaskId(null);
+                              } else {
+                                setArmedTaskId(task.id);
+                                clearClipboard();
+                              }
+                            }}
+                            aria-pressed={armed}
+                            title={
+                              meal
+                                ? "🍙 식사 — 클릭 후 타임라인에 배치"
+                                : `${task.title} — 클릭 후 타임라인에 배치`
+                            }
+                            className={cn(
+                              "flex min-h-[28px] max-w-[240px] items-center gap-1 rounded-lg border border-transparent bg-white px-2 py-1 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
+                              meal &&
+                                "bg-[#FFF8ED] px-2.5 text-[15px] ring-[#F5D9A8]/80",
+                              !canEdit && "opacity-60",
+                              armed &&
+                                "bg-[#EDF5FF] ring-2 ring-[#3182F6]",
+                            )}
+                          >
+                            {meal ? (
+                              <span>{task.title}</span>
+                            ) : label ? (
+                              <span
+                                className="size-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: label.color }}
+                              />
+                            ) : (
+                              <GripVertical className="size-3 shrink-0 text-[#B0B8C1]" />
+                            )}
+                            {!meal ? (
+                              <span className="min-w-0 truncate">
+                                {task.title}
+                              </span>
+                            ) : null}
+                            {!meal && task.planBlocks && task.planBlocks > 0 ? (
+                              <span className="shrink-0 rounded bg-[#E8F1FF] px-1 text-[10px] font-bold text-[#3182F6] tabular-nums">
+                                {task.planBlocks}
+                              </span>
+                            ) : null}
+                          </button>
+                          {canEdit && onDismissFromPool ? (
+                            <button
+                              type="button"
+                              onClick={() => void onDismissFromPool(task.id)}
+                              className="ml-0.5 grid size-6 shrink-0 place-items-center rounded-md text-[#B0B8C1] transition-colors hover:bg-[#FFF1F1] hover:text-[#F04452]"
+                              aria-label={
+                                meal ? "식사 항목 제거" : "대기 목록에서 빼기"
+                              }
+                              title={meal ? "식사 항목 제거" : "대기에서 제거"}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          ) : null}
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              ) : null}
+            </div>
+          ) : poolCollapsed ? (
             <div
               className="flex min-h-0 flex-col items-center bg-[#FAFBFC] py-2 dark:bg-[#14161c]"
               aria-label="대기 할 일 접힘"
@@ -1321,11 +1457,6 @@ export function TodayPlanBlocksPanel({
               aria-label="대기 할 일"
               {...poolDropHandlers}
             >
-            {desktopLayout && canEdit ? (
-              <p className="px-2 pt-2 text-[11px] leading-snug font-medium text-[#B0B8C1]">
-                할 일 카드를 여기로 끌면 대기 목록에 넣어요
-              </p>
-            ) : null}
             <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain p-1.5 pt-2">
               {poolTasks.length === 0 ? (
                 <li className="rounded-lg px-2 py-3 text-center text-[12px] text-[#B0B8C1]">
@@ -1338,12 +1469,23 @@ export function TodayPlanBlocksPanel({
                   const label = task.labelId
                     ? labelById.get(task.labelId)
                     : undefined;
+                  const armed = activeArmedId === task.id;
                   return (
                     <li key={task.id} className="flex items-stretch gap-0.5">
                       <button
                         type="button"
                         {...dragMimeHandlers(task.id)}
                         disabled={!canEdit}
+                        onClick={() => {
+                          if (!canEdit) return;
+                          if (activeArmedId === task.id) {
+                            setArmedTaskId(null);
+                          } else {
+                            setArmedTaskId(task.id);
+                            clearClipboard();
+                          }
+                        }}
+                        aria-pressed={armed}
                         className={cn(
                           "flex min-w-0 flex-1 gap-1 rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-[12px] font-medium text-[#191F28] shadow-sm ring-1 ring-[#ECEEF2] active:scale-[0.99] dark:bg-[#1c2029] dark:ring-white/10",
                           desktopLayout
@@ -1353,6 +1495,7 @@ export function TodayPlanBlocksPanel({
                             "justify-center bg-[#FFF8ED] py-2 text-[18px] ring-[#F5D9A8]/80",
                           !canEdit && "opacity-60",
                           onTimeline && "opacity-70",
+                          armed && "bg-[#EDF5FF] ring-2 ring-[#3182F6]",
                         )}
                         aria-label={meal ? "식사 블록" : undefined}
                       >
@@ -1484,9 +1627,29 @@ export function TodayPlanBlocksPanel({
                 ref={timelineLaneRef}
                 onDragOver={onTimelineDragOver}
                 onPointerDown={(e) => {
-                  const onBlock = (e.target as HTMLElement).closest(
-                    "[data-plan-block]",
-                  );
+                  const target = e.target as HTMLElement;
+                  const onBlock = target.closest("[data-plan-block]");
+                  const onDraggable = target.closest("[draggable='true']");
+                  if (activeArmedId && canEdit && !onDraggable) {
+                    const lane = timelineLaneRef.current;
+                    if (lane) {
+                      const rect = lane.getBoundingClientRect();
+                      const offsetY = Math.max(
+                        0,
+                        Math.min(laneHeight, e.clientY - rect.top),
+                      );
+                      if (
+                        applyTaskAtTimelinePoint(
+                          activeArmedId,
+                          offsetY,
+                          e.clientX,
+                        )
+                      ) {
+                        setArmedTaskId(null);
+                      }
+                    }
+                    return;
+                  }
                   if (onBlock) return;
                   if (clipboardRef.current) {
                     onTimelinePickPasteSlot(e.clientY, e.clientX);
@@ -1555,6 +1718,11 @@ export function TodayPlanBlocksPanel({
                     }}
                     aria-hidden
                   />
+                ) : null}
+                {activeArmedId && !pasteMode ? (
+                  <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[10px] font-semibold text-white shadow">
+                    타임라인 칸을 클릭해 배치 · Esc 취소
+                  </div>
                 ) : null}
                 {pasteMode && clipboard && !visiblePasteSlot ? (
                   <div className="pointer-events-none absolute inset-x-2 top-2 z-40 rounded-lg bg-[#3182F6]/90 px-2 py-1 text-center text-[10px] font-semibold text-white shadow">

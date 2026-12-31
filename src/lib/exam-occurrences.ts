@@ -33,7 +33,11 @@ export function listExamOccurrences(
   return out;
 }
 
-/** 시험 탭 — prep 창이 아직 안 끝난 회차 + 앞으로 올 회차 */
+/**
+ * 시험 탭 — prep 창이 아직 안 끝난 회차 + 앞으로 올 회차.
+ * 가장 가까운 회차부터 limit개를 돌려준다. (예전에는 slice(-limit)로
+ * 뒤쪽(먼 미래)만 남아 가장 가까운 회차가 5/02처럼 밀려났다.)
+ */
 export function listExamOccurrencesForPanel(
   program: ExamOccurrenceProgram,
   today: string,
@@ -51,9 +55,7 @@ export function listExamOccurrencesForPanel(
     const { end } = examPrepDateRange(occ);
     return today <= end;
   });
-  const future = listExamOccurrences(program, today, horizon, limit);
-  const merged = [...new Set([...kept, ...future])].sort();
-  return merged.slice(-limit);
+  return kept.slice(0, limit);
 }
 
 /** 아직 마무리할 업무가 있는 회차(시험 직후 등)를 먼저 선택 */

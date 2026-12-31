@@ -1,4 +1,4 @@
-import { hmToMinutes, minutesToHm } from "@/lib/plan-blocks";
+import { hmToMinutes } from "@/lib/plan-blocks";
 import { workPlanLayoutHints, workScheduleSegments } from "@/lib/work-schedule";
 import type { WorkForm } from "@/lib/types";
 import { formatKstClock } from "@/lib/time";
@@ -102,7 +102,9 @@ export function desktopShiftProgress(input: {
   const lh = Math.floor(left / 60);
   const lm = left % 60;
   const leftText =
-    left > 0 ? `${lh > 0 ? `${lh}h ` : ""}${lm}m 남음` : "마무리 시간";
+    left > 0
+      ? `남은 ${lh > 0 ? `${lh}시간 ` : ""}${lm}분`
+      : "마무리 시간";
 
   if (inMealNow && hasMealInPool) {
     return {
@@ -119,7 +121,7 @@ export function desktopShiftProgress(input: {
   return {
     statusLabel: "근무 중",
     statusEmoji: "💼",
-    detail: `${leftText} · ${minutesToHm(win.start)}~${minutesToHm(win.end)}`,
+    detail: leftText,
     nowPct,
     mealStartPct,
     mealEndPct,

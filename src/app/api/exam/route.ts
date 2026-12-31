@@ -7,6 +7,7 @@ import {
   advanceExamTaskStep,
   logExamTaskStatusChip,
   appendTaskMemoEvent,
+  saveExamTaskMemoLatest,
   patchExamTaskStatus,
   saveExamDayChecklist,
   saveExamProgram,
@@ -181,6 +182,23 @@ export async function PATCH(request: Request) {
     }
     const memoBody = typeof body.memoBody === "string" ? body.memoBody : "";
     await appendTaskMemoEvent(
+      viewer.sub,
+      viewer.stage,
+      body.taskId,
+      memoBody,
+    );
+    return Response.json(
+      { ok: true },
+      { headers: { "cache-control": "private, no-store" } },
+    );
+  }
+
+  if (body.action === "save_memo") {
+    if (!body.taskId || !UUID_RE.test(body.taskId)) {
+      return Response.json({ error: "task_id_required" }, { status: 400 });
+    }
+    const memoBody = typeof body.memoBody === "string" ? body.memoBody : "";
+    await saveExamTaskMemoLatest(
       viewer.sub,
       viewer.stage,
       body.taskId,

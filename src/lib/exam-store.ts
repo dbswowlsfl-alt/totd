@@ -666,6 +666,65 @@ export async function appendTaskMemoEvent(
   );
 }
 
+/**
+ * 메모패드 자동저장 — 마지막 메모를 덮어쓴다(히스토리 새로 쌓지 않음).
+ * 비우면 마지막 메모를 지운다. 기존 task_memo_events 테이블만 사용(스키마 변경 없음).
+ */
+export async function saveExamTaskMemoLatest(
+  ownerSub: string,
+  stage: string,
+  taskId: string,
+  body: string,
+): Promise<void> {
+  const trimmed = body.trim().slice(0, 2000);
+  const owns = await sql<{ n: string }>(
+    `select count(*)::text as n from tasks
+     where owner_sub = $1 and stage = $2 and id = $3::uuid`,
+    [ownerSub, stage, taskId],
+  );
+  if (Number(owns[0]?.n ?? 0) === 0) return;
+
+  const latest = await sql<{ id: string }>(
+    `select id::text from task_memo_events
+     where task_id = $3::uuid and owner_sub = $1 and stage = $2
+     order by sort_order desc, recorded_at desc
+     limit 1`,
+    [ownerSub, stage, taskId],
+  );
+
+  if (!trimmed) {
+    if (latest[0]) {
+      await sql(`delete from task_memo_events where id = $1::uuid`, [
+        latest[0].id,
+      ]);
+    }
+    return;
+  }
+
+  if (latest[0]) {
+    await sql(
+      `update task_memo_events
+       set body = $2, recorded_at = now()
+       where id = $1::uuid`,
+      [latest[0].id, trimmed],
+    );
+    return;
+  }
+
+  const maxRows = await sql<{ n: string }>(
+    `select coalesce(max(sort_order), 0) + 1 as n
+     from task_memo_events where task_id = $1::uuid`,
+    [taskId],
+  );
+  const sortOrder = Number(maxRows[0]?.n ?? 1);
+  await sql(
+    `insert into task_memo_events
+       (id, owner_sub, stage, task_id, body, sort_order)
+     values ($1::uuid, $2, $3, $4::uuid, $5, $6)`,
+    [crypto.randomUUID(), ownerSub, stage, taskId, trimmed, sortOrder],
+  );
+}
+
 async function loadStatusEventsForTasks(
   taskIds: string[],
 ): Promise<Map<string, Task["examStatusLog"]>> {
