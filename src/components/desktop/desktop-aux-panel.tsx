@@ -6,15 +6,8 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { DesktopStickyNote } from "@/components/desktop/desktop-sticky-note";
 import type { Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-type PromotePayload = {
-  title: string;
-  startTime: string;
-  endTime: string;
-};
 
 /** 오늘 타임블록(TodayPlanBlocksPanel)을 포털로 받는 호스트 DOM 을 셸에 전달 */
 type HostRef = (el: HTMLDivElement | null) => void;
@@ -23,12 +16,8 @@ type Props = {
   /** 타임블록 열 너비(px) — 드래그로 조절 */
   width: number;
   today: string | null;
-  stickyOpen: boolean;
-  stickyText: string;
-  stickyFocusSignal: number;
-  onStickyClose: () => void;
-  onStickyTextChange: (next: string) => void;
-  onPromoteToTask: (payload: PromotePayload) => Promise<boolean>;
+  /** 오늘의 실제 근무형태 라벨 (예: 일근·출근 · 시험일). 없으면 "오늘 근무" */
+  workHeaderLabel?: string;
   upcoming: Task[];
   onOpenMiniCal: () => void;
   onGoToDate: (date: string) => void;
@@ -68,17 +57,12 @@ function dueLabel(task: Task, today: string): string | null {
 
 /**
  * 오른쪽 보조 열 (1024px 이상): 오늘 타임블록(위, TodayPanel 이 포털) +
- * 스티커 메모(아래) + 접어 두는 다가오는 일정.
+ * 접어 두는 다가오는 일정. (스티커 메모는 가운데 응원카드 옆으로 이동)
  */
 export function DesktopAuxPanel({
   width,
   today,
-  stickyOpen,
-  stickyText,
-  stickyFocusSignal,
-  onStickyClose,
-  onStickyTextChange,
-  onPromoteToTask,
+  workHeaderLabel,
   upcoming,
   onOpenMiniCal,
   onGoToDate,
@@ -98,14 +82,14 @@ export function DesktopAuxPanel({
     >
       {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 */}
       <section
-        aria-label="오늘 타임블록"
+        aria-label="오늘 근무 타임블록"
         className="flex min-h-[260px] min-w-0 flex-1 flex-col"
       >
-        {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더('오늘 타임블록 · 일근' 한 줄)가 제목을 대신한다 */}
+        {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더(실제 근무형태)가 제목을 대신한다 */}
         {!planBlocksReady ? (
           <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
-            <h2 className="text-[13px] font-semibold break-keep text-[#4E5968] dark:text-[#9AA4B2]">
-              오늘 타임블록
+            <h2 className="text-[13px] font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
+              {workHeaderLabel ?? "오늘 근무"}
             </h2>
           </div>
         ) : null}
@@ -125,18 +109,7 @@ export function DesktopAuxPanel({
         ) : null}
       </section>
 
-      {/* 스티커 메모 — 잘림 없이 높이 조절(resize-y) */}
-      {stickyOpen ? (
-        <div className="mx-3 shrink-0">
-          <DesktopStickyNote
-            value={stickyText}
-            onValueChange={onStickyTextChange}
-            onClose={onStickyClose}
-            onPromoteToTask={onPromoteToTask}
-            focusSignal={stickyFocusSignal}
-          />
-        </div>
-      ) : null}
+      {/* 스티커 메모는 가운데 오늘 패널의 응원카드 옆으로 옮겼다 */}
 
       {/* 다가오는 일정 — 기본 접힘, 필요할 때 펼쳐서 공간 확보 */}
       <section

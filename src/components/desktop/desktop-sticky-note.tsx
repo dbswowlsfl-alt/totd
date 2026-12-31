@@ -26,6 +26,8 @@ type Props = {
   onPromoteToTask?: (payload: PromotePayload) => Promise<boolean>;
   /** 값이 바뀔 때마다(>0) textarea로 포커스 이동 — Alt+M/사이드바로 열었을 때만 사용 */
   focusSignal?: number;
+  /** 응원카드 옆처럼 좁은 자리에 놓일 때 기본 높이를 줄인다 (resize-y 유지) */
+  compact?: boolean;
 };
 
 function lineIndexFromOffset(text: string, offset: number): number {
@@ -49,6 +51,7 @@ export function DesktopStickyNote({
   onClose,
   onPromoteToTask,
   focusSignal = 0,
+  compact = false,
 }: Props) {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
     "idle",
@@ -244,15 +247,18 @@ export function DesktopStickyNote({
   return (
     <div
       role="region"
-      aria-label="자유 메모장"
-      className="flex w-full flex-col rounded-2xl bg-[#FFFBEB] p-3 shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#322A1A] dark:ring-[#6B5528]"
+      aria-label="메모"
+      className={cn(
+        "flex w-full flex-col rounded-2xl bg-[#FFFBEB] shadow-[0_1px_3px_rgba(180,130,20,0.08)] ring-1 ring-[#FDE68A] dark:bg-[#322A1A] dark:ring-[#6B5528]",
+        compact ? "p-2.5" : "p-3",
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <StickyNote className="size-4 shrink-0 text-[#D97706] dark:text-[#FBBF24]" />
-          <span className="shrink-0 text-[13px] font-semibold tracking-tight text-[#92400E] dark:text-[#FDE68A]">
-            메모
-          </span>
+          <StickyNote
+            className="size-4 shrink-0 text-[#D97706] dark:text-[#FBBF24]"
+            aria-hidden
+          />
           {saveState === "saving" ? (
             <span className="truncate text-[11px] font-medium text-[#B45309]/70 dark:text-[#FCD34D]/60">
               저장 중…
@@ -333,7 +339,12 @@ export function DesktopStickyNote({
         onBlur={() => void flushSave(value)}
         placeholder={"팀장님 1:30 자리로\n자유롭게 적어 두세요"}
         aria-label="자유 메모 입력"
-        className="mt-2 block h-[200px] max-h-[60vh] min-h-[180px] w-full resize-y overflow-y-auto rounded-xl bg-white/70 px-3 py-2 text-[13px] leading-[1.55] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/40 dark:bg-white/[0.05] dark:text-[#FEF3C7] dark:placeholder:text-[#FDE68A]/50"
+        className={cn(
+          "mt-2 block w-full resize-y overflow-y-auto rounded-xl bg-white/70 px-3 py-2 text-[13px] leading-[1.55] font-medium text-[#451A03] placeholder:font-normal placeholder:text-[#B45309]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B]/40 dark:bg-white/[0.05] dark:text-[#FEF3C7] dark:placeholder:text-[#FDE68A]/50",
+          compact
+            ? "h-[112px] min-h-[88px] max-h-[60vh]"
+            : "h-[200px] min-h-[180px] max-h-[60vh]",
+        )}
       />
 
       {parsedTarget ? (
