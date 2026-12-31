@@ -26,7 +26,7 @@ import {
   WorkReminderBanner,
   WorkReminders,
 } from "@/components/work-reminders";
-import { fetchDay, fetchUpcomingDueTasks, postDay } from "@/lib/client-api";
+import { fetchDay, postDay } from "@/lib/client-api";
 import {
   isFullDayLeave,
   nextDateKey,
@@ -48,7 +48,7 @@ import {
   type DesktopTimelineSide,
 } from "@/lib/desktop-layout-prefs";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
-import type { DayLog, Task } from "@/lib/types";
+import type { DayLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const STICKY_OPEN_KEY = "totd-desktop-sticky-open";
@@ -101,7 +101,6 @@ export function TotdDesktopShell() {
   const [stickyOpen, setStickyOpen] = useState<boolean>(initialStickyOpen);
   const [stickyText, setStickyText] = useState("");
   const [theme, setThemeState] = useState<ThemeMode>(initialTheme);
-  const [upcoming, setUpcoming] = useState<Task[]>([]);
   // /desktop 은 PC 와이드 화면. 미리보기 창이 좁아도 보드·타임블록을 유지한다.
   const [wide] = useState(true);
   // Alt+M·사이드바로 스티커 메모를 열 때마다 증가 → 그때만 메모로 포커스
@@ -240,21 +239,6 @@ export function TotdDesktopShell() {
       cancelled = true;
     };
   }, [activeDate]);
-
-  const dayTasks = day?.tasks;
-  useEffect(() => {
-    let cancelled = false;
-    fetchUpcomingDueTasks()
-      .then((tasks) => {
-        if (!cancelled) setUpcoming(tasks);
-      })
-      .catch(() => {
-        if (!cancelled) setUpcoming([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [dayTasks]);
 
   const setStickyOpenPersisted = useCallback(
     (next: boolean) => {
@@ -546,11 +530,7 @@ export function TotdDesktopShell() {
                   <DesktopAuxPanel
                     width={auxPanelWidth}
                     panelRef={auxPanelRef}
-                    today={today}
                     workHeaderLabel={workHeaderLabel}
-                    upcoming={upcoming}
-                    onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
-                    onGoToDate={handleGoToDate}
                     planBlocksReady={planBlocksReady}
                     planBlocksEmptyText={planBlocksEmptyText}
                     onPlanBlocksHostChange={setPlanBlocksHost}
@@ -832,11 +812,7 @@ export function TotdDesktopShell() {
                 <DesktopAuxPanel
                   width={auxPanelWidth}
                   panelRef={auxPanelRef}
-                  today={today}
                   workHeaderLabel={workHeaderLabel}
-                  upcoming={upcoming}
-                  onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
-                  onGoToDate={handleGoToDate}
                   planBlocksReady={planBlocksReady}
                   planBlocksEmptyText={planBlocksEmptyText}
                   onPlanBlocksHostChange={setPlanBlocksHost}

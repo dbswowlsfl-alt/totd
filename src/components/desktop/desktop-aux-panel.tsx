@@ -1,28 +1,28 @@
 "use client";
 
-import { useState, type Ref } from "react";
+import { useState, useSyncExternalStore, type Ref } from "react";
+import { DesktopRequestsPanel } from "@/components/desktop/desktop-requests-panel";
 import {
-  CalendarDays,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
-import type { Task } from "@/lib/types";
+  readDesktopAuxTab,
+  writeDesktopAuxTab,
+  type DesktopAuxTab,
+} from "@/lib/desktop-layout-prefs";
+import {
+  getOpenRequestsCountSnapshot,
+  subscribeTeamRequests,
+} from "@/lib/team-requests";
 import { cn } from "@/lib/utils";
 
 /** 오늘 타임블록(TodayPlanBlocksPanel)을 포털로 받는 호스트 DOM 을 셸에 전달 */
 type HostRef = (el: HTMLDivElement | null) => void;
 
 type Props = {
-  /** 타임블록 열 너비(px) — 드래그로 조절 */
+  /** 보조 열 너비(px) — 드래그로 조절 */
   width: number;
   /** 좌우 스왑 슬라이드 애니메이션을 위해 셸이 잡는 패널 DOM ref */
   panelRef?: Ref<HTMLElement>;
-  today: string | null;
   /** 오늘의 실제 근무형태 라벨 (예: 일근·출근 · 시험일). 없으면 "오늘 근무" */
   workHeaderLabel?: string;
-  upcoming: Task[];
-  onOpenMiniCal: () => void;
-  onGoToDate: (date: string) => void;
   /** 지금 화면에 타임블록이 실제로 떠 있는지 (출근 전·휴무에는 안 뜸) */
   planBlocksReady: boolean;
   /** 타임블록을 띄울 수 없을 때 자리에 보여 줄 한 줄 */
@@ -31,68 +31,91 @@ type Props = {
   onPlanBlocksHostChange: HostRef;
 };
 
-function shortDate(dateKey: string): string {
-  return dateKey.slice(5).replace("-", ".");
-}
-
-function scheduledLabel(task: Task, today: string): string | null {
-  if (!task.scheduledDate) return null;
-  const datePart =
-    task.scheduledDate === today ? "오늘" : shortDate(task.scheduledDate);
-  if (task.scheduledTime) {
-    const timeText = task.scheduledEndTime
-      ? `${task.scheduledTime}~${task.scheduledEndTime}`
-      : task.scheduledTime;
-    return task.scheduledDate === today && task.scheduledEndTime
-      ? timeText
-      : `${datePart} ${timeText}`;
-  }
-  return `${datePart} 일시`;
-}
-
-function dueLabel(task: Task, today: string): string | null {
-  if (!task.dueDate) return null;
-  const datePart =
-    task.dueDate === today ? "오늘 마감" : `${shortDate(task.dueDate)} 마감`;
-  return task.time ? `${datePart} ${task.time}` : datePart;
-}
+const AUX_TABS: { id: DesktopAuxTab; label: string }[] = [
+  { id: "blocks", label: "타임블록" },
+  { id: "requests", label: "요청" },
+];
 
 /**
- * 오른쪽 보조 열 (1024px 이상): 오늘 타임블록(위, TodayPanel 이 포털) +
- * 접어 두는 다가오는 일정. (스티커 메모는 가운데 응원카드 옆으로 이동)
+ * 오늘 보조 열 (1024px 이상): 상단 세그먼트 탭 `타임블록 | 요청`.
+ * - 타임블록: TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 (⇄ 좌우 스왑·리사이즈 유지)
+ * - 요청: 팀·담당자에게 받은 요청 체크리스트 (localStorage)
+ * 선택한 탭은 localStorage(totd-desktop-aux-tab)에 기억한다.
  */
 export function DesktopAuxPanel({
   width,
   panelRef,
-  today,
   workHeaderLabel,
-  upcoming,
-  onOpenMiniCal,
-  onGoToDate,
   planBlocksReady,
   planBlocksEmptyText,
   onPlanBlocksHostChange,
 }: Props) {
-  const [upcomingOpen, setUpcomingOpen] = useState(true);
-  const baseDay = today ?? "";
-  const items = upcoming.filter((task) => task.status !== "done").slice(0, 4);
+  const [tab, setTab] = useState<DesktopAuxTab>(readDesktopAuxTab);
+  const openRequestCount = useSyncExternalStore(
+    subscribeTeamRequests,
+    getOpenRequestsCountSnapshot,
+    () => 0,
+  );
+
+  function selectTab(next: DesktopAuxTab) {
+    setTab(next);
+    writeDesktopAuxTab(next);
+  }
 
   return (
     <aside
       ref={panelRef}
       aria-label="보조 패널"
       style={{ width }}
-      className="relative z-10 flex shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain py-3"
+      className="relative z-10 flex shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain py-3"
     >
-      {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 */}
+      {/* 상단 세그먼트 탭 — 타임블록 | 요청 */}
+      <div className="mx-3 shrink-0">
+        <div
+          role="group"
+          aria-label="보조 패널 보기"
+          className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1"
+        >
+          {AUX_TABS.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => selectTab(item.id)}
+                className={cn(
+                  "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-[12px] font-semibold whitespace-nowrap transition-colors",
+                  active
+                    ? "bg-[var(--card)] text-[var(--foreground)] ring-1 ring-[var(--totd-border)]"
+                    : "text-[var(--totd-muted)] hover:text-[var(--foreground)]",
+                )}
+              >
+                {item.label}
+                {item.id === "requests" && openRequestCount > 0 ? (
+                  <span className="inline-flex min-w-4 items-center justify-center rounded-md bg-[var(--totd-accent-soft)] px-1 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--totd-accent-ink)]">
+                    {openRequestCount}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다.
+          '요청' 탭에서는 hidden 으로만 숨겨 포털·드래그 상태를 그대로 유지한다. */}
       <section
         aria-label="오늘 근무 타임블록"
-        className="flex min-h-[260px] min-w-0 flex-1 flex-col"
+        className={cn(
+          "min-h-[260px] min-w-0 flex-1 flex-col",
+          tab === "blocks" ? "flex" : "hidden",
+        )}
       >
         {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더(실제 근무형태)가 제목을 대신한다 */}
         {!planBlocksReady ? (
           <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
-            <h2 className="text-[13px] font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
+            <h2 className="text-[13px] font-semibold break-keep text-[var(--foreground)]">
               {workHeaderLabel ?? "오늘 근무"}
             </h2>
           </div>
@@ -105,112 +128,16 @@ export function DesktopAuxPanel({
           )}
         />
         {!planBlocksReady ? (
-          <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-white px-4 py-6 text-center dark:bg-[var(--card)]">
-            <p className="text-[12px] font-medium break-keep text-[#8B95A1]">
+          <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-[var(--card)] px-4 py-6 text-center">
+            <p className="text-[12px] font-medium break-keep text-[var(--totd-muted)]">
               {planBlocksEmptyText}
             </p>
           </div>
         ) : null}
       </section>
 
-      {/* 스티커 메모는 가운데 오늘 패널의 응원카드 옆으로 옮겼다 */}
-
-      {/* 다가오는 일정 — 기본 접힘, 필요할 때 펼쳐서 공간 확보 */}
-      <section
-        aria-label="다가오는 일정"
-        className="mx-3 shrink-0 rounded-[20px] bg-white p-3 dark:bg-[var(--card)]"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setUpcomingOpen((prev) => !prev)}
-            aria-expanded={upcomingOpen}
-            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/[0.06]"
-          >
-            <span className="text-[13px] font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
-              다가오는 일정
-            </span>
-            <span className="rounded-md bg-[var(--totd-gray-100)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#8B95A1] dark:bg-white/[0.06]">
-              {items.length}
-            </span>
-            {upcomingOpen ? (
-              <ChevronUp className="size-4 shrink-0 text-[#8B95A1]" />
-            ) : (
-              <ChevronDown className="size-4 shrink-0 text-[#8B95A1]" />
-            )}
-          </button>
-          {baseDay ? (
-            <button
-              type="button"
-              onClick={onOpenMiniCal}
-              title="미니달력 열기"
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-2 text-[12px] font-semibold text-[var(--totd-accent)] transition-colors hover:bg-[var(--totd-soft)]"
-            >
-              <CalendarDays className="size-4" />
-              미니달력
-            </button>
-          ) : null}
-        </div>
-
-        {upcomingOpen ? (
-          items.length === 0 ? (
-            <p className="mt-1 rounded-xl bg-[var(--totd-gray-50)] px-3 py-4 text-[12px] font-medium break-keep text-[#8B95A1] dark:bg-white/[0.04]">
-              예정된 일시·마감이 없어요
-            </p>
-          ) : (
-            <ul className="mt-1 flex flex-col gap-1">
-              {items.map((task) => {
-                const sched = scheduledLabel(task, baseDay);
-                const due = dueLabel(task, baseDay);
-                const showSched =
-                  Boolean(sched) &&
-                  (!task.dueDate ||
-                    (task.scheduledDate != null &&
-                      task.scheduledDate <= task.dueDate));
-                const overdue = Boolean(
-                  !showSched &&
-                    task.dueDate &&
-                    baseDay &&
-                    task.dueDate < baseDay,
-                );
-                const primary = showSched ? sched : (due ?? "마감");
-                const targetDate =
-                  (showSched ? task.scheduledDate : task.dueDate) ||
-                  task.day ||
-                  baseDay;
-                return (
-                  <li key={task.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (targetDate) onGoToDate(targetDate);
-                      }}
-                      title={task.title}
-                      className="flex min-h-[40px] w-full items-center gap-3 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2 text-left transition-colors hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
-                    >
-                      <span
-                        className={cn(
-                          "shrink-0 text-[11px] font-semibold whitespace-nowrap tabular-nums",
-                          overdue
-                            ? "text-[var(--totd-blue-press)]"
-                            : showSched
-                              ? "text-[var(--totd-accent-ink)]"
-                              : "text-[var(--totd-accent)]",
-                        )}
-                      >
-                        {primary}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#191F28] dark:text-[#E8ECF2]">
-                        {task.title}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )
-        ) : null}
-      </section>
+      {/* 요청 체크리스트 — 탭이 활성일 때만 마운트 */}
+      {tab === "requests" ? <DesktopRequestsPanel /> : null}
     </aside>
   );
 }
