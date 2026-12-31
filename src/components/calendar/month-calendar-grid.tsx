@@ -1,7 +1,13 @@
 "use client";
 
 import { CheckSquare } from "lucide-react";
-import { busyLevel, type BusyLevel, type CalendarDay, type CalendarEvent, type CalendarEventKind } from "@/lib/types";
+import {
+  busyLevel,
+  type BusyLevel,
+  type CalendarDay,
+  type CalendarEvent,
+  type CalendarEventKind,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { StampTool } from "@/components/calendar/calendar-side-panel";
 
@@ -105,7 +111,7 @@ type Props = {
 /**
  * 월간 달력 격자 (PC 2단 왼쪽 ~65%).
  * - 글자 최소 11px · 4px 간격 스케일 · var(--totd-*) 토큰만 사용
- * - 추천 대체휴무(월·금 골든스팟)는 연한 강조 틴트 + "추천" 배지로 표시
+ * - 추천 대체휴무(월·금)는 작은 점 하나 + 옅은 배경으로만 표시
  */
 export function MonthCalendarGrid({
   monthIndex,
@@ -125,7 +131,7 @@ export function MonthCalendarGrid({
 }: Props) {
   return (
     <div className="px-4 pb-2">
-      <div className="grid grid-cols-7 pb-1.5 text-center text-[12px] font-semibold">
+      <div className="grid grid-cols-7 pb-1 text-center text-[12px] font-semibold">
         {WEEKDAYS.map((day, idx) => (
           <div
             key={day}
@@ -158,8 +164,7 @@ export function MonthCalendarGrid({
           const isSelected = date === selected;
           const inMonth = Number(date.slice(5, 7)) === monthIndex + 1;
           const isBulkPick = bulkMode && bulkSelected.includes(date);
-          const isRecommended =
-            !pickMode && recommendedSet.has(date) && inMonth;
+          const isRecommended = !pickMode && recommendedSet.has(date) && inMonth;
           const isSuggested = pickMode && suggestedSet.has(date);
           const blocked = pickMode && (index % 7 === 0 || index % 7 === 6);
           const hasAny =
@@ -169,6 +174,15 @@ export function MonthCalendarGrid({
           const isSun = col === 0;
           const isSat = col === 6;
           const stamping = Boolean(stampTool);
+          const activeFill = isBulkPick || isSuggested;
+          const cellTone = activeFill
+            ? "bg-[var(--totd-accent-wash-2)]"
+            : isSelected
+              ? "bg-[var(--totd-accent-wash-2)]"
+              : isRecommended
+                ? "bg-[var(--totd-good-soft)]"
+                : "hover:bg-[var(--totd-hover)]";
+          const numberMuted = !inMonth || blocked;
 
           return (
             <button
@@ -180,60 +194,48 @@ export function MonthCalendarGrid({
                 isRecommended ? " · 추천 대체휴무" : ""
               }`}
               className={cn(
-                "relative flex min-h-[72px] flex-col items-center gap-1 rounded-xl border border-transparent px-1 pt-1.5 pb-1 transition-colors lg:min-h-[96px]",
-                "hover:bg-[var(--totd-hover)] active:scale-[0.98]",
-                !inMonth && "opacity-40",
-                isRecommended &&
-                  "border-[var(--totd-good-border)] bg-[var(--totd-good-soft)] hover:bg-[var(--totd-good-soft-2)]",
-                isSuggested &&
-                  "border-[var(--totd-accent-border-strong)] bg-[var(--totd-accent-wash-2)]",
-                isSelected &&
-                  !isBulkPick &&
-                  "border-[var(--totd-accent)] bg-[var(--totd-accent-wash)]",
-                isBulkPick &&
-                  "border-[var(--totd-accent-border-strong)] bg-[var(--totd-accent-wash-2)]",
-                blocked && "opacity-30",
+                "relative flex min-h-[72px] flex-col items-center gap-1 rounded-xl px-1 pt-1 pb-1 transition-colors lg:min-h-[96px]",
+                cellTone,
+                blocked && "cursor-not-allowed",
                 stamping && "cursor-crosshair",
               )}
             >
               <span
                 className={cn(
                   "grid size-7 shrink-0 place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors lg:text-[14px]",
-                  isBulkPick
+                  activeFill || isToday
                     ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                    : isSuggested
-                      ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                      : isToday
-                        ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                        : hasAny
-                          ? cn(
-                              "font-semibold",
-                              isSun
-                                ? "text-[var(--totd-danger-ink)]"
-                                : isSat
-                                  ? "text-[var(--totd-accent-ink)]"
-                                  : "text-[var(--foreground)]",
-                            )
-                          : cn(
-                              "font-medium",
-                              isSun
-                                ? "text-[var(--totd-danger-ink)]"
-                                : isSat
-                                  ? "text-[var(--totd-accent-ink)]"
-                                  : "text-[var(--totd-muted)]",
-                            ),
+                    : numberMuted
+                      ? "font-medium text-[var(--totd-muted)]"
+                      : hasAny
+                        ? cn(
+                            "font-semibold",
+                            isSun
+                              ? "text-[var(--totd-danger-ink)]"
+                              : isSat
+                                ? "text-[var(--totd-accent-ink)]"
+                                : "text-[var(--foreground)]",
+                          )
+                        : cn(
+                            "font-medium",
+                            isSun
+                              ? "text-[var(--totd-danger-ink)]"
+                              : isSat
+                                ? "text-[var(--totd-accent-ink)]"
+                                : "text-[var(--totd-muted)]",
+                          ),
                 )}
               >
                 {Number(date.slice(8))}
               </span>
 
               {tags.length > 0 ? (
-                <span className="flex w-full flex-col items-center gap-0.5">
+                <span className="flex w-full flex-col items-center gap-1">
                   {tags.map((tag) => (
                     <span
                       key={tag.key}
                       className={cn(
-                        "w-full truncate rounded-md px-1 py-0.5 text-center text-[11px] font-semibold leading-tight tracking-tight",
+                        "w-full truncate rounded px-1 py-px text-center text-[11px] font-medium leading-tight tracking-tight",
                         KIND_TONE[tag.kind],
                       )}
                     >
@@ -245,23 +247,24 @@ export function MonthCalendarGrid({
 
               <span className="mt-auto flex min-h-4 items-center justify-center gap-1">
                 {isRecommended ? (
-                  <span className="rounded-full bg-[var(--totd-good-soft-2)] px-1.5 text-[11px] font-semibold leading-4 text-[var(--totd-good-ink)]">
-                    추천
-                  </span>
+                  <span
+                    className="size-1 rounded-full bg-[var(--totd-good-ink)]"
+                    title="추천 대체휴무"
+                  />
                 ) : null}
                 {isBulkPick ? (
                   <CheckSquare className="size-3.5 text-[var(--totd-accent)]" />
                 ) : null}
                 {(meta?.dueOpenCount ?? 0) > 0 ? (
                   <span
-                    className="size-1.5 rounded-full bg-[var(--totd-accent)]"
+                    className="size-1 rounded-full bg-[var(--totd-accent)]"
                     title={`마감 할 일 ${meta?.dueOpenCount}개`}
                   />
                 ) : null}
                 {tags.length === 0 &&
                 busyDot &&
                 (meta?.dueOpenCount ?? 0) === 0 ? (
-                  <span className={cn("size-1.5 rounded-full", busyDot)} />
+                  <span className={cn("size-1 rounded-full", busyDot)} />
                 ) : null}
               </span>
             </button>
@@ -269,15 +272,9 @@ export function MonthCalendarGrid({
         })}
       </div>
       {recommendedSet.size > 0 && !pickMode ? (
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] font-medium text-[var(--totd-muted)]">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-[var(--totd-good-border)]" />
-            추천 = 월·금 대체휴무 골든스팟
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2 rounded-sm border border-[var(--totd-accent-border-strong)]" />
-            선택한 날
-          </span>
+        <p className="mt-2 flex items-center gap-2 px-1 text-[11px] font-medium text-[var(--totd-muted)]">
+          <span className="size-1 rounded-full bg-[var(--totd-good-ink)]" />
+          월·금 대체휴무 추천
         </p>
       ) : null}
     </div>

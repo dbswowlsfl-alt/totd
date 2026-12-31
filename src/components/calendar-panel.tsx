@@ -2,8 +2,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  CalendarCheck,
-  CalendarDays,
   CheckSquare,
   ChevronDown,
   ChevronLeft,
@@ -39,6 +37,13 @@ import {
   fetchUpcomingDueTasks,
   removeEvent,
 } from "@/lib/client-api";
+import {
+  HIRE_DATE_STORAGE_KEY,
+  computeFirstYearAccrual,
+  isValidDateKey,
+  loadHireDate,
+  saveHireDate,
+} from "@/lib/annual-leave-accrual";
 import { recommendCompOffDays } from "@/lib/comp-off-rules";
 import {
   guardLeaveRules,
@@ -175,11 +180,10 @@ function leavePaneClass(step: LeaveStep, current: LeaveStep) {
   );
 }
 
-const LAYOUTS: { id: LayoutMode; label: string; icon: typeof CalendarDays }[] =
-  [
-    { id: "calendar", label: "달력", icon: CalendarDays },
-    { id: "attendance", label: "근태·연차", icon: CalendarCheck },
-  ];
+const LAYOUTS: { id: LayoutMode; label: string }[] = [
+  { id: "calendar", label: "달력" },
+  { id: "attendance", label: "근태·연차" },
+];
 
 function eventLabel(event: CalendarEvent): string {
   const base = calendarEventLabel(event);
@@ -221,6 +225,8 @@ export function CalendarPanel({ setError, wide = false }: Props) {
   const [stampTool, setStampTool] = useState<StampTool | null>(null);
   /** 양식·PDF에 쓰는 내 이름 (localStorage에만 저장) */
   const [applicantName, setApplicantName] = useState(() => loadApplicantName());
+  /** 1년 미만 월차 자동 계산용 입사일 (localStorage에만 저장) */
+  const [hireDate, setHireDate] = useState(() => loadHireDate());
   const [pdfOpen, setPdfOpen] = useState(false);
   const [bulkMode, setBulkMode] = useState(false);
   const [bulkSelected, setBulkSelected] = useState<string[]>([]);
@@ -339,6 +345,52 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     setApplicantName(name);
     saveApplicantName(name);
   }
+
+  function onHireDateChange(date: string) {
+    setHireDate(date);
+    saveHireDate(date);
+  }
+
+  /** 다른 창·탭에서 입사일을 바꾼 경우에도 달력·근태 화면이 함께 맞춰지게 */
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === HIRE_DATE_STORAGE_KEY) setHireDate(loadHireDate());
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  /** 입사일~이번 달 말까지 사용한 연차 누계 (월별 balance.usedAnnual은 그 달 범위만 센다) */
+  const [usedAnnualTotal, setUsedAnnualTotal] = useState<{
+    hireDate: string;
+    value: number;
+  } | null>(null);
+
+  /** 입사일이 있으면 1년 미만 월차 규칙을 적용한 잔여 연차 */
+  const usedAnnualForAccrual =
+    usedAnnualTotal && usedAnnualTotal.hireDate === hireDate
+      ? usedAnnualTotal.value
+      : (balance?.usedAnnual ?? 0);
+  const annualAccrual = useMemo(
+    () =>
+      computeFirstYearAccrual({
+        hireDate,
+        asOf: today ?? todayKeyKst(),
+        usedAnnual: usedAnnualForAccrual,
+      }),
+    [hireDate, today, usedAnnualForAccrual],
+  );
+  const displayBalance = useMemo(() => {
+    if (!balance || !annualAccrual) return balance;
+    return {
+      ...balance,
+      usedAnnual: annualAccrual.used,
+      remaining: {
+        ...balance.remaining,
+        annual: annualAccrual.remaining,
+      },
+    };
+  }, [balance, annualAccrual]);
 
   const sourceSubKind = useMemo(() => {
     if (workForm === "sub_full") return "substitute_holiday" as const;
@@ -831,6 +883,26 @@ export function CalendarPanel({ setError, wide = false }: Props) {
       ? activeWeekKeys[6]
       : monthTo;
 
+  // 입사일이 있으면 입사일부터 지금 보고 있는 기간 끝(또는 오늘)까지의 연차 사용 누계를 따로 센다
+  useEffect(() => {
+    if (!isValidDateKey(hireDate) || !today) return;
+    const end = to && to > today ? to : today;
+    if (end < hireDate) return;
+    let cancelled = false;
+    fetchLeaveBalance(hireDate, end)
+      .then((data) => {
+        if (!cancelled) {
+          setUsedAnnualTotal({ hireDate, value: data.report.usedAnnual });
+        }
+      })
+      .catch(() => {
+        /* 누계를 못 가져오면 이번 달 사용값으로 폴백 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hireDate, today, to, events]);
+
   async function reloadBalance(rangeFrom: string, rangeTo: string) {
     const data = await fetchLeaveBalance(rangeFrom, rangeTo);
     setBalance({
@@ -1164,143 +1236,144 @@ export function CalendarPanel({ setError, wide = false }: Props) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 pt-4 pb-2 sm:px-5">
         {view === "week" ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 gap-1 px-2 text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)]"
-            onClick={zoomOut}
-          >
-            <ChevronLeft className="size-4" />
-            뒤로
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
-            onClick={() => shiftPeriod(-1)}
-            aria-label={isWeekScope ? "이전 주" : "이전 달"}
-          >
-            <ChevronLeft />
-          </Button>
-        )}
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
-          <p className="truncate text-center text-[15px] font-bold tabular-nums text-[#191F28]">
-            {view === "week"
-              ? formatKoreanDate(selected)
-              : isWeekScope && activeWeekKeys.length === 7
-                ? `${shortMd(activeWeekKeys[0]!)} ~ ${shortMd(activeWeekKeys[6]!)}`
-                : `${cursor.year}년 ${cursor.month + 1}월`}
-          </p>
-          {view === "month" &&
-          isWeekScope &&
-          activeWeekKeys.length === 7 &&
-          !activeWeekKeys.includes(today) ? (
-            <button
-              type="button"
-              onClick={jumpToToday}
-              className="shrink-0 rounded-lg bg-[var(--totd-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--totd-blue-press)] hover:bg-[var(--totd-accent-soft)]"
-            >
-              오늘
-            </button>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {view === "week" ? (
+          <>
+            <div className="flex min-w-0 items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1 px-2 text-[12px] font-medium text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+                onClick={zoomOut}
+              >
+                <ChevronLeft className="size-4" />
+                뒤로
+              </Button>
+              <p className="truncate text-[16px] font-semibold tracking-[-0.02em] tabular-nums text-[var(--foreground)]">
+                {formatKoreanDate(selected)}
+              </p>
+            </div>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
+              className="ml-auto text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
               onClick={zoomOut}
               aria-label="목록으로"
             >
               <X />
             </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
-              onClick={() => shiftPeriod(1)}
-              aria-label={isWeekScope ? "다음 주" : "다음 달"}
-            >
-              <ChevronRight />
-            </Button>
-          )}
-        </div>
+          </>
+        ) : (
+          <>
+            {/* 왼쪽: < 2027.01 > — 월 양옆에 이동 버튼을 바로 붙인다 */}
+            <div className="flex min-w-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => shiftPeriod(-1)}
+                aria-label={isWeekScope ? "이전 주" : "이전 달"}
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <p
+                className={cn(
+                  "truncate px-1 font-semibold leading-none tracking-[-0.02em] tabular-nums text-[var(--foreground)]",
+                  isWeekScope && activeWeekKeys.length === 7
+                    ? "text-[17px] sm:text-[20px]"
+                    : "text-[21px]",
+                )}
+              >
+                {isWeekScope && activeWeekKeys.length === 7
+                  ? `${shortMd(activeWeekKeys[0]!)} ~ ${shortMd(activeWeekKeys[6]!)}`
+                  : `${cursor.year}.${String(cursor.month + 1).padStart(2, "0")}`}
+              </p>
+              <button
+                type="button"
+                onClick={() => shiftPeriod(1)}
+                aria-label={isWeekScope ? "다음 주" : "다음 달"}
+                className="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+              >
+                <ChevronRight className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={jumpToToday}
+                className="ml-1 inline-flex h-8 shrink-0 items-center rounded-lg px-2 text-[11px] font-medium text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-hover)]"
+              >
+                오늘
+              </button>
+            </div>
+
+            {/* 오른쪽 끝: 월/주 · 달력 | 근태·연차 컴팩트 토글 */}
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {FEATURE_CALENDAR_WEEK_VIEW ? (
+                <div className="inline-flex items-center gap-1">
+                  {(
+                    [
+                      { id: "month", label: "월" },
+                      { id: "week", label: "주" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setCalScope(opt.id)}
+                      aria-pressed={calScope === opt.id}
+                      className={cn(
+                        "inline-flex h-8 items-center rounded-lg px-2 text-[12px] font-medium transition-colors",
+                        calScope === opt.id
+                          ? "bg-[var(--totd-soft)] font-semibold text-[var(--totd-accent-ink)]"
+                          : "text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {FEATURE_CALENDAR_WEEK_VIEW ? (
+                <span
+                  aria-hidden
+                  className="h-4 w-px shrink-0 bg-[var(--totd-border)]"
+                />
+              ) : null}
+              <div className="inline-flex items-center gap-1">
+                {LAYOUTS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setLayout(tab.id);
+                      if (tab.id !== "calendar" && bulkMode) exitBulkMode();
+                    }}
+                    aria-pressed={layout === tab.id}
+                    className={cn(
+                      "inline-flex h-8 items-center rounded-lg px-2.5 text-[12px] font-medium transition-colors",
+                      layout === tab.id
+                        ? "bg-[var(--totd-soft)] font-semibold text-[var(--totd-accent-ink)]"
+                        : "text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
-      {view === "month" ? (
-        <div className="flex items-center gap-2 px-5 pb-2">
-          <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1">
-            {LAYOUTS.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setLayout(tab.id);
-                    if (tab.id !== "calendar" && bulkMode) exitBulkMode();
-                  }}
-                  aria-pressed={layout === tab.id}
-                  className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-xl py-1.5 text-[12px] font-bold transition-colors",
-                    layout === tab.id
-                      ? "bg-white text-[#191F28] shadow-sm"
-                      : "text-[#8B95A1]",
-                  )}
-                >
-                  <Icon className="size-3.5" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-          {FEATURE_CALENDAR_WEEK_VIEW ? (
-            <div className="inline-flex shrink-0 gap-0.5 rounded-2xl bg-[var(--totd-gray-100)] p-1">
-              {(
-                [
-                  { id: "month", label: "월" },
-                  { id: "week", label: "주" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setCalScope(opt.id)}
-                  aria-pressed={calScope === opt.id}
-                  className={cn(
-                    "rounded-xl px-3 py-1.5 text-[12px] font-bold transition-colors",
-                    calScope === opt.id
-                      ? "bg-white text-[#191F28] shadow-sm"
-                      : "text-[#8B95A1]",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
       {compOffPickSource ? (
-        <div className="mx-4 mb-2 rounded-2xl bg-[#E4F6FB] px-3 py-2.5">
-          <div className="flex items-start justify-between gap-2">
+        <div className="mx-4 mb-2 rounded-xl bg-[var(--totd-accent-wash-2)] px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[12px] font-bold text-[#0B8FB8]">
+              <p className="text-[12px] font-semibold text-[var(--totd-accent-ink)]">
                 대체휴무 날짜 고르기
               </p>
-              <p className="mt-0.5 text-[11px] leading-snug text-[#4E5968]">
-                {shortWeekdayLabel(compOffPickSource)} 근무 대체 · 평일을
-                달력에서 눌러 주세요
+              <p className="mt-1 text-[11px] font-medium leading-snug text-[var(--totd-muted)]">
+                {shortWeekdayLabel(compOffPickSource)} 근무 대체 · 평일 날짜 선택
                 {suggestedCompOff[0]
                   ? ` · 추천 ${shortWeekdayLabel(suggestedCompOff[0].date)}`
                   : ""}
@@ -1309,13 +1382,13 @@ export function CalendarPanel({ setError, wide = false }: Props) {
             <button
               type="button"
               onClick={cancelCompOffPick}
-              className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#8B95A1]"
+              className="inline-flex h-8 shrink-0 items-center rounded-lg bg-[var(--totd-surface)] px-2.5 text-[11px] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]"
             >
               취소
             </button>
           </div>
           {suggestedCompOff.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-1">
               {suggestedCompOff.map((s) => (
                 <button
                   key={s.date}
@@ -1324,19 +1397,19 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                   onClick={() =>
                     void registerCompOff(s.date, compOffPickSource)
                   }
-                  className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0B8FB8]"
+                  className="inline-flex h-8 items-center rounded-lg bg-[var(--totd-surface)] px-2.5 text-[11px] font-semibold text-[var(--totd-accent-ink)] disabled:text-[var(--totd-muted)]"
                 >
                   추천 {shortWeekdayLabel(s.date)}
                 </button>
               ))}
             </div>
           ) : null}
-          <div className="mt-2 rounded-xl bg-white/90 px-2.5 py-2">
-            <p className="text-[10px] font-bold text-[#8B95A1]">
+          <div className="mt-2">
+            <p className="text-[11px] font-semibold text-[var(--totd-muted)]">
               그주 마감 {weekDueRef.length}건
             </p>
             {weekDueRef.length === 0 ? (
-              <p className="mt-1 text-[11px] text-[#B0B8C1]">
+              <p className="mt-1 text-[11px] text-[var(--totd-muted)]">
                 그주에 남은 마감 없어요
               </p>
             ) : (
@@ -1344,9 +1417,9 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                 {weekDueRef.slice(0, 6).map((task) => (
                   <li
                     key={task.id}
-                    className="truncate text-[11px] text-[#4E5968]"
+                    className="truncate text-[11px] font-medium text-[var(--totd-muted)]"
                   >
-                    <span className="mr-1 font-bold tabular-nums text-[var(--totd-accent)]">
+                    <span className="mr-1 font-semibold tabular-nums text-[var(--totd-accent-ink)]">
                       {(task.dueDate ?? "").slice(5).replace("-", ".")}
                       {task.time ? ` ${task.time}` : ""}
                     </span>
@@ -1365,10 +1438,13 @@ export function CalendarPanel({ setError, wide = false }: Props) {
             year={cursor.year}
             month={cursor.month + 1}
             monthPrefix={`${cursor.year}-${String(cursor.month + 1).padStart(2, "0")}`}
+            today={today}
             events={visibleEvents}
-            balance={balance}
+            balance={displayBalance}
             applicantName={applicantName}
             onApplicantNameChange={onApplicantNameChange}
+            hireDate={hireDate}
+            onHireDateChange={onHireDateChange}
             busy={busy}
             onOpenPdfImport={() => setPdfOpen(true)}
             onDeleteEvent={(id) => void onDeleteEvent(id)}
@@ -1403,16 +1479,6 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                     <FileUp className="size-3.5" />
                     근무표 PDF
                   </button>
-                  {stampTool ? (
-                    <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--totd-accent-ink)]">
-                      도장 선택됨 — 달력 날짜를 누르면 바로 찍혀요
-                    </p>
-                  ) : null}
-                  {bulkMode ? (
-                    <p className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--totd-muted)]">
-                      날짜를 눌러 선택하세요
-                    </p>
-                  ) : null}
                 </div>
               </div>
 
@@ -1446,10 +1512,6 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[10px] leading-snug text-[#8B95A1]">
-                    주말 일근은 재택으로 들어가요. 일요일 야근이면 월요일 야출도
-                    자동 등록돼요.
-                  </p>
                   <div className="mt-2 flex gap-2">
                     <Button
                       type="button"
@@ -1758,7 +1820,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                 selected={selected}
                 selectedEvents={selectedEvents}
                 events={visibleEvents}
-                balance={balance}
+                balance={displayBalance}
                 applicantName={applicantName}
                 stampTool={stampTool}
                 onStampToolChange={setStampTool}
@@ -2017,7 +2079,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                           type="button"
                           disabled={busy || Boolean(compOffPickSource)}
                           onClick={() => startCompOffPick(selected)}
-                          className="rounded-full bg-[#E4F6FB] px-3 py-1.5 text-[12px] font-semibold text-[#0B8FB8] transition-colors hover:bg-[#D3F0F8] disabled:opacity-40"
+                          className="inline-flex min-h-8 items-center rounded-lg bg-[var(--totd-accent-wash-2)] px-3 text-[12px] font-semibold text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-soft)] disabled:bg-[var(--totd-hover)] disabled:text-[var(--totd-muted)]"
                         >
                           대휴 추가
                         </button>
@@ -2030,11 +2092,11 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                       )}
                     </p>
                     {canAddCompOffForSelected && suggestedCompOff[0] ? (
-                      <p className="mt-1 text-[10px] leading-snug text-[#8B95A1]">
+                      <p className="mt-1 text-[11px] leading-snug text-[var(--totd-muted)]">
                         추천 휴무일{" "}
                         <button
                           type="button"
-                          className="font-bold text-[#0B8FB8] underline-offset-2 hover:underline"
+                          className="font-semibold text-[var(--totd-accent-ink)] underline-offset-2 hover:underline"
                           onClick={() => startCompOffPick(selected)}
                         >
                           {shortWeekdayLabel(suggestedCompOff[0].date)}

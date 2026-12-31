@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { Check, Copy, FileUp, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, FileUp, Trash2 } from "lucide-react";
+import {
+  computeFirstYearAccrual,
+  formatNextAccrualLabel,
+} from "@/lib/annual-leave-accrual";
 import {
   buildLeaveComment,
   copyTextToClipboard,
@@ -33,15 +37,41 @@ type Props = {
   /** 1–12 */
   month: number;
   monthPrefix: string;
+  /** 오늘 YYYY-MM-DD (KST) — 1년 미만 월차 자동 계산 기준일 */
+  today: string;
   events: CalendarEvent[];
   balance: AttendanceBalance;
   applicantName: string;
   onApplicantNameChange: (name: string) => void;
+  /** 입사일 YYYY-MM-DD (localStorage에만 저장) */
+  hireDate: string;
+  onHireDateChange: (date: string) => void;
   busy: boolean;
   onOpenPdfImport: () => void;
   onDeleteEvent: (id: string) => void;
   onGoDay: (date: string) => void;
 };
+
+const RECORDS_COLLAPSED_KEY = "totd-attendance-records-collapsed";
+
+/** 기본은 접힘. 펼친 상태("0")가 저장된 경우에만 펼쳐서 보여준다. */
+function loadRecordsCollapsed(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    return window.localStorage.getItem(RECORDS_COLLAPSED_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function saveRecordsCollapsed(collapsed: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(RECORDS_COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
 
 const SUMMARY_ITEMS: { kind: CalendarEventKind; label: string }[] = [
   { kind: "work_day", label: "일근" },
@@ -83,10 +113,13 @@ export function AttendanceTab({
   year,
   month,
   monthPrefix,
+  today,
   events,
   balance,
   applicantName,
   onApplicantNameChange,
+  hireDate,
+  onHireDateChange,
   busy,
   onOpenPdfImport,
   onDeleteEvent,
@@ -94,6 +127,29 @@ export function AttendanceTab({
 }: Props) {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const [recordsCollapsed, setRecordsCollapsed] = useState(() =>
+    loadRecordsCollapsed(),
+  );
+
+  function toggleRecords() {
+    setRecordsCollapsed((prev) => {
+      const next = !prev;
+      saveRecordsCollapsed(next);
+      return next;
+    });
+  }
+
+  /** 입사일이 있으면 1년 미만 월차를 자동 적립·차감해 연차 잔여를 계산 */
+  const accrual = useMemo(
+    () =>
+      computeFirstYearAccrual({
+        hireDate,
+        asOf: today,
+        usedAnnual: balance?.usedAnnual ?? 0,
+      }),
+    [hireDate, today, balance?.usedAnnual],
+  );
+  const nextAccrualLabel = accrual ? formatNextAccrualLabel(accrual) : null;
 
   const monthEvents = useMemo(
     () =>
@@ -149,12 +205,24 @@ export function AttendanceTab({
   }
 
   const remaining = balance?.remaining;
-  const balanceCards: { label: string; value: string; hint: string }[] = [
-    {
-      label: "연차",
-      value: remaining ? formatLeaveDays(remaining.annual) : "—",
-      hint: balance?.usedAnnual != null ? `사용 ${formatLeaveDays(balance.usedAnnual)}` : "",
-    },
+  const balanceCards: {
+    label: string;
+    value: string;
+    hint: string;
+    sub?: string;
+  }[] = [
+    accrual
+      ? {
+          label: "연차",
+          value: `잔여 ${formatLeaveDays(accrual.remaining)}`,
+          hint: `적립 ${formatLeaveDays(accrual.earned)} − 사용 ${formatLeaveDays(accrual.used)}`,
+          sub: nextAccrualLabel ?? (accrual.capped ? "1년 미만 월차 11일 적립 완료" : undefined),
+        }
+      : {
+          label: "연차",
+          value: remaining ? formatLeaveDays(remaining.annual) : "—",
+          hint: balance?.usedAnnual != null ? `사용 ${formatLeaveDays(balance.usedAnnual)}` : "",
+        },
     {
       label: "대체휴무 8H",
       value: remaining ? `${remaining.sub.full}건` : "—",
@@ -187,12 +255,12 @@ export function AttendanceTab({
   return (
     <div className="totd-zoom min-h-0 flex-1 overflow-y-auto px-4 pb-6">
       <div className="mx-auto w-full max-w-[880px] space-y-3 pt-1">
-        {/* ── 내 이름 + 근무표 PDF */}
+        {/* ── 내 이름 + 입사일 + 근무표 PDF */}
         <div className="rounded-2xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-3">
           <div className="flex flex-wrap items-end gap-2">
             <label className="min-w-[140px] flex-1">
               <span className="block text-[11px] font-semibold text-[var(--totd-muted)]">
-                내 이름 (이 브라우저에만 저장)
+                내 이름
               </span>
               <input
                 type="text"
@@ -202,6 +270,33 @@ export function AttendanceTab({
                 className="mt-1 h-9 w-full rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] px-3 text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--totd-muted)] focus-visible:border-[var(--totd-accent)]"
               />
             </label>
+            <div className="min-w-[150px] flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="attendance-hire-date"
+                  className="text-[11px] font-semibold text-[var(--totd-muted)]"
+                >
+                  입사일
+                </label>
+                {hireDate ? (
+                  <button
+                    type="button"
+                    onClick={() => onHireDateChange("")}
+                    className="-my-1 inline-flex min-h-6 items-center rounded-md px-1 text-[11px] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]"
+                  >
+                    지우기
+                  </button>
+                ) : null}
+              </div>
+              <input
+                id="attendance-hire-date"
+                type="date"
+                value={hireDate}
+                onChange={(event) => onHireDateChange(event.target.value)}
+                aria-label="입사일 (1년 미만 월차 자동 계산)"
+                className="mt-1 h-9 w-full rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] px-3 text-[13px] font-medium tabular-nums text-[var(--foreground)] outline-none focus-visible:border-[var(--totd-accent)]"
+              />
+            </div>
             <button
               type="button"
               onClick={onOpenPdfImport}
@@ -212,8 +307,7 @@ export function AttendanceTab({
             </button>
           </div>
           <p className="mt-2 text-[11px] leading-relaxed text-[var(--totd-muted)]">
-            이름은 공개 저장소나 서버에 저장되지 않고, 양식 복사와 PDF 분석에만
-            쓰여요.
+            이름·입사일은 이 브라우저에만 저장돼요.
           </p>
         </div>
 
@@ -235,8 +329,13 @@ export function AttendanceTab({
                   {card.value}
                 </p>
                 {card.hint ? (
-                  <p className="mt-1.5 text-[11px] font-medium text-[var(--totd-muted)]">
+                  <p className="mt-2 text-[11px] font-medium text-[var(--totd-muted)]">
                     {card.hint}
+                  </p>
+                ) : null}
+                {card.sub ? (
+                  <p className="mt-1 text-[11px] font-medium text-[var(--totd-accent-ink)]">
+                    {card.sub}
                   </p>
                 ) : null}
               </div>
@@ -293,18 +392,31 @@ export function AttendanceTab({
           </div>
         </div>
 
-        {/* ── 이번 달 근무·휴무 기록 */}
+        {/* ── 이번 달 근무/휴무 기록 (접기/펼치기) */}
         <div className="rounded-2xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-3">
-          <h3 className="text-[12px] font-semibold text-[var(--totd-muted)]">
-            근무·휴무 기록 ({monthEvents.length}건)
-          </h3>
-          {monthEvents.length === 0 ? (
+          <button
+            type="button"
+            onClick={toggleRecords}
+            aria-expanded={!recordsCollapsed}
+            aria-controls="attendance-records-list"
+            className="flex min-h-8 w-full items-center justify-between gap-2 text-left"
+          >
+            <span className="text-[12px] font-semibold text-[var(--totd-muted)]">
+              근무/휴무 기록 ({monthEvents.length}건)
+            </span>
+            <ChevronDown
+              className={cn(
+                "size-4 shrink-0 text-[var(--totd-muted)] transition-transform",
+                !recordsCollapsed && "rotate-180",
+              )}
+            />
+          </button>
+          {recordsCollapsed ? null : monthEvents.length === 0 ? (
             <p className="mt-2 text-[12px] leading-relaxed text-[var(--totd-muted)]">
-              이번 달 기록이 없어요. 달력 탭에서 도장을 찍거나 근무표 PDF를
-              올려 보세요.
+              이번 달 기록이 없어요.
             </p>
           ) : (
-            <ul className="mt-2 space-y-1">
+            <ul id="attendance-records-list" className="mt-2 space-y-1">
               {monthEvents.map((event) => {
                 const commentKind = leaveCommentKindFromEventKind(event.kind);
                 const linkedSub = linkedSourceByDate.get(event.date);
