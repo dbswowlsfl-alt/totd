@@ -10,6 +10,8 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Settings2,
@@ -85,6 +87,18 @@ const DEFAULT_POOL_B = [
   "완료",
 ];
 
+const EXAM_LEFT_COLLAPSED_KEY = "totd-exam-left-collapsed";
+
+/** PC 시험일 좌측 패널 접힘 상태 — 새로고침·탭 이동에도 유지 */
+function initialExamLeftCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(EXAM_LEFT_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 function shiftDateKey(dateKey: string, delta: number): string {
   const [y, m, d] = dateKey.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d! + delta));
@@ -156,7 +170,7 @@ function OccurrenceArrowNav({
     );
   }
   return (
-    <div className="mt-2 flex items-center gap-0.5 overflow-hidden">
+    <div className="mt-2 flex min-h-[36px] shrink-0 items-center gap-0.5 overflow-hidden">
       <button
         type="button"
         disabled={resolvedIdx <= 0}
@@ -234,6 +248,17 @@ export function ExamPanel({
     "board" | "today" | "flow" | "memo" | "runbook"
   >(desktopLayout ? "memo" : "today");
   const [checklistOpen, setChecklistOpen] = useState(false);
+  const [leftCollapsed, setLeftCollapsed] = useState(
+    initialExamLeftCollapsed,
+  );
+  const setLeftCollapsedPersisted = useCallback((next: boolean) => {
+    setLeftCollapsed(next);
+    try {
+      localStorage.setItem(EXAM_LEFT_COLLAPSED_KEY, next ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropHoverDate, setDropHoverDate] = useState<string | null>(null);
   const [moveMode, setMoveMode] = useState(false);
@@ -859,17 +884,32 @@ export function ExamPanel({
           : "flex-col overflow-y-auto overscroll-contain",
       )}
     >
+      {desktopLayout && leftCollapsed ? (
+        /* PC: 접힌 좌측 패널 — 왼쪽 위 슬림 재열기 레일(1클릭으로 복원) */
+        <div className="flex w-10 shrink-0 flex-col items-center border-r border-[#F2F4F6] py-3">
+          <button
+            type="button"
+            onClick={() => setLeftCollapsedPersisted(false)}
+            aria-expanded={false}
+            aria-label="시험일 왼쪽 패널 펼치기"
+            title="왼쪽 패널 펼치기"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+          >
+            <PanelLeftOpen className="size-4" />
+          </button>
+        </div>
+      ) : (
       <div
         className={cn(
-          "shrink-0",
           desktopLayout
-            ? "flex w-[min(300px,30vw)] min-w-[260px] flex-col gap-3 overflow-y-auto border-r border-[#F2F4F6] px-4 py-3"
-            : "px-3 pt-1 pb-2",
+            ? "flex w-[min(300px,30vw)] min-w-[260px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#F2F4F6] px-4 py-3"
+            : "shrink-0 px-3 pt-1 pb-2",
         )}
       >
+        {/* 상단 헤더 — 높이 고정(min-h-9)으로 탭 전환 시 점프 없음 */}
         <div
           className={cn(
-            "relative flex min-h-9 items-center",
+            "relative flex min-h-9 shrink-0 items-center",
             desktopLayout ? "justify-between gap-2 px-0" : "justify-center px-10",
           )}
         >
@@ -888,7 +928,7 @@ export function ExamPanel({
                 );
                 setSelectedTplId(null);
               }}
-              className="max-w-full rounded-xl border-0 bg-[#F2F4F6] px-3 py-1.5 text-center text-[15px] font-extrabold tracking-tight text-[#191F28]"
+              className="min-w-0 max-w-full rounded-xl border-0 bg-[#F2F4F6] px-3 py-1.5 text-center text-[15px] font-extrabold tracking-tight text-[#191F28]"
             >
               {bundle.programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -897,34 +937,53 @@ export function ExamPanel({
               ))}
             </select>
           ) : (
-            <p className="truncate text-center text-[15px] font-extrabold tracking-tight text-[#191F28]">
+            <p className="min-w-0 truncate text-center text-[15px] font-extrabold tracking-tight text-[#191F28]">
               {program?.name ?? "지텔프"}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => setScreen("settings")}
+          <div
             className={cn(
-              "grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]",
+              "flex shrink-0 items-center gap-0.5",
               !desktopLayout && "absolute right-0",
             )}
-            aria-label="시험 설정"
-            title="시험 설정"
           >
-            <Settings2 className="size-4" />
-          </button>
+            {desktopLayout ? (
+              <button
+                type="button"
+                onClick={() => setLeftCollapsedPersisted(true)}
+                aria-expanded={true}
+                aria-label="시험일 왼쪽 패널 접기"
+                title="왼쪽 패널 접기"
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+              >
+                <PanelLeftClose className="size-4" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => setScreen("settings")}
+              className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+              aria-label="시험 설정"
+              title="시험 설정"
+            >
+              <Settings2 className="size-4" />
+            </button>
+          </div>
         </div>
 
-        {desktopLayout && occurrence && examSubTab !== "board" ? (
-          <p className="text-[17px] font-semibold tracking-tight text-[#191F28] tabular-nums">
-            {dDayLabel(occurrence, viewDate)}
+        {/* D-day 자리 — 보드처럼 문구가 없을 때도 같은 높이(h-6)로 자리를 지켜 탭 전환 점프 0px */}
+        {desktopLayout ? (
+          <p className="flex h-6 shrink-0 items-center text-[17px] leading-none font-semibold tracking-tight text-[#191F28] tabular-nums">
+            {occurrence && examSubTab !== "board"
+              ? dDayLabel(occurrence, viewDate)
+              : "\u00A0"}
           </p>
         ) : null}
 
         {FEATURE_EXAM_TAB_V2 ? (
           <div
             className={cn(
-              "mb-2 flex gap-1 rounded-xl bg-[#F2F4F6] p-0.5",
+              "mb-2 flex min-h-[34px] shrink-0 gap-1 rounded-xl bg-[#F2F4F6] p-0.5",
               desktopLayout ? "w-full" : "mx-auto max-w-[220px]",
             )}
           >
@@ -934,7 +993,7 @@ export function ExamPanel({
                   type="button"
                   onClick={() => setExamSubTab("memo")}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    "min-h-[30px] flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                     examSubTab === "memo"
                       ? "bg-white text-[#191F28] shadow-sm"
                       : "text-[#8B95A1]",
@@ -946,7 +1005,7 @@ export function ExamPanel({
                   type="button"
                   onClick={() => setExamSubTab("board")}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    "min-h-[30px] flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                     examSubTab === "board"
                       ? "bg-white text-[#191F28] shadow-sm"
                       : "text-[#8B95A1]",
@@ -958,7 +1017,7 @@ export function ExamPanel({
                   type="button"
                   onClick={() => setExamSubTab("runbook")}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    "min-h-[30px] flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                     examSubTab === "runbook"
                       ? "bg-white text-[#191F28] shadow-sm"
                       : "text-[#8B95A1]",
@@ -973,7 +1032,7 @@ export function ExamPanel({
                   type="button"
                   onClick={() => setExamSubTab("today")}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    "min-h-[30px] flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                     examSubTab === "today"
                       ? "bg-white text-[#191F28] shadow-sm"
                       : "text-[#8B95A1]",
@@ -985,7 +1044,7 @@ export function ExamPanel({
                   type="button"
                   onClick={() => setExamSubTab("flow")}
                   className={cn(
-                    "flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
+                    "min-h-[30px] flex-1 rounded-lg py-1.5 text-[12px] font-semibold",
                     examSubTab === "flow"
                       ? "bg-white text-[#191F28] shadow-sm"
                       : "text-[#8B95A1]",
@@ -1005,7 +1064,7 @@ export function ExamPanel({
         />
 
         {desktopLayout && occurrence && showMemoSub ? (
-          <div className="mt-3">
+          <div className="mt-3 shrink-0">
             <ExamPrepDateCalendar
               occurrenceDate={occurrence}
               viewDate={viewDate}
@@ -1047,7 +1106,7 @@ export function ExamPanel({
             type="button"
             disabled={busy || !programId}
             onClick={() => void handleSync()}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white py-2 text-[12px] font-medium text-[#6B7684] transition-colors hover:bg-[#F7F8FA] disabled:opacity-40"
+            className="flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E5E8EB] bg-white py-2 text-[12px] font-medium text-[#6B7684] transition-colors hover:bg-[#F7F8FA] disabled:opacity-40"
           >
             <RefreshCw className={cn("size-3.5", busy && "animate-spin")} />
             이 회차 할 일 가져오기
@@ -1065,6 +1124,7 @@ export function ExamPanel({
           </>
         ) : null}
       </div>
+      )}
 
       <div
         className={cn(

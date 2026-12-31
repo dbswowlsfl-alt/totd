@@ -101,11 +101,14 @@ export function DesktopAuxPanel({
         aria-label="오늘 타임블록"
         className="flex min-h-[260px] min-w-0 flex-1 flex-col"
       >
-        <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
-          <h2 className="text-[13px] font-semibold break-keep text-[#4E5968] dark:text-[#9AA4B2]">
-            오늘 타임블록
-          </h2>
-        </div>
+        {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더('오늘 타임블록 · 일근' 한 줄)가 제목을 대신한다 */}
+        {!planBlocksReady ? (
+          <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
+            <h2 className="text-[13px] font-semibold break-keep text-[#4E5968] dark:text-[#9AA4B2]">
+              오늘 타임블록
+            </h2>
+          </div>
+        ) : null}
         <div
           ref={onPlanBlocksHostChange}
           className={cn(

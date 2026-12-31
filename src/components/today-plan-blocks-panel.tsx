@@ -1270,7 +1270,27 @@ export function TodayPlanBlocksPanel({
 
   return (
     <div className="mx-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-white ring-1 ring-[#E5E8EB] dark:bg-[#171a21] dark:ring-white/[0.08]">
-      {workScheduleLabel ? (
+      {desktopLayout ? (
+        /* PC: '오늘 타임블록' + 오늘 근무(근무형)를 한 줄 헤더로 통합 — 세로 공간 절약 */
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-[#F2F4F6] px-3 py-2 dark:border-white/[0.08]">
+          <h2 className="shrink-0 text-[13px] leading-none font-semibold break-keep text-[#4E5968] dark:text-[#9AA4B2]">
+            오늘 타임블록
+          </h2>
+          {workScheduleLabel ? (
+            <>
+              <span
+                className="shrink-0 text-[11px] leading-none font-medium text-[#B0B8C1]"
+                aria-hidden
+              >
+                ·
+              </span>
+              <span className="min-w-0 truncate text-[11px] leading-none font-semibold text-[#3182F6]">
+                {workScheduleLabel}
+              </span>
+            </>
+          ) : null}
+        </div>
+      ) : workScheduleLabel ? (
         <div className="shrink-0 border-b border-[#F2F4F6] bg-[#F8FAFC] px-3 py-2 dark:border-white/[0.08] dark:bg-[#1c2029]">
           <p className="text-[11px] font-bold text-[#3182F6]">오늘 근무</p>
           <p className="text-[13px] font-extrabold text-[#191F28] dark:text-[#E8ECF2]">
@@ -1278,7 +1298,7 @@ export function TodayPlanBlocksPanel({
           </p>
         </div>
       ) : null}
-      {canEdit || (mealSkipped && onRestoreMeal) ? (
+      {!desktopLayout && (canEdit || (mealSkipped && onRestoreMeal)) ? (
         <div className="flex shrink-0 items-center justify-end gap-1 border-b border-[#F2F4F6] px-2 py-1 dark:border-white/[0.08]">
           {mealSkipped && onRestoreMeal ? (
             <button
@@ -1348,6 +1368,26 @@ export function TodayPlanBlocksPanel({
                 <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#B0B8C1]">
                   칩 클릭 → 타임라인 칸 클릭으로 배치 · 끌어다 놓아도 돼요
                 </span>
+                {mealSkipped && onRestoreMeal ? (
+                  <button
+                    type="button"
+                    onClick={() => void onRestoreMeal()}
+                    className="shrink-0 rounded-md px-1.5 py-1 text-[11px] leading-none font-semibold text-[#B07A2A] transition-colors hover:bg-[#FFF8ED]"
+                    title="오늘 식사(🍙) 블록을 다시 풀에 넣기"
+                  >
+                    🍙 식사 다시 넣기
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    type="button"
+                    onClick={requestResetPlanLayout}
+                    className="shrink-0 rounded-md px-1.5 py-1 text-[11px] leading-none font-semibold text-[#8B95A1] transition-colors hover:bg-[#EFF2F6] hover:text-[#3182F6] dark:hover:bg-white/10"
+                    title="고정 일정(캘린더)과 식사(🍙)만 남기고 실행 블록 되돌리기"
+                  >
+                    재배치
+                  </button>
+                ) : null}
               </div>
               {poolBarOpen ? (
                 <ul className="mt-1 flex flex-wrap items-center gap-1">
