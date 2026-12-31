@@ -244,6 +244,10 @@ type Props = {
   desktopSplit?: boolean;
   planBlocksHost?: HTMLElement | null;
   scrollToTaskRequest?: { taskId: string; at: number } | null;
+  /** PC 타임라인(타임블록) 열이 왼쪽인지 오른쪽인지 (기본 오른쪽) */
+  timelineSide?: "left" | "right";
+  /** 타임라인 헤더의 ⇄ 버튼·길게 눌러 끌기로 좌우 위치 바꾸기 */
+  onSwapTimelineSide?: () => void;
 };
 
 function TodayWorkViewPills({
@@ -306,6 +310,8 @@ export function TodayPanel({
   desktopSplit = false,
   planBlocksHost = null,
   scrollToTaskRequest = null,
+  timelineSide = "right",
+  onSwapTimelineSide,
 }: Props) {
   const [agendaFlashTaskId, setAgendaFlashTaskId] = useState<string | null>(
     null,
@@ -1916,6 +1922,8 @@ export function TodayPanel({
       onDuplicatePlanBlock={duplicatePlanBlockAt}
       onResetPlanLayout={resetPlanLayout}
       desktopLayout={desktopSplit}
+      timelineSide={timelineSide}
+      onSwapSide={onSwapTimelineSide}
     />
   );
 

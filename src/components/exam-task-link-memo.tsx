@@ -310,30 +310,60 @@ export function ExamTaskLinkMemoPanels() {
 
       {showMemoBox ? (
         <div className="mt-2 w-full rounded-lg bg-[var(--totd-gray-50)]">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => setMemoExpanded((v) => !v)}
-            className="flex min-h-8 w-full items-center gap-2 px-2 py-2 text-left"
-          >
-            <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#4E5968]">
-              {currentMemo || "메모 없음"}
-            </span>
-            {memoLog.length > 1 ? (
-              <span className="text-[11px] font-semibold text-[#6B7684]">
-                {memoLog.length}건
+          <div className="flex items-center gap-1 pr-1">
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => setMemoExpanded((v) => !v)}
+              className="flex min-h-8 min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+            >
+              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold text-[#4E5968]">
+                {currentMemo || "메모 없음"}
               </span>
+              {memoLog.length > 1 ? (
+                <span className="text-[11px] font-semibold text-[#6B7684]">
+                  {memoLog.length}건
+                </span>
+              ) : null}
+              <ChevronDown
+                className={cn(
+                  "size-4 shrink-0 text-[#6B7684] transition-transform",
+                  memoExpanded && "rotate-180",
+                )}
+              />
+            </button>
+            {memoExpanded ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMemoEditing(false);
+                  setMemoDraft("");
+                  setMemoExpanded(false);
+                }}
+                aria-label="메모 닫기"
+                title="닫기 (Esc)"
+                className="grid size-8 min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+              >
+                <X className="size-4" />
+              </button>
             ) : null}
-            <ChevronDown
-              className={cn(
-                "size-4 shrink-0 text-[#6B7684] transition-transform",
-                memoExpanded && "rotate-180",
-              )}
-            />
-          </button>
+          </div>
 
           {memoExpanded ? (
-            <div className="px-2 pb-2">
+            <div
+              className="px-2 pb-2"
+              onKeyDown={(e) => {
+                if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+                if (memoEditing) {
+                  e.preventDefault();
+                  setMemoEditing(false);
+                  setMemoDraft("");
+                } else {
+                  e.preventDefault();
+                  setMemoExpanded(false);
+                }
+              }}
+            >
               {memoLog.length > 0 ? (
                 <ul className="mb-2 max-h-32 space-y-2 overflow-y-auto">
                   {memoLog.map((entry, i) => (

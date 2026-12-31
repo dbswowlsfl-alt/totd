@@ -42,7 +42,10 @@ import {
 import {
   clampDesktopAuxWidth,
   readDesktopAuxWidth,
+  readDesktopTimelineSide,
   writeDesktopAuxWidth,
+  writeDesktopTimelineSide,
+  type DesktopTimelineSide,
 } from "@/lib/desktop-layout-prefs";
 import { formatKoreanDate, todayKeyKst } from "@/lib/time";
 import type { DayLog, Task } from "@/lib/types";
@@ -111,6 +114,12 @@ export function TotdDesktopShell() {
     at: number;
   } | null>(null);
   const [auxPanelWidth, setAuxPanelWidth] = useState(readDesktopAuxWidth);
+  /** 타임라인 열 위치 — 기본 오른쪽, ⇄ 버튼·헤더 드래그로 좌우 스왑 (localStorage 저장) */
+  const [timelineSide, setTimelineSide] = useState<DesktopTimelineSide>(
+    readDesktopTimelineSide,
+  );
+  const [swapPulse, setSwapPulse] = useState(false);
+  const swapPulseTimerRef = useRef<number | null>(null);
   const auxPanelWidthRef = useRef(auxPanelWidth);
   const stickyOpenRef = useRef(stickyOpen);
 
@@ -330,6 +339,30 @@ export function TotdDesktopShell() {
     setStickyOpenPersisted(!stickyOpen);
   }
 
+  const swapTimelineSide = useCallback(() => {
+    const next: DesktopTimelineSide =
+      timelineSide === "right" ? "left" : "right";
+    setTimelineSide(next);
+    writeDesktopTimelineSide(next);
+    // 자리를 바꿀 때 짧은 전환 피드백
+    setSwapPulse(true);
+    if (swapPulseTimerRef.current != null) {
+      window.clearTimeout(swapPulseTimerRef.current);
+    }
+    swapPulseTimerRef.current = window.setTimeout(
+      () => setSwapPulse(false),
+      260,
+    );
+  }, [timelineSide]);
+
+  useEffect(() => {
+    return () => {
+      if (swapPulseTimerRef.current != null) {
+        window.clearTimeout(swapPulseTimerRef.current);
+      }
+    };
+  }, []);
+
   const headerTitle =
     tab === "today"
       ? activeDate
@@ -414,8 +447,43 @@ export function TotdDesktopShell() {
               }}
             />
 
-            <div className="flex min-h-0 min-w-0 flex-1">
-            <main
+            <div
+              className={cn(
+                "flex min-h-0 min-w-0 flex-1 transition-opacity duration-200 ease-out",
+                swapPulse && "opacity-70",
+              )}
+            >
+              {tab === "today" && wide && timelineSide === "left" ? (
+                <>
+                  <DesktopAuxPanel
+                    width={auxPanelWidth}
+                    side="left"
+                    today={today}
+                    workHeaderLabel={workHeaderLabel}
+                    upcoming={upcoming}
+                    onOpenMiniCal={() => setMiniCalOpenRequest((n) => n + 1)}
+                    onGoToDate={handleGoToDate}
+                    planBlocksReady={planBlocksReady}
+                    planBlocksEmptyText={planBlocksEmptyText}
+                    onPlanBlocksHostChange={setPlanBlocksHost}
+                  />
+                  <DesktopColumnResizer
+                    onResize={(delta) => {
+                      // 왼쪽에 있을 땐 오른쪽으로 끌수록 넓어진다 (방향 반전)
+                      setAuxPanelWidth((w) => {
+                        const next = clampDesktopAuxWidth(w + delta);
+                        auxPanelWidthRef.current = next;
+                        return next;
+                      });
+                    }}
+                    onResizeEnd={() => {
+                      writeDesktopAuxWidth(auxPanelWidthRef.current);
+                    }}
+                  />
+                </>
+              ) : null}
+
+              <main
               className={cn(
                 "flex min-h-0 min-w-0 flex-1 flex-col p-3",
                 tab === "today" && wide && "min-w-[320px]",
@@ -614,6 +682,8 @@ export function TotdDesktopShell() {
                             stickyNoteSlot={stickyNoteElement}
                             planBlocksHost={planBlocksHost}
                             scrollToTaskRequest={scrollToTaskRequest}
+                            timelineSide={timelineSide}
+                            onSwapTimelineSide={swapTimelineSide}
                           />
                         ) : (
                           <div className="flex flex-1 items-center justify-center">
@@ -655,7 +725,7 @@ export function TotdDesktopShell() {
               </section>
             </main>
 
-            {tab === "today" && wide ? (
+            {tab === "today" && wide && timelineSide === "right" ? (
               <>
                 <DesktopColumnResizer
                   onResize={(delta) => {
@@ -671,6 +741,7 @@ export function TotdDesktopShell() {
                 />
                 <DesktopAuxPanel
                   width={auxPanelWidth}
+                  side="right"
                   today={today}
                   workHeaderLabel={workHeaderLabel}
                   upcoming={upcoming}
