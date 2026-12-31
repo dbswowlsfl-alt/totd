@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   Cat,
@@ -10,6 +11,7 @@ import {
   ImagePlus,
   ListChecks,
   LogOut,
+  Monitor,
   Moon,
   Pin,
   Plus,
@@ -573,6 +575,13 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             나이트
           </button>
         </div>
+        <Link
+          href="/desktop"
+          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#F2F4F6] text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
+        >
+          <Monitor className="size-4" />
+          PC 뷰로 열기
+        </Link>
       </section>
 
       <AutoTaskLabelSettings taskLabels={taskLabels} setError={setError} />
