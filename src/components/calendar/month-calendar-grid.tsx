@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckSquare } from "lucide-react";
+import { getKoreanHoliday } from "@/lib/korean-holidays";
 import {
   busyLevel,
   type BusyLevel,
@@ -158,6 +159,7 @@ export function MonthCalendarGrid({
               />
             );
           const meta = byDate.get(date);
+          const holiday = getKoreanHoliday(date);
           const level = busyLevel(meta?.taskCount ?? 0);
           const tags = dayCellTags(allEventsByDate.get(date) ?? []);
           const isToday = date === today;
@@ -183,6 +185,30 @@ export function MonthCalendarGrid({
                 ? "bg-[var(--totd-good-soft)]"
                 : "hover:bg-[var(--totd-hover)]";
           const numberMuted = !inMonth || blocked;
+          const numberTone =
+            activeFill || isToday
+              ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
+              : holiday && inMonth && !blocked
+                ? "font-semibold text-[var(--totd-danger-ink)]"
+                : numberMuted
+                  ? "font-medium text-[var(--totd-muted)]"
+                  : hasAny
+                    ? cn(
+                        "font-semibold",
+                        isSun
+                          ? "text-[var(--totd-danger-ink)]"
+                          : isSat
+                            ? "text-[var(--totd-accent-ink)]"
+                            : "text-[var(--foreground)]",
+                      )
+                    : cn(
+                        "font-medium",
+                        isSun
+                          ? "text-[var(--totd-danger-ink)]"
+                          : isSat
+                            ? "text-[var(--totd-accent-ink)]"
+                            : "text-[var(--totd-muted)]",
+                      );
 
           return (
             <button
@@ -191,8 +217,8 @@ export function MonthCalendarGrid({
               onClick={() => onDayPress(date)}
               disabled={busy && (pickMode || stamping)}
               aria-label={`${Number(date.slice(5, 7))}월 ${Number(date.slice(8))}일${
-                isRecommended ? " · 추천 대체휴무" : ""
-              }`}
+                holiday ? ` · ${holiday.name}` : ""
+              }${isRecommended ? " · 추천 대체휴무" : ""}`}
               className={cn(
                 "relative flex min-h-[72px] flex-col items-center gap-1 rounded-xl px-1 pt-1 pb-1 transition-colors lg:min-h-[96px]",
                 cellTone,
@@ -203,31 +229,20 @@ export function MonthCalendarGrid({
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors lg:text-[14px]",
-                  activeFill || isToday
-                    ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                    : numberMuted
-                      ? "font-medium text-[var(--totd-muted)]"
-                      : hasAny
-                        ? cn(
-                            "font-semibold",
-                            isSun
-                              ? "text-[var(--totd-danger-ink)]"
-                              : isSat
-                                ? "text-[var(--totd-accent-ink)]"
-                                : "text-[var(--foreground)]",
-                          )
-                        : cn(
-                            "font-medium",
-                            isSun
-                              ? "text-[var(--totd-danger-ink)]"
-                              : isSat
-                                ? "text-[var(--totd-accent-ink)]"
-                                : "text-[var(--totd-muted)]",
-                          ),
+                  numberTone,
                 )}
               >
                 {Number(date.slice(8))}
               </span>
+
+              {holiday ? (
+                <span
+                  title={holiday.name}
+                  className="w-full truncate px-0.5 text-center text-[11px] font-medium leading-tight tracking-tight text-[var(--totd-danger-ink)]"
+                >
+                  {holiday.name}
+                </span>
+              ) : null}
 
               {tags.length > 0 ? (
                 <span className="flex w-full flex-col items-center gap-1">

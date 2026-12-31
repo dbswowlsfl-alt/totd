@@ -1,4 +1,5 @@
 import { guardLeaveRules } from "@/lib/conflicts";
+import { isKoreanHoliday } from "@/lib/korean-holidays";
 import { substituteEarnedForWork } from "@/lib/leave-balance";
 import {
   eventKindToWorkForm,
@@ -121,11 +122,14 @@ export function suggestSubstituteLeaveDays(
     }
 
     // ⓑ 공휴일 전후 휴무는 공휴일 근무자만 — 인접하면 주의
-    const nearHoliday = events.some(
-      (e) =>
-        e.kind === "holiday" &&
-        (e.date === previousDateKey(date) || e.date === nextDateKey(date)),
-    );
+    const nearHoliday =
+      isKoreanHoliday(previousDateKey(date)) ||
+      isKoreanHoliday(nextDateKey(date)) ||
+      events.some(
+        (e) =>
+          e.kind === "holiday" &&
+          (e.date === previousDateKey(date) || e.date === nextDateKey(date)),
+      );
     if (nearHoliday) {
       score -= 12;
       reasons.push("공휴일 인접");

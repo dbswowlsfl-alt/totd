@@ -23,35 +23,32 @@ function hoursFor(pool: CompOffRecommendation["pool"]): number {
   return 8;
 }
 
-/** 월·금 추천 대체휴무 — 점 1개 + 한 줄 행(1클릭 선택·연결) */
+/**
+ * 월·금 추천 대체휴무 — 상자 없이 평평한 3줄 목록.
+ * 한 줄을 누르면 그 날짜로 이동하고 가장 여유 있는 풀(8H→4H→2H)을 미리 고른다.
+ */
 export function CompOffRecommendCard({ recommendations, onPick }: Props) {
+  const lines = recommendations.slice(0, 3);
   return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-2 px-1">
-        <h3 className="text-[12px] font-semibold text-[var(--totd-muted)]">
-          월·금 추천 대체휴무
-        </h3>
-        {recommendations.length > 0 ? (
-          <span className="text-[11px] font-medium tabular-nums text-[var(--totd-muted)]">
-            {recommendations.length}곳
-          </span>
-        ) : null}
-      </div>
-      {recommendations.length === 0 ? (
-        <p className="px-1 text-[11px] leading-relaxed text-[var(--totd-muted)]">
+    <section className="space-y-1">
+      <h3 className="px-1 text-[11px] font-semibold text-[var(--totd-muted)]">
+        월·금 추천 대체휴무
+      </h3>
+      {lines.length === 0 ? (
+        <p className="px-1 text-[11px] font-medium text-[var(--totd-muted)]">
           없음
         </p>
       ) : (
-        <ul className="space-y-1">
-          {recommendations.map((rec) => {
+        <ul className="flex flex-col">
+          {lines.map((rec) => {
             const hours = hoursFor(rec.pool);
             return (
               <li key={rec.date}>
                 <button
                   type="button"
                   onClick={() => onPick(rec.date)}
-                  aria-label={`${shortDateLabel(rec.date)} ${hours}H 추천 대체휴무 연결`}
-                  className="flex min-h-9 w-full items-center gap-2 rounded-lg bg-[var(--totd-surface)] px-3 py-1 text-left transition-colors hover:bg-[var(--totd-accent-wash-2)]"
+                  aria-label={`${shortDateLabel(rec.date)} ${hours}H 추천 대체휴무 선택`}
+                  className="flex min-h-8 w-full min-w-0 items-center gap-1.5 rounded-lg px-1 py-1 text-left transition-colors hover:bg-[var(--totd-hover)]"
                 >
                   <span
                     className={cn(
@@ -61,17 +58,21 @@ export function CompOffRecommendCard({ recommendations, onPick }: Props) {
                         : "bg-[var(--totd-muted)]",
                     )}
                   />
-                  <span className="text-[12px] font-semibold tabular-nums text-[var(--foreground)]">
+                  <span className="shrink-0 text-[12px] font-semibold tabular-nums text-[var(--foreground)]">
                     {shortDateLabel(rec.date)}
                   </span>
-                  <span className="text-[11px] font-medium text-[var(--totd-muted)]">
-                    ·
+                  <span className="shrink-0 text-[11px] font-medium text-[var(--totd-muted)]">
+                    {hours}H
                   </span>
-                  <span className="text-[12px] font-medium text-[var(--totd-muted)]">
-                    {hours}H 가능
-                  </span>
-                  <span className="ml-auto shrink-0 text-[11px] font-medium text-[var(--totd-accent-ink)]">
-                    연결
+                  {rec.reasons[0] ? (
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-[var(--totd-muted)]">
+                      {rec.reasons[0]}
+                    </span>
+                  ) : (
+                    <span className="flex-1" />
+                  )}
+                  <span className="shrink-0 text-[11px] font-medium text-[var(--totd-accent-ink)]">
+                    선택
                   </span>
                 </button>
               </li>

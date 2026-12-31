@@ -1,3 +1,4 @@
+import { collectPublicHolidayDates } from "@/lib/korean-holidays";
 import { substituteEarnedForWork, type SubBuckets } from "@/lib/leave-balance";
 import {
   eventKindToWorkForm,
@@ -227,9 +228,8 @@ function checkHolidayAdjacent(
   date: string,
   events: CalendarEvent[],
 ): CompOffRuleCheck {
-  const holidays = new Set(
-    events.filter((e) => e.kind === "holiday").map((e) => e.date),
-  );
+  // 달력의 holiday 이벤트 + 공식 대한민국 공휴일을 함께 본다
+  const holidays = collectPublicHolidayDates(events);
   if (holidays.has(date)) {
     return rule("holiday-adjacent", "ok", "공휴일 당일 — 규정 해당 없음");
   }
@@ -456,9 +456,7 @@ export function listEarnedCompOffSources(
   events: CalendarEvent[],
   publicHolidays?: Set<string>,
 ): EarnedCompOffSource[] {
-  const holidays =
-    publicHolidays ??
-    new Set(events.filter((e) => e.kind === "holiday").map((e) => e.date));
+  const holidays = publicHolidays ?? collectPublicHolidayDates(events);
   const workByDate = new Map<string, CalendarEventKind>();
   for (const e of events) {
     if (!EARNING_WORK_KINDS.includes(e.kind)) continue;
@@ -548,9 +546,7 @@ export function recommendCompOffDays(
   }
   const kind = COMP_OFF_POOL_KIND[pool];
   const issues = collectIssueDates(events);
-  const holidays = new Set(
-    events.filter((e) => e.kind === "holiday").map((e) => e.date),
-  );
+  const holidays = collectPublicHolidayDates(events);
   const monthPrefix = `${year}-${String(month).padStart(2, "0")}`;
   const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const out: CompOffRecommendation[] = [];

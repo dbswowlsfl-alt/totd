@@ -1,4 +1,5 @@
 import { requireViewer } from "@/lib/api-auth";
+import { collectPublicHolidayDates } from "@/lib/korean-holidays";
 import { computeLeaveBalance } from "@/lib/leave-balance";
 import { getLeaveSettings, saveLeaveSettings } from "@/lib/leave-store";
 import { listEnrichedCalendarEvents } from "@/lib/calendar-events-enrich";
@@ -47,9 +48,7 @@ export async function GET(request: Request) {
     listWorkLogs(viewer.sub, viewer.stage, from, to),
   ]);
 
-  const holidays = new Set(
-    events.filter((e) => e.kind === "holiday").map((e) => e.date),
-  );
+  const holidays = collectPublicHolidayDates(events);
 
   const report = computeLeaveBalance({
     events,
