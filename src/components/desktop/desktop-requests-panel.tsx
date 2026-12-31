@@ -19,15 +19,21 @@ import { todayKeyKst } from "@/lib/time";
 import {
   addTeamRequest,
   buildReminderMessage,
+  getRequestDirection,
   getRequestDueInfo,
   loadTeamRequests,
+  otherRequestDirection,
   removeTeamRequest,
+  REQUEST_DIRECTION_EMOJI,
+  REQUEST_DIRECTION_LABEL,
+  setTeamRequestDirection,
   setTeamRequestDone,
   sortDoneRequests,
   sortOpenRequests,
   subscribeTeamRequests,
   TEAM_REQUEST_TEAM_MAX,
   TEAM_REQUEST_TITLE_MAX,
+  type RequestDirection,
   type RequestDueTone,
   type TeamRequest,
 } from "@/lib/team-requests";
@@ -42,16 +48,63 @@ const DUE_BADGE_CLASS: Record<RequestDueTone, string> = {
   later: "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
 };
 
-/** 진행 중 항목 카드 톤 — 지남/오늘만 부드럽게 강조 */
-const ROW_TONE_CLASS: Record<RequestDueTone | "plain", string> = {
-  overdue:
-    "bg-[var(--totd-danger-soft)] ring-1 ring-[var(--totd-danger-border)]",
-  today:
-    "bg-[var(--totd-accent-wash-2)] ring-1 ring-[var(--totd-accent-border)]",
-  soon: "bg-[var(--card)] ring-1 ring-[var(--totd-border)]",
-  later: "bg-[var(--card)] ring-1 ring-[var(--totd-border)]",
-  plain: "bg-[var(--card)] ring-1 ring-[var(--totd-border)]",
-};
+/**
+ * 요청 행 톤.
+ * - 방향(받아야 함 📤 / 해줘야 함 📥): 왼쪽 3px 인디케이터 바 + 은은한 배경 틴트로 구분
+ * - 지남/오늘은 배경·링으로만 살짝 더 강조 (방향 바는 유지)
+ */
+function requestRowClass(
+  done: boolean,
+  direction: RequestDirection,
+  dueTone: "overdue" | "today" | null,
+): string {
+  const base =
+    "flex min-w-0 items-start gap-1.5 rounded-l-md rounded-r-xl border-l-[3px] px-2 py-2 transition-colors";
+  if (done) {
+    return cn(
+      base,
+      "border-l-[var(--totd-gray-400)] bg-[var(--totd-gray-50)] opacity-70 ring-1 ring-[var(--totd-border)]",
+    );
+  }
+  const bar =
+    direction === "give"
+      ? "border-l-[var(--totd-good-ink)]"
+      : "border-l-[var(--totd-accent)]";
+  if (dueTone === "overdue") {
+    return cn(
+      base,
+      bar,
+      "bg-[var(--totd-danger-soft)] ring-1 ring-[var(--totd-danger-border)]",
+    );
+  }
+  if (dueTone === "today") {
+    return cn(
+      base,
+      bar,
+      "bg-[var(--totd-accent-wash-2)] ring-1 ring-[var(--totd-accent-border)]",
+    );
+  }
+  return cn(
+    base,
+    bar,
+    direction === "give"
+      ? "bg-[var(--totd-good-soft)] ring-1 ring-[var(--totd-good-border)]"
+      : "bg-[var(--totd-accent-wash)] ring-1 ring-[var(--totd-accent-border)]",
+  );
+}
+
+function directionButtonClass(direction: RequestDirection): string {
+  return direction === "give"
+    ? "bg-[var(--totd-good-soft)] ring-1 ring-[var(--totd-good-border)] hover:bg-[var(--totd-good-soft-2)]"
+    : "bg-[var(--totd-accent-soft)] ring-1 ring-[var(--totd-accent-border)] hover:bg-[var(--totd-accent-wash-2)]";
+}
+
+function directionTitle(
+  direction: RequestDirection,
+  next: RequestDirection,
+): string {
+  return `지금 ${REQUEST_DIRECTION_EMOJI[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_EMOJI[next]} ${REQUEST_DIRECTION_LABEL[next]}으로 전환`;
+}
 
 function legacyCopy(text: string): boolean {
   if (typeof document === "undefined") return false;
@@ -77,6 +130,7 @@ type RowProps = {
   today: string;
   copied: boolean;
   onToggle: (req: TeamRequest) => void;
+  onToggleDirection: (req: TeamRequest) => void;
   onCopy: (req: TeamRequest) => void;
   onRemove: (id: string) => void;
 };
@@ -86,25 +140,22 @@ function RequestItemRow({
   today,
   copied,
   onToggle,
+  onToggleDirection,
   onCopy,
   onRemove,
 }: RowProps) {
   const due = getRequestDueInfo(request.dueDate, today);
   const done = request.done;
-  const tone: RequestDueTone | "plain" =
+  const direction = getRequestDirection(request);
+  const nextDirection = otherRequestDirection(direction);
+  const isGive = direction === "give";
+  const dueTone: "overdue" | "today" | null =
     !done && due && (due.tone === "overdue" || due.tone === "today")
       ? due.tone
-      : "plain";
+      : null;
 
   return (
-    <li
-      className={cn(
-        "flex min-w-0 items-start gap-1.5 rounded-xl px-2 py-2 transition-colors",
-        done
-          ? "bg-[var(--totd-gray-50)] ring-1 ring-[var(--totd-border)] opacity-70"
-          : ROW_TONE_CLASS[tone],
-      )}
-    >
+    <li className={requestRowClass(done, direction, dueTone)}>
       <button
         type="button"
         role="checkbox"
@@ -128,7 +179,14 @@ function RequestItemRow({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           {request.team ? (
-            <span className="inline-flex max-w-full items-center truncate rounded-md bg-[var(--totd-soft)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--totd-accent-ink)]">
+            <span
+              className={cn(
+                "inline-flex max-w-full items-center truncate rounded-md px-1.5 py-0.5 text-[11px] font-semibold",
+                isGive
+                  ? "bg-[var(--totd-good-soft-2)] text-[var(--totd-good-ink)]"
+                  : "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]",
+              )}
+            >
               {request.team}
             </span>
           ) : null}
@@ -150,7 +208,9 @@ function RequestItemRow({
               title={request.dueDate ?? undefined}
               className={cn(
                 "inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap tabular-nums",
-                done ? "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]" : DUE_BADGE_CLASS[due.tone],
+                done
+                  ? "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]"
+                  : DUE_BADGE_CLASS[due.tone],
               )}
             >
               {due.label}
@@ -159,13 +219,40 @@ function RequestItemRow({
 
           <button
             type="button"
-            onClick={() => onCopy(request)}
-            aria-label={`${request.title} 리마인드 문구 복사`}
+            onClick={() => onToggleDirection(request)}
+            aria-label={`${request.title} 방향 바꾸기 (지금: ${REQUEST_DIRECTION_LABEL[direction]})`}
+            title={directionTitle(direction, nextDirection)}
             className={cn(
-              "ml-auto inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap transition-colors",
+              "ml-auto grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[13px] leading-none transition-colors",
+              directionButtonClass(direction),
+              done && "opacity-70",
+            )}
+          >
+            <span aria-hidden="true">{REQUEST_DIRECTION_EMOJI[direction]}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onCopy(request)}
+            aria-label={
+              isGive
+                ? `${request.title} 확인 문구 복사`
+                : `${request.title} 리마인드 문구 복사`
+            }
+            title={
+              isGive
+                ? "완료 후 공유드리겠다는 확인 문구 복사"
+                : "확인/리마인드 문구 복사"
+            }
+            className={cn(
+              "inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap transition-colors",
               copied
-                ? "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]"
-                : "text-[var(--totd-accent-ink)] hover:bg-[var(--totd-soft)]",
+                ? isGive
+                  ? "bg-[var(--totd-good-soft-2)] text-[var(--totd-good-ink)]"
+                  : "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]"
+                : isGive
+                  ? "text-[var(--totd-good-ink)] hover:bg-[var(--totd-good-soft)]"
+                  : "text-[var(--totd-accent-ink)] hover:bg-[var(--totd-soft)]",
             )}
           >
             {copied ? (
@@ -173,7 +260,7 @@ function RequestItemRow({
             ) : (
               <Copy className="size-3" />
             )}
-            {copied ? "복사됨!" : "리마인드 복사"}
+            {copied ? "복사됨!" : isGive ? "확인 복사" : "리마인드 복사"}
           </button>
 
           <button
@@ -192,8 +279,9 @@ function RequestItemRow({
 }
 
 /**
- * 오늘 오른쪽 보조 패널의 '요청' 탭 —
- * 팀·담당자에게 받은 일을 빠르게 적어 두고, 체크·리마인드 문구 복사·삭제하는 체크리스트.
+ * 오늘 오른쪽 보조 패널의 '요청' 섹션 —
+ * 받아야 할 일(📤)과 해줘야 할 일(📥)을 빠르게 적어 두고,
+ * 방향 색으로 구분해서 체크·문구 복사·방향 전환·삭제하는 체크리스트.
  * 데이터는 localStorage(totd-team-requests-v1)에만 저장한다.
  */
 export function DesktopRequestsPanel() {
@@ -203,12 +291,14 @@ export function DesktopRequestsPanel() {
   const [team, setTeam] = useState("");
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [direction, setDirection] = useState<RequestDirection>("receive");
   const [doneOpen, setDoneOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const titleRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   const today = todayKeyKst();
+  const nextAddDirection = otherRequestDirection(direction);
 
   useEffect(
     () =>
@@ -239,6 +329,7 @@ export function DesktopRequestsPanel() {
         addTeamRequest({
           team,
           title: trimmed,
+          direction,
           dueDate: dueDate || null,
         }),
       );
@@ -247,11 +338,16 @@ export function DesktopRequestsPanel() {
       setDueDate("");
       titleRef.current?.focus();
     },
-    [team, title, dueDate],
+    [team, title, dueDate, direction],
   );
 
   const handleToggle = useCallback((req: TeamRequest) => {
     setItems(setTeamRequestDone(req.id, !req.done));
+  }, []);
+
+  const handleToggleDirection = useCallback((req: TeamRequest) => {
+    const next = otherRequestDirection(getRequestDirection(req));
+    setItems(setTeamRequestDirection(req.id, next));
   }, []);
 
   const handleRemove = useCallback(
@@ -290,8 +386,8 @@ export function DesktopRequestsPanel() {
   const isEmpty = items.length === 0;
 
   return (
-    <div className="mx-3 flex min-w-0 flex-col gap-2 pb-2">
-      {/* 빠른 추가 — 팀/담당자(선택) · 요청 내용(필수) · 리마인드 날짜(선택) */}
+    <div className="mx-3 flex min-w-0 flex-col gap-2">
+      {/* 빠른 추가 — 팀/담당자(선택) · 방향(📤/📥 1클릭) · 요청 내용(필수) · 리마인드 날짜(선택) */}
       <form
         onSubmit={handleSubmit}
         aria-label="요청 추가"
@@ -304,8 +400,22 @@ export function DesktopRequestsPanel() {
             maxLength={TEAM_REQUEST_TEAM_MAX}
             placeholder="팀/담당자"
             aria-label="팀/담당자 (선택)"
-            className="min-h-8 w-[88px] shrink-0 rounded-lg border border-[var(--totd-border)] bg-[var(--totd-gray-50)] px-2 text-[12px] font-medium text-[var(--foreground)] placeholder:text-[var(--totd-muted)] focus:border-[var(--totd-accent-border-strong)] focus:outline-none"
+            className="min-h-8 w-[80px] shrink-0 rounded-lg border border-[var(--totd-border)] bg-[var(--totd-gray-50)] px-2 text-[12px] font-medium text-[var(--foreground)] placeholder:text-[var(--totd-muted)] focus:border-[var(--totd-accent-border-strong)] focus:outline-none"
           />
+          <button
+            type="button"
+            onClick={() => setDirection(nextAddDirection)}
+            aria-label={`요청 방향: ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_LABEL[nextAddDirection]}으로 전환`}
+            title={`${REQUEST_DIRECTION_EMOJI[direction]} ${REQUEST_DIRECTION_LABEL[direction]} — 클릭하면 ${REQUEST_DIRECTION_EMOJI[nextAddDirection]} ${REQUEST_DIRECTION_LABEL[nextAddDirection]}으로 전환`}
+            className={cn(
+              "grid min-h-8 min-w-8 shrink-0 place-items-center rounded-lg text-[13px] leading-none transition-colors",
+              directionButtonClass(direction),
+            )}
+          >
+            <span aria-hidden="true">
+              {REQUEST_DIRECTION_EMOJI[direction]}
+            </span>
+          </button>
           <input
             ref={titleRef}
             value={title}
@@ -337,10 +447,10 @@ export function DesktopRequestsPanel() {
       {isEmpty ? (
         <div className="flex flex-col items-center gap-1 rounded-2xl bg-[var(--card)] px-4 py-6 text-center ring-1 ring-[var(--totd-border)]">
           <p className="text-[12px] font-semibold break-keep text-[var(--foreground)]">
-            받은 요청이 아직 없어요
+            요청이 아직 없어요
           </p>
           <p className="text-[11px] font-medium break-keep text-[var(--totd-muted)]">
-            위에 팀과 요청 내용을 적고 Enter로 추가해 보세요.
+            위에 내용을 적고 📤 받아야 함 / 📥 해줘야 함을 골라 추가해 보세요.
           </p>
         </div>
       ) : (
@@ -367,6 +477,7 @@ export function DesktopRequestsPanel() {
                     today={today}
                     copied={copiedId === req.id}
                     onToggle={handleToggle}
+                    onToggleDirection={handleToggleDirection}
                     onCopy={handleCopy}
                     onRemove={handleRemove}
                   />
@@ -402,6 +513,7 @@ export function DesktopRequestsPanel() {
                       today={today}
                       copied={copiedId === req.id}
                       onToggle={handleToggle}
+                      onToggleDirection={handleToggleDirection}
                       onCopy={handleCopy}
                       onRemove={handleRemove}
                     />

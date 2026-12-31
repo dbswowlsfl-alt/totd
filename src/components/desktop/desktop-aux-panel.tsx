@@ -1,11 +1,14 @@
 "use client";
 
 import { useState, useSyncExternalStore, type Ref } from "react";
+import { ArrowDown, ArrowUp, ChevronDown } from "lucide-react";
 import { DesktopRequestsPanel } from "@/components/desktop/desktop-requests-panel";
 import {
-  readDesktopAuxTab,
-  writeDesktopAuxTab,
-  type DesktopAuxTab,
+  readDesktopRequestsCollapsed,
+  readDesktopRequestsPosition,
+  writeDesktopRequestsCollapsed,
+  writeDesktopRequestsPosition,
+  type DesktopRequestsPosition,
 } from "@/lib/desktop-layout-prefs";
 import {
   getOpenRequestsCountSnapshot,
@@ -31,16 +34,12 @@ type Props = {
   onPlanBlocksHostChange: HostRef;
 };
 
-const AUX_TABS: { id: DesktopAuxTab; label: string }[] = [
-  { id: "blocks", label: "타임블록" },
-  { id: "requests", label: "요청" },
-];
-
 /**
- * 오늘 보조 열 (1024px 이상): 상단 세그먼트 탭 `타임블록 | 요청`.
+ * 오늘 보조 열 (1024px 이상): 타임블록과 요청을 위/아래로 함께 도킹한다.
  * - 타임블록: TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다 (⇄ 좌우 스왑·리사이즈 유지)
- * - 요청: 팀·담당자에게 받은 요청 체크리스트 (localStorage)
- * 선택한 탭은 localStorage(totd-desktop-aux-tab)에 기억한다.
+ * - 요청: 팀·담당자에게 받은/해줘야 할 요청 체크리스트 (localStorage)
+ *     · 헤더의 ChevronDown 으로 접기/펼치기 (totd-desktop-requests-collapsed)
+ *     · 헤더의 ↑ 위 / ↓ 아래 버튼으로 타임블록 위/아래 이동 (totd-desktop-requests-position, 기본 아래)
  */
 export function DesktopAuxPanel({
   width,
@@ -50,17 +49,128 @@ export function DesktopAuxPanel({
   planBlocksEmptyText,
   onPlanBlocksHostChange,
 }: Props) {
-  const [tab, setTab] = useState<DesktopAuxTab>(readDesktopAuxTab);
+  const [requestsCollapsed, setRequestsCollapsed] = useState<boolean>(
+    readDesktopRequestsCollapsed,
+  );
+  const [requestsPosition, setRequestsPosition] = useState<DesktopRequestsPosition>(
+    readDesktopRequestsPosition,
+  );
   const openRequestCount = useSyncExternalStore(
     subscribeTeamRequests,
     getOpenRequestsCountSnapshot,
     () => 0,
   );
 
-  function selectTab(next: DesktopAuxTab) {
-    setTab(next);
-    writeDesktopAuxTab(next);
+  function toggleRequestsCollapsed() {
+    setRequestsCollapsed((prev) => {
+      const next = !prev;
+      writeDesktopRequestsCollapsed(next);
+      return next;
+    });
   }
+
+  function toggleRequestsPosition() {
+    setRequestsPosition((prev) => {
+      const next: DesktopRequestsPosition = prev === "top" ? "bottom" : "top";
+      writeDesktopRequestsPosition(next);
+      return next;
+    });
+  }
+
+  const timelineSection = (
+    <section
+      aria-label="오늘 근무 타임블록"
+      className="flex min-h-[260px] min-w-0 flex-1 flex-col"
+    >
+      {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더(실제 근무형태)가 제목을 대신한다 */}
+      {!planBlocksReady ? (
+        <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
+          <h2 className="text-[13px] font-semibold break-keep text-[var(--foreground)]">
+            {workHeaderLabel ?? "오늘 근무"}
+          </h2>
+        </div>
+      ) : null}
+      <div
+        ref={onPlanBlocksHostChange}
+        className={cn(
+          "min-h-0 min-w-0 flex-1 flex-col",
+          planBlocksReady ? "flex" : "hidden",
+        )}
+      />
+      {!planBlocksReady ? (
+        <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-[var(--card)] px-4 py-6 text-center">
+          <p className="text-[12px] font-medium break-keep text-[var(--totd-muted)]">
+            {planBlocksEmptyText}
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+
+  const requestsSection = (
+    <section
+      aria-label="요청 체크리스트"
+      className="flex min-w-0 shrink-0 flex-col gap-2 pb-2"
+    >
+      {/* 요청 (N) 헤더 — 접기/펼치기 · 위/아래 위치 전환 */}
+      <div className="mx-3 flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={toggleRequestsCollapsed}
+          aria-expanded={!requestsCollapsed}
+          aria-controls="desktop-requests-body"
+          title={requestsCollapsed ? "요청 펼치기" : "요청 접기"}
+          className="inline-flex min-h-8 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-1.5 text-left transition-colors hover:bg-[var(--totd-gray-100)]"
+        >
+          <ChevronDown
+            className={cn(
+              "size-3.5 shrink-0 text-[var(--totd-muted)] transition-transform",
+              requestsCollapsed && "-rotate-90",
+            )}
+          />
+          <h2 className="text-[13px] font-semibold break-keep text-[var(--foreground)]">
+            요청
+          </h2>
+          <span className="inline-flex min-w-4 items-center justify-center rounded-md bg-[var(--totd-accent-soft)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--totd-accent-ink)]">
+            {openRequestCount}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={toggleRequestsPosition}
+          aria-label={
+            requestsPosition === "bottom"
+              ? "요청 섹션을 타임블록 위로 옮기기"
+              : "요청 섹션을 타임블록 아래로 옮기기"
+          }
+          title={
+            requestsPosition === "bottom"
+              ? "요청을 타임블록 위로 옮기기"
+              : "요청을 타임블록 아래로 옮기기"
+          }
+          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--foreground)]"
+        >
+          {requestsPosition === "bottom" ? (
+            <>
+              <ArrowUp className="size-3.5" />
+              위
+            </>
+          ) : (
+            <>
+              <ArrowDown className="size-3.5" />
+              아래
+            </>
+          )}
+        </button>
+      </div>
+
+      {!requestsCollapsed ? (
+        <div id="desktop-requests-body" className="min-w-0">
+          <DesktopRequestsPanel />
+        </div>
+      ) : null}
+    </section>
+  );
 
   return (
     <aside
@@ -69,75 +179,17 @@ export function DesktopAuxPanel({
       style={{ width }}
       className="relative z-10 flex shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain py-3"
     >
-      {/* 상단 세그먼트 탭 — 타임블록 | 요청 */}
-      <div className="mx-3 shrink-0">
-        <div
-          role="group"
-          aria-label="보조 패널 보기"
-          className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1"
-        >
-          {AUX_TABS.map((item) => {
-            const active = tab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => selectTab(item.id)}
-                className={cn(
-                  "inline-flex min-h-8 items-center justify-center gap-1 rounded-xl px-2 text-[12px] font-semibold whitespace-nowrap transition-colors",
-                  active
-                    ? "bg-[var(--card)] text-[var(--foreground)] ring-1 ring-[var(--totd-border)]"
-                    : "text-[var(--totd-muted)] hover:text-[var(--foreground)]",
-                )}
-              >
-                {item.label}
-                {item.id === "requests" && openRequestCount > 0 ? (
-                  <span className="inline-flex min-w-4 items-center justify-center rounded-md bg-[var(--totd-accent-soft)] px-1 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--totd-accent-ink)]">
-                    {openRequestCount}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 오늘 타임블록 — TodayPanel 의 TodayPlanBlocksPanel 이 이 자리로 포털된다.
-          '요청' 탭에서는 hidden 으로만 숨겨 포털·드래그 상태를 그대로 유지한다. */}
-      <section
-        aria-label="오늘 근무 타임블록"
-        className={cn(
-          "min-h-[260px] min-w-0 flex-1 flex-col",
-          tab === "blocks" ? "flex" : "hidden",
-        )}
-      >
-        {/* 타임블록이 떠 있을 땐 카드 안의 통합 헤더(실제 근무형태)가 제목을 대신한다 */}
-        {!planBlocksReady ? (
-          <div className="mx-3 flex shrink-0 items-center justify-between gap-2 pb-2">
-            <h2 className="text-[13px] font-semibold break-keep text-[var(--foreground)]">
-              {workHeaderLabel ?? "오늘 근무"}
-            </h2>
-          </div>
-        ) : null}
-        <div
-          ref={onPlanBlocksHostChange}
-          className={cn(
-            "min-h-0 min-w-0 flex-1 flex-col",
-            planBlocksReady ? "flex" : "hidden",
-          )}
-        />
-        {!planBlocksReady ? (
-          <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-[var(--card)] px-4 py-6 text-center">
-            <p className="text-[12px] font-medium break-keep text-[var(--totd-muted)]">
-              {planBlocksEmptyText}
-            </p>
-          </div>
-        ) : null}
-      </section>
-
-      {/* 요청 체크리스트 — 탭이 활성일 때만 마운트 */}
-      {tab === "requests" ? <DesktopRequestsPanel /> : null}
+      {requestsPosition === "top" ? (
+        <>
+          {requestsSection}
+          {timelineSection}
+        </>
+      ) : (
+        <>
+          {timelineSection}
+          {requestsSection}
+        </>
+      )}
     </aside>
   );
 }
