@@ -1,5 +1,6 @@
 const AUX_WIDTH_KEY = "totd-desktop-aux-width";
 const TIMELINE_SIDE_KEY = "totd-desktop-timeline-side";
+const AUX_TAB_KEY = "totd-desktop-aux-tab";
 
 export const DESKTOP_AUX_WIDTH_DEFAULT = 400;
 export const DESKTOP_AUX_WIDTH_MIN = 300;
@@ -7,6 +8,10 @@ export const DESKTOP_AUX_WIDTH_MAX = 560;
 
 export type DesktopTimelineSide = "left" | "right";
 export const DESKTOP_TIMELINE_SIDE_DEFAULT: DesktopTimelineSide = "right";
+
+/** 오늘 오른쪽 보조 패널의 보기 — 타임블록 / 요청 체크리스트 (기본 타임블록) */
+export type DesktopAuxTab = "blocks" | "requests";
+export const DESKTOP_AUX_TAB_DEFAULT: DesktopAuxTab = "blocks";
 
 export function clampDesktopAuxWidth(px: number): number {
   return Math.round(
@@ -49,6 +54,25 @@ export function readDesktopTimelineSide(): DesktopTimelineSide {
 export function writeDesktopTimelineSide(side: DesktopTimelineSide): void {
   try {
     localStorage.setItem(TIMELINE_SIDE_KEY, side);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 보조 패널에서 마지막으로 보던 탭 — 새로고침해도 유지 */
+export function readDesktopAuxTab(): DesktopAuxTab {
+  if (typeof window === "undefined") return DESKTOP_AUX_TAB_DEFAULT;
+  try {
+    const raw = localStorage.getItem(AUX_TAB_KEY);
+    return raw === "requests" ? "requests" : DESKTOP_AUX_TAB_DEFAULT;
+  } catch {
+    return DESKTOP_AUX_TAB_DEFAULT;
+  }
+}
+
+export function writeDesktopAuxTab(tab: DesktopAuxTab): void {
+  try {
+    localStorage.setItem(AUX_TAB_KEY, tab);
   } catch {
     /* ignore */
   }
