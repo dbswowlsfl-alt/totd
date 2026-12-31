@@ -56,7 +56,7 @@ export function ExamTaskMasterList({
           {withoutDayCount > 0 ? (
             <>
               {" "}
-              · <span className="text-[#3182F6]">요일 미정 {withoutDayCount}</span>
+              · <span className="text-[var(--totd-accent)]">요일 미정 {withoutDayCount}</span>
             </>
           ) : (
             " · 요일 배정 완료"
@@ -76,8 +76,8 @@ export function ExamTaskMasterList({
             className={cn(
               "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold",
               dayUnsetOnly
-                ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#C5DCFF]"
-                : "bg-[#F2F4F6] text-[#6B7684]",
+                ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent-border-strong)]"
+                : "bg-[var(--totd-gray-100)] text-[#6B7684]",
             )}
           >
             {dayUnsetOnly ? "전체 보기" : "요일 미정만"}
@@ -86,14 +86,14 @@ export function ExamTaskMasterList({
       </div>
 
       {dayUnsetOnly && showDayFilter ? (
-        <p className="px-0.5 text-[11px] font-semibold text-[#3182F6]">
+        <p className="px-0.5 text-[11px] font-semibold text-[var(--totd-accent)]">
           요일 미정 {visible.length}개만 표시 중
         </p>
       ) : null}
 
       <ul className="max-h-[min(220px,40vh)] space-y-1.5 overflow-y-auto pr-0.5">
         {visible.length === 0 ? (
-          <li className="rounded-xl bg-[#F9FAFB] py-6 text-center text-[13px] text-[#B0B8C1]">
+          <li className="rounded-xl bg-[var(--totd-gray-50)] py-6 text-center text-[13px] text-[#B0B8C1]">
             {dayUnsetOnly
               ? "요일이 정해지지 않은 업무가 없어요."
               : "업무가 없어요."}
@@ -113,8 +113,8 @@ export function ExamTaskMasterList({
                   className={cn(
                     "flex w-full items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors",
                     active
-                      ? "border-[#C5DCFF] bg-[#F8FBFF]"
-                      : "border-transparent bg-[#F9FAFB] hover:bg-[#F2F4F6]",
+                      ? "border-[var(--totd-accent-border-strong)] bg-[var(--totd-accent-wash)]"
+                      : "border-transparent bg-[var(--totd-gray-50)] hover:bg-[var(--totd-gray-100)]",
                   )}
                 >
                   <span
@@ -123,8 +123,8 @@ export function ExamTaskMasterList({
                       st.complete
                         ? "bg-[#E8F6F0] text-[#1D8560]"
                         : st.needsSetup
-                          ? "bg-[#F2F4F6] text-[#B0B8C1]"
-                          : "bg-[#EDF5FF] text-[#3182F6]",
+                          ? "bg-[var(--totd-gray-100)] text-[#B0B8C1]"
+                          : "bg-[var(--totd-soft)] text-[var(--totd-accent)]",
                     )}
                     aria-hidden
                   >
@@ -187,7 +187,7 @@ export function ExamTaskMasterList({
                             onCopyStepsFrom(t.id, source.id);
                             setMenuOpenId(null);
                           }}
-                          className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[12px] font-medium text-[#333D4B] hover:bg-[#F9FAFB]"
+                          className="flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-[12px] font-medium text-[#333D4B] hover:bg-[var(--totd-gray-50)]"
                         >
                           <Copy className="size-3 shrink-0 text-[#8B95A1]" />
                           <span className="truncate">{source.title}</span>
@@ -216,7 +216,7 @@ function Badge({ ok, label }: { ok: boolean; label: string }) {
     <span
       className={cn(
         "rounded-md px-1.5 py-0.5 text-[10px] font-bold",
-        ok ? "bg-[#EDF5FF] text-[#3182F6]" : "bg-[#F2F4F6] text-[#8B95A1]",
+        ok ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]" : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
       )}
     >
       {label}

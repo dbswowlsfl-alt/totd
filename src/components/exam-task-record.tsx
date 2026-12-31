@@ -233,8 +233,8 @@ export function ExamTaskRecordStatusAddon() {
         className={cn(
           "grid size-[22px] place-items-center rounded-[5px]",
           addOpen
-            ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/25"
-            : "bg-white text-[#8B95A1] hover:bg-[#EDF5FF] hover:text-[#3182F6]",
+            ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]/25"
+            : "bg-white text-[#8B95A1] hover:bg-[var(--totd-soft)] hover:text-[var(--totd-accent)]",
         )}
         aria-expanded={addOpen}
         aria-controls={popoverId}
@@ -245,7 +245,7 @@ export function ExamTaskRecordStatusAddon() {
       {addOpen ? (
         <div
           id={popoverId}
-          className="absolute top-full right-0 z-30 mt-1 w-[min(calc(100vw-2.5rem),200px)] rounded-xl bg-white p-1.5 shadow-[0_8px_24px_rgba(25,31,40,0.12)] ring-1 ring-[#F2F4F6]"
+          className="absolute top-full right-0 z-30 mt-1 w-[min(calc(100vw-2.5rem),200px)] rounded-xl bg-white p-1.5 shadow-[0_8px_24px_rgba(25,31,40,0.12)] ring-1 ring-[var(--totd-border)]"
         >
           <p className="mb-1 px-0.5 text-[9px] font-bold text-[#B0B8C1]">
             탭하면 바로 추가
@@ -260,12 +260,12 @@ export function ExamTaskRecordStatusAddon() {
               <button
                 type="button"
                 onClick={() => setShowAllChips(true)}
-                className="mt-1 w-full rounded-lg py-1 text-[10px] font-bold text-[#8B95A1] hover:bg-[#F9FAFB]"
+                className="mt-1 w-full rounded-lg py-1 text-[10px] font-bold text-[#8B95A1] hover:bg-[var(--totd-gray-50)]"
               >
                 더보기 ({otherChips.length})
               </button>
             ) : (
-              <div className="mt-1 border-t border-[#F2F4F6] pt-1">
+              <div className="mt-1 border-t border-[var(--totd-border)] pt-1">
                 <RecordChipGrid
                   chips={otherChips}
                   disabled={disabled}
@@ -333,7 +333,7 @@ export function ExamTaskRecordCurrentPill() {
         <div
           className={cn(
             "min-w-0 flex-1 rounded-md px-1.5 py-0.5",
-            "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/20",
+            "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]/20",
           )}
           onPointerDown={onPillPointerDown}
           onPointerUp={onPillPointerUp}
@@ -357,8 +357,8 @@ export function ExamTaskRecordCurrentPill() {
           className={cn(
             "grid size-[22px] shrink-0 place-items-center rounded-[5px]",
             historyOpen
-              ? "bg-[#F2F4F6] text-[#6B7684]"
-              : "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/20",
+              ? "bg-[var(--totd-gray-100)] text-[#6B7684]"
+              : "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]/20",
           )}
           aria-expanded={historyOpen}
           title={historyOpen ? "한 줄로 접기" : "전체 기록 보기"}
@@ -380,7 +380,7 @@ export function ExamTaskRecordHistory() {
   if (!historyOpen || labels.length === 0) return null;
 
   return (
-    <div className="mt-0.5 w-full rounded-lg bg-[#FAFBFC] px-2 py-1.5 ring-1 ring-[#F2F4F6]">
+    <div className="mt-0.5 w-full rounded-lg bg-[var(--totd-card)] px-2 py-1.5 ring-1 ring-[var(--totd-border)]">
       <div className="flex flex-col gap-1">
         {labels.map((name, i) => {
           const isCurrent = i === labels.length - 1;
@@ -396,8 +396,8 @@ export function ExamTaskRecordHistory() {
                 className={cn(
                   "min-w-0 flex-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold break-words",
                   isCurrent
-                    ? "bg-[#EDF5FF] text-[#3182F6] ring-1 ring-[#3182F6]/15"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                    ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent)]/15"
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                 )}
               >
                 {name}
@@ -427,7 +427,7 @@ function RecordChipGrid({
           type="button"
           disabled={disabled}
           onClick={() => onPick(c.id)}
-          className="min-h-[28px] rounded-lg bg-[#FAFAFC] px-1 py-0.5 text-[10px] leading-tight font-semibold break-words text-[#4E5968] hover:bg-[#F3EEFF] hover:text-[#6E44FF] disabled:opacity-40"
+          className="min-h-[28px] rounded-lg bg-[var(--totd-card)] px-1 py-0.5 text-[10px] leading-tight font-semibold break-words text-[#4E5968] hover:bg-[var(--totd-accent-soft)] hover:text-[var(--totd-accent-ink)] disabled:opacity-40"
         >
           {c.name}
         </button>

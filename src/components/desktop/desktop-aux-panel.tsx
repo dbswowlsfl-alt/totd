@@ -101,7 +101,7 @@ export function DesktopAuxPanel({
           )}
         />
         {!planBlocksReady ? (
-          <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-white px-4 py-6 text-center dark:bg-[#171a21]">
+          <div className="mx-3 flex min-h-0 flex-1 items-center justify-center rounded-xl bg-white px-4 py-6 text-center dark:bg-[var(--card)]">
             <p className="text-[12px] font-medium break-keep text-[#8B95A1]">
               {planBlocksEmptyText}
             </p>
@@ -114,19 +114,19 @@ export function DesktopAuxPanel({
       {/* 다가오는 일정 — 기본 접힘, 필요할 때 펼쳐서 공간 확보 */}
       <section
         aria-label="다가오는 일정"
-        className="mx-3 shrink-0 rounded-[20px] bg-white p-3 dark:bg-[#171a21]"
+        className="mx-3 shrink-0 rounded-[20px] bg-white p-3 dark:bg-[var(--card)]"
       >
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setUpcomingOpen((prev) => !prev)}
             aria-expanded={upcomingOpen}
-            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-[#F2F4F6] dark:hover:bg-white/[0.06]"
+            className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left transition-colors hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/[0.06]"
           >
             <span className="text-[13px] font-semibold break-keep text-[#191F28] dark:text-[#E8ECF2]">
               다가오는 일정
             </span>
-            <span className="rounded-md bg-[#F2F4F6] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#8B95A1] dark:bg-white/[0.06]">
+            <span className="rounded-md bg-[var(--totd-gray-100)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[#8B95A1] dark:bg-white/[0.06]">
               {items.length}
             </span>
             {upcomingOpen ? (
@@ -140,7 +140,7 @@ export function DesktopAuxPanel({
               type="button"
               onClick={onOpenMiniCal}
               title="미니달력 열기"
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-2 text-[12px] font-semibold text-[#3182F6] transition-colors hover:bg-[#EBF4FF]"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-2 text-[12px] font-semibold text-[var(--totd-accent)] transition-colors hover:bg-[var(--totd-soft)]"
             >
               <CalendarDays className="size-4" />
               미니달력
@@ -150,7 +150,7 @@ export function DesktopAuxPanel({
 
         {upcomingOpen ? (
           items.length === 0 ? (
-            <p className="mt-1 rounded-xl bg-[#F7F8FA] px-3 py-4 text-[12px] font-medium break-keep text-[#8B95A1] dark:bg-white/[0.04]">
+            <p className="mt-1 rounded-xl bg-[var(--totd-gray-50)] px-3 py-4 text-[12px] font-medium break-keep text-[#8B95A1] dark:bg-white/[0.04]">
               예정된 일시·마감이 없어요
             </p>
           ) : (
@@ -182,16 +182,16 @@ export function DesktopAuxPanel({
                         if (targetDate) onGoToDate(targetDate);
                       }}
                       title={task.title}
-                      className="flex min-h-[40px] w-full items-center gap-3 rounded-xl bg-[#F7F8FA] px-3 py-2 text-left transition-colors hover:bg-[#F2F4F6] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
+                      className="flex min-h-[40px] w-full items-center gap-3 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2 text-left transition-colors hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.04] dark:hover:bg-white/[0.08]"
                     >
                       <span
                         className={cn(
                           "shrink-0 text-[11px] font-semibold whitespace-nowrap tabular-nums",
                           overdue
-                            ? "text-[#1B64DA]"
+                            ? "text-[var(--totd-blue-press)]"
                             : showSched
-                              ? "text-[#6E44FF]"
-                              : "text-[#3182F6]",
+                              ? "text-[var(--totd-accent-ink)]"
+                              : "text-[var(--totd-accent)]",
                         )}
                       >
                         {primary}

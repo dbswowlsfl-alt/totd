@@ -152,7 +152,7 @@ function DeadlineAlertModal({
                 {isDeadline ? "마감 임박 알림" : "일정 임박 알림"}
               </span>
               {renderedAlert.isPreview ? (
-                <span className="rounded-full bg-[#F2F4F6] px-2 py-0.5 text-[11px] font-bold text-[#6B7684] dark:bg-[#2A2226] dark:text-[#A3AEB9]">
+                <span className="rounded-full bg-[var(--totd-gray-100)] px-2 py-0.5 text-[11px] font-bold text-[#6B7684] dark:bg-[#2A2226] dark:text-[#A3AEB9]">
                   미리보기
                 </span>
               ) : null}
@@ -221,7 +221,7 @@ function DeadlineAlertModal({
                 "h-11 w-full rounded-2xl text-[14px] font-bold",
                 renderedAlert.isPreview
                   ? "bg-[#E60023] text-white hover:bg-[#C80022]"
-                  : "bg-[#F2F4F6] text-[#191F28] hover:bg-[#E5E8EB] dark:bg-[#2A2024] dark:text-[#F2F4F6] dark:hover:bg-[#36292E]",
+                  : "bg-[var(--totd-gray-100)] text-[#191F28] hover:bg-[var(--totd-border)] dark:bg-[var(--totd-hover)] dark:text-[#F2F4F6] dark:hover:bg-[var(--totd-hover)]",
               )}
             >
               {queueCount > 1 ? "확인 · 다음 알림 보기" : "확인했어요"}
@@ -446,9 +446,9 @@ export function WorkReminderBanner() {
   if (permission === "denied" || dismissed) return null;
 
   return (
-    <div className="mx-2 mb-1 rounded-2xl bg-[#F2F8FF] px-3.5 py-2.5">
+    <div className="mx-2 mb-1 rounded-2xl bg-[var(--totd-accent-wash-2)] px-3.5 py-2.5">
       <div className="flex items-start gap-2">
-        <Bell className="mt-0.5 size-4 shrink-0 text-[#3182F6]" />
+        <Bell className="mt-0.5 size-4 shrink-0 text-[var(--totd-accent)]" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-[#191F28]">
             일정 · 마감 알림
@@ -459,7 +459,7 @@ export function WorkReminderBanner() {
           <Button
             type="button"
             size="sm"
-            className="mt-2 h-8 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA]"
+            className="mt-2 h-8 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] text-white hover:bg-[var(--totd-blue-press)]"
             onClick={() => void enable()}
           >
             알림 켜기

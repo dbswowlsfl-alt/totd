@@ -275,7 +275,7 @@ export function BackupSettingsSection() {
             type="button"
             disabled={busy !== null}
             onClick={() => void onDownload()}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#3182F6] text-[13px] font-semibold text-white hover:bg-[#1B64DA] disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--totd-accent)] text-[13px] font-semibold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-60"
           >
             {busy === "export" ? (
               <Loader2 className="size-4 animate-spin" />
@@ -296,7 +296,7 @@ export function BackupSettingsSection() {
             type="button"
             disabled={busy !== null}
             onClick={() => fileRef.current?.click()}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#F2F4F6] text-[13px] font-semibold text-[#4E5968] hover:bg-[#E5E8EB] disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--totd-gray-100)] text-[13px] font-semibold text-[#4E5968] hover:bg-[var(--totd-border)] disabled:opacity-60"
           >
             {busy === "preview" ? (
               <Loader2 className="size-4 animate-spin" />
@@ -315,8 +315,8 @@ export function BackupSettingsSection() {
                 message.kind === "error"
                   ? "bg-[#FFF0F1] text-[#D90429]"
                   : message.kind === "success"
-                    ? "bg-[#EBF4FF] text-[#1B64DA]"
-                    : "bg-[#F2F4F6] text-[#4E5968]",
+                    ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
+                    : "bg-[var(--totd-gray-100)] text-[#4E5968]",
               )}
             >
               {message.text}
@@ -324,7 +324,7 @@ export function BackupSettingsSection() {
           ) : null}
 
           {preview && summary && validation ? (
-            <div className="rounded-2xl bg-[#F9FAFB] px-3 py-3 ring-1 ring-[#ECEEF2]">
+            <div className="rounded-2xl bg-[var(--totd-gray-50)] px-3 py-3 ring-1 ring-[var(--totd-border)]">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-[12px] font-semibold text-[#191F28]">
@@ -348,14 +348,14 @@ export function BackupSettingsSection() {
               </div>
 
               {summary.scopeRewritten ? (
-                <p className="mt-2 rounded-lg bg-[#EBF4FF] px-2.5 py-2 text-[11px] leading-snug break-keep text-[#1B64DA]">
+                <p className="mt-2 rounded-lg bg-[var(--totd-soft)] px-2.5 py-2 text-[11px] leading-snug break-keep text-[var(--totd-blue-press)]">
                   다른 계정·스테이지에서 내려받은 백업이에요. 지금 로그인한
                   계정의 데이터로 복원돼요.
                 </p>
               ) : null}
 
               {preview.fileSize > VERCEL_BODY_HINT_BYTES ? (
-                <p className="mt-2 rounded-lg bg-[#FFF7E6] px-2.5 py-2 text-[11px] leading-snug break-keep text-[#8B5A00]">
+                <p className="mt-2 rounded-lg bg-[var(--totd-warm-soft)] px-2.5 py-2 text-[11px] leading-snug break-keep text-[var(--totd-warm-ink)]">
                   파일이 4.5MB를 넘어요. Vercel 웹 배포에서는 요청 크기 제한에
                   걸릴 수 있으니 로컬·데스크톱 Totd에서 복원해 주세요.
                 </p>
@@ -376,7 +376,7 @@ export function BackupSettingsSection() {
                     {tablesWithRows.map((t) => (
                       <div
                         key={t.table}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-[#ECEEF2]"
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-[var(--totd-border)]"
                       >
                         <span className="min-w-0 truncate text-[12px] font-medium text-[#4E5968]">
                           {t.label}
@@ -399,7 +399,7 @@ export function BackupSettingsSection() {
                   </div>
 
                   {validation.warnings.length > 0 ? (
-                    <ul className="mt-2 space-y-1 text-[11px] leading-snug break-keep text-[#8B5A00]">
+                    <ul className="mt-2 space-y-1 text-[11px] leading-snug break-keep text-[var(--totd-warm-ink)]">
                       {validation.warnings.map((w, idx) => (
                         <li key={idx}>• {w}</li>
                       ))}

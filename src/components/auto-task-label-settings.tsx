@@ -48,7 +48,7 @@ function LabelPicker({
           "rounded-full px-2.5 py-1 text-[11px] font-bold",
           value == null
             ? "bg-[#191F28] text-white"
-            : "bg-[#F2F4F6] text-[#8B95A1]",
+            : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
         )}
       >
         없음
@@ -60,7 +60,7 @@ function LabelPicker({
           onClick={() => onChange(value === label.id ? null : label.id)}
           className={cn(
             "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
-            value === label.id ? "text-white" : "bg-[#F2F4F6] text-[#4E5968]",
+            value === label.id ? "text-white" : "bg-[var(--totd-gray-100)] text-[#4E5968]",
           )}
           style={
             value === label.id ? { backgroundColor: label.color } : undefined
@@ -136,7 +136,7 @@ export function AutoTaskLabelSettings({ taskLabels, setError }: Props) {
         </span>
       </button>
       {open ? (
-        <div className="mt-3 space-y-3 rounded-2xl bg-[#F9FAFB] p-3 ring-1 ring-[#F2F4F6]">
+        <div className="mt-3 space-y-3 rounded-2xl bg-[var(--totd-gray-50)] p-3 ring-1 ring-[var(--totd-border)]">
           <p className="text-[12px] leading-snug text-[#8B95A1]">
             특정 제목으로 자동 붙는 할 일(옵카·채널관리 등)마다 카테고리를
             지정할 수 있어요. 규칙을 추가·수정하고 저장하면 같은 제목의 기존
@@ -146,7 +146,7 @@ export function AutoTaskLabelSettings({ taskLabels, setError }: Props) {
             {drafts.map((row, index) => (
               <li
                 key={row.id ?? `new-${index}`}
-                className="space-y-2 rounded-xl bg-white p-3 ring-1 ring-[#F2F4F6]"
+                className="space-y-2 rounded-xl bg-white p-3 ring-1 ring-[var(--totd-border)]"
               >
                 <RuleTitleRow
                   title={row.taskTitle}
@@ -227,7 +227,7 @@ function RuleTitleRow({
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder="할 일 제목 (정확히 일치할 때 적용)"
         maxLength={120}
-        className="h-9 flex-1 rounded-lg border-0 bg-[#F7F8FA] px-3 text-[12px] shadow-none"
+        className="h-9 flex-1 rounded-lg border-0 bg-[var(--totd-gray-50)] px-3 text-[12px] shadow-none"
       />
       <button
         type="button"

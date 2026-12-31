@@ -76,7 +76,7 @@ export function ExamSetupWizardLegacy(props: Props) {
       <p className="px-1 text-[12px] font-bold text-[#8B95A1]">
         업무 · 단계 · 요일 (이 회차 기준)
       </p>
-      <div className="flex gap-1 overflow-x-auto rounded-xl bg-[#F2F4F6] p-1">
+      <div className="flex gap-1 overflow-x-auto rounded-xl bg-[var(--totd-gray-100)] p-1">
         {STEPS.map((s) => (
           <button
             key={s.id}
@@ -96,7 +96,7 @@ export function ExamSetupWizardLegacy(props: Props) {
 
       {wizardStep === "tasks" ? (
         <>
-          <div className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-[var(--totd-border)]">
             <textarea
               value={pasteLine}
               onChange={(e) => onPasteLineChange(e.target.value)}
@@ -110,13 +110,13 @@ export function ExamSetupWizardLegacy(props: Props) {
               }}
               rows={3}
               placeholder="업무명 입력 후 Enter · 여러 줄 붙여넣기"
-              className="w-full resize-none rounded-xl border-0 bg-[#F9FAFB] p-3 text-[13px] outline-none ring-1 ring-[#F2F4F6]"
+              className="w-full resize-none rounded-xl border-0 bg-[var(--totd-gray-50)] p-3 text-[13px] outline-none ring-1 ring-[var(--totd-border)]"
             />
             <ul className="mt-2 space-y-1.5">
               {templates.map((t) => (
                 <li
                   key={t.id}
-                  className="flex items-center gap-2 rounded-xl bg-[#F9FAFB] px-3 py-2"
+                  className="flex items-center gap-2 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2"
                 >
                   <span className="flex-1 text-[13px] font-semibold">{t.title}</span>
                   <button
@@ -145,7 +145,7 @@ export function ExamSetupWizardLegacy(props: Props) {
 
       {wizardStep === "steps" ? (
         <>
-          <div className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-[var(--totd-border)]">
             <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
               {templates.map((t) => (
                 <button
@@ -155,8 +155,8 @@ export function ExamSetupWizardLegacy(props: Props) {
                   className={cn(
                     "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
                     selectedTplId === t.id
-                      ? "bg-[#3182F6] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      ? "bg-[var(--totd-accent)] text-white"
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   {t.title}
@@ -181,7 +181,7 @@ export function ExamSetupWizardLegacy(props: Props) {
                       key={c.id}
                       type="button"
                       onClick={() => onAppendStep(selectedTpl.id, c.id)}
-                      className="rounded-full bg-[#EDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#3182F6]"
+                      className="rounded-full bg-[var(--totd-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--totd-accent)]"
                     >
                       + {c.name}
                     </button>
@@ -191,7 +191,7 @@ export function ExamSetupWizardLegacy(props: Props) {
                   {selectedTpl.stepChipIds.map((cid, i) => (
                     <li
                       key={`${cid}-${i}`}
-                      className="flex items-center gap-2 rounded-lg bg-[#F9FAFB] px-2 py-1.5"
+                      className="flex items-center gap-2 rounded-lg bg-[var(--totd-gray-50)] px-2 py-1.5"
                     >
                       <span className="w-5 text-[11px] font-bold text-[#8B95A1]">
                         {i + 1}
@@ -236,7 +236,7 @@ export function ExamSetupWizardLegacy(props: Props) {
 
       {wizardStep === "schedule" ? (
         <>
-          <div className="rounded-2xl bg-white p-3 ring-1 ring-[#F2F4F6]">
+          <div className="rounded-2xl bg-white p-3 ring-1 ring-[var(--totd-border)]">
             <div className="mb-3 flex gap-1.5 overflow-x-auto">
               {templates.map((t) => (
                 <button
@@ -246,10 +246,10 @@ export function ExamSetupWizardLegacy(props: Props) {
                   className={cn(
                     "shrink-0 rounded-xl px-3 py-1.5 text-[12px] font-bold",
                     selectedTplId === t.id
-                      ? "bg-[#3182F6] text-white"
+                      ? "bg-[var(--totd-accent)] text-white"
                       : t.daysBeforeExam != null
-                        ? "bg-[#E8F3FF] text-[#3182F6]"
-                        : "bg-[#F2F4F6]",
+                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+                        : "bg-[var(--totd-gray-100)]",
                   )}
                 >
                   {t.title}

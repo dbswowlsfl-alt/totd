@@ -8,13 +8,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(25,31,40,0.05)] hover:bg-[#1B64DA] hover:shadow-[0_1px_2px_rgba(25,31,40,0.04)] active:shadow-none",
+          "bg-primary text-primary-foreground shadow-[0_1px_2px_rgba(25,31,40,0.05)] hover:bg-[var(--totd-blue-press)] hover:shadow-[0_1px_2px_rgba(25,31,40,0.04)] active:shadow-none",
         outline:
-          "border-border/80 bg-white text-foreground shadow-[0_1px_2px_rgba(25,31,40,0.03)] hover:bg-[#F4F5F7] hover:text-foreground aria-expanded:bg-[#F4F5F7]",
+          "border-border/80 bg-white text-foreground shadow-[0_1px_2px_rgba(25,31,40,0.03)] hover:bg-[var(--totd-gray-100)] hover:text-foreground aria-expanded:bg-[var(--totd-gray-100)]",
         secondary:
-          "bg-[#F4F5F7] text-[#191F28] shadow-[inset_0_0_0_1px_rgba(25,31,40,0.04)] hover:bg-[#EBEEF2] aria-expanded:bg-[#EBEEF2]",
+          "bg-[var(--totd-gray-100)] text-[#191F28] shadow-[inset_0_0_0_1px_rgba(25,31,40,0.04)] hover:bg-[var(--totd-gray-100)] aria-expanded:bg-[var(--totd-gray-100)]",
         ghost:
-          "text-[#4E5968] hover:bg-[#F4F5F7] hover:text-[#191F28] aria-expanded:bg-[#F4F5F7]",
+          "text-[#4E5968] hover:bg-[var(--totd-gray-100)] hover:text-[#191F28] aria-expanded:bg-[var(--totd-gray-100)]",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/15 focus-visible:border-destructive/40 focus-visible:ring-destructive/20",
         link: "text-primary underline-offset-4 hover:underline",

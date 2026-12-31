@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   RefreshCw,
+  StickyNote,
 } from "lucide-react";
 import { AuthGate } from "@/components/auth-gate";
 import { CalendarPanel } from "@/components/calendar-panel";
@@ -366,11 +367,30 @@ export function TotdDesktopShell() {
     ? (WORK_FORM_LABEL[day.workForm] ?? "기타")
     : "오늘 근무";
 
+  // 상단 헤더 메모 열기/닫기 토글 — 새로고침 버튼 바로 옆, 테마 accent/soft 와 연동
+  const stickyToggleButton = (
+    <button
+      type="button"
+      onClick={toggleSticky}
+      aria-pressed={stickyOpen}
+      aria-label={stickyOpen ? "메모 닫기" : "메모 열기"}
+      title={stickyOpen ? "메모 닫기 (Alt+M)" : "메모 열기 (Alt+M)"}
+      className={cn(
+        "grid size-10 min-h-8 min-w-8 place-items-center rounded-xl transition-colors",
+        stickyOpen
+          ? "bg-[var(--totd-soft)] text-[var(--totd-accent)] ring-1 ring-[var(--totd-accent-border)]"
+          : "text-[#8B95A1] hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)]",
+      )}
+    >
+      <StickyNote className="size-4" />
+    </button>
+  );
+
   return (
     <AuthGate framed={false}>
       {!mounted ? (
-        <div className="flex min-h-full flex-1 items-center justify-center bg-[#F4F5F7]">
-          <div className="h-9 w-9 animate-pulse rounded-full bg-[#E5E8EB]" />
+        <div className="flex min-h-full flex-1 items-center justify-center bg-[var(--totd-gray-100)]">
+          <div className="h-9 w-9 animate-pulse rounded-full bg-[var(--totd-border)]" />
         </div>
       ) : (
         <>
@@ -414,7 +434,7 @@ export function TotdDesktopShell() {
                           setViewDate(today);
                           setTab("today");
                         }}
-                        className="mr-auto inline-flex min-h-[36px] items-center rounded-lg bg-[#EBF4FF] px-2.5 text-[11px] font-semibold text-[#3182F6]"
+                        className="mr-auto inline-flex min-h-[36px] items-center rounded-lg bg-[var(--totd-soft)] px-2.5 text-[11px] font-semibold text-[var(--totd-accent)]"
                       >
                         오늘로
                       </button>
@@ -427,7 +447,7 @@ export function TotdDesktopShell() {
                           setViewDate(previousDateKey(activeDate));
                           setTab("today");
                         }}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="이전 날"
                         title="이전 날"
                       >
@@ -437,7 +457,7 @@ export function TotdDesktopShell() {
                         type="button"
                         disabled={!activeDate}
                         onClick={() => setMiniCalOpenRequest((n) => n + 1)}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="미니달력에서 날짜 고르기"
                         title="눌러서 미니달력 열기"
                       >
@@ -451,7 +471,7 @@ export function TotdDesktopShell() {
                           setViewDate(nextDateKey(activeDate));
                           setTab("today");
                         }}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="다음 날"
                         title="다음 날"
                       >
@@ -461,7 +481,7 @@ export function TotdDesktopShell() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleRefresh()}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="새로고침"
                         title={
                           day?.clockInAt
@@ -473,6 +493,7 @@ export function TotdDesktopShell() {
                           className={cn("size-4", busy && "animate-spin")}
                         />
                       </button>
+                      {stickyToggleButton}
                   </div>
                 ) : (
                 <header className="flex shrink-0 flex-wrap items-center gap-3 px-6 pb-3 pt-5">
@@ -487,7 +508,7 @@ export function TotdDesktopShell() {
                           setViewDate(today);
                           setTab("today");
                         }}
-                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-xl bg-[#EBF4FF] px-3 text-[12px] font-semibold text-[#3182F6] transition-colors hover:bg-[#E8F3FF]"
+                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-xl bg-[var(--totd-soft)] px-3 text-[12px] font-semibold text-[var(--totd-accent)] transition-colors hover:bg-[var(--totd-soft)]"
                       >
                         오늘로
                       </button>
@@ -503,7 +524,7 @@ export function TotdDesktopShell() {
                           setViewDate(previousDateKey(activeDate));
                           setTab("today");
                         }}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="이전 날"
                         title="이전 날"
                       >
@@ -513,7 +534,7 @@ export function TotdDesktopShell() {
                         type="button"
                         disabled={!activeDate}
                         onClick={() => setMiniCalOpenRequest((n) => n + 1)}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="미니달력에서 날짜 고르기"
                         title="눌러서 미니달력 열기"
                       >
@@ -527,7 +548,7 @@ export function TotdDesktopShell() {
                           setViewDate(nextDateKey(activeDate));
                           setTab("today");
                         }}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="다음 날"
                         title="다음 날"
                       >
@@ -537,7 +558,7 @@ export function TotdDesktopShell() {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleRefresh()}
-                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-40"
+                        className="grid size-10 place-items-center rounded-xl text-[#8B95A1] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-accent)] disabled:opacity-40"
                         aria-label="새로고침"
                         title={
                           day?.clockInAt
@@ -549,6 +570,7 @@ export function TotdDesktopShell() {
                           className={cn("size-4", busy && "animate-spin")}
                         />
                       </button>
+                      {stickyToggleButton}
                     </div>
                   ) : null}
                 </header>
@@ -595,7 +617,7 @@ export function TotdDesktopShell() {
                           />
                         ) : (
                           <div className="flex flex-1 items-center justify-center">
-                            <div className="h-9 w-9 animate-pulse rounded-full bg-[#E5E8EB]" />
+                            <div className="h-9 w-9 animate-pulse rounded-full bg-[var(--totd-border)]" />
                           </div>
                         )}
                       </div>

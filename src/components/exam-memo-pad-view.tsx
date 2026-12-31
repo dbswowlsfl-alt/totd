@@ -45,7 +45,7 @@ export function LinkifiedText({ text }: { text: string }) {
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="text-[#3182F6] underline decoration-[#3182F6]/40 underline-offset-2 break-all hover:text-[#1B64DA]"
+              className="text-[var(--totd-accent)] underline decoration-[var(--totd-accent)]/40 underline-offset-2 break-all hover:text-[var(--totd-blue-press)]"
             >
               {core}
             </a>
@@ -172,10 +172,10 @@ function MemoPadCard({
       className={cn(
         "rounded-xl px-3 py-2 transition-colors",
         task.status === "doing"
-          ? "bg-[#EDF5FF]"
+          ? "bg-[var(--totd-soft)]"
           : task.status === "done"
-            ? "bg-[#F2F4F6]"
-            : "bg-[#F7F8FA]",
+            ? "bg-[var(--totd-gray-100)]"
+            : "bg-[var(--totd-gray-50)]",
       )}
     >
       <div className="flex items-start gap-2">
@@ -218,7 +218,7 @@ function MemoPadCard({
             </p>
           ) : null}
         </button>
-        <div className="inline-flex shrink-0 items-center rounded-lg bg-[#F2F4F6] p-1">
+        <div className="inline-flex shrink-0 items-center rounded-lg bg-[var(--totd-gray-100)] p-1">
           {STATUS_CYCLE.map((status) => {
             const active = task.status === status;
             return (
@@ -236,7 +236,7 @@ function MemoPadCard({
                     ? status === "done"
                       ? "bg-[#E8F6F0] text-[#1D8560]"
                       : status === "doing"
-                        ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]"
                         : "bg-white text-[#333D4B] shadow-sm"
                     : "text-[#6B7684]",
                 )}
@@ -249,7 +249,7 @@ function MemoPadCard({
       </div>
 
       {chipName ? (
-        <p className="mt-1 pl-8 text-[11px] font-semibold text-[#6E44FF]">
+        <p className="mt-1 pl-8 text-[11px] font-semibold text-[var(--totd-accent-ink)]">
           {chipName}
         </p>
       ) : null}
@@ -280,7 +280,7 @@ function MemoPadCard({
             rows={3}
             maxLength={2000}
             placeholder="진행 메모·링크를 자유롭게 적어 주세요 (자동 저장)"
-            className="min-h-[76px] w-full resize-y rounded-lg bg-white px-3 py-2 text-[12px] leading-relaxed text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
+            className="min-h-[76px] w-full resize-y rounded-lg bg-white px-3 py-2 text-[12px] leading-relaxed text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[var(--totd-accent)]"
           />
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium text-[#6B7684]">
@@ -296,7 +296,7 @@ function MemoPadCard({
             <button
               type="button"
               onClick={insertTemplate}
-              className="mt-2 inline-flex min-h-8 items-center rounded-lg bg-[#F2F4F6] px-3 py-2 text-[12px] font-medium text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
+              className="mt-2 inline-flex min-h-8 items-center rounded-lg bg-[var(--totd-gray-100)] px-3 py-2 text-[12px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-border)]"
             >
               템플릿 넣기
             </button>
@@ -339,8 +339,8 @@ function dayHeading(day: string, occurrenceDate: string | null): ReactNode {
           diff === 0
             ? "bg-[#F04452] text-white"
             : diff > 0
-              ? "bg-[#EDF5FF] text-[#3182F6]"
-              : "bg-[#F2F4F6] text-[#6B7684]",
+              ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+              : "bg-[var(--totd-gray-100)] text-[#6B7684]",
         )}
       >
         {label}
@@ -386,7 +386,7 @@ export function ExamMemoPadView({
 
   if (tasks.length === 0) {
     return (
-      <div className="rounded-2xl bg-[#F7F8FA] px-4 py-8 text-center">
+      <div className="rounded-2xl bg-[var(--totd-gray-50)] px-4 py-8 text-center">
         <p className="text-[14px] font-semibold text-[#191F28]">
           이 회차에 등록된 시험 할 일이 없어요
         </p>
@@ -395,7 +395,7 @@ export function ExamMemoPadView({
             <>
               <button
                 type="button"
-                className="font-semibold text-[#3182F6] underline underline-offset-2"
+                className="font-semibold text-[var(--totd-accent)] underline underline-offset-2"
                 onClick={onOpenSettings}
               >
                 설정
@@ -422,7 +422,7 @@ export function ExamMemoPadView({
             }}
             className={cn(
               "rounded-2xl px-1 py-1 transition-colors",
-              isSelected && "bg-[#F5F9FF] outline-1 outline-solid outline-[#DCEBFF]",
+              isSelected && "bg-[var(--totd-accent-wash-2)] outline-1 outline-solid outline-[var(--totd-accent-border)]",
             )}
           >
             <div className="mb-2 flex items-center justify-between gap-2 px-2">

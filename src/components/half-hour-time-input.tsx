@@ -39,7 +39,7 @@ export function HalfHourTimeInput({
     : ["", "00"];
 
   const selectClass =
-    "h-7 min-w-0 rounded-lg border-0 bg-white px-1 text-[11px] font-semibold tabular-nums text-[#191F28] outline-none ring-0 disabled:opacity-40 dark:bg-[#1B2028] dark:text-[#F2F4F6]";
+    "h-7 min-w-0 rounded-lg border-0 bg-white px-1 text-[11px] font-semibold tabular-nums text-[#191F28] outline-none ring-0 disabled:opacity-40 dark:bg-[var(--totd-hover)] dark:text-[#F2F4F6]";
 
   return (
     <div

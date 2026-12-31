@@ -50,14 +50,14 @@ export function ExamPrepAssignmentGrid({
 
   return (
     <>
-      <p className="mb-2 text-center text-[12px] font-bold text-[#3182F6]">
+      <p className="mb-2 text-center text-[12px] font-bold text-[var(--totd-accent)]">
         {formatExamPrepWindowSlashed(occurrenceDate)}
       </p>
       <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-[#8B95A1]">
         {DOW.map((d, i) => (
           <span
             key={d}
-            className={cn(i === 5 && "text-[#3182F6]", i === 6 && "text-[#F04452]")}
+            className={cn(i === 5 && "text-[var(--totd-accent)]", i === 6 && "text-[#F04452]")}
           >
             {d}
           </span>
@@ -98,7 +98,7 @@ function PrepDayCell({
   if (!day) {
     return (
       <div
-        className={cn("rounded-lg bg-[#FAFAFA]", cellMinH)}
+        className={cn("rounded-lg bg-[var(--totd-card)]", cellMinH)}
         aria-hidden
       />
     );
@@ -118,17 +118,17 @@ function PrepDayCell({
         "flex flex-col items-center justify-center rounded-lg p-0.5 text-[11px]",
         cellMinH,
         selectedOnDay
-          ? "bg-[#3182F6] text-white ring-2 ring-[#3182F6]/30"
+          ? "bg-[var(--totd-accent)] text-white ring-2 ring-[var(--totd-accent)]/30"
           : isExam
-            ? "bg-[#FFF4E5] ring-1 ring-[#F59E0B]/50"
-            : "bg-[#F9FAFB] ring-1 ring-[#F2F4F6] hover:bg-[#EDF5FF]",
+            ? "bg-[var(--totd-warm-soft-2)] ring-1 ring-[#F59E0B]/50"
+            : "bg-[var(--totd-gray-50)] ring-1 ring-[var(--totd-border)] hover:bg-[var(--totd-soft)]",
       )}
     >
       <span
         className={cn(
           "font-bold tabular-nums",
           !selectedOnDay && isSun && "text-[#F04452]",
-          !selectedOnDay && isSat && "text-[#3182F6]",
+          !selectedOnDay && isSat && "text-[var(--totd-accent)]",
         )}
       >
         {slashedDay(day.dateKey)}
@@ -136,7 +136,7 @@ function PrepDayCell({
       {selectedOnDay ? (
         <span className="text-[9px] font-bold">✓</span>
       ) : onDay.length > 0 ? (
-        <span className="text-[9px] font-semibold text-[#3182F6]">
+        <span className="text-[9px] font-semibold text-[var(--totd-accent)]">
           {onDay.length}건
         </span>
       ) : isExam ? (

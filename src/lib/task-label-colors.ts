@@ -25,39 +25,16 @@ function toHex(r: number, g: number, b: number): string {
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 
-function mix(
-  fg: { r: number; g: number; b: number },
-  bg: { r: number; g: number; b: number },
-  t: number,
-) {
-  return {
-    r: fg.r * t + bg.r * (1 - t),
-    g: fg.g * t + bg.g * (1 - t),
-    b: fg.b * t + bg.b * (1 - t),
-  };
-}
-
-/** 블록·칩용 연한 카테고리 색 */
+/**
+ * 블록·칩용 카테고리 색.
+ * 실제 배경·글자색은 globals.css 의 `.plan-label-block` 이 `--label-color` 에서
+ * 라이트/다크에 맞춰 파생한다(다크에서 밝은 파스텔 위 흰 글씨가 묻히던 문제 수정).
+ */
 export function softLabelBlockStyle(hex: string): {
-  backgroundColor: string;
-  borderColor: string;
-  color: string;
+  "--label-color": string;
 } {
   const base = parseHex(hex);
-  if (!base) {
-    return {
-      backgroundColor: "#EDF5FF",
-      borderColor: "#C5DCFF",
-      color: "#1B3A66",
-    };
-  }
-  const white = { r: 255, g: 255, b: 255 };
-  const bg = mix(base, white, 0.22);
-  const border = mix(base, white, 0.45);
-  const text = mix(base, { r: 25, g: 35, b: 50 }, 0.75);
   return {
-    backgroundColor: toHex(bg.r, bg.g, bg.b),
-    borderColor: toHex(border.r, border.g, border.b),
-    color: toHex(text.r, text.g, text.b),
+    "--label-color": base ? toHex(base.r, base.g, base.b) : "#3182F6",
   };
 }

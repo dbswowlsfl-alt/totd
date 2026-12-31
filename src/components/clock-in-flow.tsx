@@ -286,7 +286,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
               "rounded-full px-2 py-0.5 text-[10px] font-bold",
               holidaySchedule
                 ? "bg-[#FFF1F1] text-[#F04452]"
-                : "bg-[#EBF4FF] text-[#3182F6]",
+                : "bg-[var(--totd-soft)] text-[var(--totd-accent)]",
             )}
           >
             {dayKindLabel}
@@ -295,8 +295,8 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
       </div>
 
       {leaveCalendarEvent ? (
-        <div className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-[#F7F8FA] px-3 py-2 text-[11px] font-medium text-[#6B7684]">
-          <Sparkles className="size-3.5 shrink-0 text-[#3182F6]" />
+        <div className="mt-2.5 flex items-center gap-1.5 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2 text-[11px] font-medium text-[#6B7684]">
+          <Sparkles className="size-3.5 shrink-0 text-[var(--totd-accent)]" />
           <span className="truncate">
             캘린더에{" "}
             <strong className="font-bold text-[#191F28]">
@@ -346,20 +346,20 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                   className={cn(
                     "group flex w-full items-center gap-3.5 rounded-[20px] p-4 text-left transition-all duration-150 active:scale-[0.985]",
                     opt.calendarMatch
-                      ? "bg-[#EBF4FF] ring-1 ring-[#3182F6]/30 hover:bg-[#E1EFFF]"
-                      : "bg-[#F7F8FA] hover:bg-[#EFF2F6]",
+                      ? "bg-[var(--totd-soft)] ring-1 ring-[var(--totd-accent)]/30 hover:bg-[var(--totd-soft)]"
+                      : "bg-[var(--totd-gray-50)] hover:bg-[var(--totd-gray-100)]",
                   )}
                 >
                   <div
                     className={cn(
                       "grid size-11 shrink-0 place-items-center rounded-2xl transition-colors",
                       opt.tone === "day"
-                        ? "bg-[#E8F3FF] text-[#3182F6]"
+                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
                         : opt.tone === "night"
-                          ? "bg-[#F3EEFF] text-[#6E44FF]"
+                          ? "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)]"
                           : opt.tone === "exam"
-                            ? "bg-[#FFF0E8] text-[#F15A22]"
-                            : "bg-[#FFF4E5] text-[#D97706]",
+                            ? "bg-[var(--totd-warm-soft)] text-[#F15A22]"
+                            : "bg-[var(--totd-warm-soft-2)] text-[var(--totd-warm-ink)]",
                     )}
                   >
                     <Icon className="size-5" />
@@ -373,7 +373,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                         {opt.badge}
                       </span>
                       {opt.calendarMatch ? (
-                        <span className="rounded-md bg-[#3182F6] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded-md bg-[var(--totd-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
                           캘린더
                         </span>
                       ) : null}
@@ -382,17 +382,17 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                       {opt.hoursLabel}
                     </p>
                   </div>
-                  <ChevronRight className="size-5 shrink-0 text-[#B0B8C1] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#3182F6]" />
+                  <ChevronRight className="size-5 shrink-0 text-[#B0B8C1] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[var(--totd-accent)]" />
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-4 border-t border-[#F2F4F6] pt-3">
+          <div className="mt-4 border-t border-[var(--totd-border)] pt-3">
             <button
               type="button"
               onClick={handleOpenOther}
-              className="group flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors hover:bg-[#F7F8FA] active:scale-[0.99]"
+              className="group flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors hover:bg-[var(--totd-gray-50)] active:scale-[0.99]"
             >
               <div className="min-w-0">
                 <p className="text-[14px] font-bold text-[#333D4B]">
@@ -402,7 +402,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                   외근 · 교육 · 근무형태 직접 적기
                 </p>
               </div>
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#F2F4F6] text-[#4E5968] transition-all group-hover:translate-x-0.5 group-hover:bg-[#EBF4FF] group-hover:text-[#3182F6]">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--totd-gray-100)] text-[#4E5968] transition-all group-hover:translate-x-0.5 group-hover:bg-[var(--totd-soft)] group-hover:text-[var(--totd-accent)]">
                 <ArrowRight className="size-4" />
               </span>
             </button>
@@ -436,12 +436,12 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                 시작할까요?
               </h2>
 
-              <div className="mt-4 rounded-2xl bg-[#F7F8FA] p-4">
+              <div className="mt-4 rounded-2xl bg-[var(--totd-gray-50)] p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-[#8B95A1]">
                     반영되는 근무시간
                   </span>
-                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[#3182F6]">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[var(--totd-accent)]">
                     {dayKindLabel} 기준
                   </span>
                 </div>
@@ -468,7 +468,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                       "rounded-xl py-2.5 text-[12px] font-bold tabular-nums transition-colors",
                       timeMode === "standard"
                         ? "bg-[#191F28] text-white"
-                        : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                        : "bg-[var(--totd-gray-100)] text-[#6B7684] hover:bg-[var(--totd-border)]",
                     )}
                   >
                     정규 시작 ({selectedShift.defaultStart})
@@ -484,13 +484,13 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                       "rounded-xl py-2.5 text-[12px] font-bold tabular-nums transition-colors",
                       timeMode === "now"
                         ? "bg-[#191F28] text-white"
-                        : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
+                        : "bg-[var(--totd-gray-100)] text-[#6B7684] hover:bg-[var(--totd-border)]",
                     )}
                   >
                     지금 ({nowHm})
                   </button>
                 </div>
-                <div className="flex items-center justify-between rounded-xl bg-[#F7F8FA] px-3 py-2">
+                <div className="flex items-center justify-between rounded-xl bg-[var(--totd-gray-50)] px-3 py-2">
                   <span className="text-[12px] font-medium text-[#6B7684]">
                     직접 조정
                   </span>
@@ -515,7 +515,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
               <Button
                 type="button"
                 disabled={busy}
-                className="mt-auto h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                className="mt-auto h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
                 onClick={() =>
                   onClockIn({
                     workForm: selectedShift.id,
@@ -568,7 +568,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
               onChange={(e) => setOtherNote(e.target.value)}
               placeholder="예: 외근, 본사 교육, 반차 후 출근"
               maxLength={80}
-              className="h-12 rounded-2xl border-0 bg-[#F2F4F6] px-4 text-[15px] font-medium text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[#3182F6]/30"
+              className="h-12 rounded-2xl border-0 bg-[var(--totd-gray-100)] px-4 text-[15px] font-medium text-[#191F28] shadow-none placeholder:text-[#B0B8C1] focus-visible:ring-[var(--totd-accent)]/30"
             />
             <div className="flex flex-wrap gap-1.5">
               {QUICK_OTHER_PRESETS.map((preset) => (
@@ -580,7 +580,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
                     "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                     otherNote === preset
                       ? "bg-[#191F28] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]",
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]",
                   )}
                 >
                   {preset}
@@ -588,7 +588,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
               ))}
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl bg-[#F7F8FA] px-3.5 py-2.5">
+            <div className="flex items-center justify-between rounded-2xl bg-[var(--totd-gray-50)] px-3.5 py-2.5">
               <span className="text-[12px] font-semibold text-[#6B7684]">
                 출근 시작 시각
               </span>
@@ -606,7 +606,7 @@ export function ClockInFlow({ date, prevWorkForm, busy, onClockIn }: Props) {
           <Button
             type="submit"
             disabled={busy}
-            className="mt-auto h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA] disabled:opacity-40"
+            className="mt-auto h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
           >
             숨참고러브다이브하기
           </Button>

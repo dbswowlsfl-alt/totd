@@ -75,7 +75,7 @@ export function CopyFormButton({
             value={swapWith}
             onChange={(e) => onSwapWithChange?.(e.target.value)}
             placeholder="대체자 이름 (예: 김원필)"
-            className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+            className="h-9 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[13px] shadow-none"
           />
           <p className="pt-1 text-[11px] font-semibold text-[#4E5968]">
             상대 근무일 (선택)
@@ -84,14 +84,14 @@ export function CopyFormButton({
             type="date"
             value={swapDate ?? ""}
             onChange={(e) => onSwapDateChange?.(e.target.value)}
-            className="h-9 rounded-xl border-0 bg-[#F2F4F6] text-[13px] shadow-none"
+            className="h-9 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[13px] shadow-none"
           />
         </div>
       ) : null}
       <Button
         type="button"
         disabled={isSwap && !swapWith.trim()}
-        className="h-9 w-full gap-2 rounded-xl border border-[#Dbe7ff] bg-[#F2F8FF] text-[12px] font-semibold text-[#1B64DA] hover:bg-[#E8F3FF] disabled:opacity-40"
+        className="h-9 w-full gap-2 rounded-xl border border-[var(--totd-accent-border)] bg-[var(--totd-accent-wash-2)] text-[12px] font-semibold text-[var(--totd-blue-press)] hover:bg-[var(--totd-soft)] disabled:opacity-40"
         onClick={() => void onCopy()}
       >
         {copied ? (

@@ -120,7 +120,7 @@ export function OnboardingGuide({ onDone }: Props) {
       <div className="flex h-[min(640px,90dvh)] w-full max-w-[400px] flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_12px_40px_rgba(25,31,40,0.18)] ring-1 ring-black/[0.06]">
         {!last ? (
           <div className="px-6 pt-7 pb-2">
-            <p className="text-[13px] font-bold tracking-wide text-[#3182F6]">
+            <p className="text-[13px] font-bold tracking-wide text-[var(--totd-accent)]">
               Totd 가이드
             </p>
             <p className="mt-1 text-[22px] font-extrabold tracking-tight text-[#191F28]">
@@ -150,9 +150,9 @@ export function OnboardingGuide({ onDone }: Props) {
                     return (
                       <li
                         key={item.label}
-                        className="flex gap-3 rounded-2xl bg-[#F2F4F6] px-3.5 py-3"
+                        className="flex gap-3 rounded-2xl bg-[var(--totd-gray-100)] px-3.5 py-3"
                       >
-                        <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white text-[#3182F6] shadow-sm">
+                        <div className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white text-[var(--totd-accent)] shadow-sm">
                           <Icon className="size-5" />
                         </div>
                         <div className="min-w-0">
@@ -171,7 +171,7 @@ export function OnboardingGuide({ onDone }: Props) {
                 <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
                   <div className="relative grid size-[120px] place-items-center">
                     <div
-                      className="absolute inset-0 rounded-full bg-[#E8F3FF]"
+                      className="absolute inset-0 rounded-full bg-[var(--totd-soft)]"
                       aria-hidden
                     />
                     <div
@@ -187,7 +187,7 @@ export function OnboardingGuide({ onDone }: Props) {
                       className="relative size-14 object-contain [image-rendering:pixelated]"
                     />
                   </div>
-                  <p className="mt-9 text-[15px] font-bold tracking-tight text-[#3182F6]">
+                  <p className="mt-9 text-[15px] font-bold tracking-tight text-[var(--totd-accent)]">
                     Totd
                   </p>
                   <p className="mt-2 text-[26px] leading-snug font-extrabold tracking-tight text-[#191F28]">
@@ -207,7 +207,7 @@ export function OnboardingGuide({ onDone }: Props) {
           ))}
         </div>
 
-        <div className="border-t border-[#E5E8EB]/80 px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="border-t border-[var(--totd-border)]/80 px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="mb-3 flex items-center justify-center gap-1.5">
             {PAGES.map((_, i) => (
               <button
@@ -217,7 +217,7 @@ export function OnboardingGuide({ onDone }: Props) {
                 onClick={() => go(i)}
                 className={cn(
                   "h-1.5 rounded-full transition-all",
-                  i === page ? "w-5 bg-[#3182F6]" : "w-1.5 bg-[#D1D6DB]",
+                  i === page ? "w-5 bg-[var(--totd-accent)]" : "w-1.5 bg-[#D1D6DB]",
                 )}
               />
             ))}
@@ -235,7 +235,7 @@ export function OnboardingGuide({ onDone }: Props) {
                 </Button>
                 <Button
                   type="button"
-                  className="h-11 flex-[1.4] rounded-2xl bg-[#3182F6] text-[14px] font-bold text-white hover:bg-[#1B64DA]"
+                  className="h-11 flex-[1.4] rounded-2xl bg-[var(--totd-accent)] text-[14px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
                   onClick={() => go(page + 1)}
                 >
                   다음
@@ -244,7 +244,7 @@ export function OnboardingGuide({ onDone }: Props) {
             ) : (
               <Button
                 type="button"
-                className="h-12 w-full rounded-2xl bg-[#3182F6] text-[15px] font-bold text-white hover:bg-[#1B64DA]"
+                className="h-12 w-full rounded-2xl bg-[var(--totd-accent)] text-[15px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
                 onClick={finish}
               >
                 Totd 시작하기

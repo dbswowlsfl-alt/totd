@@ -109,7 +109,7 @@ export function ExamDailyTaskList({
 
   if (tasks.length === 0) {
     return (
-      <div className="mx-2 rounded-2xl bg-[#F9FAFB] px-4 py-8 text-center">
+      <div className="mx-2 rounded-2xl bg-[var(--totd-gray-50)] px-4 py-8 text-center">
         <p className="text-[14px] font-semibold text-[#191F28]">
           이 날짜에 시험 할 일이 없어요
         </p>
@@ -118,7 +118,7 @@ export function ExamDailyTaskList({
             <>
               <button
                 type="button"
-                className="font-semibold text-[#3182F6] underline underline-offset-2"
+                className="font-semibold text-[var(--totd-accent)] underline underline-offset-2"
                 onClick={onOpenSettings}
               >
                 설정
@@ -148,8 +148,8 @@ export function ExamDailyTaskList({
             className={cn(
               "rounded-lg px-2.5 py-1 text-[11px] font-bold",
               moveMode
-                ? "bg-[#EDF5FF] text-[#3182F6]"
-                : "bg-[#F2F4F6] text-[#6B7684]",
+                ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+                : "bg-[var(--totd-gray-100)] text-[#6B7684]",
             )}
           >
             {moveMode ? "옮기기 취소" : "한번에 옮기기"}
@@ -191,11 +191,11 @@ export function ExamDailyTaskList({
                 FEATURE_TASK_LIST_RANK &&
                   taskListRankFocusClass(rankFocusTaskId === task.id),
                 task.status === "doing"
-                  ? "border-[#E3EEFE] bg-[#F8FBFF]"
+                  ? "border-[var(--totd-accent-border)] bg-[var(--totd-accent-wash)]"
                   : task.status === "done"
-                    ? "border-transparent bg-[#F9FAFB]"
-                    : "border-[#F2F4F6] bg-white",
-                selected && "ring-2 ring-[#3182F6]/35",
+                    ? "border-transparent bg-[var(--totd-gray-50)]"
+                    : "border-[var(--totd-border)] bg-white",
+                selected && "ring-2 ring-[var(--totd-accent)]/35",
                 dragging && "opacity-55",
               )}
             >
@@ -238,7 +238,7 @@ export function ExamDailyTaskList({
                       viewDate,
                     ).then(onRefresh)
                   }
-                  className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+                  className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[var(--totd-accent)] data-checked:bg-[var(--totd-accent)]"
                 />
                 <div className="min-w-0 flex-1">
                   <ExamTaskLinkMemoRoot
@@ -277,7 +277,7 @@ export function ExamDailyTaskList({
                             {task.title}
                           </p>
                         </button>
-                        <div className="inline-flex shrink-0 items-center rounded-[6px] bg-[#F2F4F6] p-px">
+                        <div className="inline-flex shrink-0 items-center rounded-[6px] bg-[var(--totd-gray-100)] p-px">
                           {STATUS_CYCLE.map((status) => {
                             const active = task.status === status;
                             return (
@@ -297,7 +297,7 @@ export function ExamDailyTaskList({
                                     ? status === "done"
                                       ? "bg-[#E8F6F0] text-[#1D8560]"
                                       : status === "doing"
-                                        ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]"
                                         : "bg-white text-[#333D4B] shadow-sm"
                                     : "text-[#9AA3AE]",
                                 )}
@@ -345,7 +345,7 @@ export function ExamDailyTaskList({
                           {task.title}
                         </p>
                       </button>
-                      <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[#F2F4F6] p-px">
+                      <div className="inline-flex shrink-0 items-center gap-px rounded-[6px] bg-[var(--totd-gray-100)] p-px">
                         {STATUS_CYCLE.map((status) => {
                           const active = task.status === status;
                           return (
@@ -365,7 +365,7 @@ export function ExamDailyTaskList({
                                   ? status === "done"
                                     ? "bg-[#E8F6F0] text-[#1D8560]"
                                     : status === "doing"
-                                      ? "bg-[#E9F2FF] text-[#2A6FE0]"
+                                      ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]"
                                       : "bg-white text-[#333D4B] shadow-sm"
                                   : "text-[#9AA3AE]",
                               )}

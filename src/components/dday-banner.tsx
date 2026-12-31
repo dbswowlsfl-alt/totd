@@ -142,7 +142,7 @@ export function DdayBanner({ onGoToDate }: Props) {
           <button
             type="button"
             onClick={() => onGoToDate?.(tomorrow)}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl bg-[#F7F8FA] px-3 py-2.5 text-left ring-1 ring-[#E5E8EB]/60 transition-colors hover:bg-[#F2F4F6] active:scale-[0.99]"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl bg-[var(--totd-gray-50)] px-3 py-2.5 text-left ring-1 ring-[var(--totd-border)]/60 transition-colors hover:bg-[var(--totd-gray-100)] active:scale-[0.99]"
           >
             <span
               className="h-8 w-1 shrink-0 rounded-full"
@@ -161,7 +161,7 @@ export function DdayBanner({ onGoToDate }: Props) {
           </button>
           <button
             type="button"
-            className="grid w-9 shrink-0 place-items-center self-stretch rounded-2xl bg-[#F7F8FA] text-[#B0B8C1] ring-1 ring-[#E5E8EB]/60 hover:bg-[#F2F4F6] hover:text-[#4E5968]"
+            className="grid w-9 shrink-0 place-items-center self-stretch rounded-2xl bg-[var(--totd-gray-50)] text-[#B0B8C1] ring-1 ring-[var(--totd-border)]/60 hover:bg-[var(--totd-gray-100)] hover:text-[#4E5968]"
             aria-label="내일 안내 숨기기"
             onClick={() => {
               localStorage.setItem(DISMISS_KEY, today);
@@ -178,7 +178,7 @@ export function DdayBanner({ onGoToDate }: Props) {
           key={p.id}
           type="button"
           onClick={() => onGoToDate?.(today)}
-          className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left text-[12px] text-[#6B7684] hover:text-[#3182F6]"
+          className="flex w-full items-center gap-2 rounded-xl px-1 py-1 text-left text-[12px] text-[#6B7684] hover:text-[var(--totd-accent)]"
         >
           <span className="font-semibold text-[#8B95A1]">오늘</span>
           <span className="min-w-0 truncate">

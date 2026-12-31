@@ -504,7 +504,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
           <Button
             type="button"
             disabled={busy}
-            className="mt-2 h-10 w-full gap-2 rounded-xl bg-[#F2F4F6] text-[13px] font-semibold text-[#4E5968] hover:bg-[#E5E8EB]"
+            className="mt-2 h-10 w-full gap-2 rounded-xl bg-[var(--totd-gray-100)] text-[13px] font-semibold text-[#4E5968] hover:bg-[var(--totd-border)]"
             onClick={() => void logout()}
           >
             <LogOut className="size-3.5" />
@@ -555,8 +555,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             className={cn(
               "flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold transition-colors",
               theme === "light"
-                ? "bg-[#3182F6] text-white"
-                : "bg-[#F2F4F6] text-[#4E5968]",
+                ? "bg-[var(--totd-accent)] text-white"
+                : "bg-[var(--totd-gray-100)] text-[#4E5968]",
             )}
           >
             <Sun className="size-4" />
@@ -568,8 +568,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             className={cn(
               "flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold transition-colors",
               theme === "dark"
-                ? "bg-[#3182F6] text-white"
-                : "bg-[#F2F4F6] text-[#4E5968]",
+                ? "bg-[var(--totd-accent)] text-white"
+                : "bg-[var(--totd-gray-100)] text-[#4E5968]",
             )}
           >
             <Moon className="size-4" />
@@ -582,7 +582,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
         </div>
         <Link
           href="/desktop"
-          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#F2F4F6] text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
+          className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--totd-gray-100)] text-[13px] font-semibold text-[#4E5968] transition-colors hover:bg-[var(--totd-border)]"
         >
           <Monitor className="size-4" />
           PC 뷰로 열기
@@ -622,13 +622,13 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
           <div className="mt-3 space-y-2.5">
             <p className="text-[12px] leading-snug text-[#8B95A1]">
               매일 오늘 탭 상단에 표시돼요.{" "}
-              <strong className="font-semibold text-[#3182F6]">출근</strong>{" "}
+              <strong className="font-semibold text-[var(--totd-accent)]">출근</strong>{" "}
               루틴은 출근 5분 후 미완료 시 푸시·팝업 알림이 뜨고,{" "}
-              <strong className="font-semibold text-[#1B64DA]">퇴근</strong>{" "}
+              <strong className="font-semibold text-[var(--totd-blue-press)]">퇴근</strong>{" "}
               루틴은 퇴근 버튼 클릭 시 미완료 항목을 알려줘요.
             </p>
             <form
-              className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-2.5"
+              className="space-y-1.5 rounded-2xl bg-[var(--totd-gray-50)] p-2.5"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!routineLabel.trim()) return;
@@ -654,7 +654,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   className={cn(
                     "h-8 rounded-full px-2.5 text-[11px] font-bold transition-colors",
                     routinePhase === "clock_in"
-                      ? "bg-[#EBF4FF] text-[#3182F6]"
+                      ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
                       : "bg-white text-[#8B95A1]",
                   )}
                 >
@@ -666,7 +666,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   className={cn(
                     "h-8 rounded-full px-2.5 text-[11px] font-bold transition-colors",
                     routinePhase === "clock_out"
-                      ? "bg-[#E4EFFC] text-[#1B64DA]"
+                      ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
                       : "bg-white text-[#8B95A1]",
                   )}
                 >
@@ -675,7 +675,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                 <Button
                   type="submit"
                   size="sm"
-                  className="ml-auto h-8 gap-1 rounded-xl bg-[#3182F6] px-3 text-[11px] font-bold text-white hover:bg-[#1B64DA]"
+                  className="ml-auto h-8 gap-1 rounded-xl bg-[var(--totd-accent)] px-3 text-[11px] font-bold text-white hover:bg-[var(--totd-blue-press)]"
                 >
                   <Plus className="size-3.5" />
                   추가
@@ -687,15 +687,15 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               {routines.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F7F8FA] px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[var(--totd-gray-50)] px-3 py-2 text-[12px]"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span
                       className={cn(
                         "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold",
                         item.phase === "clock_in"
-                          ? "bg-[#EBF4FF] text-[#3182F6]"
-                          : "bg-[#E4EFFC] text-[#1B64DA]",
+                          ? "bg-[var(--totd-soft)] text-[var(--totd-accent)]"
+                          : "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]",
                       )}
                     >
                       {item.phase === "clock_in" ? "출근 · 5분" : "퇴근"}
@@ -720,7 +720,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               <button
                 type="button"
                 onClick={() => setRoutines(resetDefaultRoutines())}
-                className="flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[#3182F6]"
+                className="flex items-center gap-1 text-[11px] font-semibold text-[#8B95A1] hover:text-[var(--totd-accent)]"
               >
                 <RotateCcw className="size-3" />
                 기본 루틴 복원
@@ -751,7 +751,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
         {desktopOpen ? (
           <div className="mt-3 space-y-2.5">
             {isTotdDesktop() ? (
-              <div className="space-y-1.5 rounded-2xl bg-[#F7F8FA] p-3">
+              <div className="space-y-1.5 rounded-2xl bg-[var(--totd-gray-50)] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <p className="text-[12px] font-bold text-[#191F28]">
@@ -772,7 +772,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     className={cn(
                       "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
                       alwaysOnTop
-                        ? "bg-[#3182F6] text-white"
+                        ? "bg-[var(--totd-accent)] text-white"
                         : "bg-white text-[#8B95A1]",
                     )}
                   >
@@ -781,7 +781,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-[#E5E8EB]/60 pt-2">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--totd-border)]/60 pt-2">
                   <div>
                     <p className="text-[12px] font-bold text-[#191F28]">
                       트레이에서 알림 유지
@@ -801,7 +801,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     className={cn(
                       "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
                       minimizeToTray
-                        ? "bg-[#3182F6] text-white"
+                        ? "bg-[var(--totd-accent)] text-white"
                         : "bg-white text-[#8B95A1]",
                     )}
                   >
@@ -810,7 +810,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                 </div>
 
                 {desktopNative ? (
-                  <div className="flex items-center justify-between gap-2 border-t border-[#E5E8EB]/60 pt-2">
+                  <div className="flex items-center justify-between gap-2 border-t border-[var(--totd-border)]/60 pt-2">
                     <div>
                       <p className="text-[12px] font-bold text-[#191F28]">
                         부팅 시 자동 실행
@@ -831,7 +831,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                       className={cn(
                         "rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
                         autoLaunch
-                          ? "bg-[#3182F6] text-white"
+                          ? "bg-[var(--totd-accent)] text-white"
                           : "bg-white text-[#8B95A1]",
                       )}
                     >
@@ -840,7 +840,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   </div>
                 ) : null}
 
-                <p className="border-t border-[#E5E8EB]/60 pt-2 text-[11px] text-[#8B95A1]">
+                <p className="border-t border-[var(--totd-border)]/60 pt-2 text-[11px] text-[#8B95A1]">
                   전역 단축키:{" "}
                   <strong className="font-semibold text-[#4E5968]">
                     Ctrl + Shift + Space
@@ -855,7 +855,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             </p>
             <a
               href="/downloads/totd-desktop-shell.zip"
-              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#EBF4FF] text-[13px] font-semibold text-[#3182F6]"
+              className="mt-2 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--totd-soft)] text-[13px] font-semibold text-[var(--totd-accent)]"
             >
               <Download className="size-3.5" />
               Totd 데스크톱 키트 받기
@@ -907,7 +907,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     setAnnualBalance(e.target.value);
                     setLeaveSaved(false);
                   }}
-                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                  className="mt-1 h-10 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
                 />
               </label>
               <label className="text-[11px] font-semibold text-[#8B95A1]">
@@ -921,7 +921,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     setSubFull(e.target.value);
                     setLeaveSaved(false);
                   }}
-                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                  className="mt-1 h-10 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
                 />
               </label>
               <label className="text-[11px] font-semibold text-[#8B95A1]">
@@ -935,7 +935,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     setSubHalf(e.target.value);
                     setLeaveSaved(false);
                   }}
-                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                  className="mt-1 h-10 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
                 />
               </label>
               <label className="text-[11px] font-semibold text-[#8B95A1]">
@@ -949,7 +949,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                     setSubQuarter(e.target.value);
                     setLeaveSaved(false);
                   }}
-                  className="mt-1 h-10 rounded-xl border-0 bg-[#F2F4F6] text-[14px] shadow-none"
+                  className="mt-1 h-10 rounded-xl border-0 bg-[var(--totd-gray-100)] text-[14px] shadow-none"
                 />
               </label>
             </div>
@@ -993,7 +993,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               return (
                 <div
                   key={label.id}
-                  className="flex flex-wrap items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2 sm:flex-nowrap"
+                  className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--totd-gray-100)] px-2.5 py-2 sm:flex-nowrap"
                 >
                   <span
                     className="h-4 w-8 shrink-0 rounded-[4px] ring-1 ring-black/[0.06]"
@@ -1067,7 +1067,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               type="button"
               variant="ghost"
               disabled={busy || taskLabels.length >= 20}
-              className="h-9 w-full rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+              className="h-9 w-full rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)]"
               onClick={() => {
                 setTaskLabels((prev) => [
                   ...prev,
@@ -1084,7 +1084,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               <Plus className="mr-1 size-3.5" />
               카테고리 추가
             </Button>
-            <div className="rounded-xl bg-[#F9FAFB] px-2.5 py-2.5 ring-1 ring-[#ECEEF2]">
+            <div className="rounded-xl bg-[var(--totd-gray-50)] px-2.5 py-2.5 ring-1 ring-[var(--totd-border)]">
               <p className="text-[11px] font-bold text-[#8B95A1]">
                 색 테마 (프리셋)
               </p>
@@ -1117,7 +1117,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   {labelThemes.map((theme) => (
                     <li
                       key={theme.id}
-                      className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 ring-[#ECEEF2]"
+                      className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 ring-1 ring-[var(--totd-border)]"
                     >
                       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
                         <span className="truncate text-[12px] font-semibold text-[#191F28]">
@@ -1138,7 +1138,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                         type="button"
                         disabled={busy}
                         onClick={() => void onApplyLabelTheme(theme.id)}
-                        className="shrink-0 text-[11px] font-bold text-[#3182F6]"
+                        className="shrink-0 text-[11px] font-bold text-[var(--totd-accent)]"
                       >
                         적용
                       </button>
@@ -1199,14 +1199,14 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               탭 설정에서 바꿀 수 있어요.
             </p>
             {examPrograms.length === 0 ? (
-              <p className="rounded-xl bg-[#F9FAFB] px-3 py-4 text-center text-[12px] text-[#B0B8C1]">
+              <p className="rounded-xl bg-[var(--totd-gray-50)] px-3 py-4 text-center text-[12px] text-[#B0B8C1]">
                 등록된 시험이 없어요.
               </p>
             ) : (
               examPrograms.map((program) => (
                 <div
                   key={program.id}
-                  className="rounded-xl bg-[#F2F4F6] px-3 py-2.5"
+                  className="rounded-xl bg-[var(--totd-gray-100)] px-3 py-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <p className="min-w-0 truncate text-[13px] font-semibold text-[#191F28]">
@@ -1285,7 +1285,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               return (
                 <div
                   key={key}
-                  className="flex items-center gap-2 rounded-xl bg-[#F2F4F6] px-2.5 py-2"
+                  className="flex items-center gap-2 rounded-xl bg-[var(--totd-gray-100)] px-2.5 py-2"
                 >
                   <span
                     className="h-4 w-8 shrink-0 rounded-[4px] ring-1 ring-black/[0.06]"
@@ -1335,7 +1335,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               <Button
                 type="button"
                 variant="ghost"
-                className="h-10 flex-1 rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+                className="h-10 flex-1 rounded-xl text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)]"
                 onClick={onResetShiftColors}
               >
                 <RotateCcw className="mr-1 size-3.5" />
@@ -1386,8 +1386,8 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                 className={cn(
                   "flex flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-3 text-[13px] font-semibold",
                   reminders
-                    ? "bg-[#EBF4FF] text-[#1B64DA]"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                    ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                 )}
               >
                 <Bell className="size-4" />
@@ -1408,7 +1408,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                 <Button
                   type="button"
                   size="sm"
-                  className="h-11 rounded-2xl bg-[#3182F6] px-3 text-[12px] text-white"
+                  className="h-11 rounded-2xl bg-[var(--totd-accent)] px-3 text-[12px] text-white"
                   onClick={() => void enableNotifications()}
                 >
                   권한
@@ -1454,7 +1454,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   type="button"
                   disabled={busy}
                   onClick={() => void onRestoreBuiltins()}
-                  className="flex items-center gap-1 text-[11px] font-semibold text-[#3182F6]"
+                  className="flex items-center gap-1 text-[11px] font-semibold text-[var(--totd-accent)]"
                 >
                   <RotateCcw className="size-3" />
                   기본 복구
@@ -1470,7 +1470,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
                   addKind === "person"
                     ? "bg-[#191F28] text-white"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                 )}
               >
                 <User className="size-3.5" />
@@ -1483,7 +1483,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
                   "flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-[12px] font-semibold",
                   addKind === "other"
                     ? "bg-[#191F28] text-white"
-                    : "bg-[#F2F4F6] text-[#8B95A1]",
+                    : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                 )}
               >
                 <Cat className="size-3.5" />
@@ -1506,7 +1506,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
             <Button
               type="button"
               disabled={busy}
-              className="mt-2 h-11 w-full rounded-2xl bg-[#3182F6] text-[13px] font-semibold text-white hover:bg-[#1B64DA]"
+              className="mt-2 h-11 w-full rounded-2xl bg-[var(--totd-accent)] text-[13px] font-semibold text-white hover:bg-[var(--totd-blue-press)]"
               onClick={() => fileRef.current?.click()}
             >
               <ImagePlus className="size-4" />
@@ -1517,7 +1517,7 @@ export function SettingsPanel({ day, onDayChange, setError }: Props) {
               {cheers.map((item) => (
                 <div
                   key={item.id}
-                  className="group relative overflow-hidden rounded-2xl bg-[#F2F4F6]"
+                  className="group relative overflow-hidden rounded-2xl bg-[var(--totd-gray-100)]"
                 >
                   <div className="aspect-square">
                     {item.src ? (

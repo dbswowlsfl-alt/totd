@@ -158,7 +158,7 @@ export function ExamDayChecklistPanel({
         className="flex max-h-[min(90vh,640px)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#F2F4F6] px-4 py-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--totd-border)] px-4 py-3">
           <div className="min-w-0">
             <h2 className="text-[16px] font-semibold text-[#191F28]">
               시험일 체크리스트
@@ -170,7 +170,7 @@ export function ExamDayChecklistPanel({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F2F4F6]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
             aria-label="닫기"
           >
             <X className="size-5" />
@@ -191,8 +191,8 @@ export function ExamDayChecklistPanel({
                     className={cn(
                       "flex min-h-[40px] cursor-pointer items-start gap-2 rounded-xl px-3 py-2 text-[13px]",
                       done.has(item.id)
-                        ? "bg-[#F7F8FA] text-[#8B95A1] line-through"
-                        : "bg-[#F9FAFB] text-[#191F28]",
+                        ? "bg-[var(--totd-gray-50)] text-[#8B95A1] line-through"
+                        : "bg-[var(--totd-gray-50)] text-[#191F28]",
                     )}
                   >
                     <input
@@ -208,7 +208,7 @@ export function ExamDayChecklistPanel({
             </ul>
           )}
 
-          <label className="mb-2 flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-[#3182F6]">
+          <label className="mb-2 flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-[var(--totd-accent)]">
             <Upload className="size-4" />
             xlsx / txt 파일 선택
             <input
@@ -224,13 +224,13 @@ export function ExamDayChecklistPanel({
             onChange={(e) => setImportText(e.target.value)}
             placeholder="또는 체크리스트 항목을 한 줄에 하나씩 붙여 넣기"
             rows={4}
-            className="w-full resize-y rounded-xl border border-[#E5E8EB] bg-[#F9FAFB] px-3 py-2 text-[13px] text-[#191F28] placeholder:text-[#B0B8C1]"
+            className="w-full resize-y rounded-xl border border-[var(--totd-border)] bg-[var(--totd-gray-50)] px-3 py-2 text-[13px] text-[#191F28] placeholder:text-[#B0B8C1]"
           />
           <button
             type="button"
             disabled={busy || !importText.trim()}
             onClick={() => void applyImport(importText)}
-            className="mt-2 w-full rounded-xl bg-[#3182F6] py-2.5 text-[13px] font-semibold text-white disabled:opacity-40"
+            className="mt-2 w-full rounded-xl bg-[var(--totd-accent)] py-2.5 text-[13px] font-semibold text-white disabled:opacity-40"
           >
             가져와서 저장
           </button>

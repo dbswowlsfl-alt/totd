@@ -100,26 +100,26 @@ const SLOT_LABEL: Record<LeaveSlot, string> = { am: "오전", pm: "오후" };
 
 const BUSY_DOT: Record<BusyLevel, string | null> = {
   empty: null,
-  light: "bg-[#90C2FF]",
-  normal: "bg-[#3182F6]",
-  busy: "bg-[#1B64DA]",
+  light: "bg-[var(--totd-accent-light)]",
+  normal: "bg-[var(--totd-accent)]",
+  busy: "bg-[var(--totd-blue-press)]",
 };
 
 /** 캘린더 칸·하단 목록 공통 색 */
 const KIND_TONE: Record<CalendarEventKind, string> = {
   work_day: "bg-[#E6F7F1] text-[#0B9B6B]",
-  work_night: "bg-[#E8F3FF] text-[#1B64DA]",
+  work_night: "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]",
   work_night_out: "bg-[#FFE4EF] text-[#E84B8A]",
-  work_exam: "bg-[#FEF3C7] text-[#B45309]",
+  work_exam: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
   holiday: "bg-[#EEF0F3] text-[#6B7684]",
-  annual_leave: "bg-[#FFF1E0] text-[#D97706]",
+  annual_leave: "bg-[#FFF1E0] text-[var(--totd-warm-ink)]",
   substitute_holiday: "bg-[#E4F6FB] text-[#0B8FB8]",
   substitute_half: "bg-[#E4F6FB] text-[#0B8FB8]",
   substitute_quarter: "bg-[#E4F6FB] text-[#0B8FB8]",
-  half_day: "bg-[#FEF3C7] text-[#B45309]",
-  quarter_day: "bg-[#FEF3C7] text-[#B45309]",
+  half_day: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
+  quarter_day: "bg-[#FEF3C7] text-[var(--totd-warm-ink)]",
   other: "bg-[#F0EBE3] text-[#78716C]",
-  personal: "bg-[#F2F4F6] text-[#4E5968]",
+  personal: "bg-[var(--totd-gray-100)] text-[#4E5968]",
 };
 
 const KIND_SHORT: Record<CalendarEventKind, string> = {
@@ -1292,7 +1292,7 @@ export function CalendarPanel({ setError }: Props) {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 gap-1 px-2 text-[12px] font-semibold text-[#4E5968] hover:bg-[#F2F4F6]"
+            className="h-8 gap-1 px-2 text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-gray-100)]"
             onClick={zoomOut}
           >
             <ChevronLeft className="size-4" />
@@ -1303,7 +1303,7 @@ export function CalendarPanel({ setError }: Props) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+            className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
             onClick={() => shiftPeriod(-1)}
             aria-label={isWeekScope ? "이전 주" : "이전 달"}
           >
@@ -1325,7 +1325,7 @@ export function CalendarPanel({ setError }: Props) {
             <button
               type="button"
               onClick={jumpToToday}
-              className="shrink-0 rounded-lg bg-[#E8F3FF] px-2 py-0.5 text-[11px] font-bold text-[#1B64DA] hover:bg-[#D7E9FF]"
+              className="shrink-0 rounded-lg bg-[var(--totd-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--totd-blue-press)] hover:bg-[var(--totd-accent-soft)]"
             >
               오늘
             </button>
@@ -1337,7 +1337,7 @@ export function CalendarPanel({ setError }: Props) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+              className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
               onClick={zoomOut}
               aria-label="목록으로"
             >
@@ -1348,7 +1348,7 @@ export function CalendarPanel({ setError }: Props) {
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-[#F2F4F6]"
+              className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
               onClick={() => shiftPeriod(1)}
               aria-label={isWeekScope ? "다음 주" : "다음 달"}
             >
@@ -1360,7 +1360,7 @@ export function CalendarPanel({ setError }: Props) {
 
       {view === "month" ? (
         <div className="flex items-center gap-2 px-5 pb-2">
-          <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-[#F2F4F6] p-1">
+          <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-[var(--totd-gray-100)] p-1">
             {LAYOUTS.map((tab) => {
               const Icon = tab.icon;
               return (
@@ -1386,7 +1386,7 @@ export function CalendarPanel({ setError }: Props) {
             })}
           </div>
           {FEATURE_CALENDAR_WEEK_VIEW ? (
-            <div className="inline-flex shrink-0 gap-0.5 rounded-2xl bg-[#F2F4F6] p-1">
+            <div className="inline-flex shrink-0 gap-0.5 rounded-2xl bg-[var(--totd-gray-100)] p-1">
               {(
                 [
                   { id: "month", label: "월" },
@@ -1468,7 +1468,7 @@ export function CalendarPanel({ setError }: Props) {
                     key={task.id}
                     className="truncate text-[11px] text-[#4E5968]"
                   >
-                    <span className="mr-1 font-bold tabular-nums text-[#3182F6]">
+                    <span className="mr-1 font-bold tabular-nums text-[var(--totd-accent)]">
                       {(task.dueDate ?? "").slice(5).replace("-", ".")}
                       {task.time ? ` ${task.time}` : ""}
                     </span>
@@ -1494,8 +1494,8 @@ export function CalendarPanel({ setError }: Props) {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
                     showLeaveBalance
-                      ? "bg-[#3182F6] text-white"
-                      : "bg-[#F2F4F6] text-[#4E5968]",
+                      ? "bg-[var(--totd-accent)] text-white"
+                      : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                   )}
                 >
                   연차보기
@@ -1507,8 +1507,8 @@ export function CalendarPanel({ setError }: Props) {
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[12px] font-bold transition-colors",
                       bulkMode
-                        ? "bg-[#3182F6] text-white"
-                        : "bg-[#F2F4F6] text-[#4E5968]",
+                        ? "bg-[var(--totd-accent)] text-white"
+                        : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                     )}
                   >
                     <CheckSquare className="size-3.5" />
@@ -1522,7 +1522,7 @@ export function CalendarPanel({ setError }: Props) {
                 ) : null}
               </div>
               {showLeaveBalance && balance ? (
-                <div className="mt-2 rounded-2xl bg-[#F2F8FF] px-3 py-2.5">
+                <div className="mt-2 rounded-2xl bg-[var(--totd-accent-wash-2)] px-3 py-2.5">
                   <p className="text-[13px] font-bold text-[#191F28]">
                     연차 {formatLeaveDays(balance.remaining.annual)}
                   </p>
@@ -1539,7 +1539,7 @@ export function CalendarPanel({ setError }: Props) {
           {layout === "calendar" ? (
             <div className="shrink-0 px-4 pb-2">
               {bulkMode ? (
-                <div className="mb-2 rounded-2xl bg-[#F2F8FF] px-3 py-2.5">
+                <div className="mb-2 rounded-2xl bg-[var(--totd-accent-wash-2)] px-3 py-2.5">
                   <p className="text-[12px] font-bold text-[#191F28]">
                     {bulkSelected.length}일 선택
                   </p>
@@ -1575,7 +1575,7 @@ export function CalendarPanel({ setError }: Props) {
                     <Button
                       type="button"
                       disabled={busy}
-                      className="h-9 flex-1 rounded-xl bg-[#F2F4F6] text-[12px] font-semibold text-[#4E5968] hover:bg-[#E5E8EB]"
+                      className="h-9 flex-1 rounded-xl bg-[var(--totd-gray-100)] text-[12px] font-semibold text-[#4E5968] hover:bg-[var(--totd-border)]"
                       onClick={exitBulkMode}
                     >
                       취소
@@ -1583,7 +1583,7 @@ export function CalendarPanel({ setError }: Props) {
                     <Button
                       type="button"
                       disabled={busy || bulkSelected.length === 0}
-                      className="h-9 flex-1 rounded-xl bg-[#3182F6] text-[12px] font-semibold text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                      className="h-9 flex-1 rounded-xl bg-[var(--totd-accent)] text-[12px] font-semibold text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
                       onClick={() => void onBulkRegister()}
                     >
                       {busy ? "등록 중…" : `${bulkSelected.length}일 등록`}
@@ -1592,7 +1592,7 @@ export function CalendarPanel({ setError }: Props) {
                 </div>
               ) : null}
               {isWeekScope && activeWeekKeys.length === 7 ? (
-                <div className="grid grid-cols-7 border-b border-[#E5E8EB]/70 pb-2">
+                <div className="grid grid-cols-7 border-b border-[var(--totd-border)]/70 pb-2">
                   {activeWeekKeys.map((date, idx) => {
                     const meta = byDate.get(date);
                     const level = busyLevel(meta?.taskCount ?? 0);
@@ -1613,8 +1613,8 @@ export function CalendarPanel({ setError }: Props) {
                         type="button"
                         onClick={() => onDayPress(date)}
                         className={cn(
-                          "relative flex min-h-[64px] flex-col items-center justify-start gap-1 rounded-xl px-0.5 py-1.5 transition-colors hover:bg-[#F7F8FA] active:scale-95",
-                          isBulkPick && "bg-[#F2F4F6] ring-1 ring-[#191F28]/30",
+                          "relative flex min-h-[64px] flex-col items-center justify-start gap-1 rounded-xl px-0.5 py-1.5 transition-colors hover:bg-[var(--totd-gray-50)] active:scale-95",
+                          isBulkPick && "bg-[var(--totd-gray-100)] ring-1 ring-[#191F28]/30",
                         )}
                       >
                         <span
@@ -1623,7 +1623,7 @@ export function CalendarPanel({ setError }: Props) {
                             isSun
                               ? "text-[#F04452] dark:text-[#FF6B78]"
                               : isSat
-                                ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                 : "text-[#8B95A1]",
                           )}
                         >
@@ -1635,14 +1635,14 @@ export function CalendarPanel({ setError }: Props) {
                             isBulkPick
                               ? "bg-[#191F28] font-bold text-white"
                               : isToday
-                                ? "bg-[#3182F6] font-bold text-white"
+                                ? "bg-[var(--totd-accent)] font-bold text-white"
                                 : hasAny
                                   ? cn(
                                       "font-bold",
                                       isSun
                                         ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                          ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                           : "text-[#191F28]",
                                     )
                                   : cn(
@@ -1650,7 +1650,7 @@ export function CalendarPanel({ setError }: Props) {
                                       isSun
                                         ? "text-[#F04452] dark:text-[#FF6B78]"
                                         : isSat
-                                          ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                          ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                           : "text-[#4E5968]",
                                     ),
                           )}
@@ -1680,7 +1680,7 @@ export function CalendarPanel({ setError }: Props) {
                           >
                             {(meta?.dueOpenCount ?? 0) > 0 ? (
                               <span
-                                className="size-[4px] rounded-full bg-[#3182F6]"
+                                className="size-[4px] rounded-full bg-[var(--totd-accent)]"
                                 title={`마감 할 일 ${meta?.dueOpenCount}개`}
                               />
                             ) : null}
@@ -1698,7 +1698,7 @@ export function CalendarPanel({ setError }: Props) {
                   })}
                 </div>
               ) : (
-                <div className="border-b border-[#E5E8EB]/70 pb-2">
+                <div className="border-b border-[var(--totd-border)]/70 pb-2">
                   <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-semibold">
                     {WEEKDAYS.map((day, idx) => (
                       <div
@@ -1708,7 +1708,7 @@ export function CalendarPanel({ setError }: Props) {
                           idx === 0
                             ? "text-[#F04452] dark:text-[#FF6B78]"
                             : idx === 6
-                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                               : "text-[#8B95A1]",
                         )}
                       >
@@ -1755,8 +1755,8 @@ export function CalendarPanel({ setError }: Props) {
                           onClick={() => onDayPress(date)}
                           disabled={busy && isCompPickMode}
                           className={cn(
-                            "relative flex h-[clamp(50px,12vw,60px)] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 pb-0.5 transition-colors hover:bg-[#F7F8FA] active:scale-95",
-                            isBulkPick && "bg-[#F2F4F6] ring-1 ring-[#191F28]/30",
+                            "relative flex h-[clamp(50px,12vw,60px)] flex-col items-center justify-start gap-0.5 rounded-xl px-0.5 pt-1 pb-0.5 transition-colors hover:bg-[var(--totd-gray-50)] active:scale-95",
+                            isBulkPick && "bg-[var(--totd-gray-100)] ring-1 ring-[#191F28]/30",
                             isCompSuggest &&
                               "bg-[#E4F6FB] ring-1 ring-[#0B8FB8]/40",
                             isCompWeekendBlocked && "opacity-30",
@@ -1771,14 +1771,14 @@ export function CalendarPanel({ setError }: Props) {
                                 : isCompSuggest
                                   ? "bg-[#0B8FB8] font-bold text-white"
                                   : isToday
-                                    ? "bg-[#3182F6] font-bold text-white"
+                                    ? "bg-[var(--totd-accent)] font-bold text-white"
                                     : hasAny
                                       ? cn(
                                           "font-bold",
                                           isSun
                                             ? "text-[#F04452] dark:text-[#FF6B78]"
                                             : isSat
-                                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                               : "text-[#191F28]",
                                         )
                                       : cn(
@@ -1786,7 +1786,7 @@ export function CalendarPanel({ setError }: Props) {
                                           isSun
                                             ? "text-[#F04452] dark:text-[#FF6B78]"
                                             : isSat
-                                              ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                              ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                               : "text-[#4E5968]",
                                         ),
                             )}
@@ -1816,7 +1816,7 @@ export function CalendarPanel({ setError }: Props) {
                             >
                               {(meta?.dueOpenCount ?? 0) > 0 ? (
                                 <span
-                                  className="size-[4px] rounded-full bg-[#3182F6]"
+                                  className="size-[4px] rounded-full bg-[var(--totd-accent)]"
                                   title={`마감 할 일 ${meta?.dueOpenCount}개`}
                                 />
                               ) : null}
@@ -1866,7 +1866,7 @@ export function CalendarPanel({ setError }: Props) {
                         "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                         timelineLabelFilter === "all"
                           ? "bg-[#191F28] text-white"
-                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                          : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                       )}
                     >
                       전체
@@ -1884,7 +1884,7 @@ export function CalendarPanel({ setError }: Props) {
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                           timelineLabelFilter === label.id
                             ? "text-white"
-                            : "bg-[#F2F4F6] text-[#4E5968]",
+                            : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                         )}
                         style={
                           timelineLabelFilter === label.id
@@ -1910,7 +1910,7 @@ export function CalendarPanel({ setError }: Props) {
                         "rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors",
                         timelineLabelFilter === "none"
                           ? "bg-[#4E5968] text-white"
-                          : "bg-[#F2F4F6] text-[#8B95A1]",
+                          : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
                       )}
                     >
                       미분류
@@ -1918,7 +1918,7 @@ export function CalendarPanel({ setError }: Props) {
                   </div>
                 ) : null}
                 {isWeekScope && activeWeekKeys.length === 7 ? (
-                  <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[#F2F4F6]">
+                  <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[var(--totd-border)]">
                     {activeWeekKeys.map((date, idx) => {
                       const row = timelineRows.find((item) => item.date === date);
                       const work = row?.work ?? [];
@@ -1938,8 +1938,8 @@ export function CalendarPanel({ setError }: Props) {
                           type="button"
                           onClick={() => onDayPress(date)}
                           className={cn(
-                            "flex w-full items-stretch text-left transition-colors hover:bg-[#F7F8FA]",
-                            isToday && "bg-[#F7FAFF]",
+                            "flex w-full items-stretch text-left transition-colors hover:bg-[var(--totd-gray-50)]",
+                            isToday && "bg-[var(--totd-accent-wash)]",
                             empty ? "min-h-8" : "min-h-11",
                           )}
                         >
@@ -1952,7 +1952,7 @@ export function CalendarPanel({ setError }: Props) {
                                   : isSun
                                     ? "text-[#F04452] dark:text-[#FF6B78]"
                                     : isSat
-                                      ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                      ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                       : "text-[#191F28]",
                               )}
                             >
@@ -1966,7 +1966,7 @@ export function CalendarPanel({ setError }: Props) {
                                   : isSun
                                     ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                     : isSat
-                                      ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
+                                      ? "text-[var(--totd-accent)]/75 dark:text-[var(--totd-accent-light)]/75"
                                       : "text-[#8B95A1]",
                               )}
                             >
@@ -2059,7 +2059,7 @@ export function CalendarPanel({ setError }: Props) {
                           index === 0
                             ? "text-[#F04452]"
                             : index === 6
-                              ? "text-[#3182F6]"
+                              ? "text-[var(--totd-accent)]"
                               : "text-[#B0B8C1]",
                         )}
                       >
@@ -2126,7 +2126,7 @@ export function CalendarPanel({ setError }: Props) {
                                           : isSun
                                             ? "text-[#F04452]"
                                             : isSat
-                                              ? "text-[#3182F6]"
+                                              ? "text-[var(--totd-accent)]"
                                               : "text-[#191F28]",
                                     )}
                                     style={
@@ -2177,7 +2177,7 @@ export function CalendarPanel({ setError }: Props) {
                 </div>
               )
             ) : isWeekScope && activeWeekKeys.length === 7 ? (
-              <div className="mt-1 overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[#F2F4F6]">
+              <div className="mt-1 overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[var(--totd-border)]">
                 {activeWeekKeys.map((date, idx) => {
                   const dayEvents = eventsByDate.get(date) ?? [];
                   const meta = byDate.get(date);
@@ -2190,25 +2190,25 @@ export function CalendarPanel({ setError }: Props) {
                       type="button"
                       onClick={() => onDayPress(date)}
                       className={cn(
-                        "flex w-full items-stretch text-left transition-colors hover:bg-[#F7F8FA]",
-                        isToday && "bg-[#F7FAFF]",
+                        "flex w-full items-stretch text-left transition-colors hover:bg-[var(--totd-gray-50)]",
+                        isToday && "bg-[var(--totd-accent-wash)]",
                       )}
                     >
                       <div
                         className={cn(
-                          "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[#F2F4F6] px-1.5 py-2",
-                          isToday && "border-r-[#DCEBFF]",
+                          "flex w-[56px] shrink-0 items-center justify-center gap-1 border-r border-[var(--totd-border)] px-1.5 py-2",
+                          isToday && "border-r-[var(--totd-accent-border)]",
                         )}
                       >
                         <span
                           className={cn(
                             "grid size-[22px] place-items-center rounded-full text-[12px] leading-none font-bold tabular-nums",
                             isToday
-                              ? "bg-[#3182F6] text-white"
+                              ? "bg-[var(--totd-accent)] text-white"
                               : isSun
                                 ? "text-[#F04452] dark:text-[#FF6B78]"
                                 : isSat
-                                  ? "text-[#3182F6] dark:text-[#60A5FA]"
+                                  ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                   : "text-[#191F28]",
                           )}
                         >
@@ -2218,11 +2218,11 @@ export function CalendarPanel({ setError }: Props) {
                           className={cn(
                             "text-[10px] font-semibold leading-none",
                             isToday
-                              ? "text-[#3182F6]"
+                              ? "text-[var(--totd-accent)]"
                               : isSun
                                 ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
                                 : isSat
-                                  ? "text-[#3182F6]/75 dark:text-[#60A5FA]/75"
+                                  ? "text-[var(--totd-accent)]/75 dark:text-[var(--totd-accent-light)]/75"
                                   : "text-[#8B95A1]",
                           )}
                         >
@@ -2256,7 +2256,7 @@ export function CalendarPanel({ setError }: Props) {
                               </div>
                             ))}
                             {(meta?.dueOpenCount ?? 0) > 0 ? (
-                              <span className="inline-flex w-fit items-center gap-1 rounded-md bg-[#E8F3FF] px-1.5 py-0.5 text-[10px] font-bold text-[#1B64DA]">
+                              <span className="inline-flex w-fit items-center gap-1 rounded-md bg-[var(--totd-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--totd-blue-press)]">
                                 마감 할 일 {meta?.dueOpenCount}건
                               </span>
                             ) : null}
@@ -2285,7 +2285,7 @@ export function CalendarPanel({ setError }: Props) {
                         /* ignore */
                       }
                     }}
-                    className="size-3.5 rounded border-[#D1D6DB] text-[#3182F6] accent-[#3182F6]"
+                    className="size-3.5 rounded border-[#D1D6DB] text-[var(--totd-accent)] accent-[var(--totd-accent)]"
                   />
                   <span className="text-[12px] font-semibold text-[#4E5968]">
                     하단 목록 표시
@@ -2337,7 +2337,7 @@ export function CalendarPanel({ setError }: Props) {
           className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
         >
           <div className="sticky top-0 z-[1] shrink-0 bg-white px-3 pb-1.5">
-            <div className="grid grid-cols-7 border-b border-[#E5E8EB]/70 pb-1.5">
+            <div className="grid grid-cols-7 border-b border-[var(--totd-border)]/70 pb-1.5">
               {weekKeys.map((date, i) => {
                 const dayEvents = allEventsByDate.get(date) ?? [];
                 const hasWork = dayEvents.some(
@@ -2355,7 +2355,7 @@ export function CalendarPanel({ setError }: Props) {
                     type="button"
                     onClick={() => setSelected(date)}
                     className={cn(
-                      "flex flex-col items-center rounded-xl py-1 transition-colors hover:bg-[#F7F8FA] active:scale-95",
+                      "flex flex-col items-center rounded-xl py-1 transition-colors hover:bg-[var(--totd-gray-50)] active:scale-95",
                       outsideMonth && !isSelected && "opacity-45",
                     )}
                   >
@@ -2365,7 +2365,7 @@ export function CalendarPanel({ setError }: Props) {
                         isSun
                           ? "text-[#F04452] dark:text-[#FF6B78]"
                           : isSat
-                            ? "text-[#3182F6] dark:text-[#60A5FA]"
+                            ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                             : "text-[#8B95A1]",
                       )}
                     >
@@ -2375,13 +2375,13 @@ export function CalendarPanel({ setError }: Props) {
                       className={cn(
                         "mt-1 grid size-[28px] place-items-center rounded-full text-[13px] leading-none tabular-nums transition-colors",
                         isSelected
-                          ? "bg-[#3182F6] font-bold text-white"
+                          ? "bg-[var(--totd-accent)] font-bold text-white"
                           : isToday
-                            ? "bg-[#E8F3FF] font-extrabold text-[#1B64DA]"
+                            ? "bg-[var(--totd-soft)] font-extrabold text-[var(--totd-blue-press)]"
                             : isSun
                               ? "font-semibold text-[#F04452] dark:text-[#FF6B78]"
                               : isSat
-                                ? "font-semibold text-[#3182F6] dark:text-[#60A5FA]"
+                                ? "font-semibold text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                 : "font-semibold text-[#191F28]",
                       )}
                     >
@@ -2389,7 +2389,7 @@ export function CalendarPanel({ setError }: Props) {
                     </span>
                     <span className="mt-1 flex h-[4px] items-center justify-center gap-0.5">
                       {hasWork ? (
-                        <span className="size-[3.5px] rounded-full bg-[#3182F6]" />
+                        <span className="size-[3.5px] rounded-full bg-[var(--totd-accent)]" />
                       ) : null}
                     </span>
                   </button>
@@ -2398,14 +2398,14 @@ export function CalendarPanel({ setError }: Props) {
             </div>
           </div>
 
-          <div className="border-t border-[#F2F4F6] px-5 py-3 pb-8">
+          <div className="border-t border-[var(--totd-border)] px-5 py-3 pb-8">
             {loading && !detail ? (
               <p className="text-[13px] text-[#8B95A1]">불러오는게요…</p>
             ) : (
               <div
                 className={cn(
                   "rounded-2xl px-3.5 py-3",
-                  "bg-[#F2F8FF]",
+                  "bg-[var(--totd-accent-wash-2)]",
                 )}
               >
                 <p className="text-[11px] text-[#8B95A1]">
@@ -2424,7 +2424,7 @@ export function CalendarPanel({ setError }: Props) {
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors",
                           dueOpen
-                            ? "bg-[#3182F6] text-white"
+                            ? "bg-[var(--totd-accent)] text-white"
                             : "bg-white text-[#8B95A1]",
                         )}
                         aria-expanded={dueOpen}
@@ -2476,7 +2476,7 @@ export function CalendarPanel({ setError }: Props) {
                                       "shrink-0 font-bold tabular-nums",
                                       task.dueDate && task.dueDate < selected
                                         ? "text-[#F04452]"
-                                        : "text-[#3182F6]",
+                                        : "text-[var(--totd-accent)]",
                                     )}
                                   >
                                     {task.dueDate === selected
@@ -2537,7 +2537,7 @@ export function CalendarPanel({ setError }: Props) {
                       className={cn(
                         "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                         composeChip === tab.id
-                          ? "bg-[#3182F6] text-white"
+                          ? "bg-[var(--totd-accent)] text-white"
                           : "bg-white text-[#4E5968]",
                       )}
                     >
@@ -2640,7 +2640,7 @@ export function CalendarPanel({ setError }: Props) {
                       <Button
                         type="button"
                         disabled={busy || (workForm === "other" && !title.trim())}
-                        className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                        className="h-9 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
                         추가
@@ -2736,7 +2736,7 @@ export function CalendarPanel({ setError }: Props) {
                             type="button"
                             tabIndex={leaveStep === "sub" ? 0 : -1}
                             onClick={resetLeavePicker}
-                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[#3182F6]"
+                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[var(--totd-accent)]"
                           >
                             ← 뒤로
                           </button>
@@ -2760,7 +2760,7 @@ export function CalendarPanel({ setError }: Props) {
                               className={cn(
                                 "rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors",
                                 leaveSlot === slot
-                                  ? "bg-[#3182F6] text-white"
+                                  ? "bg-[var(--totd-accent)] text-white"
                                   : "bg-white text-[#4E5968]",
                               )}
                             >
@@ -2782,7 +2782,7 @@ export function CalendarPanel({ setError }: Props) {
                                 resetLeavePicker();
                               }
                             }}
-                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[#3182F6]"
+                            className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-[#8B95A1] transition-colors hover:text-[var(--totd-accent)]"
                           >
                             ← 뒤로
                           </button>
@@ -2807,7 +2807,7 @@ export function CalendarPanel({ setError }: Props) {
                                   "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
                                   sourceDay === opt.workDate
                                     ? "bg-[#0B8FB8] text-white"
-                                    : "bg-[#F2F4F6] text-[#4E5968]",
+                                    : "bg-[var(--totd-gray-100)] text-[#4E5968]",
                                 )}
                               >
                                 <span className="tabular-nums">{opt.workLabel}</span>
@@ -2824,7 +2824,7 @@ export function CalendarPanel({ setError }: Props) {
                             쓴 근무일인지 확인해 주세요.
                           </p>
                         )}
-                        <div className="mt-2 border-t border-[#F2F4F6] pt-2">
+                        <div className="mt-2 border-t border-[var(--totd-border)] pt-2">
                           <p className="text-[10px] font-bold text-[#8B95A1]">
                             그주 마감 {weekDueRef.length}건 · 참고
                           </p>
@@ -2839,7 +2839,7 @@ export function CalendarPanel({ setError }: Props) {
                                   key={task.id}
                                   className="truncate text-[11px] text-[#4E5968]"
                                 >
-                                  <span className="mr-1 font-bold tabular-nums text-[#3182F6]">
+                                  <span className="mr-1 font-bold tabular-nums text-[var(--totd-accent)]">
                                     {(task.dueDate ?? "")
                                       .slice(5)
                                       .replace("-", ".")}
@@ -2905,7 +2905,7 @@ export function CalendarPanel({ setError }: Props) {
                           !canAddLeave ||
                           (needsSource && !sourceDay)
                         }
-                        className="h-9 rounded-xl bg-[#3182F6] px-3 text-[12px] text-white hover:bg-[#1B64DA] disabled:opacity-40"
+                        className="h-9 rounded-xl bg-[var(--totd-accent)] px-3 text-[12px] text-white hover:bg-[var(--totd-blue-press)] disabled:opacity-40"
                         onClick={() => void onAddEvent()}
                       >
                         {!canAddLeave
@@ -2932,7 +2932,7 @@ export function CalendarPanel({ setError }: Props) {
                               className={cn(
                                 "mr-1.5 inline-block size-1.5 rounded-full align-middle",
                                 cat === "work"
-                                  ? "bg-[#3182F6]"
+                                  ? "bg-[var(--totd-accent)]"
                                   : "bg-[#8B95A1]",
                               )}
                             />

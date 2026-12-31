@@ -274,13 +274,13 @@ export function DesktopSidebar({
   return (
     <aside
       aria-label="totd PC 메뉴"
-      className="flex w-[72px] shrink-0 flex-col bg-[#F7F8FA] md:w-[240px]"
+      className="flex w-[72px] shrink-0 flex-col bg-[var(--totd-gray-50)] md:w-[240px]"
     >
       {/* 워드마크 */}
       <div className="flex h-16 shrink-0 items-center gap-2 px-4 md:px-6">
         <span
           aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#3182F6] text-[15px] leading-none font-semibold text-white md:hidden"
+          className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-[var(--totd-accent)] text-[15px] leading-none font-semibold text-white md:hidden"
         >
           t
         </span>
@@ -288,7 +288,7 @@ export function DesktopSidebar({
           <span className="text-[20px] leading-none font-semibold tracking-tight text-[#191F28]">
             totd
           </span>
-          <span className="rounded-md bg-[#EBF4FF] px-2 py-1 text-[11px] leading-none font-semibold text-[#3182F6]">
+          <span className="rounded-md bg-[var(--totd-soft)] px-2 py-1 text-[11px] leading-none font-semibold text-[var(--totd-accent)]">
             PC
           </span>
         </div>
@@ -314,8 +314,8 @@ export function DesktopSidebar({
               aria-label="근무 기분 이모지 바꾸기"
               title="기분 이모지 고르기"
               className={cn(
-                "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.08]",
-                moodOpen && "bg-[#EFF2F6] dark:bg-white/[0.08]",
+                "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/[0.08]",
+                moodOpen && "bg-[var(--totd-gray-100)] dark:bg-white/[0.08]",
               )}
             >
               <span aria-hidden>{statusEmoji}</span>
@@ -324,7 +324,7 @@ export function DesktopSidebar({
               <div
                 role="menu"
                 aria-label="기분 이모지 고르기"
-                className="absolute top-full left-0 z-50 mt-2 w-[200px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] dark:bg-[#1c2029] dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+                className="absolute top-full left-0 z-50 mt-2 w-[200px] rounded-xl bg-white p-2 shadow-[0_8px_24px_rgba(25,31,40,0.16)] dark:bg-[var(--card)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
               >
                 <div className="grid grid-cols-5 gap-1">
                   {MOOD_OPTIONS.map((emoji) => (
@@ -336,8 +336,8 @@ export function DesktopSidebar({
                       aria-label={`기분 ${emoji}`}
                       onClick={() => pickMoodEmoji(emoji)}
                       className={cn(
-                        "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[#F2F4F6] dark:hover:bg-white/10",
-                        moodEmoji === emoji && "bg-[#EBF4FF] dark:bg-white/10",
+                        "grid size-8 place-items-center rounded-lg text-[16px] leading-none transition-colors hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/10",
+                        moodEmoji === emoji && "bg-[var(--totd-soft)] dark:bg-white/10",
                       )}
                     >
                       <span aria-hidden>{emoji}</span>
@@ -347,7 +347,7 @@ export function DesktopSidebar({
                 <button
                   type="button"
                   onClick={pickRandomMoodEmoji}
-                  className="mt-2 w-full rounded-lg bg-[#F2F4F6] py-2 text-[12px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB] dark:bg-white/10 dark:text-[#E8ECF2]"
+                  className="mt-2 w-full rounded-lg bg-[var(--totd-gray-100)] py-2 text-[12px] font-semibold text-[#4E5968] transition-colors hover:bg-[var(--totd-border)] dark:bg-white/10 dark:text-[#E8ECF2]"
                 >
                   랜덤
                 </button>
@@ -395,7 +395,7 @@ export function DesktopSidebar({
                 />
               ) : null}
               <div
-                className="absolute inset-y-0 left-0 rounded-full bg-[#3182F6] transition-[width] duration-500"
+                className="absolute inset-y-0 left-0 rounded-full bg-[var(--totd-accent)] transition-[width] duration-500"
                 style={{ width: `${shiftProgress.nowPct}%` }}
               />
             </div>
@@ -423,8 +423,8 @@ export function DesktopSidebar({
               className={cn(
                 "flex min-h-[40px] w-full items-center justify-center gap-2.5 rounded-lg px-2 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#D1D6DB] md:justify-start",
                 active
-                  ? "bg-[#EBEEF2] font-medium text-[#191F28]"
-                  : "font-medium text-[#6B7684] hover:bg-[#EFF2F6]",
+                  ? "bg-[var(--totd-gray-100)] font-medium text-[#191F28]"
+                  : "font-medium text-[#6B7684] hover:bg-[var(--totd-gray-100)]",
               )}
             >
               <span className="grid size-7 shrink-0 place-items-center">
@@ -469,7 +469,7 @@ export function DesktopSidebar({
                     type="button"
                     onClick={() => onAgendaTaskFocus(task.id)}
                     title={task.title}
-                    className="flex w-full min-h-[36px] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#EFF2F6] dark:hover:bg-white/[0.06]"
+                    className="flex w-full min-h-[36px] items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--totd-gray-100)] dark:hover:bg-white/[0.06]"
                   >
                     {label ? (
                       <span
@@ -487,7 +487,7 @@ export function DesktopSidebar({
                       {task.title}
                     </span>
                     {timeLabel ? (
-                      <span className="shrink-0 text-[11px] font-semibold text-[#3182F6] tabular-nums">
+                      <span className="shrink-0 text-[11px] font-semibold text-[var(--totd-accent)] tabular-nums">
                         {timeLabel}
                       </span>
                     ) : null}
@@ -510,7 +510,7 @@ export function DesktopSidebar({
             aria-pressed={stickyOpen}
             title={stickyOpen ? "메모 숨기기" : "메모 보기"}
             className={cn(
-              "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[#EFF2F6] md:justify-start",
+              "flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start",
               stickyOpen
                 ? "font-semibold text-[#191F28]"
                 : "font-medium text-[#8B95A1]",
@@ -530,7 +530,7 @@ export function DesktopSidebar({
           onClick={onToggleTheme}
           aria-pressed={theme === "dark"}
           title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
-          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EFF2F6] md:justify-start"
+          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start"
         >
           <span className="grid size-8 shrink-0 place-items-center">
             {theme === "dark" ? (
@@ -552,7 +552,7 @@ export function DesktopSidebar({
         <Link
           href="/?view=mobile"
           title="모바일 뷰로 열기"
-          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[#EFF2F6] md:justify-start"
+          className="flex min-h-[40px] w-full items-center justify-center gap-3 rounded-xl px-2 text-[13px] font-medium text-[#4E5968] transition-colors hover:bg-[var(--totd-gray-100)] md:justify-start"
         >
           <span className="grid size-8 shrink-0 place-items-center">
             <Smartphone className="size-4" />

@@ -35,7 +35,7 @@ function PoolEditor({
   onChange: (next: string[]) => void;
 }) {
   return (
-    <div className="rounded-xl bg-[#F9FAFB] p-3 ring-1 ring-[#F2F4F6]">
+    <div className="rounded-xl bg-[var(--totd-gray-50)] p-3 ring-1 ring-[var(--totd-border)]">
       <p className="mb-2 text-[13px] font-extrabold text-[#4E5968]">{label}</p>
       <ul className="space-y-1.5">
         {names.map((name, i) => (
@@ -64,7 +64,7 @@ function PoolEditor({
       <button
         type="button"
         onClick={() => onChange([...names, ""])}
-        className="mt-2 flex items-center gap-1 text-[12px] font-bold text-[#3182F6]"
+        className="mt-2 flex items-center gap-1 text-[12px] font-bold text-[var(--totd-accent)]"
       >
         <Plus className="size-3" />
         칩 추가
@@ -88,7 +88,7 @@ function AccordionSection({
 }) {
   const open = openId === id;
   return (
-    <section className="mb-2 overflow-hidden rounded-2xl bg-white ring-1 ring-[#F2F4F6]">
+    <section className="mb-2 overflow-hidden rounded-2xl bg-white ring-1 ring-[var(--totd-border)]">
       <button
         type="button"
         onClick={() => onOpen(open ? null : id)}
@@ -102,7 +102,7 @@ function AccordionSection({
           )}
         />
       </button>
-      {open ? <div className="border-t border-[#F2F4F6] px-4 pb-4 pt-3">{children}</div> : null}
+      {open ? <div className="border-t border-[var(--totd-border)] px-4 pb-4 pt-3">{children}</div> : null}
     </section>
   );
 }
@@ -127,7 +127,7 @@ export function ExamSettingsView({
         <button
           type="button"
           onClick={onBack}
-          className="grid size-9 place-items-center rounded-xl bg-[#F2F4F6] text-[#4E5968]"
+          className="grid size-9 place-items-center rounded-xl bg-[var(--totd-gray-100)] text-[#4E5968]"
           aria-label="뒤로"
         >
           <ArrowLeft className="size-4" />
@@ -146,7 +146,7 @@ export function ExamSettingsView({
             value={meta.name}
             onChange={(e) => onMetaChange({ ...meta, name: e.target.value })}
             placeholder="예: 지텔프"
-            className="mb-2 h-10 rounded-xl border-0 bg-[#F9FAFB] text-[13px] font-semibold"
+            className="mb-2 h-10 rounded-xl border-0 bg-[var(--totd-gray-50)] text-[13px] font-semibold"
           />
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -160,7 +160,7 @@ export function ExamSettingsView({
                   intervalWeeks: Math.max(1, Number(e.target.value) || 2),
                 })
               }
-              className="h-9 w-16 rounded-xl border-0 bg-[#F9FAFB] text-[13px]"
+              className="h-9 w-16 rounded-xl border-0 bg-[var(--totd-gray-50)] text-[13px]"
             />
             <span className="text-[13px] font-semibold text-[#6B7684]">주 간격</span>
             <Input
@@ -169,7 +169,7 @@ export function ExamSettingsView({
               onChange={(e) =>
                 onMetaChange({ ...meta, anchorDate: e.target.value })
               }
-              className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[#F9FAFB] text-[13px]"
+              className="h-9 min-w-0 flex-1 rounded-xl border-0 bg-[var(--totd-gray-50)] text-[13px]"
             />
           </div>
         </AccordionSection>
@@ -207,7 +207,7 @@ export function ExamSettingsView({
 
       </div>
 
-      <div className="sticky bottom-0 mt-4 border-t border-[#F2F4F6] bg-white/95 px-3 py-3 backdrop-blur-sm">
+      <div className="sticky bottom-0 mt-4 border-t border-[var(--totd-border)] bg-white/95 px-3 py-3 backdrop-blur-sm">
         <Button
           type="button"
           disabled={busy || !meta.name.trim()}
