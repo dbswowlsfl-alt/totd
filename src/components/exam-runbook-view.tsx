@@ -16,8 +16,10 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ClipboardPaste,
   Copy,
   Download,
+  MoreHorizontal,
   Pencil,
   Plus,
   Trash2,
@@ -850,6 +852,10 @@ export function ExamRunbookView({
   const listScrollRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const scrollToTopRef = useRef(false);
+  /** 상단 1줄 바 드롭다운 — "area"(영역 필터) | "more"(더보기) | null */
+  const [openMenu, setOpenMenu] = useState<"area" | "more" | null>(null);
+  const areaMenuRef = useRef<HTMLDivElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   /** 단계 선택 — 영역 필터·추가/편집 상태를 초기화하고 그 단계로 이동 */
   const selectPhase = useCallback((phase: ExamRunbookPhase) => {
@@ -857,6 +863,7 @@ export function ExamRunbookView({
     setAreaFilter("all");
     setAdding(false);
     setEditingId(null);
+    setOpenMenu(null);
   }, []);
 
   const reload = useCallback(async () => {
@@ -909,6 +916,31 @@ export function ExamRunbookView({
     const timer = window.setTimeout(() => setCopiedUrl(null), 1600);
     return () => window.clearTimeout(timer);
   }, [copiedUrl]);
+
+  /** 상단 드롭다운 — 바깥 클릭·Esc 로 닫기 */
+  useEffect(() => {
+    if (!openMenu) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (
+        areaMenuRef.current?.contains(target) ||
+        moreMenuRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setOpenMenu(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenu]);
 
   const itemsByPhase = useMemo(() => {
     const map = new Map<ExamRunbookPhase, ExamRunbookItemDto[]>();
@@ -999,7 +1031,7 @@ export function ExamRunbookView({
     return groups;
   }, [itemsByPhase, activePhase, checkMap]);
 
-  /** 영역 필터 칩 목록 — 같은 이름의 섹션이 둘 이상이어도 하나로 합쳐 센다 */
+  /** 영역 필터 목록 — 같은 이름의 섹션이 둘 이상이어도 하나로 합쳐 센다 */
   const areaChips = useMemo(() => {
     const map = new Map<
       string,
@@ -1018,7 +1050,7 @@ export function ExamRunbookView({
     return Array.from(map.values());
   }, [phaseGroups]);
 
-  /** 칩에서 고른 영역이 사라졌으면(단계 변경·삭제 등) 전체로 본다 */
+  /** 드롭다운에서 고른 영역이 사라졌으면(단계 변경·삭제 등) 전체로 본다 */
   const effectiveAreaFilter =
     areaFilter !== "all" &&
     areaChips.some((c) => c.areaKey === areaFilter)
@@ -1277,198 +1309,282 @@ export function ExamRunbookView({
   }
 
   const columnCount = editMode ? 6 : 5;
+  const activeStats = phaseStats(activePhase);
+
+  const nextPhaseButton =
+    nextPhase && items.length > 0 ? (
+      <button
+        type="button"
+        onClick={goToNextPhase}
+        title={`${EXAM_RUNBOOK_PHASE_LABEL[nextPhase.id]} 단계로 이동`}
+        className="inline-flex min-h-8 items-center gap-2 rounded-lg bg-[var(--totd-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--totd-on-accent)] transition-colors hover:bg-[var(--totd-blue-press)]"
+      >
+        다음 단계
+        <ArrowRight aria-hidden className="size-3.5" />
+      </button>
+    ) : null;
+
+  const menuItemClass =
+    "flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-[12px] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--totd-hover)] disabled:cursor-default disabled:opacity-50";
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
-      {/* 상단 툴바 */}
-      <div className="mb-3 flex min-h-[40px] shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold tracking-tight text-[#191F28]">
-            시험일 런북
-          </p>
-          <p className="text-[12px] font-medium text-[#6B7684]">
-            {formatKoreanDateShort(occurrenceDate)} 회차 기준 · 체크는 회차마다
-            따로 저장돼요
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          <button
-            type="button"
-            disabled={exporting}
-            onClick={() => void exportExcel()}
-            className={cn(
-              SMALL_BTN,
-              "bg-[#F0FAF5] text-[#1D8560] hover:bg-[#E1F4EB]",
-            )}
-          >
-            <Download className="size-4" />
-            {exporting ? "내보내는 중…" : "엑셀 내보내기"}
-          </button>
+      {/* 상단 1줄 바 (40px) — 왼쪽 단계 트랙 / 오른쪽 영역 필터·추가·더보기 */}
+      <div className="mb-2 flex h-10 shrink-0 items-center gap-2">
+        <nav
+          aria-label="런북 단계"
+          title={`${formatKoreanDateShort(occurrenceDate)} 회차 기준 · 체크는 회차마다 따로 저장돼요`}
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {EXAM_RUNBOOK_PHASES.map((p, index) => {
+            const stats = phaseStats(p.id);
+            const active = activePhase === p.id;
+            const allDone = stats.total > 0 && stats.done === stats.total;
+            return (
+              <Fragment key={p.id}>
+                {index > 0 ? (
+                  <ChevronRight
+                    aria-hidden
+                    className={cn(
+                      "size-3.5 shrink-0",
+                      active
+                        ? "text-[var(--totd-accent)]"
+                        : "text-[var(--totd-muted)]/50",
+                    )}
+                  />
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => selectPhase(p.id)}
+                  aria-pressed={active}
+                  aria-current={active ? "step" : undefined}
+                  className={cn(
+                    "inline-flex h-8 min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[12px] leading-none font-semibold whitespace-nowrap transition-colors",
+                    active
+                      ? "bg-[var(--totd-accent)] text-[var(--totd-on-accent)]"
+                      : allDone
+                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
+                        : "bg-[var(--totd-hover)] text-[var(--totd-muted)] hover:text-[var(--foreground)]",
+                  )}
+                >
+                  <span className="text-[11px] leading-none font-semibold tabular-nums opacity-80">
+                    {index + 1}.
+                  </span>
+                  <span>{p.label}</span>
+                  <span
+                    className={cn(
+                      "text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums",
+                      active
+                        ? "text-[var(--totd-on-accent)]"
+                        : allDone
+                          ? "text-[var(--totd-accent)]"
+                          : "text-[var(--totd-muted)]",
+                    )}
+                  >
+                    ({stats.done}/{stats.total})
+                  </span>
+                  {allDone && !active ? (
+                    <Check
+                      aria-hidden
+                      className="size-3.5 shrink-0 text-[var(--totd-accent)]"
+                      strokeWidth={2.5}
+                    />
+                  ) : null}
+                </button>
+              </Fragment>
+            );
+          })}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {/* 영역 필터 — 전체 + 영역별 (완료/전체) */}
+          {items.length > 0 ? (
+            <div ref={areaMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenMenu((v) => (v === "area" ? null : "area"))
+                }
+                aria-haspopup="listbox"
+                aria-expanded={openMenu === "area"}
+                aria-label={`영역 필터: ${effectiveAreaFilter === "all" ? "전체" : effectiveAreaFilter}`}
+                title={`영역: ${effectiveAreaFilter === "all" ? "전체" : effectiveAreaFilter}`}
+                className={cn(
+                  "inline-flex h-8 min-h-8 max-w-[168px] items-center gap-1 rounded-lg border border-[var(--totd-border)] bg-[var(--totd-surface)] px-2 text-[12px] leading-none font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--totd-hover)]",
+                  openMenu === "area" && "bg-[var(--totd-hover)]",
+                )}
+              >
+                <span className="shrink-0 text-[var(--totd-muted)]">영역:</span>
+                <span className="min-w-0 truncate">
+                  {effectiveAreaFilter === "all"
+                    ? "전체"
+                    : effectiveAreaFilter}
+                </span>
+                <ChevronDown
+                  aria-hidden
+                  className="size-3.5 shrink-0 text-[var(--totd-muted)]"
+                />
+              </button>
+              {openMenu === "area" ? (
+                <div
+                  role="listbox"
+                  aria-label="영역 선택"
+                  className="absolute top-full right-0 z-40 mt-1 max-h-72 w-56 max-w-[calc(100vw-32px)] overflow-y-auto rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-1 shadow-lg"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={effectiveAreaFilter === "all"}
+                    onClick={() => {
+                      setAreaFilter("all");
+                      setOpenMenu(null);
+                    }}
+                    className={cn(
+                      "flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12px] font-semibold transition-colors",
+                      effectiveAreaFilter === "all"
+                        ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]"
+                        : "text-[var(--foreground)] hover:bg-[var(--totd-hover)]",
+                    )}
+                  >
+                    <span className="truncate">전체</span>
+                    <span className="shrink-0 text-[11px] font-semibold tabular-nums opacity-80">
+                      ({activeStats.done}/{activeStats.total})
+                    </span>
+                  </button>
+                  {areaChips.map((c) => {
+                    const active = effectiveAreaFilter === c.areaKey;
+                    return (
+                      <button
+                        key={c.areaKey}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setAreaFilter(c.areaKey);
+                          setOpenMenu(null);
+                        }}
+                        className={cn(
+                          "flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-2 py-1 text-left text-[12px] font-semibold transition-colors",
+                          active
+                            ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)]"
+                            : "text-[var(--foreground)] hover:bg-[var(--totd-hover)]",
+                        )}
+                      >
+                        <span className="min-w-0 truncate">{c.areaKey}</span>
+                        <span
+                          className={cn(
+                            "shrink-0 text-[11px] font-semibold tabular-nums",
+                            active
+                              ? "text-[var(--totd-accent)]"
+                              : "text-[var(--totd-muted)]",
+                          )}
+                        >
+                          ({c.done}/{c.total})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* 항목 추가 */}
           <button
             type="button"
             onClick={() => {
-              setEditMode((v) => !v);
-              setEditingId(null);
-            }}
-            aria-pressed={editMode}
-            className={cn(
-              SMALL_BTN,
-              editMode
-                ? "bg-[#191F28] text-white"
-                : "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]",
-            )}
-          >
-            {editMode ? "편집 완료" : "편집"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
+              setOpenMenu(null);
               setEditingId(null);
               setAdding(true);
             }}
-            className={cn(SMALL_BTN, "bg-[var(--totd-accent)] text-white hover:bg-[var(--totd-blue-press)]")}
+            title="항목 추가"
+            aria-label="항목 추가"
+            className="grid size-8 min-h-8 shrink-0 place-items-center rounded-lg bg-[var(--totd-accent)] text-[var(--totd-on-accent)] transition-colors hover:bg-[var(--totd-blue-press)]"
           >
             <Plus className="size-4" />
-            항목 추가
           </button>
-          <button
-            type="button"
-            onClick={() => setTsvOpen(true)}
-            className={cn(
-              SMALL_BTN,
-              "bg-[var(--totd-gray-100)] text-[#4E5968] hover:bg-[var(--totd-border)]",
-            )}
-          >
-            시트 붙여넣기(TSV)
-          </button>
-        </div>
-      </div>
 
-      {/* 5단계 진행 트랙 — 1. 시험일 전 (X/Y) → 2. 시험일 당일 (X/Y) → … → 5. 점수발표일 (X/Y) */}
-      <nav
-        aria-label="런북 단계"
-        className="mb-3 flex min-h-9 shrink-0 items-center gap-1 overflow-x-auto pb-1"
-      >
-        {EXAM_RUNBOOK_PHASES.map((p, index) => {
-          const stats = phaseStats(p.id);
-          const active = activePhase === p.id;
-          const allDone = stats.total > 0 && stats.done === stats.total;
-          return (
-            <Fragment key={p.id}>
-              {index > 0 ? (
-                <ChevronRight
-                  aria-hidden
-                  className={cn(
-                    "size-3.5 shrink-0",
-                    active
-                      ? "text-[var(--totd-accent)]"
-                      : "text-[var(--totd-muted)]/50",
-                  )}
-                />
-              ) : null}
-              <button
-                type="button"
-                onClick={() => selectPhase(p.id)}
-                aria-pressed={active}
-                aria-current={active ? "step" : undefined}
-                className={cn(
-                  "inline-flex min-h-8 shrink-0 items-center gap-2 rounded-xl px-3 py-1 text-[12px] leading-none font-semibold whitespace-nowrap transition-colors",
-                  active
-                    ? "bg-[var(--totd-accent)] text-[var(--totd-on-accent)]"
-                    : allDone
-                      ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)]"
-                      : "bg-[var(--totd-hover)] text-[var(--totd-muted)] hover:text-[var(--foreground)]",
-                )}
-              >
-                <span className="text-[11px] leading-none font-semibold tabular-nums opacity-80">
-                  {index + 1}.
-                </span>
-                <span>{p.label}</span>
-                <span
-                  className={cn(
-                    "text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums",
-                    active
-                      ? "text-[var(--totd-on-accent)]"
-                      : allDone
-                        ? "text-[var(--totd-accent)]"
-                        : "text-[var(--totd-muted)]",
-                  )}
-                >
-                  ({stats.done}/{stats.total})
-                </span>
-                {allDone && !active ? (
-                  <Check
-                    aria-hidden
-                    className="size-3.5 shrink-0 text-[var(--totd-accent)]"
-                    strokeWidth={2.5}
-                  />
-                ) : null}
-              </button>
-            </Fragment>
-          );
-        })}
-      </nav>
-
-      {/* 영역 필터 칩 — 전체(영역별 섹션 묶음) 또는 한 영역만 골라 보기 */}
-      {areaChips.length > 1 ? (
-        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold text-[var(--totd-muted)]">
-            영역
-          </span>
-          <button
-            type="button"
-            onClick={() => setAreaFilter("all")}
-            aria-pressed={effectiveAreaFilter === "all"}
-            className={cn(
-              "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors",
-              effectiveAreaFilter === "all"
-                ? "bg-[var(--totd-accent)] text-white"
-                : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
-            )}
-          >
-            전체
-            <span
+          {/* 더보기 — 엑셀 내보내기 · TSV 붙여넣기 · 편집 모드 */}
+          <div ref={moreMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((v) => (v === "more" ? null : "more"))}
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "more"}
+              title="더보기"
+              aria-label="더보기"
               className={cn(
-                "rounded-md px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums",
-                effectiveAreaFilter === "all"
-                  ? "bg-white text-[var(--totd-accent)]"
-                  : "bg-white text-[var(--totd-muted)]",
+                "grid size-8 min-h-8 shrink-0 place-items-center rounded-lg border border-[var(--totd-border)] bg-[var(--totd-surface)] text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
+                openMenu === "more" &&
+                  "bg-[var(--totd-hover)] text-[var(--foreground)]",
               )}
             >
-              {activeList.length}
-            </span>
-          </button>
-          {areaChips.map((c) => {
-            const active = effectiveAreaFilter === c.areaKey;
-            return (
-              <button
-                key={c.areaKey}
-                type="button"
-                onClick={() => setAreaFilter(c.areaKey)}
-                aria-pressed={active}
-                className={cn(
-                  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors",
-                  active
-                    ? "bg-[var(--totd-accent)] text-white"
-                    : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)] hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]",
-                )}
+              <MoreHorizontal className="size-4" />
+            </button>
+            {openMenu === "more" ? (
+              <div
+                role="menu"
+                aria-label="더보기"
+                className="absolute top-full right-0 z-40 mt-1 w-52 rounded-xl border border-[var(--totd-border)] bg-[var(--totd-surface)] p-1 shadow-lg"
               >
-                <span className="truncate">{c.areaKey}</span>
-                <span
-                  className={cn(
-                    "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] leading-none font-semibold tabular-nums",
-                    active
-                      ? "bg-white text-[var(--totd-accent)]"
-                      : "bg-white text-[var(--totd-muted)]",
-                  )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={exporting}
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void exportExcel();
+                  }}
+                  className={menuItemClass}
                 >
-                  {c.done}/{c.total}
-                </span>
-              </button>
-            );
-          })}
+                  <Download className="size-4 shrink-0 text-[var(--totd-muted)]" />
+                  {exporting ? "내보내는 중…" : "엑셀 내보내기 (.xlsx)"}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setTsvOpen(true);
+                  }}
+                  className={menuItemClass}
+                >
+                  <ClipboardPaste className="size-4 shrink-0 text-[var(--totd-muted)]" />
+                  TSV 붙여넣기
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setEditMode((v) => !v);
+                    setEditingId(null);
+                  }}
+                  className={menuItemClass}
+                >
+                  <Pencil className="size-4 shrink-0 text-[var(--totd-muted)]" />
+                  {editMode ? "편집 모드 끄기" : "편집 모드 켜기"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* 편집 모드일 때만 바로 보이는 편집 완료 */}
+          {editMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditMode(false);
+                setEditingId(null);
+              }}
+              title="편집 모드 끄기"
+              className="inline-flex h-8 min-h-8 shrink-0 items-center rounded-lg bg-[var(--totd-soft)] px-2 text-[12px] leading-none font-semibold text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-soft)]"
+            >
+              편집 완료
+            </button>
+          ) : null}
         </div>
-      ) : null}
+      </div>
 
       {toast ? (
         <p className="mb-2 shrink-0 rounded-xl bg-[var(--totd-soft)] px-3 py-2 text-center text-[12px] font-semibold text-[var(--totd-accent)]">
@@ -1560,6 +1676,11 @@ export function ExamRunbookView({
               </button>
             </div>
           </div>
+        ) : null}
+
+        {/* 표가 없는 단계(빈 단계)에서도 다음 단계 버튼은 그대로 보여 준다 */}
+        {nextPhaseButton && visibleGroups.length === 0 && !adding ? (
+          <div className="flex shrink-0 justify-end pt-2">{nextPhaseButton}</div>
         ) : null}
 
         {visibleGroups.length > 0 ? (
@@ -1691,24 +1812,14 @@ export function ExamRunbookView({
                 })}
               </tbody>
             </table>
+            {nextPhaseButton ? (
+              <div className="flex justify-end px-3 py-3">
+                {nextPhaseButton}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
-
-      {/* 다음 단계 → — 지금 단계 목록 아래에서 바로 다음 단계로 이동 */}
-      {nextPhase && items.length > 0 ? (
-        <div className="mt-2 flex shrink-0 items-center justify-end">
-          <button
-            type="button"
-            onClick={goToNextPhase}
-            title={`${EXAM_RUNBOOK_PHASE_LABEL[nextPhase.id]} 단계로 이동`}
-            className="inline-flex min-h-8 items-center gap-2 rounded-lg bg-[var(--totd-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--totd-on-accent)] transition-colors hover:bg-[var(--totd-blue-press)]"
-          >
-            다음 단계
-            <ArrowRight aria-hidden className="size-3.5" />
-          </button>
-        </div>
-      ) : null}
 
       {tsvOpen ? (
         <TsvImportDialog
