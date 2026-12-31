@@ -7,6 +7,7 @@ import {
   guardLeaveRules,
   personalConflictsWithWork,
 } from "@/lib/conflicts";
+import { collectPublicHolidayDates } from "@/lib/korean-holidays";
 import {
   addEvent,
   deleteEvent,
@@ -112,9 +113,7 @@ export async function POST(request: Request) {
     from,
     to,
   );
-  const publicHolidays = new Set(
-    existing.filter((e) => e.kind === "holiday").map((e) => e.date),
-  );
+  const publicHolidays = collectPublicHolidayDates(existing);
 
   const dayEvents = existing.filter((e) => e.date === body.date);
   if (CALENDAR_WORK_EVENT_KINDS.includes(body.kind)) {

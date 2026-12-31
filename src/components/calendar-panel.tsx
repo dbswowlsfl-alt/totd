@@ -50,6 +50,7 @@ import {
   personalConflictsWithWork,
 } from "@/lib/conflicts";
 import { FEATURE_CALENDAR_WEEK_VIEW } from "@/lib/features";
+import { collectPublicHolidayDates } from "@/lib/korean-holidays";
 import { substituteEarnedForWork } from "@/lib/leave-balance";
 import { leaveFormKindFromWorkForm } from "@/lib/leave-forms";
 import {
@@ -128,6 +129,15 @@ const STAMPABLE_KINDS = new Set<CalendarEventKind>([
   "substitute_quarter",
   "half_day",
   "quarter_day",
+]);
+
+/** 날짜 카드의 근무 칩 1클릭 토글이 지우고 바꾸는 근무 종류 */
+const WORK_SHIFT_TOGGLE_KINDS = new Set<CalendarEventKind>([
+  "work_day",
+  "work_night",
+  "work_night_out",
+  "work_exam",
+  "holiday",
 ]);
 
 function calendarEventLabel(event: CalendarEvent): string {
@@ -284,8 +294,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
   const needsSource = isSubstituteEventKind(activeKind);
 
   const holidayDates = useMemo(
-    () =>
-      new Set(events.filter((e) => e.kind === "holiday").map((e) => e.date)),
+    () => collectPublicHolidayDates(events),
     [events],
   );
 
@@ -593,11 +602,42 @@ export function CalendarPanel({ setError, wide = false }: Props) {
       void onStampDate(date);
       return;
     }
-    if (wide) {
-      setSelected(date);
-      return;
+    // 기본 동작: 날짜를 고르면 오른쪽(또는 아래) 날짜 카드에서 바로 근무·휴무를 1방에 입력
+    setSelected(date);
+  }
+
+  /** 날짜 카드의 근무 칩 1클릭 — 같은 근무면 지우고, 다른 근무면 바꿔 등록한다 */
+  async function onToggleWorkShift(input: {
+    date: string;
+    kind: CalendarEventKind;
+  }): Promise<boolean> {
+    if (!from || !to || busy) return false;
+    const { date, kind } = input;
+    const dayWork = events.filter(
+      (e) =>
+        e.date === date &&
+        WORK_SHIFT_TOGGLE_KINDS.has(e.kind) &&
+        !e.id.includes(":"),
+    );
+    const same = dayWork.filter((e) => e.kind === kind);
+    setBusy(true);
+    setError(null);
+    try {
+      if (same.length > 0) {
+        for (const event of same) await removeEvent(event.id);
+      } else {
+        for (const event of dayWork) await removeEvent(event.id);
+        await createEvent({ date, kind, title: EVENT_KIND_LABEL[kind] });
+      }
+      setEvents(await fetchEvents(from, to));
+      await reloadBalance(from, to);
+      return true;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "근무 등록 실패");
+      return false;
+    } finally {
+      setBusy(false);
     }
-    openWeek(date);
   }
 
   /** 도장(스탬프): 같은 도장이 이미 있으면 지우고, 없으면 다른 도장을 바꿔 찍는다 */
@@ -1218,12 +1258,8 @@ export function CalendarPanel({ setError, wide = false }: Props) {
     const [y, m] = date.split("-").map(Number);
     if (y && m) setCursor({ year: y, month: m - 1 });
     setWeekAnchor(date);
-    if (wide) {
-      setView("month");
-      setSelected(date);
-    } else {
-      openWeek(date);
-    }
+    setView("month");
+    setSelected(date);
   }
 
   if (!cursor || !today || !selected) {
@@ -1833,6 +1869,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
                 onDeleteEvent={(id) => void onDeleteEvent(id)}
                 onWeekView={(date) => openWeek(date)}
                 onRegisterLeave={onRegisterLeaveFromPanel}
+                onToggleWorkShift={onToggleWorkShift}
               />
             </aside>
           </div>

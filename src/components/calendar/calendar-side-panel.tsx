@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Copy, X } from "lucide-react";
 import { CompOffRecommendCard } from "@/components/calendar/comp-off-recommend-card";
 import {
   evaluateLeaveRequest,
@@ -10,16 +10,17 @@ import {
   overallLeaveSeverity,
   type CompOffRecommendation,
   type CompOffRuleSeverity,
+  type EarnedCompOffSource,
   type LeaveRequestKind,
 } from "@/lib/comp-off-rules";
+import { getKoreanHoliday } from "@/lib/korean-holidays";
 import {
   buildLeaveComment,
   copyTextToClipboard,
   leaveCommentKindFromWorkForm,
 } from "@/lib/leave-comment-template";
-import { formatFormDate } from "@/lib/leave-forms";
 import { needsLeaveSlot, workFormToEventKind } from "@/lib/schedule";
-import { formatKoreanDate, formatHm } from "@/lib/time";
+import { formatHm, formatKoreanDateShort } from "@/lib/time";
 import {
   EVENT_KIND_LABEL,
   type CalendarEvent,
@@ -46,15 +47,32 @@ export const STAMP_TOOLS: { id: StampTool; label: string }[] = [
   { id: "erase", label: "지우기" },
 ];
 
-type LeaveFormChoice = "annual" | "half" | "sub_full" | "sub_half" | "sub_quarter";
+type LeaveFormChoice =
+  | "annual"
+  | "half"
+  | "sub_full"
+  | "sub_half"
+  | "sub_quarter";
 
 const LEAVE_FORM_CHOICES: { id: LeaveFormChoice; label: string }[] = [
   { id: "annual", label: "연차" },
   { id: "half", label: "반차" },
-  { id: "sub_full", label: "대체휴무" },
-  { id: "sub_half", label: "대체반차" },
-  { id: "sub_quarter", label: "대체반반차" },
+  { id: "sub_full", label: "대휴(8H)" },
+  { id: "sub_half", label: "대반(4H)" },
+  { id: "sub_quarter", label: "대반반(2H)" },
 ];
+
+/** 근무 1클릭 칩 — 클릭하면 그날 근무를 바꾸고, 활성 칩을 다시 누르면 지운다 */
+const WORK_CHIPS: { kind: CalendarEventKind; label: string }[] = [
+  { kind: "work_day", label: "일근" },
+  { kind: "work_night", label: "야근" },
+  { kind: "work_exam", label: "시험일" },
+  { kind: "holiday", label: "휴무" },
+];
+
+const WORK_CHIP_KINDS = new Set<CalendarEventKind>(
+  WORK_CHIPS.map((chip) => chip.kind),
+);
 
 const SEVERITY_TEXT: Record<Exclude<CompOffRuleSeverity, "ok">, string> = {
   warn: "text-[var(--totd-warm-ink)]",
@@ -90,6 +108,11 @@ type Props = {
     sourceDay: string | null;
     title: string;
   }) => Promise<boolean>;
+  /** 근무 칩 1클릭 — 같은 근무면 지우고, 다른 근무면 바꿔 등록한다 */
+  onToggleWorkShift: (input: {
+    date: string;
+    kind: CalendarEventKind;
+  }) => Promise<boolean>;
 };
 
 function requestKindFor(form: LeaveFormChoice): LeaveRequestKind {
@@ -117,13 +140,26 @@ function eventSummary(event: CalendarEvent): string {
   const base = EVENT_KIND_LABEL[event.kind];
   const titled =
     event.kind === "other" && event.title.trim() ? event.title.trim() : base;
-  const slot = event.leaveSlot === "am" ? " 오전" : event.leaveSlot === "pm" ? " 오후" : "";
+  const slot =
+    event.leaveSlot === "am" ? " 오전" : event.leaveSlot === "pm" ? " 오후" : "";
   const time = event.startTime ? `${formatHm(event.startTime)} ` : "";
   return `${time}${titled}${slot}`;
 }
 
-function stampKindLabel(kind: CalendarEventKind): string {
-  return EVENT_KIND_LABEL[kind] ?? "근무";
+function isSyntheticEvent(id: string): boolean {
+  return id.startsWith("exam-program:") || id.startsWith("exam-night-out:");
+}
+
+function sourceWorkName(source: EarnedCompOffSource): string {
+  if (source.kind === "work_exam") return "시험일";
+  if (source.kind === "work_night") {
+    return source.fridayNightHalf ? "금 야근" : "야근";
+  }
+  return "일근";
+}
+
+function sourceOptionLabel(source: EarnedCompOffSource): string {
+  return `${source.workLabel} · ${sourceWorkName(source)} · ${source.hours}H`;
 }
 
 export function CalendarSidePanel({
@@ -140,12 +176,14 @@ export function CalendarSidePanel({
   onDeleteEvent,
   onWeekView,
   onRegisterLeave,
+  onToggleWorkShift,
 }: Props) {
   const [leaveForm, setLeaveForm] = useState<LeaveFormChoice>("annual");
   const [leaveSlot, setLeaveSlot] = useState<LeaveSlot | null>(null);
   const [sourceDay, setSourceDay] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [stampOpen, setStampOpen] = useState(false);
   const toastTimer = useRef<number | null>(null);
   const [prevSelected, setPrevSelected] = useState<string | null>(selected);
 
@@ -191,10 +229,20 @@ export function CalendarSidePanel({
     return listUnusedEarnedShiftsForKind(events, requestKind);
   }, [selected, isSubstitute, events, requestKind]);
 
-  /** 고른 원근무일이 아직 유효할 때만 사용한다 */
+  /** 가장 먼저 생긴(오래된) 미사용 원근무일을 자동 선택, 드롭다운으로 바꿀 수 있다 */
+  const bestSource = sources[0] ?? null;
   const effectiveSourceDay = sources.some((s) => s.workDate === sourceDay)
     ? sourceDay
-    : "";
+    : (bestSource?.workDate ?? "");
+
+  const holiday = selected ? getKoreanHoliday(selected) : null;
+
+  const activeWorkKind =
+    selectedEvents.find((event) => WORK_CHIP_KINDS.has(event.kind))?.kind ??
+    null;
+  const isNightOutAuto = selectedEvents.some(
+    (event) => event.kind === "work_night_out",
+  );
 
   function showToast(message: string) {
     setToast(message);
@@ -244,110 +292,192 @@ export function CalendarSidePanel({
     }
   }
 
+  function pickRecommendation(date: string) {
+    const rec = recommendations.find((r) => r.date === date);
+    if (rec) {
+      setLeaveSlot(null);
+      setSourceDay("");
+      setLeaveForm(formForPool(rec.pool));
+    }
+    onSelectDate(date);
+  }
+
   return (
-    <section className="relative space-y-4 p-4">
-      {/* ── 도장 — 한 줄 세그먼트 */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <h3 className="text-[12px] font-semibold text-[var(--totd-muted)]">
-            도장
-          </h3>
+    <section className="relative flex flex-col gap-3 p-4">
+      {/* ── 연속 입력(도장) — 기본 접힘, 한 달 몰아찍기용 옵션 */}
+      <div className="space-y-1">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setStampOpen((prev) => !prev)}
+            aria-expanded={stampOpen}
+            className="inline-flex min-h-7 items-center gap-1 rounded-lg px-1 text-[11px] font-medium text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+          >
+            <ChevronRight
+              className={cn(
+                "size-3 shrink-0 transition-transform",
+                stampOpen && "rotate-90",
+              )}
+            />
+            연속 입력
+            {stampTool ? (
+              <span className="text-[11px] font-semibold text-[var(--totd-accent)]">
+                켜짐
+              </span>
+            ) : null}
+          </button>
           {stampTool ? (
             <button
               type="button"
               onClick={() => onStampToolChange(null)}
-              className="inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
+              className="inline-flex min-h-7 items-center rounded-lg px-1 text-[11px] font-medium text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-hover)] hover:text-[var(--foreground)]"
             >
               해제
             </button>
           ) : null}
         </div>
-        <div
-          role="group"
-          aria-label="도장 선택"
-          className="grid grid-cols-6 gap-1 rounded-xl bg-[var(--totd-hover)] p-1"
-        >
-          {STAMP_TOOLS.map((opt) => {
-            const active = stampTool === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onStampToolChange(active ? null : opt.id)}
-                className={cn(
-                  "inline-flex min-h-8 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] transition-colors sm:text-[12px]",
-                  active
-                    ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                    : "font-medium text-[var(--totd-muted)] hover:bg-[var(--totd-surface)] hover:text-[var(--foreground)]",
-                )}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        {stampOpen ? (
+          <div
+            role="group"
+            aria-label="도장 선택"
+            className="grid grid-cols-3 gap-1"
+          >
+            {STAMP_TOOLS.map((opt) => {
+              const active = stampTool === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onStampToolChange(active ? null : opt.id)}
+                  className={cn(
+                    "inline-flex min-h-7 items-center justify-center whitespace-nowrap rounded-lg px-1 text-[11px] transition-colors",
+                    active
+                      ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
+                      : "bg-[var(--totd-hover)] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
       </div>
 
-      {/* ── 선택한 날 상세 + 휴무 페어링 + 양식 복사 */}
+      {/* ── 선택한 날짜 카드 — 헤더 · 근무 · 휴무 신청 */}
       {selected ? (
-        <div className="space-y-3 rounded-xl bg-[var(--totd-surface)] p-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[13px] font-semibold text-[var(--foreground)]">
-              {formatKoreanDate(selected)}
+        <div className="flex flex-col gap-3">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h3 className="shrink-0 text-[14px] font-semibold tracking-[-0.01em] tabular-nums text-[var(--foreground)]">
+              {formatKoreanDateShort(selected)}
             </h3>
+            {holiday ? (
+              <span
+                title={holiday.name}
+                className="min-w-0 truncate rounded bg-[var(--totd-danger-soft)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--totd-danger-ink)]"
+              >
+                {holiday.name}
+              </span>
+            ) : null}
             <button
               type="button"
               onClick={() => onWeekView(selected)}
-              className="inline-flex h-8 items-center rounded-lg px-2 text-[11px] font-medium text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-wash-2)]"
+              className="ml-auto inline-flex min-h-7 shrink-0 items-center rounded-lg px-1.5 text-[11px] font-medium text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-wash-2)]"
             >
               주간 보기
             </button>
           </div>
 
-          {selectedEvents.length === 0 ? (
-            <p className="text-[12px] text-[var(--totd-muted)]">
-              없음
-            </p>
-          ) : (
-            <ul className="space-y-1">
+          {/* 이 날 이미 등록된 근무·휴무 — 작은 한 줄 토큰 + 삭제 */}
+          {selectedEvents.length > 0 ? (
+            <ul className="flex flex-wrap gap-1">
               {selectedEvents.map((event) => (
                 <li
                   key={event.id}
-                  className="flex min-h-9 items-center justify-between gap-2 rounded-lg bg-[var(--totd-hover)] px-3 py-1"
+                  title={
+                    event.sourceDay
+                      ? `${eventSummary(event)} · 근무일 ${event.sourceDay}`
+                      : eventSummary(event)
+                  }
+                  className="inline-flex min-h-6 min-w-0 items-center gap-1 rounded-md bg-[var(--totd-hover)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--foreground)]"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12px] font-semibold text-[var(--foreground)]">
-                      {eventSummary(event)}
-                    </span>
-                    {event.sourceDay ? (
-                      <span className="mt-1 block text-[11px] font-medium text-[var(--totd-muted)]">
-                        근무일 {formatFormDate(event.sourceDay)} ↔ {stampKindLabel(event.kind)}
-                      </span>
-                    ) : null}
+                  <span className="max-w-[150px] truncate">
+                    {eventSummary(event)}
                   </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`${eventSummary(event)} 삭제`}
-                    onClick={() => onDeleteEvent(event.id)}
-                    className="grid size-8 shrink-0 place-items-center rounded-lg text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-danger-soft)] hover:text-[var(--totd-danger-ink)] disabled:cursor-not-allowed disabled:bg-transparent disabled:text-[var(--totd-muted)]"
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                  {event.sourceDay ? (
+                    <span className="shrink-0 text-[var(--totd-muted)]">
+                      ↔ {event.sourceDay.slice(5).replace("-", ".")}
+                    </span>
+                  ) : null}
+                  {isSyntheticEvent(event.id) ? null : (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`${eventSummary(event)} 삭제`}
+                      onClick={() => onDeleteEvent(event.id)}
+                      className="grid size-5 shrink-0 place-items-center rounded text-[var(--totd-muted)] transition-colors hover:bg-[var(--totd-danger-soft)] hover:text-[var(--totd-danger-ink)] disabled:opacity-40"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
 
-          <div className="space-y-3 pt-1">
-            <p className="text-[12px] font-semibold text-[var(--foreground)]">
-              휴무 신청 · 양식
+          {/* 2. 근무 — 1클릭 토글 칩 */}
+          <div className="space-y-1.5">
+            <p className="px-0.5 text-[11px] font-semibold text-[var(--totd-muted)]">
+              근무
+            </p>
+            <div
+              role="group"
+              aria-label="근무 선택"
+              className="flex flex-wrap gap-1"
+            >
+              {WORK_CHIPS.map((chip) => {
+                const active = activeWorkKind === chip.kind;
+                return (
+                  <button
+                    key={chip.kind}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={busy}
+                    onClick={() =>
+                      void onToggleWorkShift({
+                        date: selected,
+                        kind: chip.kind,
+                      })
+                    }
+                    className={cn(
+                      "inline-flex h-8 min-w-0 flex-1 basis-12 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[12px] transition-colors disabled:opacity-40",
+                      active
+                        ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
+                        : "bg-[var(--totd-hover)] font-medium text-[var(--foreground)] hover:bg-[var(--totd-accent-wash-2)]",
+                    )}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+            {isNightOutAuto && activeWorkKind == null ? (
+              <p className="px-0.5 text-[11px] font-medium text-[var(--totd-muted)]">
+                야출 — 전날 야근으로 자동 등록
+              </p>
+            ) : null}
+          </div>
+
+          {/* 3. 휴무 신청 — 1클릭 칩 + 자동 원근무일 + 규정 1줄 + 등록/양식 복사 */}
+          <div className="space-y-1.5">
+            <p className="px-0.5 text-[11px] font-semibold text-[var(--totd-muted)]">
+              휴무 신청
             </p>
             <div
               role="group"
               aria-label="휴무 종류"
-              className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--totd-hover)] p-1 sm:grid-cols-5"
+              className="flex flex-wrap gap-1"
             >
               {LEAVE_FORM_CHOICES.map((opt) => {
                 const active = leaveForm === opt.id;
@@ -362,10 +492,10 @@ export function CalendarSidePanel({
                       setSourceDay("");
                     }}
                     className={cn(
-                      "inline-flex min-h-8 items-center justify-center rounded-lg px-1 text-[11px] whitespace-nowrap transition-colors",
+                      "inline-flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-lg px-2 text-[12px] transition-colors",
                       active
                         ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                        : "font-medium text-[var(--totd-muted)] hover:bg-[var(--totd-surface)] hover:text-[var(--foreground)]",
+                        : "bg-[var(--totd-hover)] font-medium text-[var(--foreground)] hover:bg-[var(--totd-accent-wash-2)]",
                     )}
                   >
                     {opt.label}
@@ -375,106 +505,89 @@ export function CalendarSidePanel({
             </div>
 
             {slotNeeded ? (
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium text-[var(--totd-muted)]">
+              <div className="flex items-center gap-1">
+                <span className="px-0.5 text-[11px] font-medium text-[var(--totd-muted)]">
                   시간
                 </span>
-                <div className="inline-flex gap-1 rounded-lg bg-[var(--totd-hover)] p-1">
-                  {(["am", "pm"] as const).map((slot) => (
-                    <button
-                      key={slot}
-                      type="button"
-                      aria-pressed={leaveSlot === slot}
-                      onClick={() => setLeaveSlot(slot)}
-                      className={cn(
-                        "inline-flex min-h-8 items-center rounded-lg px-3 text-[12px] transition-colors",
-                        leaveSlot === slot
-                          ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                          : "font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]",
-                      )}
-                    >
-                      {slot === "am" ? "오전" : "오후"}
-                    </button>
-                  ))}
-                </div>
+                {(["am", "pm"] as const).map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    aria-pressed={leaveSlot === slot}
+                    onClick={() => setLeaveSlot(slot)}
+                    className={cn(
+                      "inline-flex h-7 items-center rounded-lg px-2.5 text-[11px] transition-colors",
+                      leaveSlot === slot
+                        ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
+                        : "bg-[var(--totd-hover)] font-medium text-[var(--totd-muted)] hover:text-[var(--foreground)]",
+                    )}
+                  >
+                    {slot === "am" ? "오전" : "오후"}
+                  </button>
+                ))}
               </div>
             ) : null}
 
             {isSubstitute ? (
-              <div className="space-y-1">
-                <p className="text-[11px] font-medium text-[var(--totd-muted)]">
-                  원근무일
+              sources.length === 0 ? (
+                <p className="px-0.5 text-[11px] font-medium text-[var(--totd-danger-ink)]">
+                  연결할 원근무일이 없어요
                 </p>
-                {sources.length === 0 ? (
-                  <p className="text-[11px] leading-relaxed text-[var(--totd-muted)]">
-                    없음
-                  </p>
-                ) : (
-                  <div className="grid gap-1">
-                    {sources.map((s) => {
-                      const active = effectiveSourceDay === s.workDate;
-                      const workName =
-                        s.kind === "work_exam"
-                          ? "시험일"
-                          : s.kind === "work_night"
-                            ? s.fridayNightHalf
-                              ? "금 야근"
-                              : "야근"
-                            : "일근";
-                      return (
-                        <button
-                          key={`${s.workDate}-${s.pool}`}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setSourceDay(s.workDate)}
-                          className={cn(
-                            "flex min-h-8 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-[12px] transition-colors",
-                            active
-                              ? "bg-[var(--totd-accent)] font-semibold text-[var(--totd-on-accent)]"
-                              : "bg-[var(--totd-hover)] font-medium text-[var(--foreground)] hover:bg-[var(--totd-accent-wash-2)]",
-                          )}
-                        >
-                          <span className="truncate">
-                            {s.workLabel} · {workName}
-                          </span>
-                          <span className="shrink-0 text-[11px] font-medium tabular-nums">
-                            {s.hours}H
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              ) : sources.length === 1 ? (
+                <p className="truncate px-0.5 text-[11px] font-medium text-[var(--totd-muted)]">
+                  원근무일{" "}
+                  <span className="font-semibold text-[var(--foreground)]">
+                    {sourceOptionLabel(sources[0]!)}
+                  </span>
+                </p>
+              ) : (
+                <label className="flex min-w-0 items-center gap-1.5 px-0.5 text-[11px] font-medium text-[var(--totd-muted)]">
+                  <span className="shrink-0">원근무일</span>
+                  <select
+                    value={effectiveSourceDay}
+                    onChange={(event) => setSourceDay(event.target.value)}
+                    aria-label="원근무일 선택"
+                    className="h-7 min-w-0 flex-1 rounded-lg bg-[var(--totd-hover)] px-1.5 text-[11px] font-medium text-[var(--foreground)] outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--totd-accent)]"
+                  >
+                    {sources.map((source) => (
+                      <option
+                        key={`${source.workDate}-${source.pool}`}
+                        value={source.workDate}
+                      >
+                        {sourceOptionLabel(source)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
             ) : null}
 
             {issues.length === 0 ? (
-              <p className="flex items-center gap-2 text-[11px] font-medium text-[var(--totd-good-ink)]">
+              <p className="flex items-center gap-1.5 px-0.5 text-[11px] font-medium text-[var(--totd-good-ink)]">
                 <span className="size-1 shrink-0 rounded-full bg-current" />
                 규정 5항목 통과
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-0.5">
                 {issues.map((check) => (
                   <li
                     key={check.id}
                     className={cn(
-                      "flex items-start gap-2 text-[11px] font-medium leading-relaxed",
+                      "px-0.5 text-[11px] font-medium leading-snug",
                       SEVERITY_TEXT[check.severity],
                     )}
                   >
-                    <span className="mt-1 size-1 shrink-0 rounded-full bg-current" />
-                    <span className="min-w-0">{check.message}</span>
+                    · {check.message}
                   </li>
                 ))}
               </ul>
             )}
 
-            <div className="flex gap-1">
+            <div className="flex gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => void onCopyComment()}
-                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--totd-accent-wash-2)] px-2 text-[12px] font-semibold text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-soft)]"
+                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--totd-accent-wash-2)] px-2 text-[12px] font-semibold text-[var(--totd-accent-ink)] transition-colors hover:bg-[var(--totd-accent-soft)]"
               >
                 <Copy className="size-3.5" />
                 양식 복사
@@ -484,7 +597,7 @@ export function CalendarSidePanel({
                 disabled={!canRegister}
                 onClick={() => void onRegister()}
                 className={cn(
-                  "inline-flex min-h-9 flex-1 items-center justify-center rounded-lg px-2 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-[var(--totd-hover)] disabled:text-[var(--totd-muted)]",
+                  "inline-flex min-h-8 flex-1 items-center justify-center rounded-lg px-2 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:bg-[var(--totd-hover)] disabled:text-[var(--totd-muted)]",
                   severity === "block"
                     ? "bg-[var(--totd-hover)] text-[var(--totd-muted)]"
                     : "bg-[var(--totd-accent)] text-[var(--totd-on-accent)] hover:bg-[var(--totd-blue-press)]",
@@ -497,13 +610,16 @@ export function CalendarSidePanel({
         </div>
       ) : null}
 
-      {/* ── 월·금 추천 대체휴무 */}
-      <CompOffRecommendCard recommendations={recommendations} onPick={onSelectDate} />
+      {/* ── 4. 월·금 추천 대체휴무 — 평평한 3줄 목록 */}
+      <CompOffRecommendCard
+        recommendations={recommendations}
+        onPick={pickRecommendation}
+      />
 
       {toast ? (
         <div
           role="status"
-          className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-[var(--foreground)] px-3 py-2 text-[12px] font-semibold text-[var(--background)] shadow-lg"
+          className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-xl bg-[var(--foreground)] px-3 py-2 text-[12px] font-semibold text-[var(--background)]"
         >
           <Check className="size-3.5" />
           {toast}
