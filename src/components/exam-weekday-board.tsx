@@ -36,7 +36,7 @@ export function ExamWeekdayBoard({
 
   return (
     <div className="min-h-0 flex-1 overflow-auto">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem] gap-px rounded-xl border border-[#E5E8EB] bg-[#E5E8EB] text-[12px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7.5rem] gap-px overflow-hidden rounded-xl bg-[#E5E8EB] text-[12px]">
         {COLS.map((label) => (
           <div
             key={label}
@@ -61,13 +61,13 @@ export function ExamWeekdayBoard({
                   disabled={!dateKey}
                   onClick={() => dateKey && onPickDate(dateKey)}
                   className={cn(
-                    "flex min-h-[88px] flex-col items-stretch bg-white p-2 text-left transition-colors disabled:cursor-default disabled:opacity-50",
-                    active && "bg-[#FAFBFC] outline outline-1 -outline-offset-1 outline-[#D1D6DB]",
+                    "flex min-h-[88px] flex-col items-stretch bg-white p-2 text-left transition-colors disabled:cursor-default disabled:bg-[#F2F4F6]",
+                    active && "bg-[#FAFBFC] outline-2 outline-solid -outline-offset-2 outline-[#3182F6]",
                     cell.isScoreRelease && "bg-[#FFF8ED]",
                   )}
                 >
                   <div className="mb-1 flex items-baseline justify-between gap-1">
-                    <span className="text-[11px] font-medium text-[#8B95A1]">
+                    <span className="text-[11px] font-medium text-[#6B7684]">
                       {row.rowLabel.split(" ")[0]}
                     </span>
                     {dateKey ? (
@@ -82,16 +82,16 @@ export function ExamWeekdayBoard({
                     </span>
                   ) : null}
                   {total === 0 ? (
-                    <span className="mt-auto text-[11px] text-[#B0B8C1]">—</span>
+                    <span className="mt-auto text-[11px] text-[#6B7684]">—</span>
                   ) : (
-                    <ul className="mt-auto flex flex-col gap-0.5">
+                    <ul className="mt-auto flex flex-col gap-1">
                       {cell.tasks.slice(0, 4).map((t) => (
                         <li
                           key={t.id}
                           className={cn(
                             "truncate text-[11px] leading-snug",
                             t.status === "done"
-                              ? "text-[#8B95A1] line-through"
+                              ? "text-[#6B7684] line-through"
                               : "font-medium text-[#191F28]",
                           )}
                           title={t.title}
@@ -120,23 +120,23 @@ export function ExamWeekdayBoard({
             onClick={onOpenExamDayChecklist}
             className={cn(
               "flex min-h-[88px] flex-col items-center justify-center bg-[#F7F8FA] p-2 text-center text-[11px] font-medium text-[#6B7684] transition-colors hover:bg-[#EFF2F6]",
-              row.weekIndex === 2 && "font-medium text-[#4E5968]",
+              row.weekIndex === 2 && "font-semibold text-[#191F28]",
             )}
           >
             {row.weekIndex === 2 ? (
               <>
                 <span>체크리스트</span>
-                <span className="mt-1 text-[10px] font-normal text-[#8B95A1]">
+                <span className="mt-1 text-[11px] font-medium text-[#6B7684]">
                   인수인계·당일
                 </span>
               </>
             ) : (
-              <span className="text-[#B0B8C1]">·</span>
+              <span className="text-[#6B7684]">·</span>
             )}
           </button>,
         ])}
       </div>
-      <p className="mt-2 px-1 text-[12px] text-[#8B95A1]">
+      <p className="mt-2 px-1 text-[12px] text-[#6B7684]">
         셀을 누르면 그날 업무 목록으로 이동합니다. 시험일 열은 xlsx 체크리스트를
         import 해 두고 당일 체크합니다.
       </p>

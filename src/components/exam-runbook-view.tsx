@@ -42,15 +42,20 @@ import { formatKoreanDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const FIELD_CLASS =
-  "w-full rounded-lg border border-[#E5E8EB] bg-white px-2.5 py-1.5 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#B0B8C1] focus:border-[#3182F6]";
+  "w-full rounded-lg bg-white px-3 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]";
 
 const SMALL_BTN =
-  "inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-40";
+  "inline-flex min-h-8 items-center gap-1 rounded-lg px-3 py-2 text-[12px] font-semibold transition-colors disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]";
 
-/** 표 셀 공통 — 가로 스크롤·그룹 구분이 잘 보이도록 셀별 얇은 선 */
+/** 표 셀 공통 — border/ring 없이 inset box-shadow 1px 헤어라인으로 칸을 구분 */
 const CELL =
-  "border-b border-[#EEF1F5] px-2.5 py-2 align-top text-[12px] leading-snug";
-const GROUP_TOP = "border-t-2 border-t-[#D6E4F7]";
+  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_-1px_0_0_#E5E8EB,inset_0_-1px_0_#E5E8EB]";
+const CELL_LAST =
+  "px-3 py-2 align-top text-[12px] leading-snug shadow-[inset_0_-1px_0_#E5E8EB]";
+const HEAD_CELL =
+  "sticky top-0 z-10 bg-[#F2F4F6] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_-1px_0_0_#E5E8EB,inset_0_-1px_0_#E5E8EB]";
+const HEAD_CELL_LAST =
+  "sticky top-0 z-10 bg-[#F2F4F6] px-3 py-2 text-left text-[12px] font-semibold whitespace-nowrap text-[#4E5968] shadow-[inset_0_-1px_0_#E5E8EB]";
 
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+)/gi;
 const TRAILING_PUNCT_RE = /[.,;:!?)\]]+$/;
@@ -158,10 +163,10 @@ function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="mb-2 space-y-2 rounded-xl border border-[#DCEBFF] bg-[#F8FBFF] p-3"
+      className="mb-3 space-y-3 rounded-xl bg-[#F7F8FA] p-4"
     >
-      <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5">
-        <label className="text-[11px] font-semibold text-[#8B95A1]">단계</label>
+      <div className="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-x-2 gap-y-2">
+        <label className="text-[11px] font-semibold text-[#6B7684]">단계</label>
         <select
           value={value.phase}
           onChange={(e) => set("phase", e.target.value as ExamRunbookPhase)}
@@ -173,7 +178,7 @@ function ItemForm({
             </option>
           ))}
         </select>
-        <label className="text-[11px] font-semibold text-[#8B95A1]">영역</label>
+        <label className="text-[11px] font-semibold text-[#6B7684]">영역</label>
         <input
           value={value.area}
           onChange={(e) => set("area", e.target.value)}
@@ -181,7 +186,7 @@ function ItemForm({
           placeholder="예: 영역"
           className={FIELD_CLASS}
         />
-        <label className="text-[11px] font-semibold text-[#8B95A1]">시간</label>
+        <label className="text-[11px] font-semibold text-[#6B7684]">시간</label>
         <input
           value={value.timeLabel}
           onChange={(e) => set("timeLabel", e.target.value)}
@@ -191,7 +196,7 @@ function ItemForm({
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] font-semibold text-[#8B95A1]">
+        <label className="mb-1 block text-[11px] font-semibold text-[#6B7684]">
           항목
         </label>
         <textarea
@@ -204,7 +209,7 @@ function ItemForm({
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] font-semibold text-[#8B95A1]">
+        <label className="mb-1 block text-[11px] font-semibold text-[#6B7684]">
           링크 (한 줄에 하나씩, 선택)
         </label>
         <textarea
@@ -217,7 +222,7 @@ function ItemForm({
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] font-semibold text-[#8B95A1]">
+        <label className="mb-1 block text-[11px] font-semibold text-[#6B7684]">
           복사 문구 (선택 — 저장하면 [복사] 버튼이 생겨요)
         </label>
         <textarea
@@ -230,7 +235,7 @@ function ItemForm({
         />
       </div>
       <div>
-        <label className="mb-1 block text-[11px] font-semibold text-[#8B95A1]">
+        <label className="mb-1 block text-[11px] font-semibold text-[#6B7684]">
           비고·주의 (선택)
         </label>
         <input
@@ -241,18 +246,18 @@ function ItemForm({
           className={FIELD_CLASS}
         />
       </div>
-      <div className="flex justify-end gap-1.5">
+      <div className="flex justify-end gap-2">
         <button
           type="button"
           onClick={onCancel}
-          className={cn(SMALL_BTN, "bg-white text-[#6B7684] ring-1 ring-[#E5E8EB]")}
+          className={cn(SMALL_BTN, "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]")}
         >
           취소
         </button>
         <button
           type="submit"
           disabled={!canSubmit}
-          className={cn(SMALL_BTN, "bg-[#3182F6] text-white")}
+          className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
         >
           {busy ? "저장 중…" : submitLabel}
         </button>
@@ -274,7 +279,6 @@ function RunbookTableRow({
   copiedUrl,
   areaKey,
   isAreaStart,
-  isAreaEnd,
   tinted,
   onToggle,
   onCopy,
@@ -296,7 +300,6 @@ function RunbookTableRow({
   copiedUrl: string | null;
   areaKey: string;
   isAreaStart: boolean;
-  isAreaEnd: boolean;
   tinted: boolean;
   onToggle: () => void;
   onCopy: () => void;
@@ -329,9 +332,8 @@ function RunbookTableRow({
     [item.linksText],
   );
 
-  const bodyBg = tinted ? "bg-[#FAFBFD]" : "bg-white";
-  const areaBg = tinted ? "bg-[#EAF1FB]" : "bg-[#F2F6FC]";
-  const topEdge = isAreaStart ? GROUP_TOP : undefined;
+  const bodyBg = tinted ? "bg-[#F7F8FA]" : "bg-white";
+  const areaBg = tinted ? "bg-[#E3EBF7]" : "bg-[#EDF2FA]";
 
   function openMemo() {
     setMemoDraft(check?.memo ?? "");
@@ -373,51 +375,29 @@ function RunbookTableRow({
   return (
     <tr className="align-top">
       {/* 영역 — 같은 영역이 이어지면 칸을 비우고 배경으로 묶어 보여 준다 */}
-      <td
-        className={cn(
-          CELL,
-          "border-r border-[#EEF1F5]",
-          areaBg,
-          topEdge,
-          isAreaEnd ? "border-b-[#EEF1F5]" : "border-b-0",
-        )}
-      >
+      <td className={cn(CELL, areaBg)}>
         {isAreaStart ? (
-          <span className="block text-[11px] leading-snug font-bold break-keep text-[#191F28]">
+          <span className="block text-[11px] leading-snug font-semibold break-keep text-[#191F28]">
             {areaKey}
           </span>
         ) : null}
       </td>
 
       {/* 시간 */}
-      <td
-        className={cn(
-          CELL,
-          bodyBg,
-          "border-r border-[#EEF1F5]",
-          topEdge,
-        )}
-      >
+      <td className={cn(CELL, bodyBg)}>
         {item.timeLabel ? (
-          <span className="inline-block rounded-md bg-[#EDF5FF] px-1.5 py-0.5 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[#3182F6] tabular-nums">
+          <span className="inline-block rounded-md bg-[#EDF5FF] px-2 py-1 text-[11px] leading-tight font-semibold break-words whitespace-normal text-[#3182F6] tabular-nums">
             {item.timeLabel}
           </span>
         ) : null}
       </td>
 
       {/* 항목 + 회차 메모 */}
-      <td
-        className={cn(
-          CELL,
-          bodyBg,
-          "border-r border-[#EEF1F5]",
-          topEdge,
-        )}
-      >
+      <td className={cn(CELL, bodyBg)}>
         <p
           className={cn(
             "text-[13px] leading-snug font-medium break-words whitespace-pre-wrap text-[#191F28]",
-            checked && "text-[#8B95A1] line-through",
+            checked && "text-[#6B7684] line-through",
           )}
         >
           {item.title}
@@ -439,22 +419,22 @@ function RunbookTableRow({
               rows={2}
               maxLength={2000}
               placeholder="이 회차 메모 (칸을 벗어나면 저장)"
-              className="w-full resize-y rounded-lg border-0 bg-[#F7F8FA] px-2 py-1.5 text-[11.5px] leading-snug text-[#191F28] ring-1 ring-[#E8EBEE] outline-none placeholder:text-[#B0B8C1] focus:bg-white focus:ring-[#3182F6]"
+              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
             />
           ) : check?.memo ? (
             <button
               type="button"
               onClick={openMemo}
-              className="flex w-full items-start gap-1 text-left text-[11.5px] leading-snug break-words whitespace-pre-wrap text-[#6B7684]"
+              className="flex w-full items-start gap-1 text-left text-[12px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]"
             >
-              <span className="shrink-0 font-semibold text-[#8B95A1]">메모</span>
+              <span className="shrink-0 font-semibold text-[#6B7684]">메모</span>
               <span className="min-w-0 flex-1">{check.memo}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={openMemo}
-              className="text-[11px] font-medium text-[#B0B8C1] transition-colors hover:text-[#3182F6]"
+              className="inline-flex min-h-8 items-center text-[12px] font-medium text-[#6B7684] transition-colors hover:text-[#3182F6]"
             >
               + 메모
             </button>
@@ -463,34 +443,20 @@ function RunbookTableRow({
       </td>
 
       {/* 진행 체크박스 */}
-      <td
-        className={cn(
-          CELL,
-          bodyBg,
-          "border-r border-[#EEF1F5] text-center",
-          topEdge,
-        )}
-      >
-        <div className="flex justify-center pt-0.5">
+      <td className={cn(CELL, bodyBg, "text-center")}>
+        <div className="flex justify-center pt-1">
           <Checkbox
             checked={checked}
             disabled={busy}
             onCheckedChange={onToggle}
             aria-label={`${item.title.split("\n")[0]} 완료 체크`}
-            className="size-[16px] shrink-0 rounded-[5px] border-[#D1D6DB] bg-white data-checked:border-[#3182F6] data-checked:bg-[#3182F6]"
+            className="rounded-[5px] bg-white"
           />
         </div>
       </td>
 
       {/* 업무 관련 링크 — 클릭 열기 + URL 복사 + 인라인 편집 */}
-      <td
-        className={cn(
-          CELL,
-          bodyBg,
-          "border-r border-[#EEF1F5]",
-          topEdge,
-        )}
-      >
+      <td className={cn(CELL, bodyBg)}>
         {linkEditing ? (
           <div
             onBlur={(e) => {
@@ -516,17 +482,17 @@ function RunbookTableRow({
               rows={3}
               maxLength={4000}
               placeholder={"https://example.com\n한 줄에 하나씩"}
-              className="w-full resize-y rounded-lg border border-[#3182F6] bg-white px-2 py-1.5 text-[11.5px] leading-snug break-all text-[#191F28] outline-none placeholder:text-[#B0B8C1]"
+              className="w-full resize-y rounded-lg bg-white px-2 py-2 text-[12px] leading-snug break-all text-[#191F28] outline-none placeholder:text-[#6B7684] focus:outline-2 focus:outline-solid focus:outline-[#3182F6]"
             />
-            <div className="mt-1 flex items-center justify-between gap-1">
-              <span className="text-[10px] font-medium text-[#8B95A1]">
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#6B7684]">
                 Ctrl+Enter · Esc
               </span>
               <span className="flex shrink-0 gap-1">
                 <button
                   type="button"
                   onClick={cancelLinkEdit}
-                  className="rounded-md bg-white px-2 py-1 text-[11px] font-semibold text-[#6B7684] ring-1 ring-[#E5E8EB] transition-colors hover:bg-[#F2F4F6]"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#F2F4F6] px-2 py-1 text-[11px] font-semibold text-[#4E5968] transition-colors hover:bg-[#E5E8EB]"
                 >
                   취소
                 </button>
@@ -534,7 +500,7 @@ function RunbookTableRow({
                   type="button"
                   disabled={linkSaving}
                   onClick={() => void commitLinks()}
-                  className="rounded-md bg-[#3182F6] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B64DA] disabled:opacity-40"
+                  className="inline-flex min-h-8 items-center rounded-lg bg-[#3182F6] px-2 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-[#1B64DA] disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]"
                 >
                   {linkSaving ? "저장 중…" : "저장"}
                 </button>
@@ -543,14 +509,14 @@ function RunbookTableRow({
           </div>
         ) : (
           <div className="flex items-start gap-1">
-            <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="min-w-0 flex-1 space-y-1">
               {linkLines.length === 0 ? (
-                <span className="text-[11px] text-[#B0B8C1]">—</span>
+                <span className="text-[12px] text-[#6B7684]">—</span>
               ) : (
                 linkLines.map((line, i) => (
                   <p
                     key={i}
-                    className="text-[11.5px] leading-snug break-words text-[#4E5968]"
+                    className="text-[12px] leading-snug break-words text-[#4E5968]"
                   >
                     {splitUrlParts(line).map((part, j) =>
                       part.kind === "text" ? (
@@ -566,7 +532,7 @@ function RunbookTableRow({
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
                             title="새 탭에서 열기"
-                            className="min-w-0 text-[11.5px] leading-snug font-medium break-all text-[#3182F6] underline decoration-[#3182F6]/40 underline-offset-2 hover:text-[#1B64DA]"
+                            className="min-w-0 text-[12px] leading-snug font-medium break-all text-[#3182F6] underline decoration-[#3182F6]/40 underline-offset-2 hover:text-[#1B64DA]"
                           >
                             {part.value}
                           </a>
@@ -578,16 +544,16 @@ function RunbookTableRow({
                               copiedUrl === part.href ? "복사됨" : "링크 복사"
                             }
                             className={cn(
-                              "inline-flex shrink-0 items-center gap-0.5 rounded-md px-1 py-0.5 text-[10px] leading-none font-semibold transition-colors",
+                              "inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] leading-none font-semibold transition-colors",
                               copiedUrl === part.href
                                 ? "bg-[#E8F6F0] text-[#1D8560]"
-                                : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB] hover:text-[#3182F6]",
+                                : "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB] hover:text-[#3182F6]",
                             )}
                           >
                             {copiedUrl === part.href ? (
-                              <Check className="size-3" />
+                              <Check className="size-3.5" />
                             ) : (
-                              <Copy className="size-3" />
+                              <Copy className="size-3.5" />
                             )}
                             {copiedUrl === part.href ? (
                               <span>복사됨</span>
@@ -605,32 +571,25 @@ function RunbookTableRow({
               onClick={startLinkEdit}
               aria-label="링크 편집"
               title="링크 편집"
-              className="grid size-6 shrink-0 place-items-center rounded-md text-[#B0B8C1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
+              className="grid size-8 shrink-0 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6]"
             >
-              <Pencil className="size-3" />
+              <Pencil className="size-4" />
             </button>
           </div>
         )}
       </td>
 
       {/* 비고 · 복사문구 */}
-      <td
-        className={cn(
-          CELL,
-          bodyBg,
-          editMode && "border-r border-[#EEF1F5]",
-          topEdge,
-        )}
-      >
-        <div className="space-y-1.5">
+      <td className={cn(editMode ? CELL : CELL_LAST, bodyBg)}>
+        <div className="space-y-2">
           {item.note ? (
-            <p className="rounded-lg bg-[#FFF8F0] px-2 py-1 text-[11.5px] leading-snug font-medium break-words whitespace-pre-wrap text-[#B26A00]">
+            <p className="rounded-lg bg-[#FFF8F0] px-2 py-1 text-[12px] leading-snug font-medium break-words whitespace-pre-wrap text-[#B26A00]">
               ⚠ {item.note}
             </p>
           ) : null}
           {item.templateCopyText ? (
-            <div className="flex items-start gap-1.5 rounded-lg bg-[#F7F8FA] px-2 py-1.5">
-              <p className="min-w-0 flex-1 text-[11.5px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
+            <div className="flex items-start gap-2 rounded-lg bg-[#F2F4F6] px-2 py-2">
+              <p className="min-w-0 flex-1 text-[12px] leading-snug break-words whitespace-pre-wrap text-[#4E5968]">
                 {item.templateCopyText}
               </p>
               <button
@@ -638,16 +597,16 @@ function RunbookTableRow({
                 onClick={onCopy}
                 title="복사 문구 복사"
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold transition-colors",
+                  "inline-flex min-h-[28px] shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
                   copied
                     ? "bg-[#E8F6F0] text-[#1D8560]"
-                    : "bg-white text-[#3182F6] ring-1 ring-[#E5E8EB] hover:bg-[#EBF4FF]",
+                    : "bg-white text-[#3182F6] hover:bg-[#EBF4FF]",
                 )}
               >
                 {copied ? (
-                  <Check className="size-3" />
+                  <Check className="size-3.5" />
                 ) : (
-                  <Copy className="size-3" />
+                  <Copy className="size-3.5" />
                 )}
                 {copied ? "복사됨" : "복사"}
               </button>
@@ -658,17 +617,17 @@ function RunbookTableRow({
 
       {/* 편집 모드일 때만 나타나는 행 조작 버튼 */}
       {editMode ? (
-        <td className={cn(CELL, bodyBg, "px-1.5", topEdge)}>
-          <div className="grid grid-cols-2 gap-0.5">
+        <td className={cn(CELL_LAST, bodyBg, "px-1")}>
+          <div className="grid grid-cols-2 gap-1">
             <button
               type="button"
               disabled={!canMoveUp || busy}
               onClick={onMoveUp}
               aria-label="위로"
               title="위로"
-              className="grid size-6 place-items-center rounded-md text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-30"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <ArrowUp className="size-3.5" />
+              <ArrowUp className="size-4" />
             </button>
             <button
               type="button"
@@ -676,9 +635,9 @@ function RunbookTableRow({
               onClick={onMoveDown}
               aria-label="아래로"
               title="아래로"
-              className="grid size-6 place-items-center rounded-md text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-30"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <ArrowDown className="size-3.5" />
+              <ArrowDown className="size-4" />
             </button>
             <button
               type="button"
@@ -686,9 +645,9 @@ function RunbookTableRow({
               onClick={onEdit}
               aria-label="수정"
               title="수정"
-              className="grid size-6 place-items-center rounded-md text-[#8B95A1] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:opacity-30"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#F2F4F6] hover:text-[#3182F6] disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <Pencil className="size-3.5" />
+              <Pencil className="size-4" />
             </button>
             <button
               type="button"
@@ -696,9 +655,9 @@ function RunbookTableRow({
               onClick={onDelete}
               aria-label="삭제"
               title="삭제"
-              className="grid size-6 place-items-center rounded-md text-[#8B95A1] transition-colors hover:bg-[#FFF1F1] hover:text-[#F04452] disabled:opacity-30"
+              className="grid size-8 place-items-center rounded-lg text-[#6B7684] transition-colors hover:bg-[#FFF1F1] hover:text-[#F04452] disabled:cursor-default disabled:hover:bg-transparent"
             >
-              <Trash2 className="size-3.5" />
+              <Trash2 className="size-4" />
             </button>
           </div>
         </td>
@@ -740,12 +699,12 @@ function TsvImportDialog({
         className="flex max-h-[min(90vh,680px)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#F2F4F6] px-4 py-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 bg-[#F7F8FA] px-4 py-4">
           <div className="min-w-0">
             <h2 className="text-[16px] font-semibold text-[#191F28]">
               시트 붙여넣기(TSV)
             </h2>
-            <p className="mt-0.5 text-[12px] text-[#8B95A1]">
+            <p className="mt-1 text-[12px] text-[#6B7684]">
               스프레드시트에서 복사한 표를 그대로 붙여 넣으면 선택한 단계에
               항목이 추가돼요.
             </p>
@@ -753,15 +712,15 @@ function TsvImportDialog({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#8B95A1] hover:bg-[#F2F4F6]"
+            className="grid size-9 shrink-0 place-items-center rounded-xl text-[#6B7684] hover:bg-[#E5E8EB]"
             aria-label="닫기"
           >
-            <X className="size-5" />
+            <X className="size-4" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <ul className="mb-2 list-disc space-y-0.5 pl-4 text-[11px] leading-relaxed text-[#6B7684]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          <ul className="mb-3 list-disc space-y-1 pl-4 text-[12px] leading-relaxed text-[#6B7684]">
             <li>
               머리글 행이 있으면 열 순서는 자유예요 (단계·영역·항목·링크·비고·시간·복사문구).
             </li>
@@ -782,13 +741,13 @@ function TsvImportDialog({
             </li>
           </ul>
 
-          <label className="mb-1 block text-[11px] font-semibold text-[#8B95A1]">
+          <label className="mb-1 block text-[11px] font-semibold text-[#6B7684]">
             단계가 비어 있을 때 넣을 기본 단계
           </label>
           <select
             value={phase}
             onChange={(e) => setPhase(e.target.value as ExamRunbookPhase)}
-            className={cn(FIELD_CLASS, "mb-2")}
+            className={cn(FIELD_CLASS, "mb-3")}
           >
             {EXAM_RUNBOOK_PHASES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -806,25 +765,25 @@ function TsvImportDialog({
             }
             className={cn(
               FIELD_CLASS,
-              "resize-y font-mono text-[11px] leading-relaxed",
+              "resize-y font-mono text-[12px] leading-relaxed",
             )}
           />
 
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[#3182F6] tabular-nums">
+            <span className="text-[12px] font-semibold text-[#3182F6] tabular-nums">
               인식된 항목 {parsed.rows.length}개
               {parsed.skipped > 0 ? ` · 건너뜀 ${parsed.skipped}개` : ""}
             </span>
           </div>
 
           {preview.length > 0 ? (
-            <ul className="mt-2 space-y-1 rounded-xl bg-[#F9FAFB] px-3 py-2">
+            <ul className="mt-2 space-y-2 rounded-xl bg-[#F7F8FA] px-3 py-3">
               {preview.map((row, i) => (
                 <li
                   key={i}
-                  className="flex items-start gap-1.5 text-[11px] leading-snug text-[#4E5968]"
+                  className="flex items-start gap-2 text-[12px] leading-snug text-[#4E5968]"
                 >
-                  <span className="shrink-0 rounded bg-[#EDF5FF] px-1.5 py-0.5 font-semibold whitespace-nowrap text-[#3182F6]">
+                  <span className="shrink-0 rounded-md bg-[#EDF5FF] px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-[#3182F6]">
                     {EXAM_RUNBOOK_PHASE_LABEL[row.phase]}
                   </span>
                   <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">
@@ -833,7 +792,7 @@ function TsvImportDialog({
                 </li>
               ))}
               {parsed.rows.length > preview.length ? (
-                <li className="text-[11px] text-[#B0B8C1]">
+                <li className="text-[12px] text-[#6B7684]">
                   …외 {parsed.rows.length - preview.length}개
                 </li>
               ) : null}
@@ -844,7 +803,7 @@ function TsvImportDialog({
             type="button"
             disabled={busy || parsed.rows.length === 0}
             onClick={() => void onImport(text, phase)}
-            className="mt-3 w-full rounded-xl bg-[#3182F6] py-2.5 text-[13px] font-semibold text-white disabled:opacity-40"
+            className="mt-3 w-full rounded-xl bg-[#3182F6] py-3 text-[13px] font-semibold text-white disabled:cursor-default disabled:bg-[#E5E8EB] disabled:text-[#6B7684]"
           >
             {busy
               ? "가져오는 중…"
@@ -865,9 +824,16 @@ type Props = {
   /** 시험 회차일 (예: 시험일 날짜) — 체크 상태는 회차마다 따로 저장된다 */
   occurrenceDate: string;
   setError: (message: string | null) => void;
+  /** 완료/전체 개수를 상세 헤더 요약으로 알려 준다 (선택, 없으면 그냥 동작) */
+  onProgress?: (progress: { done: number; total: number } | null) => void;
 };
 
-export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) {
+export function ExamRunbookView({
+  programId,
+  occurrenceDate,
+  setError,
+  onProgress,
+}: Props) {
   const [items, setItems] = useState<ExamRunbookItemDto[]>([]);
   const [checkMap, setCheckMap] = useState<Map<string, ExamRunbookCheckDto>>(
     () => new Map(),
@@ -958,6 +924,18 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
   );
 
   const activeList = itemsByPhase.get(activePhase) ?? [];
+
+  /** 전체 단계 합산 진행률 — 상위 1줄 요약 헤더로 전달 */
+  const progress = useMemo(() => {
+    const total = items.length;
+    if (total === 0) return null;
+    const done = items.filter((it) => checkMap.get(it.id)?.checked).length;
+    return { done, total };
+  }, [items, checkMap]);
+
+  useEffect(() => {
+    onProgress?.(progress);
+  }, [onProgress, progress]);
 
   /** 표 행 — 연속으로 같은 영역인 행을 한 묶음으로 표시(다음 묶음은 틴트 교차) */
   const tableRows = useMemo(() => {
@@ -1218,7 +1196,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
 
   if (loading) {
     return (
-      <div className="flex flex-1 items-center justify-center py-10 text-[13px] text-[#8B95A1]">
+      <div className="flex flex-1 items-center justify-center py-10 text-[13px] text-[#6B7684]">
         불러오는 중…
       </div>
     );
@@ -1229,27 +1207,27 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* 상단 툴바 */}
-      <div className="mb-2 flex min-h-[40px] shrink-0 flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex min-h-[40px] shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[15px] font-bold tracking-tight text-[#191F28]">
+          <p className="text-[15px] font-semibold tracking-tight text-[#191F28]">
             시험일 런북
           </p>
-          <p className="text-[11px] font-medium text-[#8B95A1]">
+          <p className="text-[12px] font-medium text-[#6B7684]">
             {formatKoreanDateShort(occurrenceDate)} 회차 기준 · 체크는 회차마다
             따로 저장돼요
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <button
             type="button"
             disabled={exporting}
             onClick={() => void exportExcel()}
             className={cn(
               SMALL_BTN,
-              "bg-white text-[#1D8560] ring-1 ring-[#BFE3D3] hover:bg-[#F0FAF5]",
+              "bg-[#F0FAF5] text-[#1D8560] hover:bg-[#E1F4EB]",
             )}
           >
-            <Download className="size-3.5" />
+            <Download className="size-4" />
             {exporting ? "내보내는 중…" : "엑셀 내보내기"}
           </button>
           <button
@@ -1263,7 +1241,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
               SMALL_BTN,
               editMode
                 ? "bg-[#191F28] text-white"
-                : "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB] hover:bg-[#F2F4F6]",
+                : "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]",
             )}
           >
             {editMode ? "편집 완료" : "편집"}
@@ -1274,9 +1252,9 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
               setEditingId(null);
               setAdding(true);
             }}
-            className={cn(SMALL_BTN, "bg-[#3182F6] text-white")}
+            className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-4" />
             항목 추가
           </button>
           <button
@@ -1284,7 +1262,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
             onClick={() => setTsvOpen(true)}
             className={cn(
               SMALL_BTN,
-              "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB] hover:bg-[#F2F4F6]",
+              "bg-[#F2F4F6] text-[#4E5968] hover:bg-[#E5E8EB]",
             )}
           >
             시트 붙여넣기(TSV)
@@ -1293,7 +1271,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
       </div>
 
       {/* 5단계 pills */}
-      <div className="mb-3 flex min-h-[38px] shrink-0 gap-1.5 overflow-x-auto pb-0.5">
+      <div className="mb-3 flex min-h-[38px] shrink-0 gap-2 overflow-x-auto pb-1">
         {EXAM_RUNBOOK_PHASES.map((p) => {
           const stats = phaseStats(p.id);
           const active = activePhase === p.id;
@@ -1308,7 +1286,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
               }}
               aria-pressed={active}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-2 text-[12px] font-semibold transition-colors",
+                "flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors",
                 active
                   ? "bg-[#3182F6] text-white"
                   : "bg-[#F2F4F6] text-[#6B7684] hover:bg-[#E5E8EB]",
@@ -1317,10 +1295,10 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
               <span>{p.label}</span>
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 text-[10px] leading-none font-semibold tabular-nums",
+                  "rounded-md px-2 py-1 text-[11px] leading-none font-semibold tabular-nums",
                   active
-                    ? "bg-white/25 text-white"
-                    : "bg-white text-[#8B95A1]",
+                    ? "bg-white text-[#3182F6]"
+                    : "bg-white text-[#6B7684]",
                 )}
               >
                 완료 {stats.done}/{stats.total}
@@ -1350,11 +1328,11 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
         ) : null}
 
         {items.length === 0 && !adding ? (
-          <div className="rounded-2xl bg-[#F9FAFB] px-4 py-10 text-center">
-            <p className="text-[14px] font-bold text-[#191F28]">
+          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-10 text-center">
+            <p className="text-[14px] font-semibold text-[#191F28]">
               런북이 비어 있어요
             </p>
-            <p className="mt-1 text-[12px] leading-relaxed text-[#8B95A1]">
+            <p className="mt-1 text-[12px] leading-relaxed text-[#6B7684]">
               <span className="font-semibold text-[#4E5968]">
                 + 항목 추가
               </span>
@@ -1366,13 +1344,13 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
               </span>
               로 한 번에 채워 보세요.
             </p>
-            <div className="mt-4 flex justify-center gap-1.5">
+            <div className="mt-4 flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className={cn(SMALL_BTN, "bg-[#3182F6] text-white")}
+                className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
               >
-                <Plus className="size-3.5" />
+                <Plus className="size-4" />
                 항목 추가
               </button>
               <button
@@ -1380,7 +1358,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
                 onClick={() => setTsvOpen(true)}
                 className={cn(
                   SMALL_BTN,
-                  "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB] hover:bg-[#F2F4F6]",
+                  "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]",
                 )}
               >
                 시트 붙여넣기(TSV)
@@ -1390,22 +1368,22 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
         ) : null}
 
         {items.length > 0 && activeList.length === 0 && !adding ? (
-          <div className="rounded-2xl bg-[#F9FAFB] px-4 py-6 text-center">
+          <div className="rounded-2xl bg-[#F7F8FA] px-4 py-6 text-center">
             <p className="text-[13px] font-semibold text-[#191F28]">
               {EXAM_RUNBOOK_PHASE_LABEL[activePhase]} 단계에는 아직 항목이
               없어요
             </p>
-            <p className="mt-1 text-[12px] text-[#8B95A1]">
+            <p className="mt-1 text-[12px] text-[#6B7684]">
               「+ 항목 추가」로 하나씩 만들거나 「시트 붙여넣기(TSV)」로 한 번에
               채워 보세요.
             </p>
-            <div className="mt-3 flex justify-center gap-1.5">
+            <div className="mt-3 flex justify-center gap-2">
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className={cn(SMALL_BTN, "bg-[#3182F6] text-white")}
+                className={cn(SMALL_BTN, "bg-[#3182F6] text-white hover:bg-[#1B64DA]")}
               >
-                <Plus className="size-3.5" />
+                <Plus className="size-4" />
                 항목 추가
               </button>
               <button
@@ -1413,7 +1391,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
                 onClick={() => setTsvOpen(true)}
                 className={cn(
                   SMALL_BTN,
-                  "bg-white text-[#4E5968] ring-1 ring-[#E5E8EB] hover:bg-[#F2F4F6]",
+                  "bg-[#E5E8EB] text-[#4E5968] hover:bg-[#D1D6DB]",
                 )}
               >
                 시트 붙여넣기(TSV)
@@ -1423,8 +1401,11 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
         ) : null}
 
         {tableRows.length > 0 ? (
-          <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-[#E5E8EB] bg-white">
-            <table className="w-full min-w-[780px] table-fixed border-separate border-spacing-0 text-[12px]">
+          <div className="min-h-0 flex-1 overflow-auto rounded-xl bg-white">
+            <table
+              className="w-full min-w-[780px] table-fixed text-[12px]"
+              style={{ borderCollapse: "separate", borderSpacing: 0 }}
+            >
               <colgroup>
                 <col style={{ width: 88 }} />
                 <col style={{ width: 84 }} />
@@ -1432,36 +1413,21 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
                 <col style={{ width: 48 }} />
                 <col style={{ width: 180 }} />
                 <col style={{ width: 190 }} />
-                {editMode ? <col style={{ width: 56 }} /> : null}
+                {editMode ? <col style={{ width: 80 }} /> : null}
               </colgroup>
-              <thead className="sticky top-0 z-10">
+              <thead>
                 <tr>
-                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
-                    영역
-                  </th>
-                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
-                    시간
-                  </th>
-                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
-                    항목
-                  </th>
-                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-1.5 py-2 text-center text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
-                    진행
-                  </th>
-                  <th className="sticky top-0 border-r border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]">
-                    업무 관련 링크
-                  </th>
-                  <th
-                    className={cn(
-                      "sticky top-0 border-b border-[#E5E8EB] bg-[#F7F8FA] px-2.5 py-2 text-left text-[11px] font-bold whitespace-nowrap text-[#4E5968]",
-                      editMode && "border-r",
-                    )}
-                  >
+                  <th className={HEAD_CELL}>영역</th>
+                  <th className={HEAD_CELL}>시간</th>
+                  <th className={HEAD_CELL}>항목</th>
+                  <th className={cn(HEAD_CELL, "text-center")}>진행</th>
+                  <th className={HEAD_CELL}>업무 관련 링크</th>
+                  <th className={editMode ? HEAD_CELL : HEAD_CELL_LAST}>
                     비고 · 복사문구
                   </th>
                   {editMode ? (
                     <th
-                      className="sticky top-0 border-b border-[#E5E8EB] bg-[#F7F8FA] px-1.5 py-2 text-center text-[11px] font-bold whitespace-nowrap text-[#4E5968]"
+                      className={cn(HEAD_CELL_LAST, "text-center")}
                       aria-label="편집"
                     />
                   ) : null}
@@ -1474,7 +1440,7 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
                       <tr key={row.item.id}>
                         <td
                           colSpan={columnCount}
-                          className="border-b border-[#EEF1F5] bg-[#F8FBFF] p-2.5"
+                          className="bg-[#F8FBFF] p-4 shadow-[inset_0_-1px_0_#E5E8EB]"
                         >
                           <ItemForm
                             key={row.item.id}
@@ -1500,7 +1466,6 @@ export function ExamRunbookView({ programId, occurrenceDate, setError }: Props) 
                       copiedUrl={copiedUrl}
                       areaKey={row.areaKey}
                       isAreaStart={row.isAreaStart}
-                      isAreaEnd={row.isAreaEnd}
                       tinted={row.tinted}
                       onToggle={() => void toggleCheck(row.item)}
                       onCopy={() => void copyTemplate(row.item)}
