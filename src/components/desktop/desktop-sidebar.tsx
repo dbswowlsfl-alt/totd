@@ -599,6 +599,7 @@ export function DesktopSidebar({
           <button
             type="button"
             onClick={onToggleSticky}
+            data-sticky-toggle
             aria-pressed={stickyOpen}
             title={stickyOpen ? "메모 숨기기" : "메모 보기"}
             className={cn(
