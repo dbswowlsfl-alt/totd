@@ -91,6 +91,16 @@ export const CHEERS: Cheer[] = [
   { id: "82", src: "/cheers/82.jpg", kind: "person", caption: "얘보고힘내세요누나.." },
   { id: "83", src: "/cheers/83.jpg", kind: "other", caption: "아좌잣!!!!!!" },
   { id: "84", src: "/cheers/84.jpg", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "85", src: "/cheers/85.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "86", src: "/cheers/86.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "87", src: "/cheers/87.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "88", src: "/cheers/88.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "89", src: "/cheers/89.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "90", src: "/cheers/90.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "91", src: "/cheers/91.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "92", src: "/cheers/92.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "93", src: "/cheers/93.webp", kind: "person", caption: "얘보고힘내세요누나.." },
+  { id: "94", src: "/cheers/94.webp", kind: "person", caption: "얘보고힘내세요누나.." },
 ];
 
 /** 기본 번들만. 설정 라이브러리는 pickFromLibrary 사용 */
