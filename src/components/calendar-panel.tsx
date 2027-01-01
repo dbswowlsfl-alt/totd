@@ -1705,7 +1705,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
             key="month-calendar"
             className="totd-zoom flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:overflow-hidden"
           >
-            <div className="flex min-h-0 flex-col pb-2 lg:overflow-y-auto lg:pr-1">
+            <div className="flex shrink-0 flex-col pb-2 lg:min-h-0 lg:shrink lg:overflow-y-auto lg:pr-1">
               <div className="shrink-0 px-4 pb-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
@@ -2066,7 +2066,7 @@ export function CalendarPanel({ setError, wide = false }: Props) {
 
             </div>
 
-            <aside className="shrink-0 shadow-[inset_0_1px_0_var(--totd-gray-200)] lg:min-h-0 lg:overflow-y-auto lg:shadow-[inset_1px_0_0_var(--totd-gray-200)]">
+            <aside className="mt-2 shrink-0 bg-[var(--background)] shadow-[inset_0_1px_0_var(--totd-gray-200)] lg:mt-0 lg:min-h-0 lg:overflow-y-auto lg:bg-transparent lg:shadow-[inset_1px_0_0_var(--totd-gray-200)]">
               <CalendarSidePanel
                 selected={selected}
                 selectedEvents={selectedEvents}

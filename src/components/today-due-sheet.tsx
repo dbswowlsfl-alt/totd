@@ -694,23 +694,23 @@ export function TodayDueSheet({
     const hasSched = Boolean(task.scheduledDate);
     const hasDue = Boolean(task.dueDate);
     const rowTone = checked
-      ? "bg-[var(--totd-gray-100)]/85 text-[#9AA3AE] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.04]"
+      ? "bg-[var(--totd-gray-100)]/85 text-[var(--totd-muted)] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.04]"
       : overdue
-        ? "bg-[var(--totd-soft)] hover:bg-[var(--totd-accent-soft)] ring-1 ring-[var(--totd-accent)]/15 dark:bg-[var(--totd-accent)]/18"
+        ? "bg-[var(--totd-soft)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/18"
         : hasSched
           ? "bg-[var(--totd-accent-soft)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/16"
           : hasDue
             ? "bg-[var(--totd-soft)] hover:bg-[var(--totd-soft)] dark:bg-[var(--totd-accent)]/14"
-            : "bg-[#ECF9F3] hover:bg-[#E0F4EB] dark:bg-[#10B981]/14";
+            : "bg-[var(--totd-good-soft)] hover:bg-[var(--totd-good-soft-2)]";
     const accentDot = checked
-      ? "bg-[#C4CAD2]"
+      ? "bg-[var(--totd-gray-400)]"
       : overdue
         ? "bg-[var(--totd-accent)]"
         : hasSched
           ? "bg-[var(--totd-accent)]/80"
           : hasDue
             ? "bg-[var(--totd-accent)]"
-            : "bg-[#22956C]";
+            : "bg-[var(--totd-good-ink)]";
 
     if (isEditing) {
       return (
@@ -719,7 +719,7 @@ export function TodayDueSheet({
           ref={(node) => {
             node?.scrollIntoView({ block: "nearest", behavior: "smooth" });
           }}
-          className="space-y-1 rounded-[8px] bg-[var(--totd-accent-wash-2)] px-2 py-1.5 ring-1 ring-[var(--totd-accent)]/25"
+          className="space-y-1 rounded-[8px] bg-[var(--totd-accent-wash-2)] px-2 py-2"
         >
           <div className="flex items-center gap-1">
             <Input
@@ -751,7 +751,7 @@ export function TodayDueSheet({
             <button
               type="button"
               onClick={cancelEditTask}
-              className="grid size-6 shrink-0 place-items-center rounded-md text-[#8B95A1] hover:bg-white"
+              className="grid size-6 shrink-0 place-items-center rounded-md text-[var(--totd-muted)] hover:bg-white"
               aria-label="취소"
               title="취소"
             >
@@ -759,7 +759,7 @@ export function TodayDueSheet({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] font-bold text-[var(--totd-accent-ink)]">일시</span>
+            <span className="text-[11px] font-semibold text-[var(--totd-accent-ink)]">일시</span>
             <Input
               type="date"
               value={editScheduledDate}
@@ -770,7 +770,7 @@ export function TodayDueSheet({
                   setEditScheduledEndTime("");
                 }
               }}
-              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none"
+              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[11px] tabular-nums shadow-none"
             />
             <Input
               type="time"
@@ -778,20 +778,20 @@ export function TodayDueSheet({
               disabled={!editScheduledDate}
               onChange={(e) => setEditScheduledTime(e.target.value)}
               step={60}
-              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[11px] tabular-nums shadow-none disabled:opacity-45"
             />
-            <span className="text-[10px] text-[var(--totd-accent-ink)]">~</span>
+            <span className="text-[11px] text-[var(--totd-accent-ink)]">~</span>
             <Input
               type="time"
               value={editScheduledEndTime}
               disabled={!editScheduledTime}
               onChange={(e) => setEditScheduledEndTime(e.target.value)}
               step={60}
-              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[11px] tabular-nums shadow-none disabled:opacity-45"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1">
-            <span className="text-[10px] font-bold text-[var(--totd-blue-press)]">마감</span>
+            <span className="text-[11px] font-semibold text-[var(--totd-blue-press)]">마감</span>
             <Input
               type="date"
               value={editDueDate}
@@ -799,7 +799,7 @@ export function TodayDueSheet({
                 setEditDueDate(e.target.value);
                 if (!e.target.value) setEditDueTime("");
               }}
-              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none"
+              className="h-6 w-[7.6rem] rounded-md border-0 bg-white px-1 text-[11px] tabular-nums shadow-none"
             />
             <Input
               type="time"
@@ -807,7 +807,7 @@ export function TodayDueSheet({
               disabled={!editDueDate}
               onChange={(e) => setEditDueTime(e.target.value)}
               step={60}
-              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[10px] tabular-nums shadow-none disabled:opacity-45"
+              className="h-6 w-[5.2rem] rounded-md border-0 bg-white px-1 text-[11px] tabular-nums shadow-none disabled:opacity-45"
             />
           </div>
         </li>
@@ -853,14 +853,14 @@ export function TodayDueSheet({
           setDropTaskHover(null);
         }}
         className={cn(
-          "flex items-center gap-1.5 rounded-[6px] px-2 py-1.5 transition-all",
+          "flex items-center gap-2 rounded-[6px] px-2 py-2 transition-all",
           rowTone,
           isDragging && "opacity-45",
           isDropTarget && "ring-2 ring-[var(--totd-accent)]",
         )}
       >
         <span
-          className="shrink-0 cursor-grab text-[#B0B8C1] active:cursor-grabbing"
+          className="shrink-0 cursor-grab text-[var(--totd-muted)] active:cursor-grabbing"
           title="드래그해서 다른 날짜로 이동하거나 순서 변경"
           aria-hidden
         >
@@ -872,7 +872,7 @@ export function TodayDueSheet({
           onClick={() => void handleToggleDone(task)}
           aria-pressed={checked}
           title={checked ? "클릭해서 미완료로 변경" : "클릭해서 완료 처리"}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
         >
           <span
             className={cn("h-3 w-[3px] shrink-0 rounded-full", accentDot)}
@@ -882,16 +882,16 @@ export function TodayDueSheet({
             className={cn(
               "min-w-0 flex-1 truncate text-[12px] font-medium leading-tight",
               checked
-                ? "text-[#9AA3AE] line-through decoration-[#B8C0CC]"
-                : "text-[#191F28]",
+                ? "text-[var(--totd-muted)] line-through decoration-[var(--totd-gray-400)]"
+                : "text-[var(--foreground)]",
             )}
           >
             {task.title}
           </span>
           {task.scheduledDate || task.dueDate ? (
-            <span className="flex shrink-0 items-center gap-1 text-[9.5px]">
+            <span className="flex shrink-0 items-center gap-1 text-[11px]">
               {task.scheduledDate ? (
-                <span className="inline-flex items-center gap-0.5 rounded-[4px] bg-white/75 px-1.5 py-0.5 font-semibold tabular-nums text-[var(--totd-accent-ink)] dark:bg-black/20">
+                <span className="inline-flex items-center gap-1 rounded-[4px] bg-white/75 px-2 py-1 font-semibold tabular-nums text-[var(--totd-accent-ink)] dark:bg-black/20">
                   <Clock className="size-2.5" />
                   {task.scheduledDate === contextDate
                     ? formatTaskSchedTime(task) || "일시"
@@ -901,9 +901,9 @@ export function TodayDueSheet({
               {task.dueDate ? (
                 <span
                   className={cn(
-                    "rounded-[4px] px-1.5 py-0.5 tabular-nums",
+                    "rounded-[4px] px-2 py-1 tabular-nums",
                     checked
-                      ? "bg-black/[0.04] font-medium text-[#9AA3AE]"
+                      ? "bg-black/[0.04] font-medium text-[var(--totd-muted)]"
                       : overdue
                         ? "bg-[var(--totd-accent)]/[0.12] font-semibold text-[var(--totd-accent-ink)] dark:bg-[var(--totd-accent)]/20 dark:text-[var(--totd-accent-light)]"
                         : "bg-white/80 font-medium text-[var(--totd-accent-ink)] dark:bg-black/20 dark:text-[var(--totd-accent-light)]",
@@ -923,7 +923,7 @@ export function TodayDueSheet({
           type="button"
           disabled={saving}
           onClick={() => startEditTask(task)}
-          className="grid size-5 shrink-0 place-items-center rounded-[5px] text-[#B0B8C1] hover:bg-white/80 hover:text-[var(--totd-accent)]"
+          className="grid size-5 shrink-0 place-items-center rounded-[5px] text-[var(--totd-muted)] hover:bg-white/80 hover:text-[var(--totd-accent)]"
           aria-label="할 일 수정"
           title="수정"
         >
@@ -936,7 +936,7 @@ export function TodayDueSheet({
   if (!open) return null;
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#191F28]/35 p-3">
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-3">
       <button
         type="button"
         className="absolute inset-0 cursor-default"
@@ -944,22 +944,22 @@ export function TodayDueSheet({
         onClick={onClose}
       />
       <div
-        className="relative z-[1] flex max-h-[min(88%,680px)] min-h-0 w-full max-w-[520px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.22)] ring-1 ring-black/[0.06]"
+        className="relative z-[1] flex max-h-[min(88%,680px)] min-h-0 w-full max-w-[520px] flex-col overflow-hidden rounded-[24px] bg-white shadow-[0_16px_48px_rgba(25,31,40,0.22)]"
         role="dialog"
         aria-modal="true"
         aria-label="미니 캘린더"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-3 pb-2">
           <div className="min-w-0">
-            <p className="text-[15px] font-bold text-[#191F28]">미니 캘린더</p>
-            <p className="mt-0.5 text-[11px] text-[#8B95A1]">
+            <p className="text-[15px] font-semibold text-[var(--foreground)]">미니 캘린더</p>
+            <p className="mt-1 text-[11px] text-[var(--totd-muted)]">
               {sheetMode === "list" && FEATURE_DIARY_MINI_LIST
                 ? "연필로 수정 · 클릭으로 완료 · 날짜 탭하면 그 날로 이동"
                 : "연필로 수정 · 클릭 완료 · 드래그로 날짜·순서 이동"}
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
-            <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-0.5">
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-1">
               {(
                 [
                   { id: "calendar", label: "달력형", icon: CalendarDays },
@@ -979,8 +979,8 @@ export function TodayDueSheet({
                     className={cn(
                       "grid size-7 place-items-center rounded-[9px] transition-colors",
                       active
-                        ? "bg-white text-[#191F28] shadow-xs"
-                        : "text-[#8B95A1] hover:text-[#4E5968]",
+                        ? "bg-white text-[var(--foreground)] shadow-xs"
+                        : "text-[var(--totd-muted)] hover:text-[var(--totd-gray-700)]",
                     )}
                   >
                     <Icon className="size-3.5" />
@@ -992,7 +992,7 @@ export function TodayDueSheet({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
+              className="text-[var(--totd-muted)] hover:bg-[var(--totd-gray-100)]"
               onClick={onClose}
               aria-label="시트 닫기"
             >
@@ -1002,29 +1002,29 @@ export function TodayDueSheet({
         </div>
 
         {toast ? (
-          <div className="mx-4 mb-2 rounded-xl bg-[var(--totd-soft)] px-3 py-1.5 text-center text-[11px] font-bold text-[var(--totd-blue-press)]">
+          <div className="mx-4 mb-2 rounded-xl bg-[var(--totd-soft)] px-3 py-2 text-center text-[11px] font-semibold text-[var(--totd-blue-press)]">
             {toast}
           </div>
         ) : null}
 
-        <div className="flex shrink-0 items-center justify-between gap-1.5 px-4 pb-2">
-          <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2">
+          <div className="flex items-center gap-1">
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-7 text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
+              className="size-7 text-[var(--totd-muted)] hover:bg-[var(--totd-gray-100)]"
               onClick={() => shiftPeriod(-1)}
               aria-label={isWeekScope ? "이전 주" : "이전 달"}
             >
               <ChevronLeft className="size-4" />
             </Button>
-            <p className="px-1 text-[13px] font-bold tabular-nums text-[#191F28]">
+            <p className="px-1 text-[13px] font-semibold tabular-nums text-[var(--foreground)]">
               {isWeekScope
                 ? weekRangeLabel(weekDates)
                 : monthLabel(cursor.year, cursor.month)}
               {loading ? (
-                <span className="ml-1.5 text-[11px] font-medium text-[#B0B8C1]">
+                <span className="ml-2 text-[11px] font-medium text-[var(--totd-muted)]">
                   불러오는 중
                 </span>
               ) : null}
@@ -1033,7 +1033,7 @@ export function TodayDueSheet({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-7 text-[#8B95A1] hover:bg-[var(--totd-gray-100)]"
+              className="size-7 text-[var(--totd-muted)] hover:bg-[var(--totd-gray-100)]"
               onClick={() => shiftPeriod(1)}
               aria-label={isWeekScope ? "다음 주" : "다음 달"}
             >
@@ -1041,18 +1041,18 @@ export function TodayDueSheet({
             </Button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {!activeScopeDates.includes(today) ? (
               <button
                 type="button"
                 onClick={jumpToToday}
-                className="rounded-lg bg-[var(--totd-soft)] px-2 py-1 text-[11px] font-bold text-[var(--totd-blue-press)] hover:bg-[var(--totd-accent-soft)]"
+                className="rounded-lg bg-[var(--totd-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--totd-blue-press)] hover:bg-[var(--totd-accent-soft)]"
               >
                 오늘
               </button>
             ) : null}
             {FEATURE_CALENDAR_WEEK_VIEW ? (
-              <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-0.5">
+              <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-1">
                 {(
                   [
                     { id: "month", label: "월" },
@@ -1065,10 +1065,10 @@ export function TodayDueSheet({
                     onClick={() => setCalScope(opt.id)}
                     aria-pressed={calScope === opt.id}
                     className={cn(
-                      "rounded-[9px] px-2.5 py-0.5 text-[11px] font-bold transition-colors",
+                      "rounded-[9px] px-3 py-1 text-[11px] font-semibold transition-colors",
                       calScope === opt.id
-                        ? "bg-white text-[#191F28] shadow-xs"
-                        : "text-[#8B95A1] hover:text-[#4E5968]",
+                        ? "bg-white text-[var(--foreground)] shadow-xs"
+                        : "text-[var(--totd-muted)] hover:text-[var(--totd-gray-700)]",
                     )}
                   >
                     {opt.label}
@@ -1083,7 +1083,7 @@ export function TodayDueSheet({
           {sheetMode === "calendar" ? (
             <>
               {isWeekScope ? (
-                <div className="grid grid-cols-7 border-b border-[var(--totd-border)]/70 pb-1.5">
+                <div className="grid grid-cols-7 shadow-[inset_0_-1px_0_var(--totd-gray-200)] pb-2">
                   {weekDates.map((date, idx) => {
                     const stat = cellStats.get(date);
                     const hasSched = (stat?.sched ?? 0) > 0;
@@ -1122,18 +1122,18 @@ export function TodayDueSheet({
                         className={cn(
                           "group flex flex-col items-center rounded-xl py-1 transition-colors active:scale-95",
                           isDropHover
-                            ? "bg-[var(--totd-soft)] ring-1 ring-[var(--totd-accent)]"
+                            ? "bg-[var(--totd-accent-soft)]"
                             : "hover:bg-[var(--totd-gray-50)]",
                         )}
                       >
                         <span
                           className={cn(
-                            "text-[10px] font-semibold leading-none",
+                            "text-[11px] font-semibold leading-none",
                             isSun
-                              ? "text-[#F04452] dark:text-[#FF6B78]"
+                              ? "text-[var(--totd-danger-ink)]"
                               : isSat
                                 ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                : "text-[#8B95A1]",
+                                : "text-[var(--totd-muted)]",
                           )}
                         >
                           {WEEKDAYS[idx]}
@@ -1142,32 +1142,32 @@ export function TodayDueSheet({
                           className={cn(
                             "mt-1 grid size-[26px] place-items-center rounded-full text-[12.5px] leading-none tabular-nums transition-colors",
                             isDropHover || isPeek
-                              ? "bg-[var(--totd-accent)] font-bold text-white"
+                              ? "bg-[var(--totd-accent)] font-semibold text-white"
                               : isToday
-                                ? "bg-[var(--totd-soft)] font-extrabold text-[var(--totd-blue-press)]"
+                                ? "bg-[var(--totd-soft)] font-semibold text-[var(--totd-blue-press)]"
                                 : hasMark
                                   ? cn(
-                                      "font-bold",
+                                      "font-semibold",
                                       isSun
-                                        ? "text-[#F04452] dark:text-[#FF6B78]"
+                                        ? "text-[var(--totd-danger-ink)]"
                                         : isSat
                                           ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                          : "text-[#191F28]",
+                                          : "text-[var(--foreground)]",
                                     )
                                   : cn(
                                       "font-medium",
                                       isSun
-                                        ? "text-[#F04452] dark:text-[#FF6B78]"
+                                        ? "text-[var(--totd-danger-ink)]"
                                         : isSat
                                           ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                          : "text-[#4E5968]",
+                                          : "text-[var(--totd-gray-700)]",
                                     ),
                           )}
                         >
                           {Number(date.slice(8))}
                         </span>
                         <span
-                          className="mt-1 flex h-[4px] items-center justify-center gap-0.5"
+                          className="mt-1 flex h-[4px] items-center justify-center gap-1"
                           aria-hidden
                         >
                           {hasSched ? (
@@ -1177,7 +1177,7 @@ export function TodayDueSheet({
                             <span className="size-[3.5px] rounded-full bg-[var(--totd-accent)]" />
                           ) : null}
                           {!hasSched && !hasDue && hasPlain ? (
-                            <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
+                            <span className="size-[3.5px] rounded-full bg-[var(--totd-muted)]" />
                           ) : null}
                         </span>
                       </button>
@@ -1185,17 +1185,17 @@ export function TodayDueSheet({
                   })}
                 </div>
               ) : (
-                <div className="border-b border-[var(--totd-border)]/70 pb-1.5">
-                  <div className="grid grid-cols-7 pb-1 text-center text-[10px] font-semibold">
+                <div className="shadow-[inset_0_-1px_0_var(--totd-gray-200)] pb-2">
+                  <div className="grid grid-cols-7 pb-1 text-center text-[11px] font-semibold">
                     {WEEKDAYS.map((day, idx) => (
                       <div
                         key={day}
                         className={cn(
                           idx === 0
-                            ? "text-[#F04452] dark:text-[#FF6B78]"
+                            ? "text-[var(--totd-danger-ink)]"
                             : idx === 6
                               ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                              : "text-[#8B95A1]",
+                              : "text-[var(--totd-muted)]",
                         )}
                       >
                         {day}
@@ -1251,7 +1251,7 @@ export function TodayDueSheet({
                           className={cn(
                             "relative flex h-[30px] flex-col items-center justify-center rounded-lg transition-colors active:scale-95",
                             isDropHover
-                              ? "bg-[var(--totd-soft)] ring-1 ring-[var(--totd-accent)]"
+                              ? "bg-[var(--totd-accent-soft)]"
                               : "hover:bg-[var(--totd-gray-50)]",
                           )}
                         >
@@ -1259,32 +1259,32 @@ export function TodayDueSheet({
                             className={cn(
                               "grid size-[22px] place-items-center rounded-full text-[12px] leading-none tabular-nums transition-colors",
                               isDropHover || isPeek
-                                ? "bg-[var(--totd-accent)] font-bold text-white"
+                                ? "bg-[var(--totd-accent)] font-semibold text-white"
                                 : isToday
-                                  ? "bg-[var(--totd-soft)] font-extrabold text-[var(--totd-blue-press)]"
+                                  ? "bg-[var(--totd-soft)] font-semibold text-[var(--totd-blue-press)]"
                                   : hasMark
                                     ? cn(
-                                        "font-bold",
+                                        "font-semibold",
                                         isSun
-                                          ? "text-[#F04452] dark:text-[#FF6B78]"
+                                          ? "text-[var(--totd-danger-ink)]"
                                           : isSat
                                             ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                            : "text-[#191F28]",
+                                            : "text-[var(--foreground)]",
                                       )
                                     : cn(
                                         "font-medium",
                                         isSun
-                                          ? "text-[#F04452] dark:text-[#FF6B78]"
+                                          ? "text-[var(--totd-danger-ink)]"
                                           : isSat
                                             ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                            : "text-[#4E5968]",
+                                            : "text-[var(--totd-gray-700)]",
                                       ),
                             )}
                           >
                             {Number(date.slice(8))}
                           </span>
                           <span
-                            className="mt-0.5 flex h-[4px] items-center justify-center gap-0.5"
+                            className="mt-1 flex h-[4px] items-center justify-center gap-1"
                             aria-hidden
                           >
                             {hasSched ? (
@@ -1294,7 +1294,7 @@ export function TodayDueSheet({
                               <span className="size-[3.5px] rounded-full bg-[var(--totd-accent)]" />
                             ) : null}
                             {!hasSched && !hasDue && hasPlain ? (
-                              <span className="size-[3.5px] rounded-full bg-[#8B95A1]" />
+                              <span className="size-[3.5px] rounded-full bg-[var(--totd-muted)]" />
                             ) : null}
                           </span>
                         </button>
@@ -1304,7 +1304,7 @@ export function TodayDueSheet({
                 </div>
               )}
 
-              <div className="mt-1.5 flex items-center justify-end gap-2.5 text-[10px] text-[#8B95A1]">
+              <div className="mt-2 flex items-center justify-end gap-3 text-[11px] text-[var(--totd-muted)]">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-1.5 rounded-full bg-[var(--totd-accent)]" /> 일시
                 </span>
@@ -1312,17 +1312,17 @@ export function TodayDueSheet({
                   <span className="size-1.5 rounded-full bg-[var(--totd-accent)]" /> 마감
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="size-1.5 rounded-full bg-[#8B95A1]" /> 할 일
+                  <span className="size-1.5 rounded-full bg-[var(--totd-muted)]" /> 할 일
                 </span>
               </div>
 
-              <div className="mt-2 space-y-2 rounded-2xl bg-[var(--totd-gray-50)] px-2.5 py-2.5">
+              <div className="mt-2 space-y-2 rounded-2xl bg-[var(--totd-gray-50)] px-3 py-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[12px] font-bold text-[#191F28]">
+                  <p className="text-[12px] font-semibold text-[var(--foreground)]">
                     {shortDate(peekDate)} ({weekdayOf(peekDate)})
                   </p>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-medium text-[#8B95A1]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-[var(--totd-muted)]">
                       드래그로 날짜 이동
                     </span>
                     <button
@@ -1330,9 +1330,9 @@ export function TodayDueSheet({
                       onClick={() => setQuickAddOpen((v) => !v)}
                       aria-expanded={quickAddOpen}
                       className={cn(
-                        "inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-bold transition-colors",
+                        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors",
                         quickAddOpen
-                          ? "bg-[#191F28] text-white"
+                          ? "bg-[var(--foreground)] text-[var(--background)]"
                           : "bg-[var(--totd-soft)] text-[var(--totd-blue-press)] hover:bg-[var(--totd-accent-soft)]",
                       )}
                     >
@@ -1344,7 +1344,7 @@ export function TodayDueSheet({
 
                 {quickAddOpen ? (
                   <form
-                    className="space-y-1.5 rounded-xl bg-white p-2 ring-1 ring-[var(--totd-accent)]/20"
+                    className="space-y-2 rounded-xl bg-white p-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (quickShortcutMatch) {
@@ -1358,15 +1358,15 @@ export function TodayDueSheet({
                       <button
                         type="button"
                         onClick={applyQuickShortcut}
-                        className="flex w-full items-center gap-1.5 rounded-lg bg-[var(--totd-soft)] px-2 py-1 text-left text-[11px]"
+                        className="flex w-full items-center gap-2 rounded-lg bg-[var(--totd-soft)] px-2 py-1 text-left text-[11px]"
                       >
-                        <span className="rounded bg-white px-1 py-0.5 text-[9px] font-bold text-[var(--totd-accent)]">
+                        <span className="rounded bg-white px-1 py-1 text-[11px] font-semibold text-[var(--totd-accent)]">
                           단축어
                         </span>
-                        <span className="truncate font-semibold text-[#191F28]">
+                        <span className="truncate font-semibold text-[var(--foreground)]">
                           {quickShortcutMatch.shortcut.replacement}
                         </span>
-                        <span className="ml-auto text-[10px] font-semibold text-[var(--totd-accent)]">
+                        <span className="ml-auto text-[11px] font-semibold text-[var(--totd-accent)]">
                           Enter
                         </span>
                       </button>
@@ -1388,7 +1388,7 @@ export function TodayDueSheet({
                           "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
                           quickModeSched
                             ? "bg-[var(--totd-accent)] text-white"
-                            : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
+                            : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
                         )}
                       >
                         <Clock className="size-3.5" />
@@ -1409,7 +1409,7 @@ export function TodayDueSheet({
                           "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
                           quickModeDue
                             ? "bg-[var(--totd-accent)] text-white"
-                            : "bg-[var(--totd-gray-100)] text-[#8B95A1]",
+                            : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
                         )}
                       >
                         <Flag className="size-3.5" />
@@ -1428,7 +1428,7 @@ export function TodayDueSheet({
                           }
                         }}
                         placeholder={`${shortDate(peekDate)} 업무 입력`}
-                        className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-[var(--totd-gray-100)] px-2.5 text-[12px] shadow-none"
+                        className="h-8 min-w-0 flex-1 rounded-lg border-0 bg-[var(--totd-gray-100)] px-3 text-[12px] shadow-none"
                       />
                       <Button
                         type="submit"
@@ -1441,8 +1441,8 @@ export function TodayDueSheet({
                       </Button>
                     </div>
                     {quickModeSched || quickModeDue ? (
-                      <div className="flex flex-wrap items-center gap-1.5 px-0.5 text-[11px]">
-                        <span className="font-semibold text-[#6B7684]">
+                      <div className="flex flex-wrap items-center gap-2 px-1 text-[11px]">
+                        <span className="font-semibold text-[var(--totd-muted)]">
                           {quickModeSched && quickModeDue
                             ? "일시·마감 시각"
                             : quickModeSched
@@ -1461,7 +1461,7 @@ export function TodayDueSheet({
                         />
                         {quickModeSched ? (
                           <>
-                            <span className="font-bold text-[var(--totd-accent-ink)]">~</span>
+                            <span className="font-semibold text-[var(--totd-accent-ink)]">~</span>
                             <Input
                               type="time"
                               value={quickEndTime}
@@ -1479,11 +1479,11 @@ export function TodayDueSheet({
                 ) : null}
 
                 <div>
-                  <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                  <p className="text-[11px] font-semibold tracking-wide text-[var(--totd-muted)]">
                     이날 할 일 · 일시 · 마감 ({peekTasks.length})
                   </p>
                   {peekTasks.length === 0 ? (
-                    <p className="mt-1 rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] text-[#B0B8C1]">
+                    <p className="mt-1 rounded-lg bg-white/80 px-3 py-2 text-[11px] text-[var(--totd-muted)]">
                       등록된 업무가 없어요
                     </p>
                   ) : (
@@ -1497,7 +1497,7 @@ export function TodayDueSheet({
 
                 {overdueBeforePeek.length > 0 ? (
                   <div>
-                    <p className="text-[10px] font-bold tracking-wide text-[var(--totd-blue-press)]">
+                    <p className="text-[11px] font-semibold tracking-wide text-[var(--totd-blue-press)]">
                       이전 미완료 마감 ({overdueBeforePeek.length})
                     </p>
                     <ul className="mt-1 space-y-1">
@@ -1513,20 +1513,20 @@ export function TodayDueSheet({
                 ) : null}
 
                 <div>
-                  <p className="text-[10px] font-bold tracking-wide text-[#8B95A1]">
+                  <p className="text-[11px] font-semibold tracking-wide text-[var(--totd-muted)]">
                     이날 근무 · 일정
                   </p>
                   {peekEvents.length === 0 ? (
-                    <p className="mt-0.5 text-[11px] text-[#B0B8C1]">일정 없어요</p>
+                    <p className="mt-1 text-[11px] text-[var(--totd-muted)]">일정 없어요</p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {peekEvents.map((event) => (
                         <li
                           key={event.id}
-                          className="truncate rounded-lg bg-white px-2.5 py-1.5 text-[11.5px] font-medium text-[#191F28]"
+                          className="truncate rounded-lg bg-white px-3 py-2 text-[11.5px] font-medium text-[var(--foreground)]"
                         >
                           {event.startTime ? (
-                            <span className="mr-1.5 tabular-nums text-[#8B95A1]">
+                            <span className="mr-2 tabular-nums text-[var(--totd-muted)]">
                               {formatHm(event.startTime)}
                             </span>
                           ) : null}
@@ -1540,10 +1540,10 @@ export function TodayDueSheet({
             </>
           ) : FEATURE_DIARY_MINI_LIST ? (
             /* 다이어리 스타일 리스트: 왼쪽 날짜 쭉 나열 + 오른쪽 할 일·일정 블럭 (드래그 이동 제거) */
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {/* 1줄 빠른 필터 바 */}
               <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-0.5">
+                <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-1">
                   {(
                     [
                       { id: "all", label: "전체" },
@@ -1556,10 +1556,10 @@ export function TodayDueSheet({
                       type="button"
                       onClick={() => setListFilter(chip.id)}
                       className={cn(
-                        "rounded-[9px] px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        "rounded-[9px] px-3 py-1 text-[11px] font-semibold transition-colors",
                         listFilter === chip.id
-                          ? "bg-white text-[#191F28] shadow-xs"
-                          : "text-[#8B95A1] hover:text-[#4E5968]",
+                          ? "bg-white text-[var(--foreground)] shadow-xs"
+                          : "text-[var(--totd-muted)] hover:text-[var(--totd-gray-700)]",
                       )}
                     >
                       {chip.label}
@@ -1570,10 +1570,10 @@ export function TodayDueSheet({
                   type="button"
                   onClick={() => setOpenOnly((v) => !v)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    "rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
                     openOnly
                       ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
-                      : "bg-[var(--totd-gray-100)] text-[#6B7684]",
+                      : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
                   )}
                 >
                   {openOnly ? "미완료만" : "완료 포함"}
@@ -1582,13 +1582,13 @@ export function TodayDueSheet({
 
               {/* 지난 마감 1줄 접이식 배너 (드래그 없음) */}
               {listGroups.overdue.length > 0 ? (
-                <div className="rounded-xl bg-[var(--totd-accent-wash-2)] px-2.5 py-1.5 ring-1 ring-[var(--totd-accent-border)]">
+                <div className="rounded-xl bg-[var(--totd-accent-wash-2)] px-3 py-2">
                   <button
                     type="button"
                     onClick={() => setOverdueExpanded((v) => !v)}
                     className="flex w-full items-center justify-between text-left"
                   >
-                    <span className="text-[11px] font-bold text-[var(--totd-blue-press)]">
+                    <span className="text-[11px] font-semibold text-[var(--totd-blue-press)]">
                       지난 미완료 마감 {listGroups.overdue.length}건
                     </span>
                     <ChevronDown
@@ -1599,7 +1599,7 @@ export function TodayDueSheet({
                     />
                   </button>
                   {overdueExpanded ? (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    <div className="mt-2 flex flex-wrap items-center gap-1">
                       {listGroups.overdue.map((task) => {
                         const checked = task.status === "done";
                         return (
@@ -1617,13 +1617,13 @@ export function TodayDueSheet({
                             className={cn(
                               "inline-flex max-w-full items-center gap-1 rounded-[5px] px-2 py-[3px] text-left text-[11.5px] leading-[16px] font-medium transition-colors active:scale-[0.98]",
                               checked
-                                ? "bg-[var(--totd-gray-100)] text-[#9AA3AE] line-through decoration-[#B8C0CC] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.05] dark:text-[#66707E]"
+                                ? "bg-[var(--totd-gray-100)] text-[var(--totd-muted)] line-through decoration-[var(--totd-gray-400)] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.05]"
                                 : "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/22 dark:text-[var(--totd-accent-light)]",
                             )}
                           >
                             <span className="truncate">{task.title}</span>
                             {task.dueDate ? (
-                              <span className="shrink-0 text-[9.5px] leading-none font-semibold tabular-nums opacity-75">
+                              <span className="shrink-0 text-[11px] leading-none font-semibold tabular-nums opacity-75">
                                 {shortDate(task.dueDate)} 마감
                               </span>
                             ) : null}
@@ -1636,7 +1636,7 @@ export function TodayDueSheet({
               ) : null}
 
               {/* 다이어리 본문: 왼편 얇은 날짜 레일 + 오른편 슬림 할 일·일정 바 */}
-              <div className="overflow-hidden rounded-2xl border border-[#EEF0F3] bg-white divide-y divide-[var(--totd-border)]">
+              <div className="flex flex-col gap-px overflow-hidden rounded-2xl bg-[var(--totd-gray-100)]">
                 {listGroups.diaryRows.map((row) => {
                   const isToday = row.date === today;
                   const isAnchor = row.date === agendaScrollAnchorDate;
@@ -1651,7 +1651,7 @@ export function TodayDueSheet({
                       key={`diary-${row.date}`}
                       ref={isAnchor ? todayAnchorRef : undefined}
                       className={cn(
-                        "flex items-stretch transition-colors",
+                        "flex items-stretch bg-[var(--card)] transition-colors",
                         isToday && "bg-[var(--totd-accent-wash)]",
                       )}
                     >
@@ -1664,40 +1664,39 @@ export function TodayDueSheet({
                         }}
                         title="달력에서 이날 보기"
                         className={cn(
-                          "flex w-[50px] shrink-0 items-center justify-center gap-1 border-r border-[var(--totd-border)] px-1.5 py-1.5 transition-colors hover:bg-[var(--totd-gray-50)]",
-                          isToday && "border-r-[var(--totd-accent-border)]",
+                          "flex w-[50px] shrink-0 items-center justify-center gap-1 shadow-[inset_-1px_0_0_var(--totd-gray-200)] px-2 py-2 transition-colors hover:bg-[var(--totd-gray-50)]",
                         )}
                       >
                         <span
                           className={cn(
-                            "grid size-[20px] place-items-center rounded-full text-[11.5px] leading-none font-bold tabular-nums",
+                            "grid size-[20px] place-items-center rounded-full text-[11.5px] leading-none font-semibold tabular-nums",
                             isToday
                               ? "bg-[var(--totd-accent)] text-white"
                               : !hasAny
                                 ? isSun
-                                  ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)]/75 dark:text-[var(--totd-accent-light)]/75"
-                                    : "text-[#8B95A1]"
+                                    : "text-[var(--totd-muted)]"
                                 : isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                    : "text-[#191F28]",
+                                    : "text-[var(--foreground)]",
                           )}
                         >
                           {dayNum}
                         </span>
                         <span
                           className={cn(
-                            "text-[10px] font-semibold leading-none",
+                            "text-[11px] font-semibold leading-none",
                             isToday
                               ? "text-[var(--totd-accent)]"
                               : isSun
-                                ? "text-[#F04452]/75 dark:text-[#FF6B78]/75"
+                                ? "text-[var(--totd-danger-ink)]"
                                 : isSat
                                   ? "text-[var(--totd-accent)]/75 dark:text-[var(--totd-accent-light)]/75"
-                                  : "text-[#B0B8C1]",
+                                  : "text-[var(--totd-muted)]",
                           )}
                         >
                           {wLabel}
@@ -1708,7 +1707,7 @@ export function TodayDueSheet({
                       <div className="flex min-w-0 flex-1 flex-col justify-center px-2 py-1">
                         {!hasAny ? (
                           <div className="flex min-h-[20px] items-center justify-between gap-2">
-                            <div className="h-px flex-1 border-b border-dashed border-[#EEF0F3]" />
+                            <div className="h-px flex-1 bg-[var(--totd-gray-200)]" />
                             <button
                               type="button"
                               onClick={() => {
@@ -1717,7 +1716,7 @@ export function TodayDueSheet({
                                 setQuickAddOpen(true);
                               }}
                               aria-label={`${shortDate(row.date)} 할 일 추가`}
-                              className="grid size-4 shrink-0 place-items-center rounded text-[#C4CAD2] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[#4E5968]"
+                              className="grid size-4 shrink-0 place-items-center rounded text-[var(--totd-gray-400)] transition-colors hover:bg-[var(--totd-gray-100)] hover:text-[var(--totd-gray-700)]"
                             >
                               <Plus className="size-3" />
                             </button>
@@ -1733,14 +1732,14 @@ export function TodayDueSheet({
                                 task.scheduledDate === row.date;
                               const dueAtDate = task.dueDate === row.date;
                               const chipTone = checked
-                                ? "bg-[var(--totd-gray-100)] text-[#9AA3AE] line-through decoration-[#B8C0CC] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.05] dark:text-[#66707E]"
+                                ? "bg-[var(--totd-gray-100)] text-[var(--totd-muted)] line-through decoration-[var(--totd-gray-400)] hover:bg-[var(--totd-gray-100)] dark:bg-white/[0.05]"
                                 : overdue
                                   ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/24 dark:text-[var(--totd-accent-light)]"
                                   : schedAtDate
                                     ? "bg-[var(--totd-accent-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/22 dark:text-[var(--totd-accent-light)]"
                                     : dueAtDate
                                       ? "bg-[var(--totd-soft)] text-[var(--totd-accent-ink)] hover:bg-[var(--totd-accent-soft)] dark:bg-[var(--totd-accent)]/18 dark:text-[var(--totd-accent-light)]"
-                                      : "bg-[#E6F7F0] text-[#1D7E5B] hover:bg-[#D8F1E7] dark:bg-[#10B981]/18 dark:text-[#6EE7B7]";
+                                      : "bg-[var(--totd-good-soft)] text-[var(--totd-good-ink)] hover:bg-[var(--totd-good-soft-2)]";
                               const metaText = schedAtDate
                                 ? formatTaskSchedTime(task) || "일시"
                                 : dueAtDate
@@ -1769,7 +1768,7 @@ export function TodayDueSheet({
                                   {metaText ? (
                                     <span
                                       className={cn(
-                                        "shrink-0 text-[9.5px] leading-none font-semibold tabular-nums",
+                                        "shrink-0 text-[11px] leading-none font-semibold tabular-nums",
                                         checked ? "opacity-55" : "opacity-75",
                                       )}
                                     >
@@ -1783,11 +1782,11 @@ export function TodayDueSheet({
                             {row.events.map((ev) => (
                               <span
                                 key={`diary-ev-${ev.id}`}
-                                className="inline-flex max-w-full items-center gap-1 rounded-[5px] bg-[var(--totd-gray-100)] px-2 py-[3px] text-[11px] leading-[16px] font-medium text-[#525D6B] dark:bg-white/[0.07] dark:text-[#B8C0CC]"
+                                className="inline-flex max-w-full items-center gap-1 rounded-[5px] bg-[var(--totd-gray-100)] px-2 py-[3px] text-[11px] leading-[16px] font-medium text-[var(--totd-gray-700)] dark:bg-white/[0.07]"
                               >
                                 <span className="size-1.5 shrink-0 rounded-full bg-[var(--totd-accent)]/80" />
                                 {ev.startTime ? (
-                                  <span className="shrink-0 text-[9.5px] tabular-nums opacity-75">
+                                  <span className="shrink-0 text-[11px] tabular-nums opacity-75">
                                     {formatHm(ev.startTime)}
                                   </span>
                                 ) : null}
@@ -1806,10 +1805,10 @@ export function TodayDueSheet({
             </div>
           ) : FEATURE_AGENDA_MINI_LIST ? (
             /* 안 A: 아젠다·타임라인형 + 빠른 필터(전체/일시/마감) */
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {/* 1줄 빠른 필터 바 */}
               <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-0.5">
+                <div className="inline-flex rounded-xl bg-[var(--totd-gray-100)] p-1">
                   {(
                     [
                       { id: "all", label: "전체" },
@@ -1822,10 +1821,10 @@ export function TodayDueSheet({
                       type="button"
                       onClick={() => setListFilter(chip.id)}
                       className={cn(
-                        "rounded-[9px] px-2.5 py-1 text-[11px] font-bold transition-colors",
+                        "rounded-[9px] px-3 py-1 text-[11px] font-semibold transition-colors",
                         listFilter === chip.id
-                          ? "bg-white text-[#191F28] shadow-xs"
-                          : "text-[#8B95A1] hover:text-[#4E5968]",
+                          ? "bg-white text-[var(--foreground)] shadow-xs"
+                          : "text-[var(--totd-muted)] hover:text-[var(--totd-gray-700)]",
                       )}
                     >
                       {chip.label}
@@ -1836,10 +1835,10 @@ export function TodayDueSheet({
                   type="button"
                   onClick={() => setOpenOnly((v) => !v)}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                    "rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
                     openOnly
                       ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
-                      : "bg-[var(--totd-gray-100)] text-[#6B7684]",
+                      : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
                   )}
                 >
                   {openOnly ? "미완료만" : "완료 포함"}
@@ -1848,11 +1847,11 @@ export function TodayDueSheet({
 
               {/* 드래그 중일 때만 나타나는 날짜 드롭 바 */}
               {dragTask ? (
-                <div className="rounded-xl bg-[var(--totd-soft)] px-2.5 py-2">
-                  <p className="mb-1 text-[10px] font-bold text-[var(--totd-blue-press)]">
+                <div className="rounded-xl bg-[var(--totd-soft)] px-3 py-2">
+                  <p className="mb-1 text-[11px] font-semibold text-[var(--totd-blue-press)]">
                     원하는 날짜에 놓으면 이동해요
                   </p>
-                  <div className="flex gap-1 overflow-x-auto pb-0.5">
+                  <div className="flex gap-1 overflow-x-auto pb-1">
                     {monthDates.map((date) => {
                       const isHover = dropDateHover === date;
                       const wLabel = weekdayOf(date);
@@ -1878,19 +1877,19 @@ export function TodayDueSheet({
                             );
                           }}
                           className={cn(
-                            "flex shrink-0 flex-col items-center rounded-lg px-2 py-1 text-[10px] font-bold transition-all",
+                            "flex shrink-0 flex-col items-center rounded-lg px-2 py-1 text-[11px] font-semibold transition-all",
                             isHover
                               ? "scale-105 bg-[var(--totd-accent)] text-white"
-                              : "bg-white text-[#4E5968]",
+                              : "bg-white text-[var(--totd-gray-700)]",
                           )}
                         >
                           <span
                             className={cn(
-                              "text-[9px]",
+                              "text-[11px]",
                               isHover
                                 ? "opacity-75"
                                 : isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                     : "opacity-70",
@@ -1903,7 +1902,7 @@ export function TodayDueSheet({
                               "tabular-nums",
                               !isHover &&
                                 (isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                     : undefined),
@@ -1920,18 +1919,18 @@ export function TodayDueSheet({
 
               {/* 지난 마감 1줄 접이식 배너 */}
               {listGroups.overdue.length > 0 ? (
-                <div className="rounded-xl bg-[#FFF5F5] px-3 py-2">
+                <div className="rounded-xl bg-[var(--totd-danger-soft)] px-3 py-2">
                   <button
                     type="button"
                     onClick={() => setOverdueExpanded((v) => !v)}
                     className="flex w-full items-center justify-between text-left"
                   >
-                    <span className="text-[11px] font-bold text-[#F04452]">
+                    <span className="text-[11px] font-semibold text-[var(--totd-danger-ink)]">
                       지난 미완료 마감 {listGroups.overdue.length}건
                     </span>
                     <ChevronDown
                       className={cn(
-                        "size-3.5 text-[#F04452] transition-transform",
+                        "size-3.5 text-[var(--totd-danger-ink)] transition-transform",
                         overdueExpanded && "rotate-180",
                       )}
                     />
@@ -1953,15 +1952,15 @@ export function TodayDueSheet({
               {/* 아젠다 타임라인 본문 */}
               {listGroups.grouped.length === 0 ? (
                 <div className="rounded-2xl bg-[var(--totd-gray-50)] px-4 py-10 text-center">
-                  <p className="text-[13px] font-semibold text-[#191F28]">
+                  <p className="text-[13px] font-semibold text-[var(--foreground)]">
                     표시할 업무·일정이 없어요
                   </p>
-                  <p className="mt-1 text-[11px] text-[#8B95A1]">
+                  <p className="mt-1 text-[11px] text-[var(--totd-muted)]">
                     달력 탭에서 `+ 추가`로 바로 등록할 수 있어요.
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-[var(--totd-border)]">
+                <div className="space-y-1">
                   {listGroups.grouped.map((group) => {
                     const isHover =
                       dropDateHover === group.date && dragTask != null;
@@ -1998,8 +1997,8 @@ export function TodayDueSheet({
                           );
                         }}
                         className={cn(
-                          "flex items-start gap-2.5 py-2.5 transition-colors",
-                          isHover && "rounded-xl bg-[var(--totd-soft)] px-1.5",
+                          "flex items-start gap-3 py-3 transition-colors",
+                          isHover && "rounded-xl bg-[var(--totd-soft)] px-2",
                         )}
                       >
                         {/* 왼쪽 날짜 컬럼 */}
@@ -2010,26 +2009,26 @@ export function TodayDueSheet({
                             setSheetMode("calendar");
                           }}
                           title="달력에서 이날 보기"
-                          className="flex w-10 shrink-0 flex-col items-center pt-0.5 text-center"
+                          className="flex w-10 shrink-0 flex-col items-center pt-1 text-center"
                         >
                           <span
                             className={cn(
-                              "grid size-7 place-items-center rounded-full text-[13px] font-extrabold tabular-nums",
+                              "grid size-7 place-items-center rounded-full text-[13px] font-semibold tabular-nums",
                               isToday
                                 ? "bg-[var(--totd-accent)] text-white"
                                 : isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                    : "text-[#191F28]",
+                                    : "text-[var(--foreground)]",
                             )}
                           >
                             {dayNum}
                           </span>
                           <span
                             className={cn(
-                              "mt-0.5 text-[10px] font-semibold",
-                              isToday ? "text-[var(--totd-accent)]" : "text-[#8B95A1]",
+                              "mt-1 text-[11px] font-semibold",
+                              isToday ? "text-[var(--totd-accent)]" : "text-[var(--totd-muted)]",
                             )}
                           >
                             {isToday ? "오늘" : wLabel}
@@ -2099,14 +2098,14 @@ export function TodayDueSheet({
                                   setDropTaskHover(null);
                                 }}
                                 className={cn(
-                                  "group flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-[var(--totd-gray-50)]",
+                                  "group flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-[var(--totd-gray-50)]",
                                   isDragging && "opacity-45",
                                   isDropTarget && "ring-2 ring-[var(--totd-accent)]",
-                                  overdue && "bg-[#FFF5F5]/80",
+                                  overdue && "bg-[var(--totd-danger-soft)]",
                                 )}
                               >
                                 <span
-                                  className="shrink-0 cursor-grab text-[#D1D6DB] opacity-60 group-hover:opacity-100 active:cursor-grabbing"
+                                  className="shrink-0 cursor-grab text-[var(--totd-gray-400)] opacity-60 group-hover:opacity-100 active:cursor-grabbing"
                                   aria-hidden
                                 >
                                   <GripVertical className="size-3" />
@@ -2116,12 +2115,12 @@ export function TodayDueSheet({
                                   disabled={saving}
                                   onClick={() => void handleToggleDone(task)}
                                   aria-pressed={checked}
-                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
                                 >
                                   <span
                                     className={cn(
-                                      "min-w-0 flex-1 truncate text-[13px] font-medium text-[#191F28]",
-                                      checked && "text-[#8B95A1] line-through",
+                                      "min-w-0 flex-1 truncate text-[13px] font-medium text-[var(--foreground)]",
+                                      checked && "text-[var(--totd-muted)] line-through",
                                     )}
                                   >
                                     {task.title}
@@ -2129,16 +2128,16 @@ export function TodayDueSheet({
                                 </button>
                                 <div className="flex shrink-0 items-center gap-1">
                                   {schedAtThisDate ? (
-                                    <span className="rounded bg-[var(--totd-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[var(--totd-accent-ink)]">
+                                    <span className="rounded bg-[var(--totd-accent-soft)] px-2 py-1 text-[11px] font-semibold tabular-nums text-[var(--totd-accent-ink)]">
                                       {formatTaskSchedTime(task) || "일시"}
                                     </span>
                                   ) : null}
                                   {dueAtThisDate ? (
                                     <span
                                       className={cn(
-                                        "rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                                        "rounded px-2 py-1 text-[11px] font-semibold tabular-nums",
                                         overdue
-                                          ? "bg-[#FFF1F1] text-[#F04452]"
+                                          ? "bg-[var(--totd-danger-soft)] text-[var(--totd-danger-ink)]"
                                           : "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]",
                                       )}
                                     >
@@ -2153,11 +2152,11 @@ export function TodayDueSheet({
                           {group.events.map((ev) => (
                             <div
                               key={`ag-ev-${ev.id}`}
-                              className="flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium text-[#6B7684]"
+                              className="flex items-center gap-2 px-2 py-1 text-[11px] font-medium text-[var(--totd-muted)]"
                             >
                               <span className="size-1.5 shrink-0 rounded-full bg-[var(--totd-accent)]" />
                               {ev.startTime ? (
-                                <span className="shrink-0 tabular-nums text-[#8B95A1]">
+                                <span className="shrink-0 tabular-nums text-[var(--totd-muted)]">
                                   {formatHm(ev.startTime)}
                                 </span>
                               ) : null}
@@ -2174,9 +2173,9 @@ export function TodayDueSheet({
           ) : (
             <div className="space-y-3">
               {/* 리스트 뷰 상단: 어느 날짜로든 바로 드래그 드롭할 수 있는 날짜 띠 + 필터 */}
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-[#8B95A1]">
+                  <span className="text-[11px] font-medium text-[var(--totd-muted)]">
                     {dragTask
                       ? "아래 날짜 칩이나 그룹에 놓으면 옮겨져요"
                       : "날짜 칩으로 드래그해 옮길 수 있어요"}
@@ -2185,10 +2184,10 @@ export function TodayDueSheet({
                     type="button"
                     onClick={() => setOpenOnly((v) => !v)}
                     className={cn(
-                      "rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors",
+                      "rounded-full px-3 py-1 text-[11px] font-semibold transition-colors",
                       openOnly
                         ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
-                        : "bg-[var(--totd-gray-100)] text-[#6B7684]",
+                        : "bg-[var(--totd-gray-100)] text-[var(--totd-muted)]",
                     )}
                   >
                     {openOnly ? "미완료만" : "전체 보기"}
@@ -2232,23 +2231,23 @@ export function TodayDueSheet({
                           );
                         }}
                         className={cn(
-                          "flex shrink-0 flex-col items-center rounded-xl px-2 py-1.5 text-[11px] font-semibold transition-all",
+                          "flex shrink-0 flex-col items-center rounded-xl px-2 py-2 text-[11px] font-semibold transition-all",
                           isHover
                             ? "scale-105 bg-[var(--totd-accent)] text-white ring-2 ring-[var(--totd-accent)]/40"
                             : isToday
                               ? "bg-[var(--totd-soft)] text-[var(--totd-blue-press)]"
                               : hasItems
-                                ? "bg-[var(--totd-gray-100)] text-[#191F28]"
-                                : "bg-[var(--totd-gray-50)] text-[#8B95A1]",
+                                ? "bg-[var(--totd-gray-100)] text-[var(--foreground)]"
+                                : "bg-[var(--totd-gray-50)] text-[var(--totd-muted)]",
                         )}
                       >
                         <span
                           className={cn(
-                            "text-[9px]",
+                            "text-[11px]",
                             isHover || isToday
                               ? "opacity-75"
                               : isSun
-                                ? "text-[#F04452] dark:text-[#FF6B78]"
+                                ? "text-[var(--totd-danger-ink)]"
                                 : isSat
                                   ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                   : "opacity-75",
@@ -2262,7 +2261,7 @@ export function TodayDueSheet({
                             !isHover &&
                               !isToday &&
                               (isSun
-                                ? "text-[#F04452] dark:text-[#FF6B78]"
+                                ? "text-[var(--totd-danger-ink)]"
                                 : isSat
                                   ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
                                   : undefined),
@@ -2277,11 +2276,11 @@ export function TodayDueSheet({
               </div>
 
               {listGroups.overdue.length > 0 ? (
-                <div className="rounded-2xl bg-[#FFF5F5] p-3">
-                  <p className="mb-1.5 text-[11px] font-bold text-[#F04452]">
+                <div className="rounded-2xl bg-[var(--totd-danger-soft)] p-3">
+                  <p className="mb-2 text-[11px] font-semibold text-[var(--totd-danger-ink)]">
                     지난 미완료 마감 ({listGroups.overdue.length})
                   </p>
-                  <ul className="space-y-1.5">
+                  <ul className="space-y-2">
                     {listGroups.overdue.map((task) =>
                       renderDraggableTaskRow(
                         task,
@@ -2295,15 +2294,15 @@ export function TodayDueSheet({
 
               {listGroups.grouped.length === 0 ? (
                 <div className="rounded-2xl bg-[var(--totd-gray-50)] px-4 py-8 text-center">
-                  <p className="text-[13px] font-semibold text-[#191F28]">
+                  <p className="text-[13px] font-semibold text-[var(--foreground)]">
                     이번 달에 등록된 업무·일정이 없어요
                   </p>
-                  <p className="mt-1 text-[11px] text-[#8B95A1]">
+                  <p className="mt-1 text-[11px] text-[var(--totd-muted)]">
                     오늘 탭에서 일시나 마감일을 등록하면 여기에서 모아 볼 수 있어요.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {listGroups.grouped.map((group) => {
                     const isHover =
                       dropDateHover === group.date && dragTask != null;
@@ -2344,20 +2343,20 @@ export function TodayDueSheet({
                         <div className="mb-2 flex items-center justify-between">
                           <span
                             className={cn(
-                              "text-[12px] font-bold tabular-nums",
+                              "text-[12px] font-semibold tabular-nums",
                               isToday
                                 ? "text-[var(--totd-accent)]"
                                 : isSun
-                                  ? "text-[#F04452] dark:text-[#FF6B78]"
+                                  ? "text-[var(--totd-danger-ink)]"
                                   : isSat
                                     ? "text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]"
-                                    : "text-[#191F28]",
+                                    : "text-[var(--foreground)]",
                             )}
                           >
                             {shortDate(group.date)} ({wLabel})
                             {isToday ? " · 오늘" : ""}
                           </span>
-                          <span className="text-[10px] font-medium text-[#8B95A1]">
+                          <span className="text-[11px] font-medium text-[var(--totd-muted)]">
                             {group.tasks.length > 0
                               ? `업무 ${group.tasks.length}`
                               : ""}
@@ -2371,7 +2370,7 @@ export function TodayDueSheet({
                         </div>
 
                         {group.tasks.length > 0 ? (
-                          <ul className="space-y-1.5">
+                          <ul className="space-y-2">
                             {group.tasks.map((task) =>
                               renderDraggableTaskRow(
                                 task,
@@ -2392,11 +2391,11 @@ export function TodayDueSheet({
                             {group.events.map((ev) => (
                               <li
                                 key={`ev-${ev.id}`}
-                                className="flex items-center gap-1.5 rounded-xl bg-white/80 px-2.5 py-1.5 text-[11px] font-medium text-[#4E5968]"
+                                className="flex items-center gap-2 rounded-xl bg-white/80 px-3 py-2 text-[11px] font-medium text-[var(--totd-gray-700)]"
                               >
                                 <span className="size-1.5 shrink-0 rounded-full bg-[var(--totd-accent)]" />
                                 {ev.startTime ? (
-                                  <span className="shrink-0 tabular-nums text-[#8B95A1]">
+                                  <span className="shrink-0 tabular-nums text-[var(--totd-muted)]">
                                     {formatHm(ev.startTime)}
                                   </span>
                                 ) : null}
