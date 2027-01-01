@@ -166,11 +166,12 @@ export async function refreshCheerPoolCache(): Promise<Cheer[]> {
   for (const item of list) {
     if (!item.builtin && item.src) objectUrlById.set(item.id, item.src);
   }
-  cachedPool = list.map(({ id, src, kind, caption }) => ({
+  cachedPool = list.map(({ id, src, kind, caption, isWonpil }) => ({
     id,
     src,
     kind,
     caption,
+    ...(isWonpil === true ? { isWonpil: true } : {}),
   }));
   if (cachedPool.length === 0) {
     cachedPool = CHEERS.map((c) => ({ ...c }));
