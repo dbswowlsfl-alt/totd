@@ -9,6 +9,11 @@ import {
   pickFromLibrary,
   refreshCheerPoolCache,
 } from "@/lib/cheer-library";
+import {
+  WONPIL_BIRTHDAY_MESSAGE,
+  isWonpilBirthday,
+  pickWonpilQuote,
+} from "@/lib/wonpil-quotes";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -24,8 +29,9 @@ type Props = {
   rightSlot?: ReactNode;
 };
 
-/** 앱 실행 세션 동안 선택한 사진 유지 (탭 전환 시 자동 새로고침 방지) */
+/** 앱 실행 세션 동안 선택한 사진·멘트 유지 (탭 전환 시 자동 새로고침 방지) */
 let sessionCheer: Cheer | null = null;
+let sessionQuote: string | null = null;
 let lastHandledRefreshKey = 0;
 
 export function CheerCard({
@@ -37,10 +43,17 @@ export function CheerCard({
   rightSlot,
 }: Props) {
   const [cheer, setCheer] = useState<Cheer | null>(() => sessionCheer);
+  const [quote, setQuote] = useState<string | null>(() => sessionQuote);
   const [ready, setReady] = useState(() => Boolean(sessionCheer));
+  const [birthday, setBirthday] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
+    const syncQuote = () => {
+      if (!sessionQuote) sessionQuote = pickWonpilQuote();
+      setQuote(sessionQuote);
+      setBirthday(isWonpilBirthday());
+    };
     void refreshCheerPoolCache()
       .then((pool) => {
         if (cancelled) return;
@@ -52,6 +65,7 @@ export function CheerCard({
           sessionCheer = pickFromLibrary(sessionCheer?.id);
         }
         setCheer(sessionCheer);
+        syncQuote();
         setReady(true);
       })
       .catch(() => {
@@ -60,6 +74,7 @@ export function CheerCard({
           sessionCheer = pickFromLibrary();
         }
         setCheer(sessionCheer);
+        syncQuote();
         setReady(true);
       });
 
@@ -88,6 +103,8 @@ export function CheerCard({
       lastHandledRefreshKey = refreshKey;
       sessionCheer = pickFromLibrary(sessionCheer?.id);
       setCheer(sessionCheer);
+      sessionQuote = pickWonpilQuote({ exclude: sessionQuote });
+      setQuote(sessionQuote);
       setReady(true);
     }
   }, [refreshKey]);
@@ -95,6 +112,8 @@ export function CheerCard({
   function reshuffle() {
     sessionCheer = pickFromLibrary(sessionCheer?.id);
     setCheer(sessionCheer);
+    sessionQuote = pickWonpilQuote({ exclude: sessionQuote });
+    setQuote(sessionQuote);
     setReady(true);
   }
 
@@ -162,15 +181,25 @@ export function CheerCard({
                 {note}
               </p>
             ) : null}
+            {birthday ? (
+              <p
+                className={cn(
+                  "mb-1 font-medium text-[var(--totd-accent)] dark:text-[var(--totd-accent-light)]",
+                  "text-[11px] leading-tight",
+                )}
+              >
+                {WONPIL_BIRTHDAY_MESSAGE}
+              </p>
+            ) : null}
             <p
               className={cn(
-                "font-bold tracking-tight text-[#191F28] dark:text-[#F2F4F6]",
+                "font-bold tracking-tight whitespace-pre-line break-keep text-[#191F28] dark:text-[#F2F4F6]",
                 dense
-                  ? "text-[14px] leading-snug line-clamp-2"
+                  ? "text-[14px] leading-snug line-clamp-3"
                   : "text-[15px] leading-5",
               )}
             >
-              {cheer?.caption ?? ""}
+              {quote ?? ""}
             </p>
             {meta ? (
               <p

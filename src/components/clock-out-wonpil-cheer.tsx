@@ -1,6 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  WONPIL_BIRTHDAY_MESSAGE,
+  isWonpilBirthday,
+  pickWonpilQuote,
+} from "@/lib/wonpil-quotes";
 
 type Props = {
   doneCount: number;
@@ -15,6 +21,9 @@ function cheerBarPercent(doneCount: number): number {
 
 export function ClockOutWonpilCheer({ doneCount, className }: Props) {
   const bar = cheerBarPercent(doneCount);
+  // 모달이 열려 처음 렌더될 때 한 번만 멘트를 고른다.
+  const [quote] = useState(() => pickWonpilQuote());
+  const [birthday] = useState(() => isWonpilBirthday());
 
   return (
     <div
@@ -46,11 +55,18 @@ export function ClockOutWonpilCheer({ doneCount, className }: Props) {
         </p>
       </div>
 
-      <p className="mt-2 text-center text-[13px] font-semibold leading-relaxed text-[#6B4B58] dark:text-[#E8B4C8]">
-        완전 고생했다{" "}
-        <span className="inline-block" aria-hidden>
-          🥹🥹❤️
-        </span>
+      {birthday ? (
+        <p className="mt-2 text-center text-[11px] leading-snug font-medium text-[#B85A8A] dark:text-[#FFB3D4]">
+          {WONPIL_BIRTHDAY_MESSAGE}
+        </p>
+      ) : null}
+      <p
+        className={cn(
+          "text-center text-[13px] font-semibold leading-relaxed whitespace-pre-line break-keep text-[#6B4B58] dark:text-[#E8B4C8]",
+          birthday ? "mt-1" : "mt-2",
+        )}
+      >
+        {quote}
       </p>
     </div>
   );
